@@ -57,3 +57,19 @@ Use three separate local processes:
 
 ## Final Authority
 The human project owner makes all final decisions.
+## AI Collaboration Protocol
+
+1. Each AI must work only on its assigned Git branch.
+2. Before editing, read PROJECT_RULES.md and ARCHITECTURE.md.
+3. Before editing, inspect the existing code and explain the planned changes.
+4. Each AI must document its work in a report.
+5. Reports must include:
+   - Files created or modified.
+   - Changes made.
+   - Tests performed and actual results.
+   - Known problems or limitations.
+6. AIs must review each other's reports and proposed changes.
+7. No AI may merge directly into main.
+8. The human owner approves all merges.
+9. If two AIs disagree, explain both positions and let the human decide.
+10. Never invent another AI's approval or claim to have communicated with it.
