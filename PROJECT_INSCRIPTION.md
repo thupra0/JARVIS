@@ -5,3 +5,7 @@ A personal prayer included in the JARVIS project documentation. This is a static
 **वक्रतुण्ड महाकाय सूर्यकोटि समप्रभ।**
 
 **निर्विघ्नं कुरु मे देव सर्वकार्येषु सर्वदा॥**
+
+**maṅgalaṃ bhagavān viṣṇuḥ maṅgalaṃ garuḍadhvajaḥ .**
+
+**maṅgalaṃ puṇḍarīkākṣo maṅgalāya tano hariḥ ..**
