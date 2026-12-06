@@ -18,11 +18,13 @@ Build a sophisticated, voice-first Windows desktop AI assistant called JARVIS.
 
 ## AI Collaboration
 Three AI systems collaborate:
-- ChatGPT: architecture, reasoning, code review.
-- Claude: implementation and refactoring.
-- Gemini: research, independent review and testing.
+- ChatGPT: architecture, reasoning, coordination and code review.
+- Claude: implementation and refactoring when available.
+- Google AI Studio (using Gemini models): independent research, security review, test design and review of implementation evidence.
 
-All must read these project rules before contributing.
+Google AI Studio is the current workspace for the independent Gemini reviewer role. Do not assume it automatically has live access to GitHub, the local Windows machine, or files that have not been supplied/imported. Clearly state the exact repository snapshot and files inspected.
+
+All contributors must read these project rules before contributing.
 
 ## Architecture
 Use three separate local processes:
@@ -31,9 +33,10 @@ Use three separate local processes:
 3. Executor — performs approved computer actions.
 
 ## Emergency Controls
-- FREEZE: stop automation while keeping conversation available.
-- DISENGAGE: completely shut down JARVIS.
-- Neither can be overridden by an AI model.
+- FREEZE: stop automation while keeping conversation and microphone available.
+- DISENGAGE: after deliberate human confirmation, completely shut down JARVIS.
+- DISENGAGING is irreversible for the current runtime.
+- Neither emergency control can be overridden by an AI model.
 
 ## Security
 - Require authentication.
@@ -44,7 +47,7 @@ Use three separate local processes:
 
 ## Development Rules
 - Use Git branches for separate AI contributions.
-- Never overwrite another AI's work without review.
+- Never overwrite another contributor's work without review.
 - Test changes before merging.
 - Back up working versions.
 - Require the user's approval before merging changes into main.
@@ -53,23 +56,20 @@ Use three separate local processes:
 ## Honesty
 - Never claim an action succeeded unless verified.
 - Clearly communicate limitations and errors.
-- Never invent test results.
+- Never invent test results or claim to have inspected files that were not available.
 
 ## Final Authority
 The human project owner makes all final decisions.
-## AI Collaboration Protocol
 
-1. Each AI must work only on its assigned Git branch.
-2. Before editing, read PROJECT_RULES.md and ARCHITECTURE.md.
+## AI Collaboration Protocol
+1. Each AI works only on its assigned Git branch or explicitly assigned read-only review task.
+2. Before editing, read PROJECT_RULES.md, ARCHITECTURE.md and DECISIONS.md.
 3. Before editing, inspect the existing code and explain the planned changes.
-4. Each AI must document its work in a report.
-5. Reports must include:
-   - Files created or modified.
-   - Changes made.
-   - Tests performed and actual results.
-   - Known problems or limitations.
-6. AIs must review each other's reports and proposed changes.
+4. Each AI documents its work in a report.
+5. Reports include files created/modified, exact changes, tests performed with actual results, and known problems/limitations.
+6. AIs review each other's reports and proposed changes.
 7. No AI may merge directly into main.
 8. The human owner approves all merges.
-9. If two AIs disagree, explain both positions and let the human decide.
+9. If AIs disagree, explain both positions and let the human decide.
 10. Never invent another AI's approval or claim to have communicated with it.
+11. For read-only reviews, identify the exact branch/commit or uploaded snapshot inspected and distinguish verified code from reported context.
