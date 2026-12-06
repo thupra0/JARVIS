@@ -1,134 +1,111 @@
-\# JARVIS - Project Decisions
+# JARVIS — Project Decisions
 
+This document records owner-approved project decisions. Unresolved implementation details are listed separately and must not be treated as approved.
 
+## 1. Authority and precedence
 
-\## 1. Emergency Controls
+- The human project owner makes all final project decisions.
+- Guardian independently enforces emergency controls, authentication and state transitions.
+- Core, Executor and external AI models cannot bypass or override Guardian decisions.
+- AI contributors may recommend changes, but cannot silently change owner-approved decisions.
 
+## 2. Emergency controls
 
+JARVIS has two separate emergency controls: FREEZE and DISENGAGE. Neither can be overridden by an AI model.
 
-JARVIS has two separate emergency controls:
-
-\- FREEZE
-
-\- DISENGAGE
-
-
-
-Neither control can be overridden by an AI model.
-
-
-
-\## 2. FREEZE
-
-
+### 2.1 FREEZE
 
 When FREEZE is activated:
 
-\- Stop automation immediately.
+- Stop automation immediately.
+- Cancel queued actions.
+- Block new computer actions.
+- Keep conversation available.
+- Keep the microphone available.
+- Preserve logs and configuration.
 
-\- Cancel queued actions.
+FREEZE is an immediate, one-step emergency brake. It does not require a separate confirmation before activation.
 
-\- Block new computer actions.
+Resuming from FROZEN requires explicit human authorization. AI/Core/Executor requests alone cannot authorize resumption.
 
-\- Keep conversation available.
+### 2.2 DISENGAGE
 
-\- Keep the microphone available.
+DISENGAGE performs a complete JARVIS shutdown. It requires deliberate human confirmation before Guardian begins shutdown.
 
-\- Preserve logs and configuration.
+When confirmed:
 
+- Guardian atomically blocks new computer actions and automation.
+- Cancel queued tasks.
+- Stop background workers.
+- Disconnect AI sessions.
+- Stop microphone and voice activation.
+- Terminate tracked worker processes and their tracked child processes.
+- Release resources.
+- Preserve logs and configuration.
 
+The confirmation must be handled through a Guardian-controlled path that does not rely on Core or an external AI model to authorize it.
 
-Resuming from FROZEN requires explicit human authorization.
-
-
-
-\## 3. DISENGAGE
-
-
-
-When DISENGAGE is activated:
-
-\- Block new automation immediately.
-
-\- Cancel queued tasks.
-
-\- Stop background workers.
-
-\- Disconnect AI sessions.
-
-\- Stop microphone and voice activation.
-
-\- Release resources.
-
-\- Preserve logs and configuration.
-
-
-
-\## 4. DISENGAGING Recovery
-
-
+### 2.3 DISENGAGING
 
 DISENGAGING is the shutdown-in-progress state.
 
+- Entering DISENGAGING is irreversible for the current runtime.
+- No transition from DISENGAGING back to RUNNING or FROZEN is permitted.
+- There is no PIN/password recovery or cancellation path after DISENGAGING begins.
+- Guardian must keep automation and computer actions blocked throughout shutdown.
+- Guardian must verify that all required tracked workers and child processes have terminated and required resources have been released before declaring DISENGAGED.
+- A shutdown timeout or unresponsive worker must not be treated as successful shutdown.
+- If shutdown cannot be verified, Guardian remains in DISENGAGING (which may be reported as stalled), records the failure locally, and does not claim that JARVIS is DISENGAGED.
 
+### 2.4 DISENGAGED
 
-Before shutdown completes, cancellation is permitted only when:
+DISENGAGED is terminal for the current runtime.
 
-1\. The Guardian independently verifies the user's PIN or password.
+- No ordinary runtime transition out of DISENGAGED is permitted.
+- Restart requires manual JARVIS launch and successful authentication.
+- Guardian must not automatically resume RUNNING after a restart from a persisted DISENGAGED state.
 
-2\. The user performs a separate confirmation action.
+## 3. Crash and incomplete-shutdown safety
 
-3\. The Guardian authorizes the transition back to RUNNING.
+- State changes and shutdown progress must be persisted safely.
+- If Guardian crashes or the machine restarts while the last persisted state is DISENGAGING, the next startup must not automatically enter RUNNING.
+- An interrupted shutdown must be detected and treated as incomplete; automation remains blocked pending the defined manual recovery/restart procedure.
+- Missing, corrupt or ambiguous persisted state must fail closed rather than defaulting to RUNNING.
 
+## 4. Guardian, Core and Executor authority
 
+- Guardian owns emergency state and policy decisions.
+- Core handles voice, conversation and AI-provider communication.
+- Executor performs computer actions.
+- Executor must obtain authorization directly from Guardian before performing each protected action; it must fail closed if Guardian is unavailable, denies the action, or the authorization is stale.
+- Core cannot manufacture or relay an approval that substitutes for Guardian authorization.
+- Emergency activation must not depend on Core being healthy or responsive.
 
-Authentication and confirmation must be separate requirements.
+## 5. Logging and privacy
 
+- Emergency events, rejected transitions, shutdown progress and shutdown failures are recorded locally.
+- Logs must not contain PINs, passwords, authentication tokens or raw confirmation secrets.
+- Logs and configuration are preserved during FREEZE and DISENGAGE.
+- Logs must distinguish a DISENGAGE request, shutdown in progress, shutdown failure/stall, and verified DISENGAGED completion.
 
+## 6. AI collaboration and review
 
-AI models cannot authorize recovery.
+- ChatGPT coordinates architecture, reasoning and review.
+- Gemini is the active independent researcher, security reviewer and test designer for the current Guardian milestone.
+- Claude remains the planned primary implementation engineer when available.
+- Each AI works only on its assigned branch and must inspect project rules, architecture and existing code before editing.
+- Reviews must distinguish owner-approved requirements, recommendations and unresolved questions.
+- No AI may merge directly into main. The human owner approves all merges.
 
+## 7. Unresolved implementation decisions
 
+The following details remain open and must be designed and tested before the relevant implementation:
 
-\## 5. DISENGAGED
+1. Exact Guardian-controlled DISENGAGE confirmation interaction and its timeout/cancellation behaviour before DISENGAGING begins.
+2. Graceful worker shutdown timeout, escalation policy and how a stalled shutdown is surfaced to the user.
+3. Exact startup/recovery procedure after an interrupted DISENGAGING state.
+4. Windows process containment and verification details, including Job Object configuration and child-process escape handling.
+5. Persistence format, atomic-write strategy and corruption-recovery procedure.
+6. FREEZE resume authentication mechanism and its lockout/recovery details.
 
-
-
-DISENGAGED is a terminal state for the current runtime.
-
-
-
-Recovery requires:
-
-\- Manual JARVIS restart.
-
-\- Successful authentication.
-
-
-
-No ordinary runtime transition out of DISENGAGED is permitted.
-
-
-
-\## 6. Guardian Authority
-
-
-
-The Guardian independently enforces emergency controls, authentication and state transitions.
-
-
-
-Core, Executor and external AI models cannot bypass or override Guardian decisions.
-
-
-
-\## 7. Final Authority
-
-
-
-The human project owner makes all final project decisions.
-
-
-
-These decisions must be respected by ChatGPT, Claude and Gemini during development.
-
+These open details do not weaken the approved invariants above.
