@@ -91,10 +91,10 @@ DISENGAGED is terminal for the current runtime.
 ## 6. AI collaboration and review
 
 - ChatGPT coordinates architecture, reasoning and review.
-- Gemini is the active independent researcher, security reviewer and test designer for the current Guardian milestone.
+- Google AI Studio (using Gemini models) is the active independent researcher, security reviewer and test designer for the current Guardian milestone.
 - Claude remains the planned primary implementation engineer when available.
-- Each AI works only on its assigned branch and must inspect project rules, architecture and existing code before editing.
-- Reviews must distinguish owner-approved requirements, recommendations and unresolved questions.
+- Each AI works only on its assigned branch or explicitly assigned read-only review task and must inspect project rules, architecture and existing code before editing.
+- Reviews must identify the exact branch/commit or uploaded snapshot inspected and distinguish owner-approved requirements, recommendations and unresolved questions.
 - No AI may merge directly into main. The human owner approves all merges.
 
 ## 7. Unresolved implementation decisions
