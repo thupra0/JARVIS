@@ -56,9 +56,10 @@ A monotonically increasing state epoch may be used by the controller and IPC aut
 
 - Persist state changes and shutdown progress safely.
 - A persisted DISENGAGING or DISENGAGED state must never cause automatic entry into RUNNING on restart.
+- If Guardian crashes or the machine restarts during DISENGAGING, the next startup must detect the interrupted shutdown and remain fail-closed; normal automation must not start.
 - Missing, corrupt or ambiguous state must fail closed.
 - Persistence must use an atomic-write strategy and preserve enough state to detect an interrupted shutdown.
-- The exact storage format, atomic-write implementation and interrupted-shutdown manual recovery procedure remain implementation decisions.
+- The exact storage format, atomic-write implementation and human-led procedure for inspecting and resolving an interrupted shutdown remain open. This startup procedure must not be implemented as a reversal of DISENGAGING within the original runtime.
 
 ## 3. Core Process
 
@@ -109,12 +110,14 @@ All AI contributors share:
 - DECISIONS.md
 - TASK_BOARD.md
 
-Each AI works on its assigned Git branch. Reviews and tests are required before changes are merged. The human owner approves all merges into main.
+Each AI works on its assigned Git branch or explicitly assigned read-only review task. Reviews and tests are required before changes are merged. The human owner approves all merges into main.
 
 Current collaboration:
 - ChatGPT: architecture, coordination and review.
-- Google AI Studio (using Gemini models): independent research, security review and test design. Reviews must state the exact files and repository snapshot inspected; uploaded files alone must not be described as a live-repository audit.
 - Claude: planned primary implementation engineer when available.
+- Independent reviewer: not yet selected. The human owner will decide whether to assign one and which tool or person to use. Google AI Studio/Gemini and other options are not assigned by default.
+
+No AI tool should be described as having live repository or local-machine access unless that access has been verified for the specific task. Every review must state the exact files and snapshot inspected.
 
 ## 7. Logging
 
