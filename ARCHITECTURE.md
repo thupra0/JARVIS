@@ -18,7 +18,7 @@ Guardian responsibilities:
 
 - Own RUNNING, FROZEN, DISENGAGING and DISENGAGED state.
 - Control FREEZE and DISENGAGE independently of Core and external AI.
-- Authenticate human recovery/authorization where required.
+- Authenticate human authorization where required.
 - Reject protected actions whenever state or policy does not permit them.
 - Authorize Executor actions directly.
 - Supervise Core, Executor and tracked worker processes.
@@ -32,23 +32,35 @@ Guardian must not depend on Core to activate or enforce emergency controls.
 - Immediate, one-step activation; no pre-activation confirmation.
 - Stop automation, cancel queued work and block new computer actions.
 - Keep conversation and microphone available.
-- Resume only after explicit human authorization.
+- Resume only after explicit human authorization verified by Guardian.
 
 **DISENGAGE**
 - Requires deliberate human confirmation through a Guardian-controlled path before shutdown begins.
 - Once confirmed, Guardian enters DISENGAGING and blocks new actions.
 - DISENGAGING is irreversible for the current runtime; no recovery to RUNNING or FROZEN.
 - Guardian stops AI sessions, microphone/voice activation, workers and tracked child processes.
-- Guardian verifies termination and resource release before declaring DISENGAGED.
+- Guardian verifies termination and required resource release before declaring DISENGAGED.
 - If shutdown cannot be verified, remain DISENGAGING (possibly surfaced as stalled), log the failure and never claim successful disengagement.
 
 **DISENGAGED**
 - Terminal for the current runtime.
 - Restart requires manual launch and authentication.
 
-### Crash behaviour
+### State ownership and transition policy
 
-A persisted DISENGAGING or DISENGAGED state must never cause automatic entry into RUNNING on restart. Missing, corrupt or ambiguous state must fail closed. The exact interrupted-shutdown recovery workflow remains an implementation decision.
+A future GuardianController owns the live state and serializes every transition so simultaneous requests cannot race. It is responsible for checking the required human authorization, DISENGAGE confirmation and shutdown-verification conditions before changing state.
+
+The guardian/transitions.py module is a pure policy predicate, not an authentication or process-verification boundary. Its Boolean guard arguments represent facts that the GuardianController must independently establish. They are not credentials, tokens or proof by themselves. Production code must not let Core, Executor or external AI call the predicate as an authority.
+
+A monotonically increasing state epoch may be used by the controller and IPC authorization leases to invalidate stale approvals; exact mechanics are an implementation detail to validate before IPC is built.
+
+### Crash behaviour and persistence
+
+- Persist state changes and shutdown progress safely.
+- A persisted DISENGAGING or DISENGAGED state must never cause automatic entry into RUNNING on restart.
+- Missing, corrupt or ambiguous state must fail closed.
+- Persistence must use an atomic-write strategy and preserve enough state to detect an interrupted shutdown.
+- The exact storage format, atomic-write implementation and interrupted-shutdown manual recovery procedure remain implementation decisions.
 
 ## 3. Core Process
 
@@ -75,9 +87,9 @@ Responsibilities:
 
 Executor is the only process permitted to perform computer actions.
 
-Before each protected action, Executor must obtain a fresh authorization directly from Guardian. It must fail closed if Guardian is unavailable, denies the action, or the authorization is stale. Core-supplied approval data is not a substitute for Guardian authorization.
+Before each protected action, Executor must obtain fresh authorization directly from Guardian. It must fail closed if Guardian is unavailable, denies the action, or the authorization is stale. Core-supplied approval data is not a substitute for Guardian authorization. Requests and queues must be bounded so flooding cannot exhaust the laptop's memory.
 
-Executor-created child processes must be tracked and contained where possible. Windows Job Objects are a candidate mechanism; their exact configuration and escape behaviour require testing on the target Windows environment.
+Executor-created child processes must be tracked and contained where possible. Windows Job Objects are a candidate mechanism; their exact configuration, child-process inheritance, breakaway behaviour and termination verification require testing on the target Windows environment. Guardian must not declare DISENGAGED while a required process remains alive or its termination is unverified.
 
 ## 5. AI Provider System
 
@@ -117,7 +129,7 @@ Record locally:
 - Permission decisions.
 - Emergency requests, confirmations, state transitions and shutdown outcomes.
 
-Redact secrets. Logs must distinguish a DISENGAGE request, DISENGAGING progress, stalled/failed shutdown and verified DISENGAGED completion.
+Redact secrets. Logs must distinguish a DISENGAGE request, confirmation accepted/rejected, DISENGAGING progress, stalled/failed shutdown and verified DISENGAGED completion. Never log PINs, passwords, raw confirmation secrets or authentication tokens.
 
 ## 8. Development Priority
 
