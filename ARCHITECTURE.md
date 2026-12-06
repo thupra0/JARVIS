@@ -24,8 +24,6 @@ Guardian responsibilities:
 - Supervise Core, Executor and tracked worker processes.
 - Persist emergency state safely and maintain local emergency audit logs.
 
-Guardian must not depend on Core to activate or enforce emergency controls.
-
 ### Emergency-state invariants
 
 **FREEZE**
@@ -115,7 +113,7 @@ Each AI works on its assigned Git branch. Reviews and tests are required before 
 
 Current collaboration:
 - ChatGPT: architecture, coordination and review.
-- Gemini: active independent security reviewer and test designer for the current Guardian milestone.
+- Google AI Studio (using Gemini models): independent research, security review and test design. Reviews must state the exact files and repository snapshot inspected; uploaded files alone must not be described as a live-repository audit.
 - Claude: planned primary implementation engineer when available.
 
 ## 7. Logging
