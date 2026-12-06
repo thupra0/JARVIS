@@ -6,4 +6,5 @@ class GuardianState(Enum):
     FROZEN = auto()
     DISENGAGING = auto()
     DISENGAGED = auto()
-    .\.venv\Scripts\python.exe -m py_compile guardian\state.py
+ 
+
