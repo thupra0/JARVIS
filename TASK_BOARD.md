@@ -10,11 +10,12 @@ Active development branch for ChatGPT: chatgpt-work
 ## Collaboration Rules
 
 - Every AI reads PROJECT_RULES.md, ARCHITECTURE.md and DECISIONS.md before contributing.
-- Each AI works only on its assigned branch.
+- Each AI works only on its assigned branch; independent reviews are read-only unless explicitly assigned otherwise.
 - Never edit the same task simultaneously without coordination.
 - Submit changes and test evidence for review before merging.
 - Human approval is mandatory for merging into main.
 - Clearly separate approved requirements, recommendations and unresolved decisions.
+- Every review must identify the exact branch/commit or uploaded snapshot inspected.
 
 ## AI Roles
 
@@ -35,14 +36,15 @@ Responsibilities:
 - Write maintainable code and tests.
 - Document changes, actual test results and limitations.
 
-### Gemini
-Role: Active independent researcher, security reviewer and test designer.
+### Google AI Studio (Gemini models)
+Role: Independent researcher, security reviewer and test designer.
 
 Responsibilities:
 - Independently challenge Guardian designs.
 - Identify security flaws and edge cases.
 - Design concrete tests with expected outcomes.
-- Review implementation evidence when available.
+- Review implementation evidence when the exact files/commit are supplied or repository access is verified.
+- State clearly when its review is limited to uploaded files rather than the live repository.
 
 ## Guardian Owner Decisions
 
@@ -57,7 +59,7 @@ Responsibilities:
 
 ## Milestone 1A — Guardian State Model
 
-**Status:** Implemented on chatgpt-work; 11 unit tests passed in an isolated local validation run. Target Windows/Python 3.13 execution and independent Gemini review are still pending.
+**Status:** Implemented on chatgpt-work; 11 unit tests passed in an isolated local validation run. Target Windows/Python 3.13 execution and independent Google AI Studio review of the actual current branch are still pending.
 
 - [x] Replace order-dependent enum auto-values with explicit state values.
   - Acceptance: all four states have stable explicit string values.
@@ -80,7 +82,7 @@ Responsibilities:
 
 ## Milestone 1B — Guardian Controller and Human Authorization
 
-**Status:** Pending unresolved owner choices and Gemini's review of the actual current branch.
+**Status:** Pending design reconciliation and independent Google AI Studio review of the actual current branch.
 
 Dependencies: Milestone 1A; approved confirmation and recovery requirements.
 
@@ -144,7 +146,7 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 - [x] Create PROJECT_RULES.md.
 - [x] Create initial Guardian state enum and transition predicate.
 - [x] Complete Claude's initial Guardian engineering proposal.
-- [x] Complete Gemini's independent DISENGAGE security review.
+- [x] Complete initial independent DISENGAGE security review.
 - [x] Record revised emergency-control decisions in DECISIONS.md.
 - [x] Align ARCHITECTURE.md with the revised Guardian invariants.
 - [x] Harden the state model and add initial transition unit tests.
