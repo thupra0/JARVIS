@@ -1,10 +1,10 @@
-from enum import Enum, auto
+from enum import Enum
 
 
 class GuardianState(Enum):
-    RUNNING = auto()
-    FROZEN = auto()
-    DISENGAGING = auto()
-    DISENGAGED = auto()
- 
+    """States owned by the JARVIS Guardian process."""
 
+    RUNNING = "RUNNING"
+    FROZEN = "FROZEN"
+    DISENGAGING = "DISENGAGING"
+    DISENGAGED = "DISENGAGED"
