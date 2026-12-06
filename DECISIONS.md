@@ -69,7 +69,8 @@ DISENGAGED is terminal for the current runtime.
 
 - State changes and shutdown progress must be persisted safely.
 - If Guardian crashes or the machine restarts while the last persisted state is DISENGAGING, the next startup must not automatically enter RUNNING.
-- An interrupted shutdown must be detected and treated as incomplete; automation remains blocked pending the defined manual recovery/restart procedure.
+- An interrupted shutdown must be detected and treated as incomplete; normal automation remains blocked.
+- Any future human-led startup/recovery procedure must first establish a safe condition and must be explicitly designed. It does not authorize a transition from DISENGAGING back to RUNNING or FROZEN in the original runtime, and it must never assume that shutdown completed when it was not verified.
 - Missing, corrupt or ambiguous persisted state must fail closed rather than defaulting to RUNNING.
 
 ## 4. Guardian, Core and Executor authority
@@ -91,8 +92,9 @@ DISENGAGED is terminal for the current runtime.
 ## 6. AI collaboration and review
 
 - ChatGPT coordinates architecture, reasoning and review.
-- Google AI Studio (using Gemini models) is the active independent researcher, security reviewer and test designer for the current Guardian milestone.
-- Claude remains the planned primary implementation engineer when available.
+- Claude is a planned implementation contributor when available.
+- No independent reviewer has been selected. The human owner will decide whether to assign an independent reviewer and which tool or person to use.
+- Mentioning or considering Google AI Studio/Gemini does not constitute a decision to assign it.
 - Each AI works only on its assigned branch or explicitly assigned read-only review task and must inspect project rules, architecture and existing code before editing.
 - Reviews must identify the exact branch/commit or uploaded snapshot inspected and distinguish owner-approved requirements, recommendations and unresolved questions.
 - No AI may merge directly into main. The human owner approves all merges.
@@ -103,9 +105,7 @@ The following details remain open and must be designed and tested before the rel
 
 1. Exact Guardian-controlled DISENGAGE confirmation interaction and its timeout/cancellation behaviour before DISENGAGING begins.
 2. Graceful worker shutdown timeout, escalation policy and how a stalled shutdown is surfaced to the user.
-3. Exact startup/recovery procedure after an interrupted DISENGAGING state.
+3. Exact human-led startup procedure after an interrupted DISENGAGING state. It must remain fail-closed and must not restore the original runtime from DISENGAGING to RUNNING or FROZEN.
 4. Windows process containment and verification details, including Job Object configuration and child-process escape handling.
 5. Persistence format, atomic-write strategy and corruption-recovery procedure.
 6. FREEZE resume authentication mechanism and its lockout/recovery details.
-
-These open details do not weaken the approved invariants above.
