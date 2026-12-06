@@ -16,6 +16,7 @@ Active development branch for ChatGPT: chatgpt-work
 - Human approval is mandatory for merging into main.
 - Clearly separate approved requirements, recommendations and unresolved decisions.
 - Every review must identify the exact branch/commit or uploaded snapshot inspected.
+- No independent reviewer has been selected. Do not treat a candidate tool as assigned until the human owner decides.
 
 ## AI Roles
 
@@ -29,22 +30,17 @@ Responsibilities:
 - Prepare test plans and evaluate evidence.
 
 ### Claude
-Role: Planned primary implementation engineer (currently unavailable).
+Role: Planned primary implementation engineer when available.
 
 Responsibilities:
-- Implement approved tasks.
+- Implement approved tasks when assigned.
 - Write maintainable code and tests.
 - Document changes, actual test results and limitations.
 
-### Google AI Studio (Gemini models)
-Role: Independent researcher, security reviewer and test designer.
+### Independent Reviewer
+**Status: Not selected by the human owner.**
 
-Responsibilities:
-- Independently challenge Guardian designs.
-- Identify security flaws and edge cases.
-- Design concrete tests with expected outcomes.
-- Review implementation evidence when the exact files/commit are supplied or repository access is verified.
-- State clearly when its review is limited to uploaded files rather than the live repository.
+The owner may later choose a reviewer or decide not to use one. Google AI Studio/Gemini and other tools are possibilities only; none is currently assigned.
 
 ## Guardian Owner Decisions
 
@@ -59,7 +55,7 @@ Responsibilities:
 
 ## Milestone 1A — Guardian State Model
 
-**Status:** Implemented on chatgpt-work; 11 unit tests passed in an isolated local validation run. Target Windows/Python 3.13 execution and independent Google AI Studio review of the actual current branch are still pending.
+**Status:** Implemented on chatgpt-work. The project owner ran the full 11-test unittest suite successfully on Windows against commit 64cdea5. This validates the pure transition model only; it does not validate a running Guardian process or Windows process supervision.
 
 - [x] Replace order-dependent enum auto-values with explicit state values.
   - Acceptance: all four states have stable explicit string values.
@@ -82,9 +78,9 @@ Responsibilities:
 
 ## Milestone 1B — Guardian Controller and Human Authorization
 
-**Status:** Pending design reconciliation and independent Google AI Studio review of the actual current branch.
+**Status:** Pending design reconciliation and implementation decisions. Independent reviewer selection is still an owner decision.
 
-Dependencies: Milestone 1A; approved confirmation and recovery requirements.
+Dependencies: Milestone 1A; defined confirmation and authentication flows; an approved fail-closed approach for interrupted startup.
 
 - [ ] Implement a single GuardianController that owns state and serializes transitions.
   - Acceptance: concurrent FREEZE/DISENGAGE/resume requests cannot produce an invalid state or bypass a guard.
@@ -103,8 +99,8 @@ Dependencies: GuardianController design and startup/recovery decision.
   - Acceptance: interrupted/torn writes never cause startup in RUNNING; missing/corrupt/ambiguous state fails closed.
 - [ ] Add local secret-redacted audit logging.
   - Acceptance: request, confirmation result, transitions, shutdown progress, failures and completion are distinguishable; no secrets appear in logs.
-- [ ] Define restart after DISENGAGED and interrupted DISENGAGING.
-  - Acceptance: manual startup and required authentication are enforced; incomplete shutdown is never silently treated as completed.
+- [ ] Define startup after DISENGAGED and interrupted DISENGAGING.
+  - Acceptance: manual startup and required authentication are enforced; incomplete shutdown is never silently treated as completed or automatically reset to RUNNING.
 
 ## Milestone 1D — Process Supervision and Executor Gate
 
@@ -124,8 +120,9 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 1. Exact Guardian-owned DISENGAGE confirmation interaction and its pre-shutdown timeout/cancellation behaviour.
 2. Graceful worker shutdown timeout and escalation/retry policy.
 3. Exact FREEZE resume authentication method and failed-attempt lockout policy.
-4. Manual startup/authentication procedure after interrupted DISENGAGING.
+4. Human-led startup procedure after interrupted DISENGAGING; it must remain fail-closed and must not reverse the original runtime's state.
 5. Approval of any proposed monotonic epoch/lease details if those become part of the implementation contract.
+6. Whether to assign an independent reviewer, and whom/tool to use.
 
 ## Later Milestones
 
