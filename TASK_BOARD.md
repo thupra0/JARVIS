@@ -2,10 +2,11 @@
 
 ## Project Status
 
-Phase: Guardian state-machine hardening  
+Phase: Guardian implementation planning — owner-decision gate  
 Budget: ₹0  
 Main branch: main  
-Active development branch for ChatGPT: chatgpt-work
+Active development branch for ChatGPT: chatgpt-work  
+Latest verified owner-run Windows baseline: 11 tests passed at commit 9c849da. Two additional guard-isolation tests have since been added and require a fresh Windows run.
 
 ## Collaboration Rules
 
@@ -55,7 +56,7 @@ The owner may later choose a reviewer or decide not to use one. Google AI Studio
 
 ## Milestone 1A — Guardian State Model
 
-**Status:** Implemented on chatgpt-work. The project owner ran the full 11-test unittest suite successfully on Windows against commit 64cdea5. This validates the pure transition model only; it does not validate a running Guardian process or Windows process supervision.
+**Status:** Core implementation is complete on chatgpt-work. The original 11-test suite passed on the owner's Windows machine at commit 9c849da. Two additional guard-isolation tests have been added after that run and are awaiting local verification. This milestone validates the pure transition model only; it does not validate a running Guardian process or Windows process supervision.
 
 - [x] Replace order-dependent enum auto-values with explicit state values.
   - Acceptance: all four states have stable explicit string values.
@@ -71,14 +72,16 @@ The owner may later choose a reviewer or decide not to use one. Google AI Studio
   - Acceptance: RUNNING/FROZEN cannot enter DISENGAGING by default; the predicate requires the confirmation guard.
 - [x] Gate DISENGAGING-to-DISENGAGED on shutdown_verified.
   - Acceptance: transition is denied by default and the predicate requires the verification guard.
-- [x] Add exhaustive default 4x4 state-pair coverage, guarded-transition tests, invalid-input tests and immutability tests.
-  - Acceptance: python -m unittest discover -s tests -v passes all 11 tests.
+- [ ] Complete guard-isolation tests.
+  - Acceptance: a guard for one transition cannot substitute for another guard; illegal transitions remain denied even when every guard is True.
+- [ ] Verify the expanded Windows suite.
+  - Acceptance: python -m unittest discover -s tests -v passes all 13 tests.
 
 **Security boundary note:** The predicate's Boolean arguments are assertions, not proof. The future GuardianController must independently authenticate/confirm/verify and be the only production caller. No controller or Windows process enforcement is implemented in Milestone 1A.
 
 ## Milestone 1B — Guardian Controller and Human Authorization
 
-**Status:** Pending design reconciliation and implementation decisions. Independent reviewer selection is still an owner decision.
+**Status:** Implementation is intentionally on hold until the owner resolves the required design decisions. Do not invent confirmation, authentication, timeout or interrupted-startup behaviour.
 
 Dependencies: Milestone 1A; defined confirmation and authentication flows; an approved fail-closed approach for interrupted startup.
 
