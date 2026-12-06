@@ -115,6 +115,50 @@ class GuardianTransitionTests(unittest.TestCase):
                             **{guard_name: value},
                         )
 
+    def test_guards_cannot_substitute_for_each_other(self):
+        # A valid-looking value for a different guard must not authorize
+        # the transition whose own condition has not been established.
+        self.assertFalse(
+            is_transition_allowed(
+                GuardianState.FROZEN,
+                GuardianState.RUNNING,
+                disengage_confirmed=True,
+                shutdown_verified=True,
+            )
+        )
+        self.assertFalse(
+            is_transition_allowed(
+                GuardianState.RUNNING,
+                GuardianState.DISENGAGING,
+                human_authorized=True,
+                shutdown_verified=True,
+            )
+        )
+        self.assertFalse(
+            is_transition_allowed(
+                GuardianState.DISENGAGING,
+                GuardianState.DISENGAGED,
+                human_authorized=True,
+                disengage_confirmed=True,
+            )
+        )
+
+    def test_illegal_transitions_remain_denied_with_all_guards_true(self):
+        for current in GuardianState:
+            for target in GuardianState:
+                if target in ALLOWED_TRANSITIONS[current]:
+                    continue
+                with self.subTest(current=current, target=target):
+                    self.assertFalse(
+                        is_transition_allowed(
+                            current,
+                            target,
+                            human_authorized=True,
+                            disengage_confirmed=True,
+                            shutdown_verified=True,
+                        )
+                    )
+
     def test_enum_values_are_explicit_and_order_independent(self):
         self.assertEqual(GuardianState.RUNNING.value, "RUNNING")
         self.assertEqual(GuardianState.FROZEN.value, "FROZEN")
