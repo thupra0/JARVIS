@@ -17,12 +17,13 @@ Build a sophisticated, voice-first Windows desktop AI assistant called JARVIS.
 - Keep background resource usage low.
 
 ## AI Collaboration
-Three AI systems collaborate:
 - ChatGPT: architecture, reasoning, coordination and code review.
-- Claude: implementation and refactoring when available.
-- Google AI Studio (using Gemini models): independent research, security review, test design and review of implementation evidence.
+- Claude: planned implementation and refactoring contributor when available.
+- Independent reviewer: not yet selected. The human owner will decide whether to use an independent reviewer and which tool or person to assign.
 
-Google AI Studio is the current workspace for the independent Gemini reviewer role. Do not assume it automatically has live access to GitHub, the local Windows machine, or files that have not been supplied/imported. Clearly state the exact repository snapshot and files inspected.
+No tool mentioned as a possible candidate is considered selected or authorized for a role until the human owner explicitly decides. In particular, Google AI Studio/Gemini is not currently an assigned reviewer.
+
+Do not assume any AI tool automatically has live access to GitHub, the local Windows machine, or files that have not been supplied/imported. Every review must identify the exact repository branch/commit or uploaded snapshot and files inspected.
 
 All contributors must read these project rules before contributing.
 
@@ -33,9 +34,11 @@ Use three separate local processes:
 3. Executor — performs approved computer actions.
 
 ## Emergency Controls
-- FREEZE: stop automation while keeping conversation and microphone available.
-- DISENGAGE: after deliberate human confirmation, completely shut down JARVIS.
-- DISENGAGING is irreversible for the current runtime.
+- FREEZE: immediate emergency brake; stop automation while keeping conversation and microphone available.
+- DISENGAGE: requires deliberate human confirmation through a Guardian-controlled path before shutdown begins.
+- DISENGAGING: irreversible shutdown-in-progress state for the current runtime. It cannot return to RUNNING or FROZEN.
+- DISENGAGED: terminal for the current runtime; restarting requires manual launch and authentication.
+- Guardian must verify required worker/child-process termination and cleanup before declaring DISENGAGED.
 - Neither emergency control can be overridden by an AI model.
 
 ## Security
@@ -59,7 +62,7 @@ Use three separate local processes:
 - Never invent test results or claim to have inspected files that were not available.
 
 ## Final Authority
-The human project owner makes all final decisions.
+The human project owner makes all final decisions, including the selection of AI collaborators and independent reviewers.
 
 ## AI Collaboration Protocol
 1. Each AI works only on its assigned Git branch or explicitly assigned read-only review task.
@@ -67,9 +70,10 @@ The human project owner makes all final decisions.
 3. Before editing, inspect the existing code and explain the planned changes.
 4. Each AI documents its work in a report.
 5. Reports include files created/modified, exact changes, tests performed with actual results, and known problems/limitations.
-6. AIs review each other's reports and proposed changes.
+6. AIs may review each other's reports and proposed changes when assigned to do so.
 7. No AI may merge directly into main.
 8. The human owner approves all merges.
 9. If AIs disagree, explain both positions and let the human decide.
 10. Never invent another AI's approval or claim to have communicated with it.
 11. For read-only reviews, identify the exact branch/commit or uploaded snapshot inspected and distinguish verified code from reported context.
+12. Do not assign an independent reviewer or treat a candidate tool as selected without the human owner's explicit decision.
