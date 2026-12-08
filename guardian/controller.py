@@ -344,10 +344,13 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
                 )
-            if self._startup_recovery_required or self._interrupted_shutdown:
+            if self._interrupted_shutdown:
                 return ControllerOperationResult(
-                    False, "STARTUP_RECOVERY_REQUIRED", self._snapshot_locked()
+                    False, "INTERRUPTED_SHUTDOWN_CANNOT_REENTER", self._snapshot_locked()
                 )
+            # Startup recovery blocks resuming normal automation, but a
+            # separately confirmed shutdown from FROZEN remains safe and
+            # follows the owner-approved DISENGAGE semantics.
             challenge = self._snapshot_locked()
 
         try:
