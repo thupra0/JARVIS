@@ -32,6 +32,11 @@ class ShutdownDecision(Enum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class ShutdownStartDecision(Enum):
+    REQUESTED = "REQUESTED"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
 class AuditEventType(Enum):
     STARTUP_FAIL_CLOSED = "STARTUP_FAIL_CLOSED"
     STARTUP_STATE_UNAVAILABLE = "STARTUP_STATE_UNAVAILABLE"
@@ -42,6 +47,7 @@ class AuditEventType(Enum):
     RESUME_AUTHORIZED = "RESUME_AUTHORIZED"
     DISENGAGE_CONFIRMATION_DENIED = "DISENGAGE_CONFIRMATION_DENIED"
     DISENGAGE_STARTED = "DISENGAGE_STARTED"
+    SHUTDOWN_COORDINATOR_FAILED = "SHUTDOWN_COORDINATOR_FAILED"
     SHUTDOWN_VERIFICATION_INCOMPLETE = "SHUTDOWN_VERIFICATION_INCOMPLETE"
     DISENGAGED_VERIFIED = "DISENGAGED_VERIFIED"
     PERSISTENCE_FAILURE = "PERSISTENCE_FAILURE"
@@ -276,4 +282,26 @@ class ShutdownEvidenceProvider(Protocol):
         *,
         in_flight_action_ids: FrozenSet[str],
     ) -> ShutdownEvidence:
+        ...
+
+
+class ShutdownCoordinator(Protocol):
+    """Guardian-owned, nonblocking graceful-shutdown notification port.
+
+    begin_graceful_shutdown() must be nonblocking and idempotent for the tuple
+    (runtime_id, epoch, request_id). REQUESTED means only that the stop request
+    was accepted by the component coordinator. It does not prove that any
+    process terminated or resource was released.
+
+    This port must not choose timeouts/escalation, force-terminate processes,
+    or invent cancellation/rollback semantics for an already-started user
+    action. Those remain separate owner-approved contracts.
+    """
+
+    def begin_graceful_shutdown(
+        self,
+        snapshot: GuardianSnapshot,
+        *,
+        request_id: str,
+    ) -> ShutdownStartDecision:
         ...
