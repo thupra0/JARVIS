@@ -171,5 +171,5 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - The disabled assembly is the only built-in composition and cannot authorize action. No first-install state initialization is provided; absent state fails closed.
 - Shutdown completion requires a typed current-epoch evidence record and a second in-flight action-registry check immediately before finalization.
 - The queue only stores bounded metadata-only requests. There is no dequeue/dispatch interface and no action execution path.
-- Hosted CI run 48122022432 passed the 51-test suite across Python 3.11/3.12/3.13 (153 test executions). The most recent expanded suite adds fail-closed assembly tests and is awaiting its own green hosted run.
+- Hosted CI run 48123111382 passed the 59-test suite across Python 3.11/3.12/3.13 (177 test executions), including the disabled fail-closed assembly.
 - No local Windows 11, real IPC, DPAPI, Windows Job Object, child-process containment, voice UI or ERP integration test was performed.
