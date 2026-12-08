@@ -43,12 +43,19 @@ class ShutdownStartDecision(Enum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class FreezeNotificationDecision(Enum):
+    DELIVERED = "DELIVERED"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
 class AuditEventType(Enum):
     STARTUP_FAIL_CLOSED = "STARTUP_FAIL_CLOSED"
     STARTUP_STATE_UNAVAILABLE = "STARTUP_STATE_UNAVAILABLE"
     ACTION_QUEUED = "ACTION_QUEUED"
     ACTION_QUEUE_REJECTED = "ACTION_QUEUE_REJECTED"
     FREEZE_ACTIVATED = "FREEZE_ACTIVATED"
+    FREEZE_COORDINATOR_DELIVERED = "FREEZE_COORDINATOR_DELIVERED"
+    FREEZE_COORDINATOR_FAILED = "FREEZE_COORDINATOR_FAILED"
     RESUME_DENIED = "RESUME_DENIED"
     RESUME_AUTHORIZED = "RESUME_AUTHORIZED"
     DISENGAGE_CONFIRMATION_DENIED = "DISENGAGE_CONFIRMATION_DENIED"
@@ -319,4 +326,25 @@ class ShutdownCoordinator(Protocol):
         *,
         request_id: str,
     ) -> ShutdownStartDecision:
+        ...
+
+
+class FreezeCoordinator(Protocol):
+    """Guardian-owned emergency gate-closure notification port.
+
+    notify_frozen() must be nonblocking and idempotent for (runtime_id, epoch).
+    DELIVERED means the configured Core/Executor components accepted the gate
+    closure and must reject new automation/unused capabilities and clear their
+    own queued work. It does NOT mean an already-started user action was
+    cancelled, rolled back or terminated.
+
+    The notifier must preserve the conversational Core and microphone path.
+    It must not force-terminate processes or choose the unresolved in-flight
+    cancellation policy. Those remain separate owner-approved contracts.
+    """
+
+    def notify_frozen(
+        self,
+        snapshot: GuardianSnapshot,
+    ) -> FreezeNotificationDecision:
         ...
