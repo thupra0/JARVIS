@@ -190,7 +190,7 @@ The existing operational-readiness verdict is unchanged: JARVIS is not ready for
 
 ### Revised documents
 
-- claude-work: docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md — Gemini conditions incorporated in two follow-up commits after the reviewed revision.
+- claude-work: docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md — Gemini conditions incorporated through a sequence of follow-up commits after the reviewed revision.
 - chatgpt-work: docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md — assignment-failure and process-snapshot limitations clarified.
 - chatgpt-work: SECURITY_REVIEW.md — this review record.
 - chatgpt-work: TASK_BOARD.md — task status and remaining gates updated separately.
