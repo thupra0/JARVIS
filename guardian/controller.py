@@ -33,6 +33,7 @@ from guardian.contracts import (
     ActionRuntimeRegistry,
 )
 from guardian.state import GuardianState
+from guardian.transitions import is_transition_allowed
 
 
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -236,6 +237,11 @@ class GuardianController:
                     True, "ALREADY_FROZEN", self._snapshot_locked(), cancelled
                 )
 
+            if not is_transition_allowed(self._state, GuardianState.FROZEN):
+                return ControllerOperationResult(
+                    False, "TRANSITION_REJECTED", self._snapshot_locked(), cancelled
+                )
+
             # Linearization point: close the in-memory gate before attempting
             # I/O. A persistence failure can never reopen it.
             self._state = GuardianState.FROZEN
@@ -299,6 +305,13 @@ class GuardianController:
                     False, "HUMAN_AUTHENTICATION_DENIED", self._snapshot_locked()
                 )
 
+            if not is_transition_allowed(
+                self._state, GuardianState.RUNNING, human_authorized=True
+            ):
+                return ControllerOperationResult(
+                    False, "TRANSITION_REJECTED", self._snapshot_locked()
+                )
+
             next_epoch = self._epoch + 1
             committed = self._commit_record(
                 next_state=GuardianState.RUNNING,
@@ -357,6 +370,15 @@ class GuardianController:
                 )
                 return ControllerOperationResult(
                     False, "HUMAN_CONFIRMATION_REQUIRED", self._snapshot_locked()
+                )
+
+            if not is_transition_allowed(
+                self._state,
+                GuardianState.DISENGAGING,
+                disengage_confirmed=True,
+            ):
+                return ControllerOperationResult(
+                    False, "TRANSITION_REJECTED", self._snapshot_locked()
                 )
 
             cancelled = tuple(item.request_id for item in self._queued)
@@ -471,6 +493,17 @@ class GuardianController:
                 return ShutdownVerificationResult(
                     ShutdownDecision.INCOMPLETE,
                     "IN_FLIGHT_ACTIONS_CHANGED_DURING_VERIFICATION",
+                    self._snapshot_locked(),
+                )
+
+            if not is_transition_allowed(
+                GuardianState.DISENGAGING,
+                GuardianState.DISENGAGED,
+                shutdown_verified=True,
+            ):
+                return ShutdownVerificationResult(
+                    ShutdownDecision.INCOMPLETE,
+                    "TRANSITION_REJECTED",
                     self._snapshot_locked(),
                 )
 
