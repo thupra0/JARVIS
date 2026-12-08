@@ -109,3 +109,17 @@ The following details remain open and must be designed and tested before the rel
 4. Windows process containment and verification details, including Job Object configuration and child-process escape handling.
 5. Persistence format, atomic-write strategy and corruption-recovery procedure.
 6. FREEZE resume authentication mechanism and its lockout/recovery details.
+
+
+## 8. Windows Job Object harness setup decisions
+
+The owner approved the following harness setup defaults on 2026-12-08:
+
+- The experimental harness belongs in `spikes/windows_job_object/`, outside production Guardian code and ordinary test discovery.
+- Raw machine-specific runtime results stay outside Git under `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`. Only a reviewed summary may be committed when useful.
+- The base Python interpreter is the default for dummy workers. The planned venv comparison remains a separate characterization test.
+- Windows 11 is the initial target. No broader Windows support claim may be made without evidence on each claimed version; the actual build and SDK must be recorded before experiments.
+
+These approvals select setup defaults only. They do **not** approve harness implementation, local-machine execution, process creation, Job Object creation/assignment, failure injection, process termination, optional/race tests, or any test stage. Each stage and each optional/race test remains separately gated by explicit owner approval.
+
+The owner has not appointed an ongoing independent reviewer. A prior one-off Gemini document review does not constitute such an appointment.
