@@ -40,5 +40,16 @@ class GuardianUnavailableAssemblyTests(unittest.TestCase):
         self.assertEqual(shutdown.reason_code, "NOT_DISENGAGING")
 
 
+
+    def test_default_assembly_cannot_claim_freeze_peer_notification(self):
+        controller = create_disabled_guardian_controller()
+        result = controller.freeze()
+        self.assertTrue(result.applied)
+        self.assertEqual(result.reason_code, "FROZEN_RUNTIME_ID_UNAVAILABLE")
+        self.assertEqual(controller.state, GuardianState.FROZEN)
+        self.assertFalse(controller.freeze_notification_ready)
+        retry = controller.retry_freeze_notification()
+        self.assertFalse(retry.applied)
+        self.assertEqual(retry.reason_code, "RUNTIME_ID_UNAVAILABLE")
 if __name__ == "__main__":
     unittest.main()
