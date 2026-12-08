@@ -102,3 +102,9 @@ Append an entry for every major architecture/design change, owner decision, revi
 - All 3 Windows Server 2025 jobs succeeded; Python 3.11, 3.12 and 3.13 each passed all 17 tests.
 - Verified immutable action pins, branch-ref checkout and code/test-only path filters.
 - Updated independent audit, security review and requirements traceability with the run evidence.
+
+
+## 2026-12-08 — IPC protocol refinement
+- Strengthened the IPC draft with mutual endpoint identity, atomic one-use authorization consumption before side effects, duplicate-request non-reexecution and fail-closed uncertain-outcome handling.
+- Added owner-review gates for same-user attacker scope, least-privilege Guardian process model, transport/server identity, capability semantics and authentication/confirmation UI.
+- Updated independent audit and security review. No transport selected and no implementation added.
