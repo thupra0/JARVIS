@@ -223,3 +223,21 @@ After every major architecture/design change, implementation, test result, secur
 5. Verify the resulting branch state and links.
 
 This continuity work does not authorize implementation of gated features, local-machine experiments, changes to other contributors' branches, or merging to main.
+
+
+## Independent static security audit — 2026-12-08
+
+- [x] ChatGPT performed a preliminary static review of project rules, owner decisions, Guardian state/transitions/tests, Guardian process-supervision contract, and browser/ERP contract.
+- [x] Added `docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md` on `chatgpt-work`.
+- [x] Recorded critical readiness blockers: no enforcing GuardianController/authenticated IPC in reviewed implementation; no typed shutdown evidence verifier; crash-safe persistence/startup semantics unresolved; process launch/containment races remain unverified; browser/ERP remains design-only.
+- [x] Recorded positive controls: strict enum/exact-bool validation, immutable transition graph, exhaustive guard tests, irreversible DISENGAGING, and explicit fail-closed requirements.
+- [ ] Complete static review of the full Windows process-supervision spike and full Claude Job Object harness plan.
+- [ ] Build requirement-to-implementation-to-test traceability matrix.
+- [ ] Review remaining repository configuration, CI and dependency/security posture.
+- [ ] Create smaller Gemini review batches and obtain complete independent findings.
+- [ ] Validate all external findings before making fixes.
+- [ ] Re-review the final changes and update the continuity set.
+
+**Evidence limits:** This was a static review, not a runtime penetration test. No tests were run in this pass, no Windows process experiments were run, no ERP was accessed, and no confirmed exploit against a running JARVIS system is claimed. The review is preliminary until the remaining pinned files and repository configuration are inspected.
+
+**Current audit report:** [docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md](docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md)
