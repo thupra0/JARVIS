@@ -131,3 +131,15 @@ These remain explicit owner/design gates. No production process-supervision code
 5. Microsoft Learn, [TerminateJobObject](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-terminatejobobject) — group termination semantics.
 6. Microsoft Learn, [JOBOBJECT_BASIC_ACCOUNTING_INFORMATION](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information) — active-process accounting.
 7. Microsoft Learn Q&A, [Windows 11: Job Object inheritance when the creator terminates inside CreateProcessW](https://learn.microsoft.com/en-us/answers/questions/6076022/windows-11-job-object-inheritance-when-the-creator) (question and moderator response, 2026-11-19) — documents the limits of the public API contract for an interrupted process-creation call. This is a clarification thread, not a formal API specification.
+
+
+## Companion production acceptance contract
+
+The companion document `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` translates the owner-approved emergency-control decisions into proposed production requirements for launch authority, containment-before-execution, serialized launch-gate closure, handle ownership, process identity, termination verification and resource-release evidence. It is a design draft, not an approved implementation specification.
+
+Two creator-death windows must remain distinct in all future reviews:
+
+1. The creator dies after `CreateProcessW` returns but before a suspended child is assigned to the Job Object. The child may remain suspended and outside the job; a worker TTL cannot reclaim a process that never resumed.
+2. The creator dies while still inside `CreateProcessW` / JOB_LIST setup. The public API contract reviewed for this spike does not establish a general outcome. T07-3 is record-only and finite trials cannot prove a guarantee.
+
+The contract and the harness plan both require incomplete process-creation/descendant evidence to remain INCONCLUSIVE. Neither a zero Job Object count nor a finite process snapshot is sufficient to declare Guardian DISENGAGED. No production process-control implementation is authorized or present.
