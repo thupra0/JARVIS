@@ -25,7 +25,7 @@
 - Avoids committing PIDs, local paths, machine build details and transient logs.
 - The harness plan does not require committing raw JSONL reports.
 
-**Owner decision (2026-12-08): APPROVED.** Keep raw runtime results outside Git at `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`; commit only a reviewed summary if useful.
+**Owner decision (2026-12-08): APPROVED.** Keep raw runtime results outside Git at `%LOCALAPPDATA%\JarvisJobHarness\<run-id>\`; commit only a reviewed summary if useful.
 
 ### A3. Default Python interpreter
 
