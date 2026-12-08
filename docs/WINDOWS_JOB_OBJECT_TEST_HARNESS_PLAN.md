@@ -253,7 +253,7 @@ Intended steps (pseudocode, not code):
 
 ### 4.6 The journal
 
-On creation the launcher appends one JSON line: run ID, PID, process creation time (the exact Windows FILETIME integer), image path, role, method and a wall-clock timestamp. The creation time makes the identity unique even if Windows reuses the PID **[A]**. The journal exists so that cleanup after a crash can prove a process is the harness's own before touching it (§10).
+On creation the launcher appends one JSON line: run ID, PID, parent PID, parent creation time when known, process creation time (the exact Windows FILETIME integer), image path, role, method and a wall-clock timestamp. The creation time makes the identity unique even if Windows reuses the PID **[A]**. When the controller still holds the parent process handle, it records the parent's exit time after that handle signals; a durable exit marker may corroborate it but is not trusted alone. If a parent exit time or parent identity cannot be established, the dead-parent sweep must leave related candidates unclassified and return INCONCLUSIVE. The journal exists so that cleanup after a crash can prove a process is the harness's own before touching it (§10).
 
 ## 5. Testing Job Object assignment and child inheritance
 
@@ -358,8 +358,9 @@ record_marker({"created": bool(ok), "last_error": get_last_error(),
 
 Pass rule (outcome-based, because the Learn page does not state that creation fails **[V]**, §14 D1):
 
-- **PASS** if creation failed (record the error code), **or** a process was created and `IsProcessInJob(it, job)` is true.
-- **FAIL** if a process exists and is **not** in the job. Terminate it through cleanup and report it prominently.
+- **PASS** if creation failed, the complete journal/dead-parent sweep establishes that no child was created, **or** a process was created and `IsProcessInJob(it, job)` is true.
+- **INCONCLUSIVE** if creation failed but the sweep cannot establish absence, or membership/identity cannot be established.
+- **FAIL** if a confirmed process exists and is **not** in the job. Terminate it through cleanup and report it prominently.
 
 The worker's own report is corroboration only. The authoritative evidence is the controller's `IsProcessInJob`, the job's PID list, and the sweep for children of the worker (§13.2).
 
@@ -407,9 +408,11 @@ Cautions:
 All of these must hold, or the result is not a PASS:
 
 1. The harness launch gate is closed and in-flight launches are drained (when the test launches concurrently).
+
+For a child-of-dead-parent candidate, the parent PID alone is never sufficient. Match the candidate's creation time to the recorded parent lifetime and validate the candidate's own creation time and image path through its single held process handle. If the parent's creation/exit interval cannot be established from the retained parent handle or a durable controller observation, the candidate is unclassified and the complete sweep cannot pass.
 2. Active count is 0 and the PID list is empty (when the job is queryable).
 3. Every tracked and opened process handle is signalled.
-4. The journal/dead-parent sweep completes successfully: every journaled identity and every candidate discovered as a child of a dead harness parent is resolved to a held process handle; every such handle is signalled; no matching candidate remains alive outside the job; and no candidate is left unclassified. A partial, failed, or ambiguous sweep is INCONCLUSIVE, never clean.
+4. The journal/dead-parent sweep completes successfully: every journaled identity and every candidate discovered as a child of a dead harness parent is resolved to a held process handle; every such handle is signalled; no matching candidate remains alive, whether inside or outside the job; and no candidate is left unclassified. A partial, failed, or ambiguous sweep is INCONCLUSIVE, never clean.
 5. The same complete predicate holds on **two consecutive samples** separated by a settle interval, so a late arrival is caught.
 
 A sweep is complete only when the process snapshot succeeds, every journal entry is parsed and checked, and every possible child of a journaled harness parent that has exited is resolved. The snapshot's parent PID is correlated with the journaled parent's PID and lifetime: a candidate's creation time must fall after that parent's creation time and no later than its recorded exit time. Open each candidate once, verify its creation time and image path through that same handle, retain the handle, and classify it as alive or signalled. A candidate whose parent relationship or identity cannot be established is unclassified; an inaccessible candidate, failed snapshot, malformed journal, or incomplete enumeration makes the sweep incomplete and the overall result INCONCLUSIVE. Do not infer absence from a missing marker or a single PID-list sample. The sweep is repeated as part of both stable samples.
