@@ -4,7 +4,7 @@ Personal AI desktop assistant — human-led collaborative development project.
 
 ## Current development status
 
-JARVIS is in its architecture, safety-contract and Guardian policy-foundation stage. The current Guardian code is a pure transition-policy model; it is **not** a production process supervisor or authenticated security boundary.
+JARVIS is in its safety-foundation stage. It now has a pure transition policy plus an in-process, fail-closed Guardian controller core. The controller is **not** a production process supervisor or authenticated security boundary: the durable repository, human-authentication UI, IPC, Executor dispatch and Windows process-supervision adapters are not implemented.
 
 See:
 - [Project rules](PROJECT_RULES.md)
@@ -15,6 +15,9 @@ See:
 - [Independent static audit](docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md)
 - [Requirements-to-evidence matrix](docs/REQUIREMENTS_TRACEABILITY.md)
 - [Guardian IPC threat model](docs/GUARDIAN_IPC_THREAT_MODEL.md)
+- [Guardian controller implementation record](docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md)
+- [Executor input/path security boundary](docs/EXECUTOR_INPUT_BOUNDARY.md)
+- [Core/Executor role identity options](docs/IPC_ROLE_IDENTITY_OPTIONS.md)
 
 ## Run the current unit tests
 
@@ -26,13 +29,14 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs this pure policy suite on Windows for Python 3.11, 3.12 and 3.13. A green policy-test workflow does not certify Guardian authentication, persistence, process containment or ERP/browser safety.
+GitHub Actions runs the policy and controller unit tests on Windows for Python 3.11, 3.12 and 3.13. Run 48122022432 passed 51 tests per version (153 executions total) on hosted Windows Server 2025. Tests use fake adapters and do not certify real authentication, durable persistence, IPC identity, Windows process containment or ERP/browser safety.
 
 ## Safety and contribution boundaries
 
 - All AI changes must follow [PROJECT_RULES.md](PROJECT_RULES.md).
 - Work on assigned branches; do not merge to `main` without the owner's explicit approval.
 - Never treat the transition predicate's Boolean guards as authentication or proof.
+- The controller's typed ports are contracts; do not treat fake test adapters as production authentication, persistence or process evidence.
 - Windows Job Object experiments remain separately gated by explicit owner approval for each stage.
 - Real school ERP access and credentials are not authorized by the current design.
 - Distinguish implemented code, documented design, owner-reported test results and independently verified results.
