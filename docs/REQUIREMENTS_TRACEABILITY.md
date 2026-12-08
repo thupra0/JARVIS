@@ -44,7 +44,7 @@ The tests exercise the finite policy graph, in-process controller, SQLite reposi
 
 ## CI boundary
 
-`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48126744008 passed 92 tests per version (276 executions). This is still a regression suite, not a Guardian security certification or local Windows 11 integration test. The first workflow run must complete before CI can be called verified.
+`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48132271749 passed 134 tests per version (402 executions). This is still a regression suite, not a Guardian security certification or local Windows 11 integration test. The first workflow run must complete before CI can be called verified.
 
 ## Exit criteria before production Guardian work
 
@@ -113,3 +113,12 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 - Notification delivery is not proof that an in-flight side effect was cancelled or rolled back. OWNER_REVIEW.md §F6 remains open for operation-specific semantics.
 - Failed notification leaves Guardian FROZEN; the same epoch can be retried. The disabled assembly deliberately has no working notification channel.
 - Hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/48126744008) passed 92 tests on Python 3.11, 3.12 and 3.13 (276 executions).
+
+
+## In-flight action lifecycle and capability ledger update — 2026-12-08
+
+- Added a bounded in-memory action reservation registry; reservations remain visible to shutdown until the trusted adapter completes them.
+- Added one-use epoch-bound grants tied to Executor principal/connection, request ID, operation ID, canonical action digest and monotonic expiry.
+- Controller serializes capability consumption/reservation with state transitions through `run_if_current`; a concurrent FREEZE invalidates stale issuance/consumption.
+- Added controller integration for capability issue, consume and completion. DISENGAGE cannot finalize while reserved/executing work remains.
+- Hosted run 48132271749 passed 134 tests per Python 3.11/3.12/3.13 (402 executions). The real IPC identity, action canonicalizer, Windows executor and process evidence adapter remain unimplemented.
