@@ -23,3 +23,8 @@ __pycache__/
 # Operating system files
 Thumbs.db
 .DS_Store
+
+# Generated review archives and stale local review snapshots
+Gemini-Review/
+JARVIS-Gemini-Review-Batches/
+JARVIS-Gemini-RedTeam-Package.zip
