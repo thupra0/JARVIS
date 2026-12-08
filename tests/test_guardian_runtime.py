@@ -89,7 +89,8 @@ class InMemoryActionRuntimeRegistryTests(unittest.TestCase):
         )
         self.assertEqual(
             self.registry.complete_authorized_action(
-                executor=self.executor, request=self.request, state_epoch=6
+                executor=self.executor, request=self.request, state_epoch=6,
+                runtime_id="runtime-1",
             ),
             ActionCompletionDecision.ACTION_MISMATCH,
         )
