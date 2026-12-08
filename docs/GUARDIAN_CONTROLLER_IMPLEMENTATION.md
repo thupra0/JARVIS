@@ -79,6 +79,7 @@ Hosted Windows CI run 48125217096 passed 81 tests on each of Python 3.11, 3.12 a
 | In-flight cancellation | Not implemented; owner policy remains open |
 | Windows process launcher / Job Objects | Not implemented; harness stages remain individually gated |
 | Shutdown coordinator | Typed idempotent graceful-stop notification port and retry gate implemented; no real cross-process component coordinator, timeout/escalation or termination implementation |
+| FREEZE coordinator | Typed idempotent gate-closure notification port and retry gate implemented; no real Core/Executor IPC delivery implementation |
 | Shutdown evidence provider | Protocol only; no Windows handle-backed verifier |
 | Voice/microphone/UI lifecycle integration | Not implemented |
 | Browser or ERP adapter | Not implemented; real ERP access remains prohibited |
@@ -113,3 +114,14 @@ The correct current verdict remains:
 
 - Hosted Windows Server 2025 run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 (243 executions total).
 - Tests include fake coordinator/authentication/evidence adapters. They do not verify real Windows IPC, ACLs, DPAPI, local power-loss behaviour or Job Object process control.
+
+## Immediate FREEZE component notification
+
+- Added `FreezeCoordinator` and `FreezeNotificationDecision` contracts.
+- The controller closes its in-process action gate and clears its local queue before persistence or external notification.
+- It then sends an idempotent, nonblocking FREEZE notification bound to the runtime ID and current state epoch. A failed notification leaves Guardian FROZEN and can be retried.
+- The notification contract requires Core/Executor to close their own action-acceptance gates, discard queued work and revoke unused approvals while preserving conversation and microphone availability.
+- The notification does not cancel, roll back or terminate an already-started user action. In-flight semantics remain OWNER_REVIEW.md §F6.
+- The disabled default assembly has no authenticated notification channel and reports the notifier unavailable; it remains non-operational.
+
+Latest hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/48126744008) passed 92 tests on each of Python 3.11, 3.12 and 3.13 (276 executions total) on Windows Server 2025. The tests exercise fake coordinators, not real IPC or process delivery.
