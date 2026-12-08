@@ -426,12 +426,17 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             action_registry=registry,
         )
         self.assertTrue(controller.resume().applied)
-        issued = ledger.issue(executor=self.executor, request=self.request)
+        race_request = ActionRequest(
+            request_id="start-freeze-race-request",
+            operation_id="files.read",
+            canonical_action_digest="e" * 64,
+        )
+        issued = ledger.issue(executor=self.executor, request=race_request)
         self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
         consumed = controller.consume_action_capability(
             executor=self.executor,
             opaque_token=issued.opaque_token,
-            request=self.request,
+            request=race_request,
         )
         self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
 
@@ -440,7 +445,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             target=lambda: start_results.append(
                 controller.start_authorized_action(
                     executor=self.executor,
-                    request=self.request,
+                    request=race_request,
                     state_epoch=consumed.state_epoch,
                 )
             )
@@ -525,7 +530,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             runtime_id=consumed.runtime_id,
         )
         self.assertFalse(premature.applied)
-        self.assertEqual(premature.reason_code, "NOT_STARTED")
+        self.assertEqual(premature.reason_code, "ACTION_COMPLETION_NOT_STARTED")
         self.assertEqual(
             self.action_registry.in_flight_action_ids(), frozenset({self.request.request_id})
         )
