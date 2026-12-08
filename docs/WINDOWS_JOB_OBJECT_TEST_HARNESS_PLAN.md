@@ -567,6 +567,8 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 
 ## 12. Staged implementation and Windows verification checklist
 
+**Owner-approval gate — this plan is not authorization to implement or run the harness.** The owner must first approve the harness folder, result-storage location, interpreter policy, and Windows version scope. The owner must then explicitly approve each implementation/run stage and its exact tests. Stage 0 is limited to environment/header inspection and local structure checks. Stage 1 introduces bounded dummy-process creation, so it requires its own explicit approval. Stage 2 onward creates jobs/processes, assigns or terminates processes, injects failures, or kills a runner; each such stage requires separate explicit approval and a reviewed recovery plan. Optional/race tests require separate approval even if an earlier stage was approved. A clean plan review or Gemini's APPROVE WITH CONDITIONS verdict is not owner authorization.
+
 Each stage ends with a short report that states the Windows build, which tests ran, and the actual results. Nothing proceeds to the next stage past an `ERROR`.
 
 **Before any stage (on the Windows laptop)**
