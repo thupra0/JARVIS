@@ -185,7 +185,7 @@ The existing operational-readiness verdict is unchanged: JARVIS is not ready for
 
 5. **Additional context and test coverage.**
    - **Disposition:** added T00-4 (ambient parent-job detection), T04-6 (assignment versus job termination), T05-8 (stale/mismatched cleanup identity refusal), and T07-5 (runner killed during cleanup). Ordinary tests now use a sufficiently high process cap; the tight cap is isolated to T05-4.
-   - T07-1 no longer passes on stable-zero samples alone. Confirmed survivor = FAIL; incomplete process accounting = INCONCLUSIVE.
+   - T07-1 is record-only, not a PASS/FAIL termination-proof gate. A confirmed survivor/escape is a security-relevant anomaly that blocks a containment claim; incomplete process accounting is INCONCLUSIVE.
    - T07-3 remains empirical record-only; a clean sample cannot establish a guarantee.
 
 ### Revised documents
