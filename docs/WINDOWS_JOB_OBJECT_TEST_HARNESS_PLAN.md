@@ -138,7 +138,7 @@ Handle mistakes are the most likely source of silent errors, so each handle has 
 
 | Handle | Owner | Closed by | Must never |
 | --- | --- | --- | --- |
-| Job handle | Controller only | `Job.close()` or the stage's `finally` | Be inheritable, duplicated into a worker, or passed to a worker (except negative control T04-5) |
+| Job handle | Controller only for ordinary tests | `Job.close()` or the stage's `finally` | Never inherit into a dummy worker. T04-5 is the explicit negative control; T07-3 may transfer one specifically duplicated handle only to its launcher subprocess through an explicit handle list, with separately documented ownership/lifetime |
 | Process handle from `CreateProcessW` | Launcher, then the controller's tracked-worker record | After the worker is verified stopped, in `finally` | Be closed before verification finishes (it prevents PID reuse confusion) |
 | Primary-thread handle | Launcher | Immediately after resume, or inside failure containment | Outlive the launch call |
 | Handles opened for descendants | `observers` | At the end of the test | Request more than `SYNCHRONIZE` and `PROCESS_QUERY_LIMITED_INFORMATION` (the cleanup tool is the only exception) |
@@ -568,10 +568,10 @@ Each stage ends with a short report that states the Windows build, which tests r
 - [ ] Do not disable or exclude anything in Windows security. If it blocks the harness, record the exact message and stop (§14, U9).
 - [ ] Note the process list before and after each stage (`tasklist`) to confirm nothing is left behind.
 
-**Stage 0 — Environment and sanity (no job, no dummy)**
+**Stage 0 — Environment and sanity (no harness job, no dummy)**
 
 - [ ] Implement `env_report`, struct-size checks, constant printing.
-- [ ] Windows: run T00-1 to T00-4; check every printed constant against the SDK header text and record ambient parent-job context.
+- [ ] Windows: run T00-1 to T00-3; check every printed constant against the SDK header text and record the controller's ambient parent-job status. T00-4 is deferred until the basic Job Object wrapper exists.
 - Done when the environment record exists and every layout check passes.
 
 **Stage 1 — Dummy worker, journal and cleanup tool (no job)**
@@ -583,7 +583,7 @@ Each stage ends with a short report that states the Windows build, which tests r
 **Stage 2 — Job wrapper and the two launch methods**
 
 - [ ] Implement `handles`, `job`, `launcher`, `observers`.
-- [ ] Windows: T02-1 to T02-4.
+- [ ] Windows: T02-1 to T02-4, then T00-4 using a controlled wrapper job to compare ambient parent-job contexts.
 - Done when one worker is verifiably contained by each method, with a clean exit.
 
 **Stage 3 — Inheritance**
@@ -675,6 +675,8 @@ First run with a fake launcher on any OS: many threads call `enter` while the ma
 **T07-3 — creator interruption (record-only, owner approval needed).** A driver repeatedly starts a launcher subprocess and kills it after a randomly chosen delay around the measured launch duration, for both methods (about 200 trials each). The experiment must use an **unnamed** job. If the launcher needs access to the same job, the driver may transfer only a specifically duplicated job handle through a tightly scoped inherited-handle list, with explicit ownership/lifetime accounting; the job must not be opened by a predictable name. If that transfer cannot be implemented and verified safely, skip T07-3 rather than introducing a named-object namespace/collision surface. Each trial's child is classified as: none; in the job; outside the job (**the anomaly**); or in the job but never resumed (method A). The job process list and retained process handles are primary observations; the dead-parent snapshot is only a discovery aid and cannot prove exhaustive absence. A clean run proves nothing beyond "no anomaly in N trials", and the report says so. The Microsoft thread on this topic scoped its question to an outer job, `CREATE_SUSPENDED` and AppContainer attributes; this experiment does not use AppContainer, so it does not answer that exact scenario (§14, D5).
 
 **T07-4 — interpreter comparison.** Run T03-1 and T04-1 using the venv `python.exe` and the base interpreter. Record process-tree shape, membership, exit codes, and whether the controller or any launcher sits inside a job.
+
+**T07-5 — runner killed during cleanup (optional; owner approval required).** Use a separate driver that does not own or duplicate the test job handle. The runner creates the unnamed job, starts only bounded dummy workers, begins its ordinary cleanup path, and is forcibly terminated by the driver at a controlled point inside that cleanup path. The driver observes only through retained runner/worker process handles and the versioned journal; it must not keep a job handle open, because that would invalidate the last-handle-close condition. Verify that kill-on-close and worker TTL reclaim the dummies, then use the identity-verified cleanup tool only for candidates that remain and pass all checks. The canary must survive. If the driver cannot establish the complete candidate identity set without a job handle or if any candidate is ambiguous, record INCONCLUSIVE and do not broaden cleanup.
 
 ## 14. Discrepancies, assumptions and unresolved questions
 
