@@ -67,3 +67,10 @@ JARVIS is a broad personal AI assistant project. Browser/ERP document workflows 
 - TASK_BOARD.md: milestone tracking.
 
 Update these records after every major project change, review result, approval, blocker or verification result.
+
+## Supplemental audit update — Windows supervision documents
+- Full static read completed for the 147-line Windows process-supervision spike and 785-line Claude Job Object harness plan on claude-work.
+- Added supplemental finding JARVIS-AUD-008 to docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md: §11 of the harness plan contains two conflicting T07-5 test definitions (lines 572–573).
+- The handle-ownership wording is consistent: retain the original process handle through verification; do not close it early.
+- The plan correctly treats incomplete process/descendant evidence as INCONCLUSIVE and preserves owner gates.
+- No edits were made to claude-work; no Windows experiment was run. The T07-5 correction must be made on the plan-owning branch only with the owner's existing branch-scope constraints respected.
