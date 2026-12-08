@@ -3,7 +3,7 @@
 - Branch: `chatgpt-work`
 - Prepared: 2026-12-08
 - Status: **Partially approved; remaining owner decisions and execution gates remain open**
-- This file contains choices for the human owner only. No choice below has been made on the owner's behalf.
+- This file contains choices for the human owner. Explicitly approved choices are marked below; all other choices remain open. No unapproved choice is inferred.
 - Engineering documentation and static review may continue without these decisions. Harness implementation, process experiments and GuardianController implementation remain gated as described below.
 
 ## A. Windows Job Object harness choices
