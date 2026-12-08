@@ -371,3 +371,17 @@ A recursive current-tree inventory and GitHub repository metadata review found t
 - Current tracked source tree contained no dependency manifest or packaging metadata. The existing test suite uses only the standard library, so no third-party dependency file was added.
 
 The full supplemental evidence and limitations are in `docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md`. This was not a full secret scan of all historical Git objects. No branch settings, visibility settings, commit history, or other branches were changed.
+
+
+## CI validation follow-up — 2026-12-08
+
+The new Windows policy-test workflow initially failed before test execution because checkout could not fetch the event SHA; after that was corrected, unittest discovery failed because `tests/` was not importable as a package. Both failures were reproduced from hosted logs and fixed:
+
+- Checkout now fetches branch refs with full history and uses immutable commit pins for checkout v7.0.1 and setup-python v7.1.0.
+- Added `tests/__init__.py` so `unittest discover -s tests -t .` can import the start directory.
+- Successful run: [48040597030](https://github.com/thupra0/JARVIS/actions/runs/48040597030).
+- Python 3.11: 17 passed; Python 3.12: 17 passed; Python 3.13: 17 passed.
+- Runner OS: Windows Server 2025. This does not establish behaviour on the owner's Windows 11 laptop.
+- The suite still covers only the pure transition policy; it does not test controller authentication, IPC, persistence, concurrency, Windows Job Objects, descendant containment or browser/ERP actions.
+
+A bounded regex scan of 24 current tracked text files found no matches for the selected common private-key/token/credential patterns. This is not a full secret scan and did not inspect binary objects or complete Git history.
