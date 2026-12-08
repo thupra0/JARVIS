@@ -233,3 +233,11 @@ The first workflow run exposed two real automation defects. Both were repaired b
 - It specifies Guardian-only authorization, role separation, action-bound one-use capabilities, freshness and replay resistance, state-epoch invalidation, FREEZE/DISENGAGE race ordering, bounded parsing/queues, Windows identity/ACL considerations, abuse cases and required adversarial tests.
 - No IPC transport was selected. No named pipe, socket, server, client, token, GuardianController or authorization implementation was created.
 - The draft explicitly limits claims about same-user process isolation and leaves transport, token/key custody, user privilege model, and authentication/confirmation UX as unresolved decisions.
+
+
+## 11. CI workflow efficiency adjustment
+
+- Added path filters so the Guardian policy workflow runs for changes under `guardian/`, `tests/`, or to the workflow itself, plus manual dispatch.
+- Pull requests targeting `main` use the same filter.
+- Documentation-only commits no longer create redundant test runs or cancel an active code-validation run.
+- The earlier successful 3-version run remains the verified evidence for the unchanged test suite. The latest workflow definition itself is being validated by a new hosted run.
