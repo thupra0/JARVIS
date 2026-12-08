@@ -28,7 +28,7 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | B-02 | Page/document content is untrusted and cannot authorize actions | Browser/ERP contract | Static design; no browser adapter | Designed only |
 | B-03 | Initial ERP workflow is passive/read-only and synthetic/offline | Browser/ERP contract | Explicit scope statement; no ERP adapter | Design boundary only; no integration |
 | P-01 | Credentials, cookies and tokens never enter prompts/logs/project files | Project rules, architecture, browser contract | Documentation only; no secret-handling implementation | Policy documented; implementation not present |
-| T-01 | Pure transition policy runs automatically on Windows across supported Python versions | New GitHub Actions workflow | Workflow file added; first hosted run pending | CI configured; not yet execution-verified |
+| T-01 | Pure transition policy runs automatically on Windows across supported Python versions | `.github/workflows/guardian-policy-tests.yml` | GitHub Actions run 48040597030: 17 tests passed on each of Python 3.11, 3.12 and 3.13 | CI verified on hosted Windows Server 2025; not a validation of the owner's Windows 11 laptop |
 
 ## Test coverage boundary
 
@@ -50,3 +50,13 @@ The existing `tests/test_guardian_transitions.py` exercises the finite policy gr
 8. Residual risks and failure modes explicitly accepted by the owner.
 
 No row marked designed-only or not-implemented may be represented as production-ready.
+
+
+## CI validation update — 2026-12-08
+
+- First attempt found two infrastructure defects: checkout by event SHA failed, and unittest discovery required `tests/__init__.py`.
+- Fixed checkout by fetching branch refs (`fetch-depth: 0`) and pinned both GitHub Actions to immutable commit SHAs.
+- Added empty `tests/__init__.py` to make the test directory importable.
+- Successful run: [48040597030](https://github.com/thupra0/JARVIS/actions/runs/48040597030).
+- Result: 17/17 passed on Python 3.11, 3.12 and 3.13 (51 total test executions).
+- Hosted environment was Windows Server 2025. Actual Windows 11 laptop behaviour remains unverified.
