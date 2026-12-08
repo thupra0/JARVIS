@@ -24,7 +24,7 @@ Two tags together, such as **[D][V]**, mean "documented, but this exact use must
 Rules for reading results later:
 
 - A PASS on a **[D]** expectation means "this machine behaved as documented in this trial". It is not a security guarantee.
-- A PASS on a **record-only** experiment (for example T07-3 in §13.2) means "no anomaly seen in N trials". It does not prove the behaviour is impossible.
+- A clean outcome on a **record-only** experiment (including T07-1 and T07-3) means only that no anomaly was observed in the recorded trials/window. It is not a PASS gate and does not prove the behaviour is impossible.
 - Pseudocode and snippets are illustrative and untested. They show intended structure, not working code.
 - Harness time limits in this document are placeholders that stop a hung test. They are **not** shutdown timeouts and must not be read as a recommendation for the owner's open timeout decision.
 
@@ -551,7 +551,7 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 | T06-3 | Some process in the flagged chain escapes | | `INCONCLUSIVE` if no escape is seen (detector unproven) |
 | T06-4 | Ordinary child is outside the silent-breakaway control job | | `INCONCLUSIVE` if not |
 | T06-5 (optional) | WMI-created process is outside the job and the harness reports it uncontained | The harness reports it as contained | Owner has not approved |
-| T07-1 | After every trial: launch gate closed/drained; accepted launches have final outcomes; tracked handles are signalled; job count/PID list are zero where queryable | Any confirmed descendant remains alive or outside after the observation window | INCONCLUSIVE if descendant accounting, snapshot completeness, live-parent tracking, or launch-in-flight status is ambiguous. Mid-flight race distribution is record-only; two zero samples alone are not PASS |
+| T07-1 (record-only) | Record launch-gate/drain observations, accepted-launch outcomes, tracked handles, job count/PID list, discovered descendants and observation window | Any confirmed surviving/escaped descendant is recorded as a security-relevant anomaly and blocks a containment claim | INCONCLUSIVE if descendant accounting, snapshot completeness, live-parent tracking, or launch-in-flight status is ambiguous. A clean trial is not PASS and is not a termination-proof gate |
 | T07-2 | No launch accepted after the gate closes; launches accepted before are all members | A launch is accepted after closure, or an accepted launch is untracked | |
 | T07-3 (optional) | Counts of outcome classes recorded; no child outside the job | Any confirmed child outside the job is recorded as an anomaly and blocks a containment claim | Record-only; a clean run is **not** a guarantee. Use an unnamed job and transfer a specifically duplicated/inherited handle through a tightly scoped handle list; do not use a named job as the sharing shortcut. If safe unnamed-handle transfer cannot be implemented and verified, SKIP. Named jobs introduce namespace, session, collision, and stale-object ambiguity |
 | T07-4 | Both interpreters recorded; differences reported | | Record-only |
@@ -641,7 +641,7 @@ Each stage ends with a short report that states the Windows build, which tests r
 
 ### 13.2 Race and comparison tests
 
-**T07-1 — spawn storm versus `TerminateJobObject`.** A `storm` worker starts descendants as fast as it can, within `--max-descendants`. The controller terminates the job after a varying delay, over about 20 trials. After each trial: run the full §9.2 stopped predicate, whose journal/dead-parent sweep includes children of the storm worker created before the worker's recorded exit time (a true child cannot have a reused parent PID while the parent is alive). Any confirmed survivor, in or out of the job, fails the trial; an incomplete identity sweep is INCONCLUSIVE. Which outcomes occur is recorded **[V]**.
+**T07-1 — spawn storm versus `TerminateJobObject` (record-only; not a termination-proof gate).** A `storm` worker starts descendants as fast as it can, within `--max-descendants`. The controller terminates the job after a varying delay, over about 20 trials. Record launch-gate/drain state, process handles, job accounting, discovered descendants and the observation window. Any confirmed survivor or escaped child is a security-relevant anomaly and blocks a containment claim; incomplete identity/descendant evidence is INCONCLUSIVE. Even if every trial appears clean, the result remains record-only: approximately 20 trials and finite process snapshots cannot prove that all descendants were discovered or that the race is impossible. Do not use T07-1 alone as evidence that Guardian can safely declare DISENGAGED.
 
 **T07-2 — launch-gate logic.** A harness-internal gate (not a Guardian design) shows how "no new launch after closure" can be tested:
 
@@ -723,7 +723,7 @@ None of these concerns shutdown timeouts, escalation, persistence, authenticatio
 | O1 | Folder for the harness: `spikes/windows_job_object/` or elsewhere | `spikes/windows_job_object/`, so it is not auto-discovered by `tests/` and cannot be imported by `guardian/` |
 | O2 | Results kept outside the repo, or committed | Outside, with a short human-written summary committed instead |
 | O3 | Dummies launched by the base interpreter or the venv by default | Base interpreter by default, venv compared in T07-4 |
-| O4 | Approval to run the optional tests: T04-5 (handle-leak control), T05-7 (nesting), T06-5 (WMI escape route), T07-3 (about 400 killed launchers) | Approve T05-7 now; approve the others only after Stages 0 to 6 are clean, and warn about security-software alerts |
+| O4 | Approval to run optional/race tests: T04-5 (handle-leak control), T04-6 (assignment/termination race), T05-7 (nesting), T06-5 (WMI escape route), T07-3 (creator interruption), and T07-5 (runner killed during cleanup) | No optional/race test is pre-approved. Decide each separately after prerequisites and a bounded recovery plan are reviewed; stop if security software alerts |
 | O5 | Whether a free third-party package such as `psutil` is acceptable | Not needed; stay standard library only |
 | O6 | Whether a Windows 10 machine is in scope, or only Windows 11 | Record the build first (T00-1) and decide after |
 | O7 | Whether ChatGPT updates the spike document for D1 to D4, or leaves it as history | ChatGPT's call; I have not edited it |
