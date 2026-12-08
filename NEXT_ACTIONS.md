@@ -42,7 +42,10 @@ Gate: do not represent the prior partial Gemini review as complete.
 - [ ] Resolve owner decisions for human authentication, confirmation, interrupted-shutdown recovery and in-flight FREEZE cancellation.
 - [ ] Review and approve the SQLite candidate's path, Windows ACL, authenticated integrity/anti-rollback, key custody, backup and first-install/recovery semantics.
 - [ ] Compare/choose IPC transport and an OS-backed Core/Executor role identity boundary.
-- [ ] Implement one-use action capabilities and canonical-action validation only after role identity and path normalization are approved.
+- [x] Implement bounded in-memory one-use action grants and in-flight reservations as non-production reference primitives; no execution path is exposed.
+- [x] Require trusted completion to match original Executor connection, action digest, state epoch and Guardian runtime ID.
+- [x] Add two-phase resume peer handoff and keep the action gate closed until current peer acknowledgement.
+- [x] Hard-cap metadata queue capacity at 4,096.
 - [ ] Implement Windows process launch/supervision only after each separately approved harness stage and creator-death blockers are addressed.
 Gate: no protected desktop action, production IPC or process-control implementation is enabled by the controller core.
 
@@ -100,7 +103,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 ## Follow-up after successful CI
 - [x] Fix checkout SHA fetch failure by fetching branch refs and pinning current actions.
 - [x] Fix unittest discovery with tests/__init__.py.
-- [x] Verify 17 tests pass on Python 3.11, 3.12 and 3.13 on hosted Windows Server 2025.
+- [x] Verify 136 tests pass on Python 3.11, 3.12 and 3.13 on hosted Windows Server 2025 (run 48133375570).
 - [x] Update audit, security review and traceability matrix with run evidence and limitations.
 - [x] Run bounded current-tree common-secret-pattern scan; no matches (not a complete history scan).
 - [x] Sync owner-approved current inscription text to chatgpt-work without modifying main.
@@ -116,7 +119,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Decide the same-user attacker scope and Windows privilege model.
 - [ ] Define a concrete authenticated channel and one-use action-capability format.
 - [ ] Independently review the concrete protocol before implementing Guardian IPC.
-- [ ] Implement only after owner decisions and design review; add adversarial replay, role-confusion, epoch, race, flood and disconnect tests.
+- [ ] Implement authenticated Windows IPC only after the owner selects the threat model, transport and OS-backed Core/Executor role identity; add replay, role-confusion, epoch, race, flood and disconnect tests.
 
 
 ## CI workflow follow-up
@@ -181,7 +184,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Owner decides operation-specific in-flight FREEZE cancellation/containment policy.
 - [ ] Define typed shutdown evidence, persistence and interrupted-shutdown recovery without pre-empting owner decisions.
 - [ ] Coordinate the duplicate T07-5 correction with the owner of claude-work; do not edit that branch here.
-- [ ] Do not implement GuardianController, IPC transport, process supervision or real ERP integration until their explicit owner/design gates are satisfied.
+- [ ] Do not operationalize the reference Guardian core until real authentication, authenticated IPC/role identity, authenticated persistent storage, live process evidence and a separately reviewed Executor dispatcher exist. Process experiments and real ERP integration remain separately gated.
 
 ## Guardian controller implementation status — 2026-12-08
 
@@ -208,3 +211,21 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Add disabled default notifier and retry behaviour.
 - [x] Verify 92 tests on all three Python versions in run 48126744008.
 - [ ] Implement authenticated Core/Executor notification receivers after owner-approved IPC and role identity decisions.
+
+
+## Guardian action lifecycle and peer resume handoff — 2026-12-08
+
+- [x] Add bounded one-use reference capability ledger and action reservation registry.
+- [x] Atomically reserve an authorized action before returning CONSUMED to the adapter.
+- [x] Require completion to match the original Executor connection, request/action digest, state epoch and Guardian runtime ID.
+- [x] Keep in-flight work visible through FREEZE/DISENGAGING and block DISENGAGED while reservations remain.
+- [x] Add peer-FREEZE acknowledgement before human resume and peer-RESUME acknowledgement before opening the local action gate.
+- [x] Add idempotent resume notification retry; stale acknowledgement cannot reopen after FREEZE.
+- [x] Add hard queue-capacity ceiling and tests for invalid configuration.
+- [x] Verify run 48133375570: 136 tests per Python 3.11/3.12/3.13 (408 hosted executions).
+- [ ] Owner resolves same-user attacker scope, Guardian privilege, IPC transport and Core/Executor OS role identity.
+- [ ] Owner resolves per-operation in-flight FREEZE cancellation/containment policy.
+- [ ] Select and implement authenticated storage integrity/anti-rollback and Windows ACL strategy before wiring SQLite candidate into default assembly.
+- [ ] Build an Executor canonicalizer and action dispatcher only after path/input boundary review and authenticated IPC selection.
+- [ ] Implement real authenticated Core/Executor FREEZE/RESUME/DISENGAGE notification receivers after transport/role decisions.
+- [ ] Implement Windows process launcher, Job Object containment and live shutdown evidence only after each separate owner-approved harness stage and creator-death blocker review.
