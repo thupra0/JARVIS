@@ -204,7 +204,7 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 
 ### ChatGPT follow-up static red-team pass — revised plan
 
-- Final plan snapshot after the static red-team pass, D1/D3 cross-document alignment, explicit stage-approval gate, traceability wording and authorship correction: claude-work commit 287504b70b8ffdcc9c722c07040d0e6a056777f5e5cb414e6d14f4105db65204.
+- Final plan snapshot after the second static red-team pass: claude-work commit 561a4fe1432e71020d2d91ecf3e82edf344bb18e31979e69bd6029ee9e7e4463.
 - This was a static document review only. No code was executed, no Windows process was created or terminated, and no SDK header on the owner's laptop was inspected.
 - Additional issues caught and corrected during this pass:
   - Removed a contradictory precondition that required a global --yes flag while the cleanup section prohibited it.
@@ -216,3 +216,22 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 - Remaining static-design limitations: the exact canonical path comparison policy is not yet implemented; the controller-owned creation-coverage protocol is conceptual and needs a concrete implementation/test; parent lifetime cannot be reconstructed safely after arbitrary crashes unless an external driver retained the required process handle/evidence; if that evidence is missing, cleanup must refuse and remain INCONCLUSIVE.
 
 **Disposition:** The revised plan is more conservative and internally clearer, but it is still a plan. Implementation remains blocked pending owner review and owner decisions. No process-containment PASS or Guardian DISENGAGED guarantee can be claimed from this document.
+
+
+### Second static red-team pass — evidence-query and crash-observer gaps
+
+- Additional reviewed snapshot: `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` at `561a4fe1432e71020d2d91ecf3e82edf344bb18e31979e69bd6029ee9e7e4463`.
+- Static review found that the illustrative `verify_stopped` pseudocode treated an unqueryable Job Object as `active_count=None` and an empty PID list, then allowed those values through the clean predicate. That could turn unavailable evidence into an apparent zero.
+  - **Fixed:** PASS now requires the job to remain queryable for that predicate, `ActiveProcesses == 0`, and an explicitly empty PID list. If the job is unqueryable before the required verification sample, the result cannot converge to PASS; it remains INCONCLUSIVE unless another authoritative observation confirms a survivor.
+  - Kill-on-close remains a separate case: after the last job handle is closed, the job cannot be queried, so verification uses retained process handles and the documented post-close observer path rather than this predicate.
+- Static review also found that T07-5 said the external driver retained worker handles without specifying how the driver obtained them.
+  - **Fixed:** the plan now requires explicit duplication of worker/canary process handles into the driver over a narrow IPC channel, while never transferring the job handle. If handle transfer and identity reconciliation cannot be established, T07-5 is INCONCLUSIVE or SKIPPED.
+- T06-2's failed-creation path was tightened: an empty process snapshot is not enough. The controlled worker must complete its single permitted creation attempt and exit normally with the expected completion result; interruption or ambiguous status is INCONCLUSIVE.
+- T04-3 now treats unavailable accounting/PID-list queries as INCONCLUSIVE, not as zero.
+
+**Residual review note:** The handle-transfer protocol for T07-5 is still a design sketch; it requires implementation review of DuplicateHandle rights, IPC framing, handle lifetime and cleanup ordering before that optional test is approved. The `creation_coverage_complete` interface remains conceptual and must be implemented so that it cannot be asserted by workers or untrusted journal content.
+
+### New production design artifact
+
+- Added `chatgpt-work:docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` as a design draft. It separates authorization, containment, termination and verification; lists ten invariants; records the suspended-create/assign creator-death gap as a production blocker; and defines minimum acceptance evidence.
+- The contract is not owner-approved, not independently reviewed and not implemented. It does not resolve the owner-open timeout, escalation, persistence, confirmation or recovery decisions.
