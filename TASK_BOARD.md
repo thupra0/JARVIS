@@ -337,7 +337,7 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 ## Gemini batch tooling evidence
 - [x] PowerShell syntax parser passed in run 48043203542 on hosted Windows Server 2025 / PowerShell 7.
 - [x] Python 3.11, 3.12 and 3.13 jobs each passed all 17 Guardian policy tests.
-- [x] Hosted Windows PowerShell 5.1 run 48043681363 verified the three archive inventories and source-file SHA-256 manifests. The local owner run remains useful to create upload-ready ZIPs on the owner's Desktop.
+- [x] Hosted Windows PowerShell 5.1 run 48117016999 verified all three archives after the latest path/empty-file/read-back fixes (9/7/6 source files). The local owner run remains useful to create upload-ready ZIPs on the owner's Desktop.
 
 ## Gemini handoff runtime evidence
 - [x] Hosted Windows PowerShell 5.1 run 48043681363 created and verified all three archives (9/7/6 source files) with SHA-256 manifests.
@@ -350,7 +350,7 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 
 - [x] Split deterministic Guardian policy tests from network-dependent Gemini review-batch tooling validation.
 - [x] Keep the Gemini snapshot commit pin unchanged because the pinned revision is intentional and documented for reproducible review archives; correct the reported distance separately (10 commits behind the reviewed branch tip at the audit snapshot, not 9).
-- [x] Add ZIP read-back length and SHA-256 verification; encode URL path segments; reject empty downloads.
+- [x] Add ZIP read-back length and SHA-256 verification; encode URL path segments; reject empty downloads except the explicitly allowlisted empty tests/__init__.py package marker.
 - [x] Add decision-ready role-identity alternatives and an Executor path/process-input security specification.
 - [x] Correct CI evidence wording and clarify that the security review is ChatGPT-coordinated, not an independent external audit.
 - [ ] Owner resolves same-user attacker scope and chooses an OS-backed Core/Executor role boundary.
