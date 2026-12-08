@@ -120,3 +120,10 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 ## CI completion
 - [x] Verify final path-filtered workflow run 48041670986: all three Windows/Python matrix jobs passed (17 tests each).
 - [x] Record workflow evidence in audit, security review and traceability matrix.
+
+
+## IPC design review refinements
+- [x] Require clients to authenticate the Guardian server endpoint, not merely trust an endpoint name.
+- [x] Require atomic one-use authorization consumption before side effects and prevent duplicate-request re-execution.
+- [x] Add owner review questions for same-user attacker scope and Guardian privilege model.
+- [ ] Compare transport options and validate the selected design against those gates.
