@@ -1,5 +1,7 @@
 # JARVIS — ChatGPT-Coordinated Security Architecture Review
 
+> The filename is retained for link continuity. This is a ChatGPT-coordinated static review, not an independent external audit or runtime penetration test.
+
 - Branch reviewed: `chatgpt-work`
 - Reviewed branch tip: `275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e`
 - Review date: 2026-12-08
