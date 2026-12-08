@@ -184,18 +184,30 @@ class ShutdownEvidence:
         ):
             if type(getattr(self, name)) is not bool:
                 raise TypeError(f"{name} must be an exact bool")
-        for name in (
+        process_sets = (
             "expected_processes",
             "terminated_processes",
             "unresolved_processes",
+        )
+        for name in process_sets:
+            value = getattr(self, name)
+            if not isinstance(value, frozenset):
+                raise TypeError(f"{name} must be a frozenset")
+            if any(not isinstance(item, ProcessIdentity) for item in value):
+                raise TypeError(f"{name} must contain only ProcessIdentity values")
+
+        string_sets = (
             "required_resources",
             "released_resources",
             "unresolved_launch_ids",
             "unresolved_action_ids",
-        ):
+        )
+        for name in string_sets:
             value = getattr(self, name)
             if not isinstance(value, frozenset):
                 raise TypeError(f"{name} must be a frozenset")
+            if any(not isinstance(item, str) or not item for item in value):
+                raise TypeError(f"{name} must contain only non-empty strings")
 
     def is_complete_for(self, epoch: int) -> bool:
         """Return False unless every required shutdown predicate is proven."""
