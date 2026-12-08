@@ -10,6 +10,7 @@ from guardian.contracts import (
     ShutdownEvidence,
     ShutdownStartDecision,
     FreezeNotificationDecision,
+    ResumeNotificationDecision,
 )
 from guardian.controller import GuardianController
 from guardian.sqlite_repository import SQLiteGuardianRepository
@@ -36,6 +37,15 @@ class AcceptingFreezeCoordinator:
     def notify_frozen(self, snapshot):
         self.calls.append(snapshot)
         return FreezeNotificationDecision.DELIVERED
+
+class AcceptingResumeCoordinator:
+    def __init__(self):
+        self.calls = []
+
+    def notify_resumed(self, snapshot):
+        self.calls.append(snapshot)
+        return ResumeNotificationDecision.DELIVERED
+
 
 class AcceptingShutdownCoordinator:
     def __init__(self):
@@ -72,6 +82,7 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         self.repository.initialize_frozen(runtime_id="runtime-integration-1")
         self.coordinator = AcceptingShutdownCoordinator()
         self.freeze_coordinator = AcceptingFreezeCoordinator()
+        self.resume_coordinator = AcceptingResumeCoordinator()
         self.controller = GuardianController(
             repository=self.repository,
             authorization=ApprovedAuthorization(),
@@ -79,6 +90,7 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEmptyShutdownEvidence(),
             shutdown_coordinator=self.coordinator,
             freeze_coordinator=self.freeze_coordinator,
+            resume_coordinator=self.resume_coordinator,
             max_queued_actions=4,
         )
 
@@ -132,6 +144,7 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEmptyShutdownEvidence(),
             shutdown_coordinator=AcceptingShutdownCoordinator(),
             freeze_coordinator=AcceptingFreezeCoordinator(),
+            resume_coordinator=AcceptingResumeCoordinator(),
             max_queued_actions=0,
         )
         self.assertEqual(controller.state, GuardianState.FROZEN)
