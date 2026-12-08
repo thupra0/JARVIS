@@ -84,9 +84,9 @@ Responsibilities:
 - Interact with Windows.
 - Return verified results.
 
-Executor is the only process permitted to perform computer actions.
+Executor is the only process permitted to perform **user-requested computer actions** such as application control, file operations, terminal commands and UI interaction. Guardian has a separate, narrowly scoped responsibility to launch and supervise only the JARVIS components and registered worker processes through its single controlled launch path. That internal process-supervision authority does not grant Guardian a general-purpose user-action capability. Core and workers must not create unmanaged processes or perform user-facing computer actions.
 
-Before each protected action, Executor must obtain fresh authorization directly from Guardian. It must fail closed if Guardian is unavailable, denies the action, or the authorization is stale. Core-supplied approval data is not a substitute for Guardian authorization. Requests and queues must be bounded so flooding cannot exhaust the laptop's memory.
+Before each protected user-requested action, Executor must obtain fresh authorization directly from Guardian. It must fail closed if Guardian is unavailable, denies the action, or the authorization is stale. Core-supplied approval data is not a substitute for Guardian authorization. Requests and queues must be bounded so flooding cannot exhaust the laptop's memory. The IPC trust boundary and unresolved Windows identity assumptions are documented in `docs/GUARDIAN_IPC_THREAT_MODEL.md` (design draft only; no IPC implementation exists).
 
 Executor-created child processes must be tracked and contained where possible. Windows Job Objects are a candidate mechanism; their exact configuration, child-process inheritance, breakaway behaviour and termination verification require testing on the target Windows environment. Guardian must not declare DISENGAGED while a required process remains alive or its termination is unverified. The design acceptance requirements and evidence limits are recorded in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` (design draft only; not implemented or independently approved).
 
