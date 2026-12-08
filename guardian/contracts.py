@@ -348,3 +348,75 @@ class FreezeCoordinator(Protocol):
         snapshot: GuardianSnapshot,
     ) -> FreezeNotificationDecision:
         ...
+
+class CapabilityIssueDecision(Enum):
+    ISSUED = "ISSUED"
+    DENIED = "DENIED"
+    ACTION_GATE_CLOSED = "ACTION_GATE_CLOSED"
+    STALE_STATE = "STALE_STATE"
+    DUPLICATE_REQUEST = "DUPLICATE_REQUEST"
+    CAPACITY_EXCEEDED = "CAPACITY_EXCEEDED"
+
+
+class CapabilityConsumeDecision(Enum):
+    CONSUMED = "CONSUMED"
+    UNKNOWN_OR_REPLAYED = "UNKNOWN_OR_REPLAYED"
+    EXPIRED = "EXPIRED"
+    IDENTITY_MISMATCH = "IDENTITY_MISMATCH"
+    ACTION_MISMATCH = "ACTION_MISMATCH"
+    ACTION_GATE_CLOSED = "ACTION_GATE_CLOSED"
+    STALE_STATE = "STALE_STATE"
+
+
+@dataclass(frozen=True, slots=True)
+class AuthenticatedExecutorConnection:
+    """Identity assertion created only by a trusted Guardian IPC adapter.
+
+    This is a typed data contract, not self-authenticating proof. Callers must
+    never populate it from Core-supplied fields, PID/path claims or user SID
+    alone. The selected IPC/OS boundary must establish these identifiers.
+    """
+
+    principal_id: str
+    connection_id: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.principal_id, str) or not _IDENTIFIER_RE.fullmatch(self.principal_id):
+            raise ValueError("principal_id must be a safe authenticated principal identifier")
+        if not isinstance(self.connection_id, str) or not _IDENTIFIER_RE.fullmatch(self.connection_id):
+            raise ValueError("connection_id must be a safe connection identifier")
+
+
+@dataclass(frozen=True, slots=True)
+class CapabilityIssueResult:
+    decision: CapabilityIssueDecision
+    opaque_token: str | None = None
+    expires_at_monotonic: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CapabilityConsumeResult:
+    decision: CapabilityConsumeDecision
+    request_id: str | None = None
+    operation_id: str | None = None
+    action_digest: str | None = None
+    state_epoch: int | None = None
+
+
+class GuardianSnapshotProvider(Protocol):
+    """Trusted in-process read of the current Guardian snapshot."""
+
+    def snapshot(self) -> GuardianSnapshot:
+        ...
+
+
+class ActionAuthorizationPolicy(Protocol):
+    """Guardian-owned policy for an exact proposed Executor action."""
+
+    def authorize_action(
+        self,
+        snapshot: GuardianSnapshot,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+    ) -> AuthorizationDecision:
+        ...
