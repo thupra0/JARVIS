@@ -9,3 +9,7 @@ A personal prayer included in the JARVIS project documentation. This is a static
 **maṅgalaṃ bhagavān viṣṇuḥ maṅgalaṃ garuḍadhvajaḥ .**
 
 **maṅgalaṃ puṇḍarīkākṣo maṅgalāya tano hariḥ ..**
+
+**sarasvati namastubhyaṃ varade kāmarūpiṇi |**
+
+**vidyārambhaṃ kariṣyāmi siddhir bhavatu me sadā ||**
