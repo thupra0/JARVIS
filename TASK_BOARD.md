@@ -309,3 +309,11 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 ## CI completion evidence
 - [x] Verify run 48041670986 after path-filter changes: Windows Server 2025 with Python 3.11, 3.12 and 3.13 all succeeded; 17 tests per job.
 - [x] Record exact workflow commit and run in audit, security review and traceability matrix.
+
+
+## IPC design hardening
+- [x] Add mutual endpoint identity requirements to the IPC draft.
+- [x] Specify atomic one-use authorization consumption before protected side effects.
+- [x] Specify duplicate-request non-reexecution and unresolved outcomes after disconnect/crash.
+- [x] Add IPC-specific owner gates in `OWNER_REVIEW.md` §F.
+- [ ] Complete technology-specific transport comparison and independent protocol review.
