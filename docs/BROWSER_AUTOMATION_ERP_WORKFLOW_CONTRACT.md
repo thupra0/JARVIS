@@ -88,6 +88,31 @@ No concrete token format, lease duration or IPC protocol is selected here.
 
 The exact profile-isolation mechanism and supported browser-control API remain implementation decisions. The design must be reviewed against the selected automation technology before code is written.
 
+### 4.1 Browser capability minimization
+
+A future adapter must expose named, typed operations rather than a general browser-control tunnel. The initial read-only prototype should expose only: inspect current URL/title, read visible text/accessibility structure, enumerate links, navigate to a validated URL, and capture a bounded screenshot only if separately justified.
+
+It must not expose arbitrary JavaScript evaluation, raw Chrome DevTools Protocol access, unrestricted keyboard/mouse injection, arbitrary clipboard access, cookie APIs, profile filesystem access, extension installation, browser settings, arbitrary downloads, or shell/process launch. Do not expose a generic "click selector" primitive to the planner. If a later UI control is needed, define a narrowly scoped operation and review its side effects.
+
+A page can execute script in the authenticated ERP origin even if JARVIS itself only intends to read. Therefore:
+- Prefer a dedicated profile with no unrelated accounts, extensions or saved passwords.
+- Do not browse arbitrary user-supplied content in the authenticated ERP profile.
+- Do not inject scripts or evaluate page-provided code.
+- Keep browser version and security updates current.
+- Treat a compromised ERP origin as capable of reading whatever the active session is permitted to read; profile isolation limits collateral exposure but does not make a compromised ERP trustworthy.
+- Do not claim that browser automation is safe against a malicious same-origin ERP script.
+
+### 4.2 Read-only is not equivalent to harmless
+
+HTTP GET and ordinary link navigation can still trigger server-side side effects (for example, one-click actions, state changes implemented incorrectly with GET, logout, or registration links). A future implementation must not assume that GET is inherently read-only.
+
+- Restrict automatic navigation to known listing/document routes and links whose purpose is understood.
+- Do not activate buttons, submit forms, invoke links labelled register/RSVP/confirm/pay/delete/withdraw/submit, or use ambiguous controls.
+- Do not send form fields, even if prefilled.
+- If a target link's side effects cannot be established, show it to the user and stop before activation.
+- Browser history and network observations may help diagnose actions but do not prove a server-side action had no effect.
+- A read-only prototype must use a synthetic test site where routes are explicitly side-effect-free.
+
 ## 5. Origin and navigation policy
 
 - The ERP's exact HTTPS origin must be configured by the owner; it must not be guessed from a search result or inferred from a lookalike domain.
