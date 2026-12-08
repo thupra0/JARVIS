@@ -11,7 +11,7 @@
 
 ## Executive verdict
 
-**The pure transition-policy milestone is in good shape for its narrow scope. JARVIS is not yet safe or ready for operational desktop automation.**
+**The pure policy and in-process controller core are implemented and hosted-tested. JARVIS is still not safe or ready for operational desktop automation.**
 
 The four-state model, guard separation, strict Boolean validation, immutable transition mapping and tests provide a useful policy foundation. They do not create an authenticated Guardian, isolate it from other processes, persist state, supervise processes or authorize Executor actions.
 
@@ -389,7 +389,7 @@ A bounded regex scan of 24 current tracked text files found no matches for the s
 ## Guardian IPC and component-authority follow-up — 2026-12-08
 
 - Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft. It defines the trust model, Guardian-only action authorization, one-use action-bound capabilities, freshness/replay requirements, state-epoch invalidation, FREEZE/DISENGAGE race handling, Windows endpoint/client identity requirements, bounded parsing, abuse cases and adversarial tests.
-- No IPC transport or credential/token scheme was selected; no IPC server/client or GuardianController was implemented.
+- No IPC transport or credential/token scheme was selected; no IPC server/client was implemented. A serialized in-process GuardianController core was added later; it has no production IPC or platform adapters.
 - Clarified `ARCHITECTURE.md`: Executor alone performs user-requested computer actions; Guardian may only launch/supervise JARVIS components and registered workers through its controlled path. This resolves wording ambiguity without changing authority semantics.
 - Same-user process isolation remains a documented limitation; no claim of resistance to local administrator/kernel compromise or arbitrary code already executing inside Guardian is made.
 - The IPC document remains design-only pending technology-specific review and unresolved owner/technical decisions.
@@ -412,3 +412,31 @@ A bounded regex scan of 24 current tracked text files found no matches for the s
 - Required atomic consumption of one-use authorization before a protected side effect; duplicate request IDs cannot cause re-execution; uncertain outcomes after disconnect/crash remain unresolved and cannot be blindly retried.
 - Added `OWNER_REVIEW.md` §F for same-user attacker scope, least-privilege Guardian model, transport/server identity, authorization capability/retry semantics and human authentication/confirmation UI.
 - No transport or implementation has been selected. The threat model remains a design draft.
+
+
+## Guardian controller core follow-up — 2026-12-08
+
+The project now has an in-process controller core, but the original operational-readiness findings remain valid for production use.
+
+### Implemented on chatgpt-work
+
+- `guardian/controller.py`: serialized state owner, monotonic state epoch, stale authorization challenge checks, fail-closed startup handling, immediate/idempotent FREEZE, verifier-gated resume/DISENGAGE, bounded metadata-only request intake and strict shutdown finalization gate.
+- `guardian/contracts.py`: typed repository/audit, human-verification, action-runtime registry, process identity and shutdown-evidence contracts.
+- `guardian/unavailable.py`: safe disabled default assembly. With no approved adapters it stays FROZEN and cannot accept or execute protected work.
+- `tests/test_guardian_controller.py` and `tests/test_guardian_unavailable.py`: lifecycle, race, evidence, persistence-failure, queue and disabled-assembly tests.
+- `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`: implementation record and non-claims.
+- `docs/REQUIREMENTS_TRACEABILITY.md`: implementation/evidence map.
+
+Hosted Windows Server 2025 run 48122022432 passed 51 tests on each of Python 3.11, 3.12 and 3.13 (153 executions). This verifies Python controller logic using fake adapters only. An expanded suite with disabled-assembly tests is undergoing a fresh hosted run.
+
+### Remaining operational blockers
+
+- **Durable state and audit:** only the atomic repository interface exists. No concrete file format, atomic-write/integrity protection or first-install initialization is implemented.
+- **Human authorization:** only a typed verifier interface exists. No trusted UI, Windows Hello/PIN flow, lockout or confirmation UX exists.
+- **IPC and roles:** no transport, server/client, OS-backed Core/Executor role identity or mutual endpoint authentication exists.
+- **Action authorization:** no canonicalizer, one-use capability ledger, replay store or Executor dispatch exists. The bounded queue is metadata-only and intentionally has no dequeue/execute method.
+- **In-flight FREEZE handling:** the authorization gate closes immediately and queued work is cleared; operation-specific cancellation of already-started work remains an owner decision.
+- **Process supervision:** no Windows process launcher, Job Object supervisor, shutdown coordinator, retained-handle registry or live shutdown evidence provider exists. Every harness stage remains separately gated.
+- **Startup after DISENGAGING/DISENGAGED:** interrupted DISENGAGING remains blocked. Manual new-runtime initialization/recovery is not implemented.
+
+**Verdict:** the Guardian controller *core* has moved from design-only to implemented/unit-tested. The Guardian *system* remains not ready for operational desktop automation, process supervision or real ERP access.
