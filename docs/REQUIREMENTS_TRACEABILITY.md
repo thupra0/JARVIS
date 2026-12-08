@@ -47,7 +47,7 @@ The tests exercise the finite policy graph, in-process controller, SQLite reposi
 
 ## CI boundary
 
-`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48132813311 passed 134 tests per version (402 executions); after queue-cap hardening, run 48133375570 passed 136 tests per version (408 executions). This is still a regression suite, not a Guardian security certification or local Windows 11 integration test. The first workflow run must complete before CI can be called verified.
+`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48132813311 passed 134 tests per version (402 executions); after queue-cap hardening, run 48133375570 passed 136 tests per version (408 executions). This is a regression suite, not a Guardian security certification or local Windows 11 integration test.
 
 ## Exit criteria before production Guardian work
 
@@ -136,3 +136,12 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 - Resume first confirms the peer FREEZE gate, then verifies human authorization and commits RUNNING while keeping the local gate closed. The local gate opens only after the current peer resume acknowledgement and successful audit persistence.
 - These are in-process reference implementations. There is no real authenticated IPC, canonicalizer, Executor dispatcher, durable replay/in-flight ledger or OS process evidence.
 - Hosted run 48133375570 passed 136 tests per Python version on Windows Server 2025 (408 executions total).
+
+
+## Latest Guardian lifecycle verification — 2026-12-08
+
+- Queue capacity is now hard-limited to 4,096 metadata requests; Boolean-as-integer and over-limit constructor values are rejected.
+- The in-flight completion contract requires the original Guardian runtime ID in addition to Executor connection, request/action digest and state epoch.
+- Added controller-level regression coverage that rejects a stale runtime completion while retaining the active reservation.
+- Latest full hosted run after queue-cap hardening: [48133375570](https://github.com/thupra0/JARVIS/actions/runs/48133375570), 136 tests each on Python 3.11, 3.12 and 3.13 (408 executions total).
+- A follow-up test for controller-level stale-runtime completion is running/awaiting CI; do not treat the 136-test result as evidence for that new test until its run completes.
