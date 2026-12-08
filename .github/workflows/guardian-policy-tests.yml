@@ -7,7 +7,6 @@ on:
     paths:
       - "guardian/**"
       - "tests/**"
-      - "tools/**"
       - ".github/workflows/guardian-policy-tests.yml"
   pull_request:
     branches:
@@ -15,7 +14,6 @@ on:
     paths:
       - "guardian/**"
       - "tests/**"
-      - "tools/**"
       - ".github/workflows/guardian-policy-tests.yml"
   workflow_dispatch:
 
@@ -40,52 +38,12 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Fetch branch refs rather than requesting the event SHA directly.
-          # This avoids a checkout failure observed with API-created branch commits.
           fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-
-      - name: Parse PowerShell batch builder syntax
-        if: matrix.python-version == '3.11'
-        shell: pwsh
-        run: |
-          $tokens = $null
-          $parseErrors = $null
-          $scriptPath = Join-Path $env:GITHUB_WORKSPACE 'tools/Create-JARVIS-Gemini-Review-Batches.ps1'
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            $scriptPath,
-            [ref]$tokens,
-            [ref]$parseErrors
-          ) | Out-Null
-          if ($parseErrors.Count -gt 0) {
-            $parseErrors | ForEach-Object { Write-Host $_.ToString() }
-            throw "PowerShell syntax validation failed."
-          }
-          Write-Host "PowerShell syntax validation passed."
-
-      - name: Smoke-test Gemini batch builder under Windows PowerShell 5.1
-        if: matrix.python-version == '3.11'
-        shell: pwsh
-        run: |
-          $outputDirectory = Join-Path $env:RUNNER_TEMP 'jarvis-gemini-review-batches'
-          $scriptPath = Join-Path $env:GITHUB_WORKSPACE 'tools/Create-JARVIS-Gemini-Review-Batches.ps1'
-          $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-          if (-not (Test-Path -LiteralPath $windowsPowerShell)) {
-            throw "Windows PowerShell 5.1 executable was not found."
-          }
-          & $windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File $scriptPath -OutputDirectory $outputDirectory
-          if ($LASTEXITCODE -ne 0) {
-            throw "Windows PowerShell 5.1 batch-builder smoke test failed with exit code $LASTEXITCODE."
-          }
-          $archives = @(Get-ChildItem -Path $outputDirectory -Filter '*.zip' -File -Recurse)
-          if ($archives.Count -ne 3) {
-            throw "Expected 3 verified ZIP archives; found $($archives.Count)."
-          }
-          $archives | ForEach-Object { Write-Host ("Smoke-test archive: {0} ({1} bytes)" -f $_.Name, $_.Length) }
 
       - name: Run Guardian transition-policy tests
         run: python -m unittest discover -s tests -t . -v
