@@ -112,3 +112,10 @@ Update these records after every major project change, review result, approval, 
 ## Contribution review guardrail
 - Added `.github/pull_request_template.md` requiring exact source/branch scope, actual test evidence, security impact, residual risks, owner gates and rollback notes.
 - This is a process aid only; it does not replace independent review or owner approval.
+
+
+## Final CI workflow verification
+- Path-filtered workflow run 48041670986 passed on workflow commit ec4acd62e9ca1e3a23c7892a5274a3a96cf698b4fdb19142736f27fa8ce59543.
+- All three Windows Server 2025 jobs passed: Python 3.11, 3.12 and 3.13, with 17 tests each.
+- Immutable action pins, branch-ref checkout and path filters verified together.
+- Subsequent commits were documentation-only and excluded by the path filters; Guardian source/tests did not change.
