@@ -67,3 +67,12 @@ Append an entry for every major architecture/design change, owner decision, revi
 - No branch protection changes or history rewrite were performed. Those require owner approval; recommend noreply identity for future local commits.
 - First CI runs were pending/in progress at last poll. No test pass is claimed yet.
 - No dependencies added; current tests use only Python standard library. No Windows process experiments or ERP access.
+
+
+## 2026-12-08 — CI failures fixed and matrix verified
+- First hosted attempt failed during checkout: GitHub runner could not fetch the event SHA directly. Changed checkout to fetch branch refs (`fetch-depth: 0`) and pinned checkout v7.0.1/setup-python v7.1.0 to immutable commit SHAs.
+- Second attempt checked out successfully but unittest discovery failed because tests/ lacked a package marker. Added empty `tests/__init__.py`.
+- Successful run 48040597030 on commit 9e57c34a9bbff08b6e4fbe9212c30336f2cb4dee1396b620062a985cd98b7b4d: 17/17 passed on Python 3.11, 3.12 and 3.13, hosted Windows Server 2025.
+- Added CI validation and limitations to the independent audit, SECURITY_REVIEW and requirements traceability matrix.
+- Bounded regex scan of 24 current tracked text files returned no matches for selected common key/token/credential patterns; not a full history/binary/entropy scan.
+- Compared main and chatgpt-work: branch was 124 ahead/5 behind at comparison. Synced only the owner-approved current PROJECT_INSCRIPTION.md content; .gitignore was already identical. PROJECT_RULES differs intentionally; no merge/rebase/cherry-pick and no main modification.
