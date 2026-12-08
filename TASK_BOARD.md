@@ -270,3 +270,16 @@ No edits to claude-work were made. No Windows process experiment or harness exec
 - [ ] Complete full secret scan of all reachable branches and Git history.
 
 The new CI workflow is a narrow pure-policy regression check, not a Guardian system-security certification. No tests are considered passed until the hosted run reports success.
+
+
+## CI remediation and verification — 2026-12-08
+- [x] Fix checkout failure by fetching branch refs with `fetch-depth: 0`.
+- [x] Pin `actions/checkout` v7.0.1 and `actions/setup-python` v7.1.0 to immutable commit SHAs.
+- [x] Add `tests/__init__.py` after hosted unittest discovery reported the start directory was not importable.
+- [x] Verify run 48040597030: 17/17 tests pass on each of Python 3.11, 3.12 and 3.13 (51 total executions) on Windows Server 2025.
+- [x] Record CI result and limits in audit, security review and traceability matrix.
+- [x] Bounded regex scan of 24 current tracked text files found no selected common secret patterns; full history scan remains outstanding.
+- [x] Sync owner-approved inscription content to chatgpt-work only; main untouched.
+- [ ] Execute unit tests on actual Windows 11 laptop when locally convenient.
+- [ ] Full-history secret/privacy scan.
+- [ ] Review branch divergence and owner-gated repository protection.
