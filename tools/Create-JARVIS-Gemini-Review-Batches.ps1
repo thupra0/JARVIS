@@ -33,7 +33,7 @@ $Batches = @(
         Files = @(
             @{ Branch = $ChatGptBranch; Commit = $ChatGptCommit; Path = "guardian/state.py" },
             @{ Branch = $ChatGptBranch; Commit = $ChatGptCommit; Path = "guardian/transitions.py" },
-            @{ Branch = $ChatGptBranch; Commit = $ChatGptCommit; Path = "tests/__init__.py" },
+            @{ Branch = $ChatGptBranch; Commit = $ChatGptCommit; Path = "tests/__init__.py"; AllowEmpty = $true },
             @{ Branch = $ChatGptBranch; Commit = $ChatGptCommit; Path = "tests/test_guardian_transitions.py" },
             @{ Branch = $ChatGptBranch; Commit = $ChatGptCommit; Path = "docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md" },
             @{ Branch = $ChatGptBranch; Commit = $ChatGptCommit; Path = "docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md" },
@@ -101,8 +101,8 @@ try {
             }
 
             $DownloadedFile = Get-Item -LiteralPath $Destination
-            if ($DownloadedFile.Length -le 0) {
-                throw "Downloaded source file is empty: $RelativePath"
+            if ($DownloadedFile.Length -le 0 -and -not $File.AllowEmpty) {
+                throw "Downloaded source file is empty but is not marked as an intentional empty file: $RelativePath"
             }
 
             $Hash = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant()
