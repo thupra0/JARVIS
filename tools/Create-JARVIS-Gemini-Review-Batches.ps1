@@ -137,7 +137,10 @@ try {
             }
 
             foreach ($File in $Batch.Files) {
-                $Entry = $Archive.GetEntry($File.Path)
+                # Compress-Archive may emit platform-style separators; compare normalized names.
+                $Entry = $FileEntries | Where-Object {
+                    $_.FullName.Replace('\', '/') -eq $File.Path
+                } | Select-Object -First 1
                 if ($null -eq $Entry) {
                     throw "Archive is missing expected file: $($File.Path)"
                 }
