@@ -16,6 +16,7 @@ See:
 - [Requirements-to-evidence matrix](docs/REQUIREMENTS_TRACEABILITY.md)
 - [Guardian IPC threat model](docs/GUARDIAN_IPC_THREAT_MODEL.md)
 - [Guardian controller implementation record](docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md)
+- [Guardian storage design and SQLite candidate](docs/GUARDIAN_STORAGE_DESIGN.md)
 - [Executor input/path security boundary](docs/EXECUTOR_INPUT_BOUNDARY.md)
 - [Core/Executor role identity options](docs/IPC_ROLE_IDENTITY_OPTIONS.md)
 
@@ -29,7 +30,7 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs the policy and controller unit tests on Windows for Python 3.11, 3.12 and 3.13. Run 48123111382 passed 59 tests per version (177 executions total) on hosted Windows Server 2025. Tests use fake adapters and do not certify real authentication, durable persistence, IPC identity, Windows process containment or ERP/browser safety.
+GitHub Actions runs the policy and controller unit tests on Windows for Python 3.11, 3.12 and 3.13. Run 48125217096 passed 81 tests per version (243 executions total) on hosted Windows Server 2025. Tests use fake adapters and do not certify real authentication, durable persistence, IPC identity, Windows process containment or ERP/browser safety.
 
 ## Safety and contribution boundaries
 
