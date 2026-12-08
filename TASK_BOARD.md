@@ -283,3 +283,13 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Execute unit tests on actual Windows 11 laptop when locally convenient.
 - [ ] Full-history secret/privacy scan.
 - [ ] Review branch divergence and owner-gated repository protection.
+
+
+## Guardian IPC design — 2026-12-08
+- [x] Add transport-neutral `docs/GUARDIAN_IPC_THREAT_MODEL.md`.
+- [x] Define trust roles, Guardian-only authorization, exact-action one-use capabilities, freshness/replay controls, state epochs and emergency race requirements.
+- [x] Document Windows endpoint identity/ACL controls and same-user process-isolation limitations.
+- [x] Clarify Guardian component supervision versus Executor user-requested computer actions in `ARCHITECTURE.md`.
+- [ ] Compare candidate IPC transports and document trade-offs.
+- [ ] Resolve same-user threat model, privilege model, identity proof and capability/key custody.
+- [ ] Obtain independent design review before any IPC implementation.
