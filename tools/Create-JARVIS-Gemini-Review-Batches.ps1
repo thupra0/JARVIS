@@ -181,6 +181,6 @@ try {
     Write-Host "Source snapshots are pinned; the script does not access credentials or modify the JARVIS repository."
 }
 catch {
-    Write-Error ("Batch creation failed. Partial files were left in place for inspection: {0}" -f $RunDirectory)
+    Write-Host ("Batch creation failed. Partial files were left in place for inspection: {0}" -f $RunDirectory) -ForegroundColor Red
     throw
 }
