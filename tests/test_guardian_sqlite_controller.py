@@ -206,6 +206,7 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
             executor=self.executor,
             request=request,
             state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
         )
         self.assertTrue(completed.applied)
         self.assertEqual(completed.reason_code, "ACTION_COMPLETED")
