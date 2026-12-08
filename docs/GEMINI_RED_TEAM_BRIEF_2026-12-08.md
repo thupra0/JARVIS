@@ -4,7 +4,7 @@
 - Assignment: **one-off independent adversarial review requested by the project owner**
 - Review mode: read-only. Do not edit branches, create commits, run code, access the owner's machine, access a school ERP, or request credentials.
 - Primary target branch: `chatgpt-work`
-- Primary design snapshot before this brief was added: `98ac351b1c15bf726344afd947e4e4e6a600cfc03049f4ea7888958ec8c82e44`
+- Primary design snapshot before this brief was added: `f5af9011d677605f0701ed3535742d5606c769058dcc923fd823e79c5ed499`
 - Windows harness plan snapshot: `claude-work` at `482874f9c61972f0fc76303fa09b6f5419cdc8c0c7f3fe2576d9c51d35316e47`
 - This assignment does not appoint Gemini as an ongoing reviewer.
 
@@ -49,7 +49,7 @@ If any file cannot be retrieved at the specified branch/commit, say so. Do not s
 
 ## 3. Workstream A — Browser/ERP security attack
 
-Perform a deep adversarial review of `docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md` and its integration with Guardian/Executor.
+Perform a deep adversarial review of `docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md` and its integration with Guardian/Executor. The current draft includes a capability-minimization rule (no raw CDP, arbitrary JavaScript, unrestricted input injection or cookie/profile access), and explicitly warns that GET navigation is not inherently read-only. Try to find bypasses and missing enforcement details in those mitigations.
 
 At minimum, examine:
 
