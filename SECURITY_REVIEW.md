@@ -120,3 +120,16 @@ The research supports Job Objects as a candidate mechanism for ordinary JARVIS-o
 A Microsoft External Staff moderator's 2026-11-19 Q&A response says public documentation does not define the outcome when the creator is terminated inside `CreateProcessW` or the ordering of that in-flight operation against concurrent job teardown. This is an undocumented guarantee gap, not evidence that Windows has a vulnerability and not proof that an uncontained child will occur.
 
 **Status:** research/documentation only. No Job Object implementation, Windows integration test, or operational security guarantee is claimed. The owner-selected graceful-shutdown timeout/escalation policy and interrupted-startup procedure remain unresolved. The initial review verdict that JARVIS is not ready for operational desktop automation remains unchanged.
+
+
+## Focused re-review — current Guardian policy snapshot
+
+- Review snapshot: `chatgpt-work` after commit `34a8d357997908653db070f0194962d698cfbb1e78624702537e9da641ed9434`.
+- Files re-inspected: `guardian/state.py`, `guardian/transitions.py`, `tests/test_guardian_transitions.py`, and the current architecture/decision/task/research documents.
+- Scope: static policy and test review only. No authenticated controller, IPC, persistence, or Windows process-supervision implementation exists in this snapshot.
+- Result: no new transition-policy bypass was identified in the reviewed implementation. The four-state transition rules remain consistent with the owner-approved invariants.
+- Additional regression coverage added in commit `34a8d357`: (1) the transition table must cover exactly the Guardian states and contain only immutable sets of Guardian states; (2) malformed guard values must still raise `TypeError` even when the requested state edge is otherwise disallowed.
+- Verification status: these two added tests have **not yet been run on the owner's Windows environment**. The last owner-supplied Windows run remains 15 passing tests at `3dc09de`; the current suite now contains 17 test methods and requires a fresh run.
+- No CI workflow was present in the inspected repository tree, so no GitHub Actions test run is claimed.
+
+The existing operational-readiness verdict is unchanged: JARVIS is not ready for operational desktop automation. The review remains internal and is not an independent audit or Windows integration test.
