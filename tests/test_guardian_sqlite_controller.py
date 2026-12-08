@@ -190,6 +190,13 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
             self.action_registry.in_flight_action_ids(),
             frozenset({request.request_id}),
         )
+        action_started = self.controller.start_authorized_action(
+            executor=self.executor,
+            request=request,
+            state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
+        )
+        self.assertTrue(action_started.applied)
 
         started = self.controller.request_disengage(
             request_id="sqlite-inflight-disengage"
