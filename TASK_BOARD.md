@@ -75,12 +75,13 @@ The owner may later choose a reviewer or decide not to use one. Google AI Studio
 - [x] Complete guard-isolation tests.
   - Acceptance: a guard for one transition cannot substitute for another guard; illegal transitions remain denied even when every guard is True.
   - Evidence: owner-run Windows suite passed all 15 tests at commit 3dc09de.
-- [x] Verify the expanded Windows suite.
-  - Acceptance: python -m unittest discover -s tests -v passes all 15 tests. Owner-provided Windows evidence: 15 passed, 0 failed, at commit 3dc09de.
+- [x] Expand the Guardian transition suite to 17 test methods.
+  - Acceptance: regression tests cover transition-table completeness/type integrity and malformed guard values on disallowed edges.
+  - Evidence: the owner reports that all 17 tests passed on Windows. This is owner-supplied evidence; the exact fresh terminal output was not reproduced in this review.
 
 **Security boundary note:** The predicate's Boolean arguments are assertions, not proof. The future GuardianController must independently authenticate/confirm/verify and be the only production caller. No controller or Windows process enforcement is implemented in Milestone 1A.
 
-**Latest test-suite status:** Two additional regression tests were added in `34a8d357` for transition-table completeness/type integrity and guard validation on disallowed edges. They bring the suite to 17 methods; the additions are pending owner-run Windows verification. The last confirmed Windows result remains 15/15 at `3dc09de`.
+**Latest test-suite status:** The owner reports that all 17 test methods passed on Windows. This is owner-supplied evidence; the exact fresh terminal output was not reproduced in this review. The earlier captured terminal output in the handoff was 15/15 at `3dc09de`; the 17-test report is newer but has not been independently re-executed here.
 
 ## Milestone 1B — Guardian Controller and Human Authorization
 
@@ -116,8 +117,10 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
   - Acceptance: every launched process is tracked; tests verify whether descendants remain contained when parents exit.
 - [ ] Evaluate Windows Job Objects and termination verification.
   - Research spike: `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md` records documented behaviour, limitations, candidate architecture and a Windows test matrix.
-  - Status: research documented; implementation and target-Windows tests remain open.
-  - Acceptance: a Windows test demonstrates normal termination, child cleanup, hung-worker handling and failure reporting; no false DISENGAGED state.
+  - Harness plan: `docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` on `claude-work` contains the staged, owner-gated experimental plan; no harness code exists and no Job Object experiment has run.
+  - Production contract draft: `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` defines launch, shutdown, identity, evidence and acceptance requirements. It identifies the creator-death window between process creation and job assignment as a production blocker until resolved.
+  - Status: research and design drafts documented; implementation and target-Windows tests remain open.
+  - Acceptance: every JARVIS process-creation route is controlled or explicitly excluded; containment is established before execution; the launch gate and accepted in-flight requests are reconciled; identity-sensitive termination uses retained handles; incomplete evidence remains INCONCLUSIVE; no false DISENGAGED state.
 - [ ] Implement direct Guardian-to-Executor authorization.
   - Acceptance: Executor denies protected actions on FREEZE/DISENGAGING/DISENGAGED, Guardian disconnect/timeout, malformed request or stale authorization; Core approval alone is rejected.
 - [ ] Bound IPC payloads, queues and request rates.
@@ -131,6 +134,31 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 4. Human-led startup procedure after interrupted DISENGAGING; it must remain fail-closed and must not reverse the original runtime's state.
 5. Approval of any proposed monotonic epoch/lease details if those become part of the implementation contract.
 6. Whether to assign an independent reviewer, and whom/tool to use.
+
+
+## Owner Review Queue — Separate From Engineering Work
+
+These decisions require the human owner's judgement. They are not prerequisites for documentation-only work and have not been silently selected by an AI contributor.
+
+### Windows harness choices
+
+- [ ] Choose the harness folder location (the plan proposes `spikes/windows_job_object/`).
+- [ ] Choose whether runtime reports/results remain outside Git (the plan proposes `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`).
+- [ ] Choose the default interpreter (the plan recommends the base interpreter and compares it with the venv in T07-4).
+- [ ] Choose supported Windows scope (Windows 10 and 11, or Windows 11 only).
+- [ ] Decide individually whether to approve optional/race tests. None is pre-approved.
+- [ ] After reviewing the plan and recovery notes, explicitly approve or decline each harness implementation/run stage. Stage 1 creates bounded dummy processes; later stages perform Job Object operations and/or controlled failure injection.
+
+### Guardian policy decisions
+
+- [ ] DISENGAGE confirmation interaction and pre-entry timeout/cancellation behaviour.
+- [ ] Graceful worker-shutdown timeout, escalation policy and stalled-shutdown presentation.
+- [ ] Human-led startup procedure after interrupted DISENGAGING.
+- [ ] Persistence format, atomic-write strategy and corruption recovery.
+- [ ] FREEZE resume authentication and lockout/recovery details.
+- [ ] Whether to appoint an independent reviewer, and whom/tool to assign.
+
+**No response is needed while the owner is away.** Documentation and static review may continue without resolving these choices; controller implementation and process experiments remain gated.
 
 ## Later Milestones
 
