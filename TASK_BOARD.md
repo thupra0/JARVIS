@@ -17,7 +17,7 @@ Latest owner-run Windows verification: the owner reports that the expanded 17-te
 - Human approval is mandatory for merging into main.
 - Clearly separate approved requirements, recommendations and unresolved decisions.
 - Every review must identify the exact branch/commit or uploaded snapshot inspected.
-- No formal independent reviewer has been selected. The owner supplied a one-off Gemini red-team review of the Windows Job Object plan; that review is recorded in SECURITY_REVIEW.md but does not appoint Gemini to an ongoing reviewer role.
+- No ongoing independent reviewer has been appointed. The owner has now explicitly requested a separate, one-off Gemini adversarial review of the browser workflow and Windows supervision design package; this assignment does not appoint Gemini to an ongoing role. The exact review scope is in docs/GEMINI_RED_TEAM_BRIEF_2026-12-08.md.
 
 ## AI Roles
 
@@ -125,6 +125,26 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
   - Acceptance: Executor denies protected actions on FREEZE/DISENGAGING/DISENGAGED, Guardian disconnect/timeout, malformed request or stale authorization; Core approval alone is rejected.
 - [ ] Bound IPC payloads, queues and request rates.
   - Acceptance: flood tests do not cause unbounded queue growth or memory exhaustion.
+
+
+## Milestone 4 — Browser and School-ERP Document Workflow (Design Only)
+
+**Status:** A first-pass security and workflow contract is documented. No browser adapter, ERP login, credential handling, download pipeline or real school-data processing is implemented.
+
+- [x] Define the target school-event question workflow and component trust boundaries.
+- [x] Define action classes: read-only observation, bounded local document handling, and denied-by-default consequential actions.
+- [x] Specify Guardian-scoped browser authorization, FREEZE/DISENGAGE behaviour, exact HTTPS-origin and redirect checks.
+- [x] Specify credential/session isolation: no password or cookie extraction, no credentials in prompts/logs/memory/files, and user-completed MFA/CAPTCHA.
+- [x] Specify prompt-injection handling for hostile pages/documents, bounded passive extraction, provenance, conflict handling and uncertainty.
+- [x] Define synthetic/offline implementation stages and real-ERP pilot gates.
+- [ ] Select and review a browser-control technology for credential/profile isolation and ₹0 compatibility.
+- [ ] Build an offline synthetic-site browser adapter only after the technology review.
+- [ ] Build bounded passive document extraction and provenance tests using synthetic fixtures.
+- [ ] Integrate browser actions with Guardian/Executor only after authorization and process-supervision prerequisites are met.
+- [ ] Obtain explicit owner approval and verify school-policy/ERP terms before any real ERP pilot.
+
+Contract: `docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md`. This is a design contract, not an implementation authorization.
+
 
 ## Remaining Owner Decisions
 
