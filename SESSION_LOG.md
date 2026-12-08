@@ -165,3 +165,13 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Hosted run 48123111382 passed 59 tests on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (177 total executions). Tests use in-memory fake adapters only.
 - No durable repository, human authentication UI, IPC, one-use Executor grant ledger, action dispatcher, Windows process launcher/Job Object supervisor or live shutdown evidence provider exists. The controller is not operational for desktop automation.
 - No Windows 11 local test, Job Object experiment, real ERP access, merge or changes to main/claude-work/gemini-work were performed.
+
+## 2026-12-08 — Guardian graceful shutdown and SQLite storage candidate
+
+- Added `ShutdownCoordinator` / `ShutdownStartDecision` contracts. After DISENGAGE is confirmed and DISENGAGING is committed, the controller sends a nonblocking idempotent graceful-stop request. Verification refuses to proceed until coordinator acceptance. Coordinator failures keep the controller DISENGAGING and can be retried.
+- The coordinator contract does not force-terminate processes, choose timeout/escalation policy, or decide cancellation/rollback of already-started user actions.
+- Added `guardian/sqlite_repository.py`: explicit FROZEN first-install, versioned schema/application identity, transactional state+audit commit, revision CAS, epoch fencing, quick-check and bounded audit read.
+- Added repository and controller integration tests. Identified and fixed a startup epoch-fencing rule bug and a failed-connect SQLite handle leak using hosted Windows CI.
+- Added `docs/GUARDIAN_STORAGE_DESIGN.md` documenting the SQLite candidate and explicitly stating its missing cryptographic integrity, anti-rollback, DPAPI/key custody, Windows ACL, backup and recovery guarantees.
+- Hosted run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (243 test executions). Tests use fake adapters for authentication, notification and process evidence.
+- SQLite remains a non-default reference candidate. No process-control experiments, ERP access, merge, or edits to main/claude-work/gemini-work.
