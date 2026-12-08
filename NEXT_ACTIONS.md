@@ -34,7 +34,7 @@ Gate: do not represent the prior partial Gemini review as complete.
 - [x] Add a disabled-by-default assembly whose missing adapters deny all work.
 - [x] Add lifecycle, concurrency, evidence, persistence-failure and queue tests.
 - [x] Update the requirements-to-evidence traceability matrix and controller implementation record.
-- [ ] Verify the expanded disabled-assembly test suite after its current hosted CI run.
+- [x] Verify the expanded disabled-assembly test suite: run 48123111382 passed 59 tests on Python 3.11, 3.12 and 3.13.
 - [ ] Resolve owner decisions for human authentication, confirmation, interrupted-shutdown recovery and in-flight FREEZE cancellation.
 - [ ] Implement a concrete atomic/integrity-protected repository and durable audit adapter.
 - [ ] Compare/choose IPC transport and an OS-backed Core/Executor role identity boundary.
@@ -184,6 +184,6 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Implement `guardian/contracts.py`, `guardian/controller.py` and `guardian/unavailable.py`.
 - [x] Export the controller, state enum and fail-closed disabled assembly from the Guardian package.
 - [x] Add `tests/test_guardian_controller.py` and `tests/test_guardian_unavailable.py`.
-- [x] Hosted run 48122022432 passed 51 tests on each Python 3.11, 3.12 and 3.13 (153 executions).
-- [ ] Confirm green CI for the expanded suite including the disabled-default assembly.
+- [x] Hosted run 48123111382 passed 59 tests on each Python 3.11, 3.12 and 3.13 (177 executions).
+- [x] Confirm green CI for the expanded suite including the disabled-default assembly: run 48123111382.
 - [ ] Keep the controller non-operational until real authentication, durable repository, IPC/action capability and Windows supervisor adapters have been separately implemented and reviewed.
