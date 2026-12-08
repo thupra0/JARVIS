@@ -108,6 +108,7 @@ class GuardianController:
             ActionCapabilityLedger(
                 snapshot_provider=self,
                 authorization_policy=action_authorization_policy,
+                action_registry=self._action_registry,
             )
             if action_authorization_policy is not None
             else None
