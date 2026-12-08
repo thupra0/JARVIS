@@ -160,7 +160,7 @@ Any proposed monotonic epoch/lease mechanism remains an engineering detail to do
 
 ## Owner Review Queue — Separate From Engineering Work
 
-The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). On 2026-12-08, the owner approved the four setup defaults: `spikes/windows_job_object/`, raw results outside Git under `%LOCALAPPDATA%\JarvisJobHarness\<run-id>\`, base Python by default, and Windows 11 as the initial target. Optional/race tests and every execution stage remain unapproved. Guardian product-policy decisions also remain open.
+The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). On 2026-12-08, the owner approved the four harness setup defaults: `spikes/windows_job_object/`, raw results outside Git under `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`, base Python by default, and Windows 11 as the initial target. Optional/race tests and every execution stage remain unapproved. Guardian product-policy decisions remain open. Browser/ERP pilot decisions E1–E6 are also open; the browser contract is design-only and does not authorize a real ERP pilot.
 
 ## Later Milestones
 
