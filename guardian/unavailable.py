@@ -14,6 +14,7 @@ from guardian.contracts import (
     GuardianSnapshot,
     PersistedGuardianState,
     ShutdownEvidence,
+    ShutdownStartDecision,
 )
 from guardian.controller import GuardianController
 
@@ -67,6 +68,16 @@ class UnavailableShutdownEvidenceProvider:
         raise OSError("Guardian shutdown evidence provider is not configured")
 
 
+
+class UnavailableShutdownCoordinator:
+    """No graceful component-stop signal transport is configured."""
+
+    def begin_graceful_shutdown(
+        self, snapshot: GuardianSnapshot, *, request_id: str
+    ) -> ShutdownStartDecision:
+        return ShutdownStartDecision.UNAVAILABLE
+
+
 def create_disabled_guardian_controller() -> GuardianController:
     """Create a safe, non-operational Guardian shell.
 
@@ -80,5 +91,6 @@ def create_disabled_guardian_controller() -> GuardianController:
         authorization=DenyAllHumanAuthorizationVerifier(),
         action_registry=UnavailableActionRuntimeRegistry(),
         shutdown_evidence=UnavailableShutdownEvidenceProvider(),
+        shutdown_coordinator=UnavailableShutdownCoordinator(),
         max_queued_actions=0,
     )
