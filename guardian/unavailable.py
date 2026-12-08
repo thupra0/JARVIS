@@ -11,11 +11,16 @@ from __future__ import annotations
 from guardian.contracts import (
     AuditEvent,
     AuthorizationDecision,
+    ActionCompletionDecision,
+    ActionRequest,
+    ActionReservationDecision,
+    AuthenticatedExecutorConnection,
     GuardianSnapshot,
     PersistedGuardianState,
     ShutdownEvidence,
     ShutdownStartDecision,
     FreezeNotificationDecision,
+    ResumeNotificationDecision,
 )
 from guardian.controller import GuardianController
 
@@ -53,6 +58,24 @@ class DenyAllHumanAuthorizationVerifier:
 class UnavailableActionRuntimeRegistry:
     """No authenticated Executor action registry is configured."""
 
+    def reserve_authorized_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        snapshot: GuardianSnapshot,
+    ) -> ActionReservationDecision:
+        return ActionReservationDecision.UNAVAILABLE
+
+    def complete_authorized_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+    ) -> ActionCompletionDecision:
+        return ActionCompletionDecision.NOT_FOUND
+
     def in_flight_action_ids(self) -> frozenset[str]:
         raise OSError("Guardian action runtime registry is not configured")
 
@@ -75,6 +98,13 @@ class UnavailableFreezeCoordinator:
 
     def notify_frozen(self, snapshot: GuardianSnapshot) -> FreezeNotificationDecision:
         return FreezeNotificationDecision.UNAVAILABLE
+
+class UnavailableResumeCoordinator:
+    """No authenticated Core/Executor resume notification channel is configured."""
+
+    def notify_resumed(self, snapshot: GuardianSnapshot) -> ResumeNotificationDecision:
+        return ResumeNotificationDecision.UNAVAILABLE
+
 
 class UnavailableShutdownCoordinator:
     """No graceful component-stop signal transport is configured."""
@@ -100,5 +130,6 @@ def create_disabled_guardian_controller() -> GuardianController:
         shutdown_evidence=UnavailableShutdownEvidenceProvider(),
         shutdown_coordinator=UnavailableShutdownCoordinator(),
         freeze_coordinator=UnavailableFreezeCoordinator(),
+        resume_coordinator=UnavailableResumeCoordinator(),
         max_queued_actions=0,
     )
