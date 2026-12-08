@@ -307,6 +307,12 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             request=self.request,
         )
         self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+        action_started = self.controller.start_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+        )
+        self.assertTrue(action_started.applied)
 
         stale_completion = self.controller.complete_authorized_action(
             executor=self.executor,
@@ -356,6 +362,12 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             request=self.request,
         )
         self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+        action_started = self.controller.start_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+        )
+        self.assertTrue(action_started.applied)
 
         frozen = self.controller.freeze()
         self.assertTrue(frozen.applied)
@@ -412,7 +424,8 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
         premature = self.controller.complete_authorized_action(
-            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
         )
         self.assertFalse(premature.applied)
         self.assertEqual(premature.reason_code, "NOT_STARTED")
@@ -426,7 +439,8 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         self.assertTrue(started.applied)
         self.assertEqual(started.reason_code, "ACTION_STARTED")
         completed = self.controller.complete_authorized_action(
-            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
         )
         self.assertTrue(completed.applied)
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
@@ -485,7 +499,8 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         self.assertEqual(blocked.decision, ShutdownDecision.INCOMPLETE)
         self.assertEqual(blocked.reason_code, "IN_FLIGHT_ACTIONS_REMAIN")
         completed = self.controller.complete_authorized_action(
-            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
         )
         self.assertTrue(completed.applied)
         final = self.controller.verify_shutdown()
