@@ -27,7 +27,7 @@ JARVIS is a broad personal AI assistant project. Browser/ERP document workflows 
 - An in-process serialized GuardianController now exists in `guardian/controller.py`, with typed interfaces in `guardian/contracts.py`.
 - Implemented logic: monotonic state epochs; fail-closed restart handling; immediate/idempotent FREEZE; verifier-gated resume and DISENGAGE; bounded metadata-only request intake; queue cancellation; strict typed shutdown evidence checks and final revalidation.
 - `guardian/unavailable.py` provides a disabled-by-default assembly. Missing persistence/authentication/process adapters leave it FROZEN and unable to accept actions.
-- Hosted run 48122022432 passed 51 tests per Python 3.11, 3.12 and 3.13 (153 executions) on Windows Server 2025. Additional disabled-assembly tests have a fresh hosted run pending/under validation; this is not a local Windows 11 result.
+- Hosted run 48123111382 passed 59 tests per Python 3.11, 3.12 and 3.13 (177 executions) on Windows Server 2025, including the disabled-default assembly. This is not a local Windows 11 or production integration result.
 - No production repository, authentication UI, IPC transport/role identity, one-use Executor capability, action dispatcher, Windows process launcher/Job Object supervisor or real shutdown evidence provider exists.
 - JARVIS remains not ready for operational desktop automation. The Guardian controller core is implemented and tested, but only against fake adapters.
 
