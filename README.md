@@ -31,7 +31,7 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs the policy and controller unit tests on Windows for Python 3.11, 3.12 and 3.13. Run 48126744008 passed 92 tests per version (276 executions total) on hosted Windows Server 2025. Tests use fake adapters and do not certify real authentication, durable persistence, IPC identity, Windows process containment or ERP/browser safety.
+GitHub Actions runs the policy and controller unit tests on Windows for Python 3.11, 3.12 and 3.13. Run 48132271749 passed 134 tests per version (402 executions total) on hosted Windows Server 2025. Tests use fake adapters and do not certify real authentication, durable persistence, IPC identity, Windows process containment or ERP/browser safety.
 
 ## Safety and contribution boundaries
 
@@ -44,3 +44,5 @@ GitHub Actions runs the policy and controller unit tests on Windows for Python 3
 - Distinguish implemented code, documented design, owner-reported test results and independently verified results.
 
 - [Gemini three-batch red-team handoff](docs/GEMINI_REVIEW_BATCHES.md) — pinned, checksummed review-batch instructions.
+
+Guardian lifecycle coverage now includes freeze/resume/disengage notification gates, bounded in-flight reservations, one-use capability issue/consume, authenticated-identity assertions, completion tracking and shutdown refusal while work remains in flight. Run 48132271749 passed 134 tests on each hosted Python version (3.11, 3.12 and 3.13). These are unit/integration tests using fake platform adapters, not a complete operating-system security certification.
