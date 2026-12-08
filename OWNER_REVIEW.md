@@ -133,3 +133,43 @@ Even after harness experiments, the production supervisor must meet the acceptan
 - Windows Job Object research and test plans are documentation only; no harness code or Job Object experiment has run.
 - The process-supervision contract is a design draft, not owner-approved or implemented.
 - `main` remains untouched. No merge is requested by this brief.
+
+
+## E. Browser and school-ERP pilot decisions — future gate
+
+These choices are not required to continue offline design and synthetic testing. They must be resolved before any real ERP pilot. No credentials or school account details should be placed in this file.
+
+### E1. ERP origin and permission
+
+**Proposal:** owner supplies the exact official HTTPS origin only when a real pilot is being considered; verify school policy and ERP terms permit supervised read-only automation first.
+
+**Status: OPEN.** No ERP origin has been requested or configured. If policy/terms prohibit automation, use a manual user-driven workflow.
+
+### E2. Browser profile
+
+**Recommendation:** use a dedicated JARVIS browser profile with no unrelated accounts, extensions or saved passwords.
+
+**Status: OPEN.** The profile-isolation capability of the selected browser-control technology must be reviewed before choosing. Attaching to an existing personal profile is not approved by default.
+
+### E3. Temporary document retention
+
+**Recommendation:** per-task temporary directory, minimal retention, user-visible cleanup behaviour, no Git commits or ordinary debug logging of school documents.
+
+**Status: OPEN.** Exact retention and cleanup policy must be selected before downloading real school documents. Do not claim secure deletion unless it is technically demonstrated.
+
+### E4. Remote AI processing of school documents
+
+**Recommendation:** no full school document or raw ERP page sent to a remote AI provider by default; prefer local extraction and minimum-necessary excerpts.
+
+**Status: OPEN.** Any remote processing requires an explicit privacy/data-flow decision and review of what student information may be present.
+
+### E5. Browser-control technology
+
+**Status: OPEN.** First perform a capability/security survey. Compare profile isolation, credential exposure, debugging interfaces, permission granularity, download controls, update/security model, resource use and ₹0 compatibility. Do not install extensions, enable remote debugging or connect a real ERP as part of the survey.
+
+### E6. Real pilot scope
+
+**Recommendation:** read-only, user-present, one configured ERP origin, one task at a time. No form submissions, registration, RSVP, uploads, record changes, payments or account changes.
+
+**Status: OPEN.** A real pilot requires separate explicit owner approval after the technical and school-policy gates pass.
+
