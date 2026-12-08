@@ -434,6 +434,8 @@ A sweep is complete only for identities the harness can positively account for; 
 
 A stable zero in a finite window still cannot prove that nothing will ever appear later. The report states the window used.
 
+For a PASS, the verifier also needs an explicit `creation_coverage_complete` fact supplied by the test stage. It may be true only when every process-creation route used by that test is controlled, the launch gate is closed, all accepted launch requests have final outcomes, every expected child identity is recorded and backed by a retained handle, and no still-live worker can create an unaccounted descendant. A process snapshot cannot set this flag. If the stage cannot establish these conditions, the verifier returns INCONCLUSIVE even if the job count is zero and two snapshots are stable. Race tests that intentionally make creation/discovery ambiguous (including T07-1) are record-only and do not use this predicate to claim containment.
+
 ```python
 # ILLUSTRATIVE — NOT RUN, NOT TESTED. The sweep is part of the predicate, not a later advisory check.
 def verify_stopped(job, tracked, journal, launch_gate, deadline_s, settle_s):
@@ -442,23 +444,28 @@ def verify_stopped(job, tracked, journal, launch_gate, deadline_s, settle_s):
     last = None
     while True:
         gate_drained = launch_gate.is_closed_and_drained()
+        coverage_complete = journal.creation_coverage_complete()
         acct = job.active_count() if job.queryable else None
         pids = job.member_pids() if job.queryable else []
         alive = [p for p in tracked if not p.is_signalled()]
         sweep = journal_and_dead_parent_sweep(journal, tracked)
         # sweep.complete is false if enumeration or any candidate identity check is incomplete.
-        clean = (gate_drained and acct in (0, None) and not pids and not alive
-                 and sweep.complete and not sweep.alive_handles and not sweep.unclassified)
-        sample = (acct, tuple(pids), tuple(p.identity for p in alive),
-                  tuple(sweep.candidate_identities), sweep.complete,
-                  tuple(sweep.alive_handles), tuple(sweep.unclassified))
+        clean = (gate_drained and coverage_complete and acct in (0, None)
+                 and not pids and not alive and sweep.complete
+                 and not sweep.alive_handles and not sweep.unclassified)
+        sample = (gate_drained, coverage_complete, acct, tuple(pids),
+                  tuple(p.identity for p in alive), tuple(sweep.candidate_identities),
+                  sweep.complete, tuple(sweep.alive_handles), tuple(sweep.unclassified))
         stable = stable + 1 if clean and sample == last else (1 if clean else 0)
         last = sample
         if stable >= 2:
             return Evidence(converged=True, active=acct, pids=pids,
                             alive=alive, sweep=sweep, complete=True)
         if time.monotonic() >= end:
-            status = "INCONCLUSIVE" if not sweep.complete or sweep.unclassified else "FAIL"
+            confirmed_alive = bool(alive or pids or acct not in (0, None) or sweep.alive_handles)
+            uncertain = (not gate_drained or not coverage_complete or not sweep.complete
+                         or bool(sweep.unclassified))
+            status = "FAIL" if confirmed_alive else ("INCONCLUSIVE" if uncertain else "INCONCLUSIVE")
             return Evidence(converged=False, status=status, active=acct, pids=pids,
                             alive=alive, sweep=sweep)
         time.sleep(settle_s)
