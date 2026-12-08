@@ -1,6 +1,6 @@
 # JARVIS — Windows Job Object Test Harness Plan
 
-- Branch: `claude-work` (author: Claude)
+- Branch: `claude-work` (initial author: Claude; follow-up red-team revisions: ChatGPT, based on the owner-supplied Gemini review)
 - Date: 2026-12-08
 - Type: **planning document only.** No harness code exists. Nothing in this document has been executed.
 - Sources read (read-only, from `origin/chatgpt-work` at `fd17ae3`, a branch that is still changing): `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md`, `SECURITY_REVIEW.md`, `TASK_BOARD.md`.
