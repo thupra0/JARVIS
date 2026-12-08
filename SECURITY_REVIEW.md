@@ -394,3 +394,9 @@ A bounded regex scan of 24 current tracked text files found no matches for the s
 - Clarified `ARCHITECTURE.md`: Executor alone performs user-requested computer actions; Guardian may only launch/supervise JARVIS components and registered workers through its controlled path. This resolves wording ambiguity without changing authority semantics.
 - Same-user process isolation remains a documented limitation; no claim of resistance to local administrator/kernel compromise or arbitrary code already executing inside Guardian is made.
 - The IPC document remains design-only pending technology-specific review and unresolved owner/technical decisions.
+
+
+### CI workflow scope and efficiency
+- Pinned actions are used; checkout fetches branch refs and the test command is verified on Windows Server 2025.
+- Added path filters for Guardian code, tests and workflow changes. Documentation-only pushes no longer consume runner time or cancel a code-test run.
+- The path-filter adjustment is awaiting its own hosted workflow validation; the prior successful matrix remains evidence for the same test invocation and source suite.
