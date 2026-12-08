@@ -237,7 +237,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
 
     def test_issue_is_denied_when_action_gate_is_closed(self):
-        self.provider.value = snapshot(GuardianState.FROZEN, epoch=11, gate=False)
+        self.provider.set_snapshot(snapshot(GuardianState.FROZEN, epoch=11, gate=False))
         result = self.ledger.issue(executor=self.executor, request=self.request)
         self.assertEqual(result.decision, CapabilityIssueDecision.ACTION_GATE_CLOSED)
 
@@ -294,37 +294,32 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
 
 
     def test_consume_rejects_snapshot_that_became_stale_before_atomic_check(self):
-        token = self.issue()
-        expected = self.provider.snapshot()
-
         class FreezeBeforeAtomicCheck(MutableSnapshotProvider):
-            def __init__(self, wrapped):
-                self.wrapped = wrapped
-                self.changed = False
-
-            def snapshot(self):
-                return self.wrapped.snapshot()
+            def __init__(self):
+                super().__init__()
+                self.freeze_on_next_check = False
 
             def run_if_current(self, expected_snapshot, operation):
-                if not self.changed:
-                    self.changed = True
-                    self.wrapped.set_snapshot(
+                if self.freeze_on_next_check:
+                    self.freeze_on_next_check = False
+                    self.set_snapshot(
                         snapshot(GuardianState.FROZEN, epoch=11, gate=False)
                     )
-                return self.wrapped.run_if_current(expected_snapshot, operation)
+                return super().run_if_current(expected_snapshot, operation)
 
-        race_provider = FreezeBeforeAtomicCheck(self.provider)
-        race_ledger = ActionCapabilityLedger(
-            snapshot_provider=race_provider,
-            authorization_policy=self.policy,
+        provider = FreezeBeforeAtomicCheck()
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=provider,
+            authorization_policy=FakeActionPolicy(provider),
             clock=self.clock,
         )
-        # The token was issued in the old epoch; the atomic consume check must
-        # refuse it once FREEZE wins between the initial read and the lock.
-        race_result = race_ledger.consume(
-            executor=self.executor, opaque_token=token, request=self.request
+        issued = ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        provider.freeze_on_next_check = True
+        result = ledger.consume(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
         )
-        self.assertEqual(race_result.decision, CapabilityConsumeDecision.STALE_STATE)
-        self.assertEqual(self.provider.snapshot().state, GuardianState.FROZEN)
-if __name__ == "__main__":
-    unittest.main()
+        self.assertEqual(result.decision, CapabilityConsumeDecision.STALE_STATE)
+        self.assertEqual(provider.snapshot().state, GuardianState.FROZEN)
