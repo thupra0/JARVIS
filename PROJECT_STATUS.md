@@ -15,10 +15,10 @@ JARVIS is a broad personal AI assistant project. Browser/ERP document workflows 
 - Never present a design as implemented, a plan as executed, or owner-reported evidence as independently verified.
 
 ## Current snapshot
-- Latest recorded chatgpt-work commit: 64b13837022a62b3ea54688b16d2ecf44a4f0f6f2c73533cde559ac9728b6e41 (preliminary static audit added; continuity updates follow).
+- Branch baseline inspected for the 2026-12-08 remediation: `2cf2ff4c36a4c9fed1371117e38dd772623076aa4015511908142996aabd8c49`. Use the live GitHub branch ref for the current tip; avoid duplicating a commit hash here because this file itself changes the tip.
 - Reviewed source baseline before audit: 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
-- Preliminary independent audit: docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md.
-- Audit is static and scoped; no runtime exploit claim, no tests run, and remaining Windows/harness/repository files still require review.
+- Preliminary ChatGPT-coordinated security review and its second-pass reconciliation: `docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md`.
+- This is not an independent external audit or runtime penetration test. It makes no claim of a successful exploit; runtime Windows and process-containment behaviour remain unverified.
 
 ## Workstream status
 
@@ -41,10 +41,10 @@ JARVIS is a broad personal AI assistant project. Browser/ERP document workflows 
 - Synthetic/offline-only boundary remains in force.
 
 ### Gemini red-team handoff
-- Owner ran the package builder. PowerShell reported a verified ZIP inventory: 12 chatgpt-work source files, 1 claude-work harness plan, 1 supplemental brief and 1 provenance README.
-- Owner located the archive at C:\Users\hp\Desktop\JARVIS-Gemini-RedTeam-Package.zip.
-- Gemini reported it could read only 4 of 13 source files and did not complete the full review. Treat its result as partial, not complete.
-- Smaller independently verifiable review batches are the next handoff improvement; the split-package builder script has not yet been created.
+- The original all-in-one Gemini package was only partially inspected (Gemini reported reading 4 of 13 source files); that result is not a complete review.
+- The split three-batch builder exists at `tools/Create-JARVIS-Gemini-Review-Batches.ps1`; its pinned snapshots are documented in `docs/GEMINI_REVIEW_BATCHES.md`.
+- Hosted Windows PowerShell 5.1 run 48043681363 created and verified all three archives (9/7/6 source files), and the 17-test Guardian policy suite passed on Python 3.11, 3.12 and 3.13.
+- The hosted run's archives are temporary CI outputs, not local Desktop files. The owner may run the script locally to create upload-ready archives.
 
 ### Public repository audit
 - Repository visibility was confirmed public.
@@ -148,3 +148,14 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - It downloaded the pinned source files, created three ZIPs, checked SHA-256 manifests and verified archive inventories (9, 7 and 6 source files).
 - The same run passed 17 policy tests on Python 3.11, 3.12 and 3.13.
 - The smoke-test ZIPs lived only in the ephemeral runner. The owner still runs the script locally to create Desktop copies for Gemini upload.
+
+
+## Security-audit remediation snapshot — 2026-12-08
+
+- Deterministic Guardian policy tests are separated from network-dependent review-batch tooling validation.
+- Review-batch tooling encodes URL path segments, rejects empty downloads, and checks ZIP entry lengths and SHA-256 read-back against downloaded source bytes. This verifies archive fidelity, not an independently pinned upstream content digest.
+- Added design documents for Executor path/process-input normalization and Core/Executor role-identity alternatives. Neither document is implementation evidence or an owner decision.
+- FREEZE remains immediate at the authorization gate. Operation-specific cancellation/containment for already-started actions is explicitly open in OWNER_REVIEW.md §F6.
+- Same-user attacker scope, role identity, persistence/recovery and human authentication/confirmation remain owner/design gates. No GuardianController, IPC, process supervisor or browser adapter is implemented.
+- GitHub branch metadata reported all four inspected branches (main, chatgpt-work, claude-work, gemini-work) unprotected during this check. No repository settings were changed.
+- No changes were made to main, claude-work or gemini-work; no merge, rebase, force-push or history rewrite was performed.
