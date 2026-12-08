@@ -1,0 +1,92 @@
+# JARVIS Guardian Controller Core — Implementation Record
+
+- Branch: `chatgpt-work`
+- Date: 2026-12-08
+- Status: **in-process control core implemented; production adapters and operational use remain blocked**
+- Code: `guardian/controller.py`, `guardian/contracts.py`
+- Tests: `tests/test_guardian_controller.py`, `tests/test_guardian_transitions.py`
+
+## What is implemented
+
+### Serialized state owner
+
+`GuardianController` owns the in-memory Guardian state and serializes every transition with one re-entrant lock. State changes advance a monotonically increasing epoch. State and audit events are committed through a repository compare-and-swap interface.
+
+The controller never accepts `human_authorized=True`, `disengage_confirmed=True` or `shutdown_verified=True` from a caller. Human authorization is delegated to a Guardian-owned verifier port that returns a typed decision. The controller checks that the challenged snapshot is still current after the verifier returns, preventing a delayed approval from overwriting a concurrent emergency transition.
+
+### Startup fail-closed behaviour
+
+- Missing or unreadable persisted state leaves the controller FROZEN with the action gate closed.
+- A persisted RUNNING or FROZEN record is converted to FROZEN with a new state epoch before a resume can be considered.
+- Resume after such a restart is marked as recovery-sensitive and must pass the configured Guardian authorization verifier.
+- A persisted DISENGAGING record remains DISENGAGING. This implementation refuses to finalize it after restart because the original process handles/launch registry and the human-led recovery procedure are not implemented.
+- A persisted DISENGAGED record remains terminal.
+
+No first-install initialization or new-runtime restart flow is enabled yet. The persistence and startup-recovery owner decisions remain open.
+
+### FREEZE
+
+- The in-memory action gate closes before persistence is attempted.
+- Queued requests are cancelled synchronously.
+- Repeated FREEZE is idempotent.
+- If the repository fails while FREEZE is being persisted, the live process remains FROZEN and marks storage unhealthy. It never reopens the action gate.
+- In-flight actions are not falsely claimed to have been cancelled. Their operation-specific cancellation behaviour remains blocked by OWNER_REVIEW.md §F6.
+
+### Resume and DISENGAGE
+
+- Resume requires a Guardian-owned authorization-verifier result and an unchanged challenged snapshot.
+- DISENGAGE requires a Guardian-owned confirmation-verifier result and an unchanged challenged snapshot.
+- DISENGAGING is irreversible in the live runtime.
+- The action gate closes before attempting the DISENGAGING persistence commit.
+- A persistence failure during DISENGAGE leaves the live controller DISENGAGING and unavailable, never RUNNING.
+
+### Bounded request intake
+
+The controller accepts metadata-only `ActionRequest` records into a bounded in-memory queue when RUNNING. Requests carry a canonical action digest and stable identifiers, not raw commands or arbitrary payloads. Every accepted queue event is committed with the state/audit repository before the request is retained.
+
+This queue is **not an Executor interface**. There is intentionally no dequeue, dispatch, command execution, or protected-action grant API until authenticated IPC, canonical action normalization and one-use authorization are implemented.
+
+### Typed shutdown evidence
+
+The controller can enter DISENGAGED only when a configured trusted verifier returns a typed `ShutdownEvidence` record that proves, for the current state epoch:
+
+- the launch gate is closed;
+- all accepted launches are reconciled;
+- process-creation coverage is complete;
+- every expected retained-handle process identity is verified terminated;
+- no unresolved process, launch or action remains;
+- every required resource has a matching release acknowledgement.
+
+The controller checks the action registry both before and immediately before final state commit. Missing, stale, partial, malformed or unavailable evidence leaves the state DISENGAGING. The controller does not itself terminate processes.
+
+## Test coverage
+
+The test suite now includes controller lifecycle, startup recovery, immediate/idempotent FREEZE, queue bounds, authorization denial, concurrent resume/DISENGAGE races, persistence failure, interrupted shutdown, evidence completeness, stale evidence and finalization races. Tests use in-memory fakes defined in the test module; those fakes are not production adapters.
+
+Hosted Windows CI evidence is recorded in GitHub Actions. A hosted CI pass verifies Python behaviour on that runner, not the user's Windows 11 process APIs, Job Objects, DACLs, IPC or desktop integration.
+
+## Explicitly not implemented
+
+| Component | Current state |
+|---|---|
+| Durable repository | Protocol only; no selected on-disk schema, atomic-write or integrity-protection adapter |
+| First-install initialization | Not implemented; absent state fails closed |
+| Human authentication / confirmation UI | Typed verifier interface only; no PIN, Windows Hello or UI policy selected |
+| IPC server/client | Not implemented; no transport or Core/Executor role identity selected |
+| Executor authorization capabilities | Not implemented; no one-use lease issuer/consumer or replay ledger |
+| Action canonicalizer | Security requirements documented, but OS path/argument normalization not implemented |
+| Action dispatcher | Not implemented; queued requests cannot execute |
+| In-flight cancellation | Not implemented; owner policy remains open |
+| Windows process launcher / Job Objects | Not implemented; harness stages remain individually gated |
+| Shutdown coordinator | Not implemented; no timeout/escalation/termination behaviour selected |
+| Shutdown evidence provider | Protocol only; no Windows handle-backed verifier |
+| Voice/microphone/UI lifecycle integration | Not implemented |
+| Browser or ERP adapter | Not implemented; real ERP access remains prohibited |
+
+## Security posture
+
+This code is an in-process reference controller, not a complete Guardian security boundary. The repository, authentication verifier, action registry and shutdown evidence provider must be trusted Guardian-owned implementations. Python module boundaries do not isolate malicious same-user processes. No production action can be executed through this implementation.
+
+The correct current verdict remains:
+
+**Guardian policy/controller core: implemented and unit-tested. Operational Guardian: not ready. Desktop automation, process supervision and real ERP access: prohibited pending the documented owner/design/test gates.**
