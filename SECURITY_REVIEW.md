@@ -129,8 +129,7 @@ A Microsoft External Staff moderator's 2026-11-19 Q&A response says public docum
 - Scope: static policy and test review only. No authenticated controller, IPC, persistence, or Windows process-supervision implementation exists in this snapshot.
 - Result: no new transition-policy bypass was identified in the reviewed implementation. The four-state transition rules remain consistent with the owner-approved invariants.
 - Additional regression coverage added in commit `34a8d357`: (1) the transition table must cover exactly the Guardian states and contain only immutable sets of Guardian states; (2) malformed guard values must still raise `TypeError` even when the requested state edge is otherwise disallowed.
-- Verification status: these two added tests have **not yet been run on the owner's Windows environment**. The last owner-supplied Windows run remains 15 passing tests at `3dc09de`; the current suite now contains 17 test methods and requires a fresh run.
-- No CI workflow was present in the inspected repository tree, so no GitHub Actions test run is claimed.
+- Verification status: the 17-test suite passed on hosted Windows Server 2025 in runs 48040597030, 48041670986 and 48116070541 (Python 3.11, 3.12 and 3.13). These are hosted CI results; a fresh run on the owner's Windows 11 laptop remains separate and has not been claimed.
 
 The existing operational-readiness verdict is unchanged: JARVIS is not ready for operational desktop automation. The review remains internal and is not an independent audit or Windows integration test.
 
@@ -139,7 +138,7 @@ The existing operational-readiness verdict is unchanged: JARVIS is not ready for
 
 - Reviewed file: `docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` on `claude-work`, commit `1dbdb2c9c7a8e69fb46ba38ff7c5b54517dfbc69536bdc4af5685c3ffd73abca` (blob `8fdbaa10726f929098966393a73d444f662c8d7fdeabb484918c74fac44c48c5`). This is a read-only review; no Claude branch changes were made.
 - Overall assessment: strong, unusually careful planning document. It distinguishes documented behaviour, assumptions and Windows-only verification; keeps the harness outside production and unittest discovery; uses harmless bounded workers; records important caveats about breakaway, assignment failure, kill-on-close verification and creator interruption. It is not implementation or evidence of Windows behaviour.
-- Owner reports the expanded Guardian unit suite completed successfully (17 tests); this is owner-supplied evidence, not independently executed in this review.
+- Hosted CI independently executed the expanded 17-test Guardian suite on Windows Server 2025 for Python 3.11, 3.12 and 3.13. This verifies the pure policy tests only, not a running GuardianController or the owner's Windows 11 environment.
 
 ### Findings to resolve before implementation
 
@@ -367,7 +366,7 @@ A recursive current-tree inventory and GitHub repository metadata review found t
 - Added a Windows GitHub Actions workflow for the pure Guardian transition-policy tests on Python 3.11, 3.12 and 3.13.
 - Added `docs/REQUIREMENTS_TRACEABILITY.md` to distinguish unit-tested policy from designed-only and unimplemented system requirements.
 - Expanded README with the test command and current implementation/safety boundaries.
-- The first hosted workflow run was still pending/in progress at the time of review; no passing CI result is claimed yet.
+- Hosted Guardian policy workflow runs 48040597030, 48041670986 and 48116070541 succeeded. The network-dependent Gemini archive builder now runs in a separate workflow; see the supplemental audit and task-board evidence.
 - Current tracked source tree contained no dependency manifest or packaging metadata. The existing test suite uses only the standard library, so no third-party dependency file was added.
 
 The full supplemental evidence and limitations are in `docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md`. This was not a full secret scan of all historical Git objects. No branch settings, visibility settings, commit history, or other branches were changed.
@@ -399,7 +398,7 @@ A bounded regex scan of 24 current tracked text files found no matches for the s
 ### CI workflow scope and efficiency
 - Pinned actions are used; checkout fetches branch refs and the test command is verified on Windows Server 2025.
 - Added path filters for Guardian code, tests and workflow changes. Documentation-only pushes no longer consume runner time or cancel a code-test run.
-- The path-filter adjustment is awaiting its own hosted workflow validation; the prior successful matrix remains evidence for the same test invocation and source suite.
+- Path-filtered Guardian workflow run 48041670986 succeeded, and the separated workflow is covered by the current task-board/session-log entries. The Guardian workflow no longer invokes the network-dependent archive builder.
 
 
 ### Path-filtered workflow verification
