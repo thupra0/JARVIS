@@ -118,7 +118,7 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 - [ ] Evaluate Windows Job Objects and termination verification.
   - Research spike: `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md` records documented behaviour, limitations, candidate architecture and a Windows test matrix.
   - Harness plan: `docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` on `claude-work` contains the staged, owner-gated experimental plan; no harness code exists and no Job Object experiment has run.
-  - Production contract draft: `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` defines launch, shutdown, identity, evidence and acceptance requirements. It identifies the creator-death window between process creation and job assignment as a production blocker until resolved.
+  - Production contract draft: `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` (latest design revision `791f3e74623c396ecc93e55ff35c64281e9ada94efe6eda0ca354e855d4cc291`) defines launch, shutdown, identity, evidence and acceptance requirements. It separately identifies creator death after process creation returns but before assignment, and creator death inside `CreateProcessW`/JOB_LIST setup, as unresolved production blockers.
   - Status: research and design drafts documented; implementation and target-Windows tests remain open.
   - Acceptance: every JARVIS process-creation route is controlled or explicitly excluded; containment is established before execution; the launch gate and accepted in-flight requests are reconciled; identity-sensitive termination uses retained handles; incomplete evidence remains INCONCLUSIVE; no false DISENGAGED state.
 - [ ] Implement direct Guardian-to-Executor authorization.
