@@ -74,6 +74,7 @@ Separate processes reduce accidental coupling but are not automatically a securi
 ### 6.1 Endpoint creation and discovery
 
 - Guardian creates and owns the endpoint; clients must not be able to pre-create or replace it.
+- Clients must independently authenticate the Guardian server endpoint before sending sensitive requests or accepting authorization responses. A familiar pipe/socket name alone is not proof that the peer is Guardian.
 - Endpoint names must be unpredictable or otherwise protected against squatting, and must be scoped to the intended local logon/session.
 - Remote clients must be rejected. A local-only design must not silently accept network clients.
 - Endpoint ACLs must grant access only to the intended principal(s) and minimum required rights.
@@ -123,6 +124,8 @@ An authorization delivered to Executor must be bound to:
 - a one-time sequence/nonce.
 
 Guardian maintains the authoritative record of issued and consumed authorizations. Executor cannot mint, broaden, renew, or transfer an authorization. A request to change any argument creates a new request and requires a new Guardian decision.
+
+Consumption must be atomic and occur before the protected side effect begins. A duplicate request ID may retrieve the recorded outcome but must never execute the side effect a second time. If a disconnect or crash leaves the side-effect outcome uncertain, the client must not blindly retry; the operation remains unresolved until Guardian reconciles it under a separately defined recovery policy.
 
 The precise wire format and cryptographic construction are open design choices. Do not invent a shared secret and distribute it to Core as a shortcut.
 
