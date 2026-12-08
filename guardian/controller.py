@@ -21,6 +21,8 @@ from guardian.contracts import (
     ActionRequest,
     ActionAuthorizationPolicy,
     ActionCompletionDecision,
+    ActionStartDecision,
+    ActionAbortDecision,
     AuthenticatedExecutorConnection,
     CapabilityConsumeDecision,
     CapabilityConsumeResult,
@@ -329,6 +331,8 @@ class GuardianController:
             raise TypeError("executor must be an AuthenticatedExecutorConnection")
         if not isinstance(request, ActionRequest):
             raise TypeError("request must be an ActionRequest")
+        if type(state_epoch) is not int or state_epoch < 0:
+            raise ValueError("state_epoch must be a non-negative integer")
 
         with self._lock:
             snapshot = self._snapshot_locked()
@@ -380,11 +384,22 @@ class GuardianController:
             raise TypeError("executor must be an AuthenticatedExecutorConnection")
         if not isinstance(request, ActionRequest):
             raise TypeError("request must be an ActionRequest")
+        if type(state_epoch) is not int or state_epoch < 0:
+            raise ValueError("state_epoch must be a non-negative integer")
 
         with self._lock:
             if self._runtime_id is None:
                 return ControllerOperationResult(
                     False, "RUNTIME_ID_UNAVAILABLE", self._snapshot_locked()
+                )
+            if not self._append_event_locked(
+                event_type=AuditEventType.ACTION_ABORT_REQUESTED,
+                request_id=request.request_id,
+                operation_id=request.operation_id,
+                reason_code="EXECUTOR_REQUESTED_ABORT_BEFORE_START",
+            ):
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
                 )
             decision = self._action_registry.abort_unstarted_action(
                 executor=executor,
