@@ -58,12 +58,13 @@ if (-not (Test-Path -LiteralPath $OutputDirectory)) {
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 }
 
-$RunId = Get-Date -Format "yyyyMMdd-HHmmss"
+$RunId = Get-Date -Format "yyyyMMdd-HHmmss-fff"
 $RunDirectory = Join-Path $OutputDirectory "run-$RunId"
 New-Item -ItemType Directory -Path $RunDirectory -Force | Out-Null
 
 try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     foreach ($Batch in $Batches) {
         $BatchDirectory = Join-Path $RunDirectory $Batch.Name
@@ -101,7 +102,7 @@ try {
         }
 
         $ManifestPath = Join-Path $BatchDirectory "README-PROVENANCE.txt"
-        [System.IO.File]::WriteAllLines($ManifestPath, $ManifestLines, (New-Object System.Text.UTF8Encoding($false)))
+        [System.IO.File]::WriteAllLines($ManifestPath, $ManifestLines.ToArray(), [System.Text.UTF8Encoding]::new($false))
 
         $ZipPath = Join-Path $RunDirectory ($Batch.Name + ".zip")
         if (Test-Path -LiteralPath $ZipPath) {
@@ -112,12 +113,13 @@ try {
 
         $Archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
         try {
+            $FileEntries = @($Archive.Entries | Where-Object { -not $_.FullName.EndsWith('/') })
             $ExpectedCount = $Batch.Files.Count + 1
-            if ($Archive.Entries.Count -ne $ExpectedCount) {
-                throw "Archive inventory mismatch for $($Batch.Name): expected $ExpectedCount entries, found $($Archive.Entries.Count)"
+            if ($FileEntries.Count -ne $ExpectedCount) {
+                throw "Archive inventory mismatch for $($Batch.Name): expected $ExpectedCount files, found $($FileEntries.Count)"
             }
 
-            $ArchiveNames = @($Archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+            $ArchiveNames = @($FileEntries | ForEach-Object { $_.FullName.Replace('\', '/') })
             foreach ($File in $Batch.Files) {
                 if ($ArchiveNames -notcontains $File.Path) {
                     throw "Archive is missing expected file: $($File.Path)"
