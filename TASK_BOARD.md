@@ -176,3 +176,10 @@ The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). On 2026-12-0
 - [ ] Owner reviews the revised plan and explicitly approves any implementation stage. No harness code or Windows process tests are authorized by this handoff alone.
 
 The plan remains documentation only. Gemini's review and ChatGPT's revisions did not execute the harness or perform Windows experiments. No Windows Job Object integration test has been run. ChatGPT's follow-up static red-team pass and cross-document consistency pass are complete; owner review remains before any implementation stage. The owner has approved the harness location, raw-results storage, default interpreter and Windows 11 initial target. Stage 0 still requires explicit local-machine approval; any later stage that creates jobs, assigns/terminates processes, injects failures, or kills a runner requires separate explicit approval. Optional/race tests remain individually gated.
+
+## Latest harness-plan consistency review — 2026-12-08
+
+- Owner approved harness setup defaults A1–A4; recorded in `DECISIONS.md` and `OWNER_REVIEW.md`.
+- Static review of `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` (blob `5ff126e4b939170fc47ef4baacc907a775125276b1fc9105cb83bf3026dcd1a3`) found two documentation issues to reconcile before implementation: the plan still lists A1–A4 as unresolved, and §11 contains two conflicting test definitions with the same ID T07-5.
+- This review did not edit `claude-work`. The plan remains documentation only.
+- Stage 0, all later execution stages, and optional/race tests remain unapproved. No local Windows inspection or process experiment has been authorized.
