@@ -629,5 +629,13 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertFalse(controller.action_gate_open)
 
 
+    def test_confirmed_disengage_is_allowed_from_startup_recovery_frozen(self):
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertTrue(self.controller.snapshot().startup_recovery_required)
+        result = self.controller.request_disengage(request_id="recovery-shutdown")
+        self.assertTrue(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+        self.assertFalse(self.controller.action_gate_open)
+
 if __name__ == "__main__":
     unittest.main()
