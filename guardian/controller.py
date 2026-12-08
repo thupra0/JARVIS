@@ -32,6 +32,8 @@ from guardian.contracts import (
     ShutdownEvidenceProvider,
     ShutdownCoordinator,
     ShutdownStartDecision,
+    FreezeCoordinator,
+    FreezeNotificationDecision,
     ActionRuntimeRegistry,
 )
 from guardian.state import GuardianState
@@ -81,6 +83,7 @@ class GuardianController:
         action_registry: ActionRuntimeRegistry,
         shutdown_evidence: ShutdownEvidenceProvider,
         shutdown_coordinator: ShutdownCoordinator,
+        freeze_coordinator: FreezeCoordinator,
         max_queued_actions: int,
     ) -> None:
         if type(max_queued_actions) is not int or max_queued_actions < 0:
@@ -92,6 +95,8 @@ class GuardianController:
         self._action_registry = action_registry
         self._shutdown_evidence = shutdown_evidence
         self._shutdown_coordinator = shutdown_coordinator
+        self._freeze_coordinator = freeze_coordinator
+        self._freeze_notification_ready = False
         self._shutdown_start_ready = False
         self._disengage_request_id: str | None = None
         self._max_queued_actions = max_queued_actions
@@ -219,59 +224,132 @@ class GuardianController:
             self._queued.append(request)
             return QueueDecision.ACCEPTED
 
-    def freeze(self) -> ControllerOperationResult:
-        """Close the action gate immediately and idempotently.
+    @property
+    def freeze_notification_ready(self) -> bool:
+        with self._lock:
+            return self._freeze_notification_ready
 
-        Queued requests are cancelled synchronously. In-flight operations are
-        not falsely claimed to be cancelled; operation-specific cancellation
-        remains an explicit owner decision.
+    def freeze(self) -> ControllerOperationResult:
+        """Close the local gate immediately, then notify other components.
+
+        Local state and the local queue are handled before any notifier or
+        persistence acknowledgement. The notification is nonblocking and
+        does not claim that in-flight operations were cancelled or rolled back.
+        Repeated calls are idempotent and retry a previously failed notification.
         """
         with self._lock:
-            cancelled = tuple(item.request_id for item in self._queued)
-            self._queued.clear()
-
             if self._state is GuardianState.DISENGAGED:
                 return ControllerOperationResult(
-                    False, "ALREADY_DISENGAGED", self._snapshot_locked(), cancelled
+                    False, "ALREADY_DISENGAGED", self._snapshot_locked()
                 )
             if self._state is GuardianState.DISENGAGING:
                 return ControllerOperationResult(
-                    False, "SHUTDOWN_ALREADY_IN_PROGRESS", self._snapshot_locked(), cancelled
+                    False, "SHUTDOWN_ALREADY_IN_PROGRESS", self._snapshot_locked()
                 )
-            if self._state is GuardianState.FROZEN:
+
+            cancelled = tuple(item.request_id for item in self._queued)
+            self._queued.clear()
+
+            if self._state is GuardianState.RUNNING:
+                if not is_transition_allowed(self._state, GuardianState.FROZEN):
+                    return ControllerOperationResult(
+                        False, "TRANSITION_REJECTED", self._snapshot_locked(), cancelled
+                    )
+
+                # Emergency linearization point. Close the local action gate
+                # before persistence or any component notification.
+                self._state = GuardianState.FROZEN
+                self._epoch += 1
+                committed = self._commit_record(
+                    next_state=GuardianState.FROZEN,
+                    next_epoch=self._epoch,
+                    event_type=AuditEventType.FREEZE_ACTIVATED,
+                    reason_code="IMMEDIATE_EMERGENCY_BRAKE",
+                    fail_closed_state=GuardianState.FROZEN,
+                )
+                self._freeze_notification_ready = False
+                if committed:
+                    self._startup_recovery_required = False
+                    self._startup_reason = "FROZEN_BY_HUMAN_OR_GUARDIAN_REQUEST"
+                else:
+                    self._storage_healthy = False
+                    self._startup_reason = "PERSISTENCE_FAILURE_AFTER_FREEZE"
+
+            # FROZEN on startup also needs to broadcast its closed gate before
+            # any other component is permitted to start. If there is no
+            # trusted runtime identity, keep the local controller fail-closed.
+            if self._runtime_id is None:
+                return ControllerOperationResult(
+                    True, "FROZEN_RUNTIME_ID_UNAVAILABLE", self._snapshot_locked(), cancelled
+                )
+            if self._freeze_notification_ready:
                 return ControllerOperationResult(
                     True, "ALREADY_FROZEN", self._snapshot_locked(), cancelled
                 )
+            challenge = self._snapshot_locked()
 
-            if not is_transition_allowed(self._state, GuardianState.FROZEN):
-                return ControllerOperationResult(
-                    False, "TRANSITION_REJECTED", self._snapshot_locked(), cancelled
-                )
-
-            # Linearization point: close the in-memory gate before attempting
-            # I/O. A persistence failure can never reopen it.
-            self._state = GuardianState.FROZEN
-            self._epoch += 1
-            committed = self._commit_record(
-                next_state=GuardianState.FROZEN,
-                next_epoch=self._epoch,
-                event_type=AuditEventType.FREEZE_ACTIVATED,
-                reason_code="IMMEDIATE_EMERGENCY_BRAKE",
-                fail_closed_state=GuardianState.FROZEN,
-            )
-            if not committed:
-                self._storage_healthy = False
-                self._startup_reason = "PERSISTENCE_FAILURE_AFTER_FREEZE"
-                return ControllerOperationResult(
-                    True, "FROZEN_IN_MEMORY_PERSISTENCE_FAILED", self._snapshot_locked(), cancelled
-                )
-
-            self._startup_recovery_required = False
-            self._startup_reason = "FROZEN_BY_HUMAN_OR_GUARDIAN_REQUEST"
+        notified = self._notify_freeze_coordinator(challenge)
+        with self._lock:
             return ControllerOperationResult(
-                True, "FROZEN", self._snapshot_locked(), cancelled
+                True, notified.reason_code, self._snapshot_locked(), cancelled
             )
 
+    def retry_freeze_notification(self) -> ControllerOperationResult:
+        """Retry the idempotent component gate-closure notification."""
+        with self._lock:
+            if self._state is not GuardianState.FROZEN:
+                return ControllerOperationResult(
+                    False, "NOT_FROZEN", self._snapshot_locked()
+                )
+            if self._runtime_id is None:
+                return ControllerOperationResult(
+                    False, "RUNTIME_ID_UNAVAILABLE", self._snapshot_locked()
+                )
+            if self._freeze_notification_ready:
+                return ControllerOperationResult(
+                    True, "FREEZE_NOTIFICATION_ALREADY_DELIVERED", self._snapshot_locked()
+                )
+            challenge = self._snapshot_locked()
+
+        return self._notify_freeze_coordinator(challenge)
+
+    def _notify_freeze_coordinator(
+        self, challenge: GuardianSnapshot
+    ) -> ControllerOperationResult:
+        try:
+            decision = self._freeze_coordinator.notify_frozen(challenge)
+        except Exception:
+            decision = FreezeNotificationDecision.UNAVAILABLE
+
+        with self._lock:
+            if self._snapshot_locked() != challenge:
+                return ControllerOperationResult(
+                    False, "STALE_FREEZE_COORDINATOR_RESPONSE", self._snapshot_locked()
+                )
+            if decision is not FreezeNotificationDecision.DELIVERED:
+                self._freeze_notification_ready = False
+                self._startup_reason = "FREEZE_COORDINATOR_UNAVAILABLE"
+                self._append_event_locked(
+                    event_type=AuditEventType.FREEZE_COORDINATOR_FAILED,
+                    reason_code="FREEZE_GATE_NOTIFICATION_NOT_DELIVERED",
+                )
+                return ControllerOperationResult(
+                    True, "FROZEN_COORDINATOR_UNAVAILABLE", self._snapshot_locked()
+                )
+
+            self._freeze_notification_ready = True
+            self._startup_reason = "FROZEN_GATE_NOTIFICATION_DELIVERED"
+            audited = self._append_event_locked(
+                event_type=AuditEventType.FREEZE_COORDINATOR_DELIVERED,
+                reason_code="FREEZE_GATE_NOTIFICATION_DELIVERED",
+            )
+            if not audited:
+                reason = "FROZEN_NOTIFICATION_DELIVERED_AUDIT_FAILED"
+            elif not self._storage_healthy:
+                reason = "FROZEN_NOTIFICATION_DELIVERED_PERSISTENCE_UNAVAILABLE"
+            else:
+                reason = "FROZEN_NOTIFICATION_DELIVERED"
+            return ControllerOperationResult(True, reason, self._snapshot_locked())
     def resume(self) -> ControllerOperationResult:
         """Resume only after a Guardian-owned verifier approves the human."""
         with self._lock:
