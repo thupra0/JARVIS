@@ -2,6 +2,8 @@
 
 - Branch: `claude-work` (initial author: Claude; follow-up red-team revisions: ChatGPT, based on the owner-supplied Gemini review)
 - Date: 2026-12-08
+- Owner-approved planning defaults (2026-12-08): harness folder `spikes/windows_job_object/`; runtime results outside Git under `%LOCALAPPDATA%`; base Python interpreter by default; standard library only; Windows 11 as the initial support target. These approvals do **not** authorize implementation or execution.
+- Execution boundary: no harness stage, optional/race test, or local process experiment is approved by this planning decision. Each stage/test still requires its own explicit approval where stated below.
 - Type: **planning document only.** No harness code exists. Nothing in this document has been executed.
 - Sources read (read-only, from `origin/chatgpt-work` at `fd17ae3`, a branch that is still changing): `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md`, `SECURITY_REVIEW.md`, `TASK_BOARD.md`.
 - Serves: Milestone 1D, "Evaluate Windows Job Objects and termination verification", and security-review gate RT-05.
@@ -709,7 +711,7 @@ First run with a fake launcher on any OS: many threads call `enter` while the ma
 
 ### 14.2 Assumptions that need confirmation
 
-- Python 3.13 on a 64-bit Windows 10 or 11 machine, standard library only, no `pywin32` or `psutil` **[A]**.
+- Python 3.13 on a 64-bit Windows 11 machine, standard library only, no `pywin32` or `psutil` **[A]**. Windows 11 is the owner's approved initial target; the exact build still must be recorded in T00-1.
 - The controller runs un-elevated; Job Objects need no administrator rights for this use **[A][V]**.
 - `CreateJobObject` with a null security descriptor gives a non-inheritable handle **[A]** (I believe this is documented on the `CreateJobObjectW` page, which I did not read).
 - `CREATE_NO_WINDOW` does not change job behaviour and does prevent shared-console Ctrl+C reaching workers **[A][V]**.
@@ -728,21 +730,24 @@ First run with a fake launcher on any OS: many threads call `enter` while the ma
 | U7 | How does the active-process limit behave for ordinary child creation inside a worker, as a runaway backstop? |
 | U8 | How does a truly unkillable or protected process behave? (Not testable here.) |
 | U9 | Does Windows Defender or other security software interfere with suspended starts or spawn bursts? |
-| U10 | Which Windows build is the owner's machine? Method B needs Windows 10 or later. |
+| U10 | Which exact Windows 11 build is on the owner's machine? Method B needs Windows 10 or later, but the approved initial project target is Windows 11 only. |
 
-## 15. Decisions needed from the owner or ChatGPT
+## 15. Owner decisions and execution approvals
 
-None of these concerns shutdown timeouts, escalation, persistence, authentication or recovery.
+These decisions concern only the test-harness plan. They do not decide Guardian shutdown timeouts, escalation, persistence, authentication or recovery.
 
-| # | Decision | My recommendation |
+| # | Decision | Owner decision / status |
 | --- | --- | --- |
-| O1 | Folder for the harness: `spikes/windows_job_object/` or elsewhere | `spikes/windows_job_object/`, so it is not auto-discovered by `tests/` and cannot be imported by `guardian/` |
-| O2 | Results kept outside the repo, or committed | Outside, with a short human-written summary committed instead |
-| O3 | Dummies launched by the base interpreter or the venv by default | Base interpreter by default, venv compared in T07-4 |
-| O4 | Approval to run optional/race tests: T04-5 (handle-leak control), T04-6 (assignment/termination race), T05-7 (nesting), T06-5 (WMI escape route), T07-3 (creator interruption), and T07-5 (runner killed during cleanup) | No optional/race test is pre-approved. Decide each separately after prerequisites and a bounded recovery plan are reviewed; stop if security software alerts |
-| O5 | Whether a free third-party package such as `psutil` is acceptable | Not needed; stay standard library only |
-| O6 | Whether a Windows 10 machine is in scope, or only Windows 11 | Record the build first (T00-1) and decide after |
-| O7 | Whether to update the spike document for discrepancies D1–D4 | Resolved by ChatGPT: shared claims that could mislead implementation were corrected in the spike (D1 and D3); remaining unknowns and evidence limitations are preserved explicitly rather than silently rewritten |
+| O1 | Harness folder | **APPROVED:** `spikes/windows_job_object/`, outside production `guardian/` and normal `tests/` discovery. |
+| O2 | Runtime result storage | **APPROVED:** `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\` outside Git. A reviewed human-written summary may be committed later if useful; raw machine-specific results stay outside the repository. |
+| O3 | Default Python interpreter | **APPROVED:** base Python by default; compare the venv interpreter only in T07-4, which remains gated by stage approval. |
+| O4 | Optional/race tests (T04-5, T04-6, T05-7, T06-5, T07-3, T07-5) | **NOT APPROVED:** none is pre-approved. Each requires separate explicit owner approval after prerequisites and a bounded recovery plan are reviewed. Stop if security software alerts. |
+| O5 | Third-party dependencies | **APPROVED:** standard library only; do not add `psutil` or another third-party dependency. |
+| O6 | Initial Windows support target | **APPROVED:** Windows 11 only initially. Record the exact build in T00-1; do not claim Windows 10 support. |
+| O7 | Update the spike document for discrepancies D1–D4 | **RESOLVED:** shared claims that could mislead implementation were corrected in the spike (D1 and D3); remaining unknowns and evidence limitations are preserved explicitly. |
+| O8 | Approval to execute harness stages or local process experiments | **NOT GRANTED:** approval of these planning defaults does not authorize Stage 0, Stage 1, any later stage, or any process experiment. Obtain explicit approval for each stage as specified in §12. |
+
+**Current authorization boundary:** this document remains a plan only. No harness code, test process, Job Object, cleanup action, or Windows experiment is authorized or has been run by this approval.
 
 ## 16. Gemini independent red-team review — 2026-12-08
 
