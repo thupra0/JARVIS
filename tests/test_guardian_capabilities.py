@@ -89,7 +89,6 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
             ttl_seconds=5,
             maximum_ttl_seconds=10,
             clock=self.clock,
-            token_factory=lambda: "x" * 48,
         )
 
     def issue(self):
