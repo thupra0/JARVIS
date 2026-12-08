@@ -1,5 +1,4 @@
 import threading
-import threading
 import unittest
 
 from guardian.capabilities import ActionCapabilityLedger
@@ -402,7 +401,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
 
     def test_freeze_wins_before_atomic_consumption_and_prevents_reservation(self):
         token = self.issue()
-        self.provider.set(snapshot(GuardianState.FROZEN, epoch=11, gate=False))
+        self.provider.set_snapshot(snapshot(GuardianState.FROZEN, epoch=11, gate=False))
         result = self.ledger.consume(
             executor=self.executor, opaque_token=token, request=self.request
         )
