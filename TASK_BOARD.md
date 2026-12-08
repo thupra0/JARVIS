@@ -6,7 +6,7 @@ Phase: Guardian in-process controller core implemented; production adapters rema
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Hosted Guardian CI run 48122022432 passed 51 tests on each of Python 3.11, 3.12 and 3.13 (153 executions) on Windows Server 2025. The later disabled-default assembly tests are in the current expanded suite and their CI run is pending. Hosted CI does not verify the owner's Windows 11 environment, real authentication, durable storage, IPC, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
+Hosted Guardian CI run 48123111382 passed 59 tests on each of Python 3.11, 3.12 and 3.13 (177 executions) on Windows Server 2025, including disabled-default assembly tests. Hosted CI does not verify the owner's Windows 11 environment, real authentication, durable storage, IPC, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
 
 ## Collaboration Rules
 
@@ -380,6 +380,6 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Add a bounded in-memory metadata queue; no action dispatch is exposed.
 - [x] Add shutdown evidence verification and final state recheck.
 - [x] Add fake-adapter unit tests for races, persistence failure, evidence failure and disabled default assembly.
-- [x] Verify controller core run 48122022432: 51 tests per Python version (3.11/3.12/3.13).
+- [x] Verify controller core run 48123111382: 59 tests per Python version (3.11/3.12/3.13), 177 total executions.
 - [x] Verify the expanded 59-test suite after safe disabled assembly tests: run 48123111382 passed on all three Python versions.
 - [ ] Implement production repository, authentication UI, IPC, action-capability and Windows process-supervision adapters only after their owner/security gates.
