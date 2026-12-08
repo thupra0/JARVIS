@@ -192,6 +192,22 @@ class GuardianController:
         with self._lock:
             return self._snapshot_locked()
 
+    def run_if_current(self, expected, operation):
+        """Run a short Guardian-owned callback under the state-transition lock.
+
+        This is used by the capability ledger to ensure a FREEZE/DISENGAGE
+        transition cannot win between checking a state epoch and atomically
+        consuming a one-use grant. The callback must be trusted, short and
+        nonblocking; it must not perform the protected side effect itself.
+        """
+        if not callable(operation):
+            raise TypeError("operation must be callable")
+        with self._lock:
+            current = self._snapshot_locked()
+            if current != expected:
+                return False, None
+            return True, operation(current)
+
     def queued_actions(self) -> tuple[ActionRequest, ...]:
         """Return metadata-only queued requests; this does not authorize dispatch."""
         with self._lock:
