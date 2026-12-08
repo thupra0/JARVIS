@@ -492,5 +492,78 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertEqual(self.shutdown_provider.calls, 0)
 
 
+    def test_queue_commit_failure_does_not_accept_request(self):
+        self.start_running()
+        self.repository.fail_commit = True
+        result = self.controller.enqueue_action(self.action("no-commit"))
+        self.assertEqual(result, QueueDecision.STORAGE_UNAVAILABLE)
+        self.assertEqual(self.controller.queued_actions(), ())
+        self.assertFalse(self.controller.action_gate_open)
+
+    def test_shutdown_final_commit_failure_never_claims_disengaged(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="shutdown-final-commit")
+        epoch = self.controller.snapshot().epoch
+        self.shutdown_provider.evidence = make_evidence(epoch)
+        self.repository.fail_commit = True
+        result = self.controller.verify_shutdown()
+        self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(
+            result.reason_code, "PERSISTENCE_FAILURE_FINALIZING_SHUTDOWN"
+        )
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+        self.assertFalse(self.controller.action_gate_open)
+
+    def test_shutdown_evidence_must_be_the_typed_contract(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="shutdown-untyped")
+        self.shutdown_provider.evidence = {"looks": "complete"}
+        result = self.controller.verify_shutdown()
+        self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(result.reason_code, "SHUTDOWN_EVIDENCE_UNAVAILABLE")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+    def test_shutdown_rechecks_inflight_registry_before_final_commit(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="shutdown-race")
+        epoch = self.controller.snapshot().epoch
+        entered = threading.Event()
+        release = threading.Event()
+
+        def collect(snapshot, in_flight_action_ids):
+            entered.set()
+            if not release.wait(timeout=3):
+                raise TimeoutError("test verifier timeout")
+            return make_evidence(snapshot.epoch)
+
+        self.shutdown_provider.evidence = collect
+        results = []
+        thread = threading.Thread(
+            target=lambda: results.append(self.controller.verify_shutdown())
+        )
+        thread.start()
+        self.assertTrue(entered.wait(timeout=2))
+        self.action_registry.in_flight = frozenset({"late-action"})
+        release.set()
+        thread.join(timeout=3)
+
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(
+            results[0].reason_code,
+            "IN_FLIGHT_ACTIONS_CHANGED_DURING_VERIFICATION",
+        )
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+    def test_shutdown_evidence_rejects_wrong_member_types(self):
+        with self.assertRaises(TypeError):
+            make_evidence(1, expected_processes=frozenset({"pid-only"}))
+        with self.assertRaises(TypeError):
+            make_evidence(1, unresolved_action_ids=frozenset({123}))
+        with self.assertRaises(TypeError):
+            make_evidence(1, process_creation_coverage_complete=1)
+
+
 if __name__ == "__main__":
     unittest.main()
