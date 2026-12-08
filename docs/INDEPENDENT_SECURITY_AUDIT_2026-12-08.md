@@ -143,3 +143,35 @@ A subsequent static pass inspected the full 785-line `claude-work:docs/WINDOWS_J
 - The Windows spike explicitly says finite snapshots and Job Object active counts cannot prove exhaustive process absence; unknown process creation outcomes remain INCONCLUSIVE.
 
 This supplemental pass does not close the audit. Repository CI/dependency configuration, complete tracked-file and history secret scanning, and remaining governance/security consistency checks are still outstanding.
+
+
+## 8. Supplemental repository-readiness review
+
+The current `chatgpt-work` tree was enumerated recursively through the GitHub API. The tree was not truncated and contained 24 entries (21 files plus 3 directories). No workflow, dependency manifest, packaging metadata, linter configuration, or project-level test configuration existed at the inspected baseline.
+
+### JARVIS-AUD-009 — All four repository branches are unprotected
+- Severity: **Medium repository-governance risk**
+- Status: Confirmed by GitHub branch-list metadata on 2026-12-08.
+- Evidence: `chatgpt-work`, `claude-work`, `gemini-work`, and `main` were all reported with `protected: false`.
+- Risk: A mistaken direct push, force push, or unreviewed change can alter a branch without server-side review/status enforcement. This is especially relevant because the project requires owner-approved merges and separate contributor branches.
+- Safe disposition: Do not change branch protection automatically; the project governance explicitly reserves repository configuration changes for owner approval. Recommend later enabling protection for `main` (PR required, no force pushes, required CI check after stable CI is established) and protecting contributor branches against force pushes where appropriate.
+- Residual: No protection settings were changed in this audit.
+
+### JARVIS-AUD-010 — Public commit metadata exposes a personal author email
+- Severity: **Medium privacy exposure**
+- Status: Confirmed in public commit metadata.
+- Risk: Public commit history reveals an email address that may be personal. This can enable unwanted contact and automated harvesting.
+- Safe disposition: Avoid repeating the address in project documentation. Configure future local Git commits to use the account's GitHub noreply address after the owner verifies the correct address in GitHub settings. Existing history rewrite would affect commit IDs and collaborators' clones, so it requires a separately approved coordinated migration; no history rewrite was performed.
+- Residual: Existing public commit metadata remains unchanged.
+
+### Repository quality baseline added
+- Added `.github/workflows/guardian-policy-tests.yml`: Windows CI on Python 3.11, 3.12 and 3.13; read-only repository permission; bounded job timeout; cancellation of superseded runs.
+- Added `docs/REQUIREMENTS_TRACEABILITY.md` mapping safety requirements to code, tests and missing implementation evidence.
+- Expanded `README.md` with the current test command and explicit safety boundaries.
+- The workflow was observed active and a hosted run was in progress at the time of this update. A pending/in-progress run is not a passing result.
+- No dependency manifest was introduced because the current test suite uses only the Python standard library; inventing a dependency stack would add maintenance and supply-chain surface without need.
+
+### Scope and privacy limitations
+- The recursive tree inventory is a current-tree inventory, not a complete scan of all historical objects.
+- No full secret scanner or complete reachable-history scan was executed.
+- No repository setting was changed; branch protection, author identity settings, visibility, and history remain as found.
