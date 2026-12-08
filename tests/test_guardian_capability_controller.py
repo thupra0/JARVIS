@@ -95,10 +95,8 @@ class AllowActionPolicy:
         self.entered = threading.Event()
         self.release = threading.Event()
         self.block = False
-        self.calls = 0
 
     def authorize_action(self, snapshot, executor, request):
-        self.calls += 1
         if self.block:
             self.entered.set()
             if not self.release.wait(timeout=3):
@@ -297,17 +295,11 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
     def test_shutdown_waits_for_reserved_action_then_completes_after_verified_end(self):
         self.assertTrue(self.controller.resume().applied)
         self.assertIsNotNone(self.controller._capability_ledger)
-        self.assertTrue(self.controller.action_gate_open, self.controller.snapshot())
+        self.assertTrue(self.controller.action_gate_open)
         issued = self.controller.issue_action_capability(
             executor=self.executor, request=self.request
         )
-        self.assertEqual(
-            issued.decision,
-            CapabilityIssueDecision.ISSUED,
-            f"gate={self.controller.action_gate_open}; storage={self.controller.storage_healthy}; "
-            f"reason={self.controller.startup_reason}; events={[e.event_type for e in self.repository.events]}; "
-            f"policy_calls={self.policy.calls}; snapshot={self.controller.snapshot()}",
-        )
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
         consumed = self.controller.consume_action_capability(
             executor=self.executor,
             opaque_token=issued.opaque_token,
