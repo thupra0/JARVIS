@@ -520,7 +520,7 @@ class GuardianControllerTests(unittest.TestCase):
         self.shutdown_provider.evidence = {"looks": "complete"}
         result = self.controller.verify_shutdown()
         self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
-        self.assertEqual(result.reason_code, "SHUTDOWN_EVIDENCE_UNAVAILABLE")
+        self.assertEqual(result.reason_code, "SHUTDOWN_EVIDENCE_INCOMPLETE")
         self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
 
     def test_shutdown_rechecks_inflight_registry_before_final_commit(self):
