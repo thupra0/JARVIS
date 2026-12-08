@@ -77,7 +77,7 @@ The owner may later choose a reviewer or decide not to use one. Google AI Studio
   - Evidence: owner-run Windows suite passed all 15 tests at commit 3dc09de.
 - [x] Expand the Guardian transition suite to 17 test methods.
   - Acceptance: regression tests cover transition-table completeness/type integrity and malformed guard values on disallowed edges.
-  - Evidence: the owner reports that all 17 tests passed on Windows. This is owner-supplied evidence; the exact fresh terminal output was not reproduced in this review.
+  - Evidence: hosted run 48116070541 passed all 17 tests on Python 3.11, 3.12 and 3.13 on Windows Server 2025. This is hosted CI evidence, not a fresh run on the owner's Windows 11 laptop.
 
 **Security boundary note:** The predicate's Boolean arguments are assertions, not proof. The future GuardianController must independently authenticate/confirm/verify and be the only production caller. No controller or Windows process enforcement is implemented in Milestone 1A.
 
@@ -234,7 +234,8 @@ This continuity work does not authorize implementation of gated features, local-
 - [ ] Complete static review of the full Windows process-supervision spike and full Claude Job Object harness plan.
 - [ ] Build requirement-to-implementation-to-test traceability matrix.
 - [ ] Review remaining repository configuration, CI and dependency/security posture.
-- [ ] Create smaller Gemini review batches and obtain complete independent findings.
+- [x] Create three smaller pinned Gemini review batches and verify them in hosted Windows PowerShell 5.1 CI (runs 48117016999 and 48117410771).
+- [ ] Owner runs the builder locally, uploads all three batches to Gemini, and obtains complete coverage findings.
 - [ ] Validate all external findings before making fixes.
 - [ ] Re-review the final changes and update the continuity set.
 
