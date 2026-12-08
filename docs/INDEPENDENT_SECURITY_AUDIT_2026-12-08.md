@@ -331,7 +331,7 @@ Evidence:
 - `tests/test_guardian_controller.py`
 - `tests/test_guardian_unavailable.py`
 - `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`
-- Hosted run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 (243 executions) on Windows Server 2025, including disabled-assembly, SQLite repository and controller/repository integration tests. Authentication, coordinator and process-evidence adapters remain fakes.
+- Hosted run 48126744008 passed 92 tests on Python 3.11, 3.12 and 3.13 (276 executions) on Windows Server 2025, including disabled-assembly, SQLite repository, controller integration and FREEZE notification tests. Authentication, notification and process-evidence adapters remain fakes.
 
 Residual blockers:
 - A SQLite transactional repository candidate exists, but no approved cryptographically authenticated/anti-rollback storage or hardened Windows ACL implementation exists.
