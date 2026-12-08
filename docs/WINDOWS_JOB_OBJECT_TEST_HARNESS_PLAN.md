@@ -434,7 +434,7 @@ A sweep is complete only for identities the harness can positively account for; 
 
 A stable zero in a finite window still cannot prove that nothing will ever appear later. The report states the window used.
 
-For a PASS, the verifier also needs an explicit `creation_coverage_complete` fact supplied by the test stage. It may be true only when every process-creation route used by that test is controlled, the launch gate is closed, all accepted launch requests have final outcomes, every expected child identity is recorded and backed by a retained handle, and no still-live worker can create an unaccounted descendant. A process snapshot cannot set this flag. If the stage cannot establish these conditions, the verifier returns INCONCLUSIVE even if the job count is zero and two snapshots are stable. Race tests that intentionally make creation/discovery ambiguous (including T07-1) are record-only and do not use this predicate to claim containment.
+For a PASS, the verifier also needs an explicit `creation_coverage_complete` fact computed from **controller-owned state**, not copied from the untrusted journal or worker markers. It may be true only when every process-creation route used by that test is controlled, the launch gate is closed, all accepted launch requests have final outcomes, every expected child identity is recorded in the controller's own registry and backed by a retained handle, and no still-live worker can create an unaccounted descendant. A process snapshot, journal field, or worker-supplied Boolean cannot set this flag. If the stage cannot establish these conditions, the verifier returns INCONCLUSIVE even if the job count is zero and two snapshots are stable. Race tests that intentionally make creation/discovery ambiguous (including T07-1) are record-only and do not use this predicate to claim containment.
 
 ```python
 # ILLUSTRATIVE — NOT RUN, NOT TESTED. The sweep is part of the predicate, not a later advisory check.
@@ -444,7 +444,7 @@ def verify_stopped(job, tracked, journal, launch_gate, deadline_s, settle_s):
     last = None
     while True:
         gate_drained = launch_gate.is_closed_and_drained()
-        coverage_complete = journal.creation_coverage_complete()
+        coverage_complete = stage.compute_creation_coverage_from_controller_state(launch_gate, tracked)
         acct = job.active_count() if job.queryable else None
         pids = job.member_pids() if job.queryable else []
         alive = [p for p in tracked if not p.is_signalled()]
@@ -616,7 +616,7 @@ Each stage ends with a short report that states the Windows build, which tests r
 **Stage 7 — Races and comparisons**
 
 - [ ] Windows: T07-1, T07-2, T07-4 (T07-3 and T07-5 only after explicit owner approval).
-- Done when race results are recorded with their trial counts and no unclassified process remains.
+- Done when each selected test has a result with trial counts and every confirmed survivor is accounted for. T07-1 remains record-only and cannot gate a containment or DISENGAGED claim; any incomplete discovery is recorded as INCONCLUSIVE.
 
 **Stage 8 — Review**
 
