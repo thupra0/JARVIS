@@ -32,7 +32,7 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | B-02 | Page/document content is untrusted and cannot authorize actions | Browser/ERP contract | Static design; no browser adapter | Designed only |
 | B-03 | Initial ERP workflow is passive/read-only and synthetic/offline | Browser/ERP contract | Explicit scope statement; no ERP adapter | Design boundary only; no integration |
 | P-01 | Credentials, cookies and tokens never enter prompts/logs/project files | Project rules, architecture, browser contract | Documentation only; no secret-handling implementation | Policy documented; implementation not present |
-| T-01 | Pure transition policy runs automatically on Windows across supported Python versions | `.github/workflows/guardian-policy-tests.yml` | Runs 48040597030, 48041670986, 48116070541 and 48122022432 | Hosted Windows Server 2025 CI verified; not a validation of the owner's Windows 11 laptop |
+| T-01 | Pure transition policy runs automatically on Windows across supported Python versions | `.github/workflows/guardian-policy-tests.yml` | Runs 48040597030, 48041670986, 48116070541, 48122022432 and 48123111382 | Hosted Windows Server 2025 CI verified; not a validation of the owner's Windows 11 laptop |
 | T-03 | Guardian controller lifecycle and fail-closed guards are regression-tested | `tests/test_guardian_controller.py` | Run 48123111382: 59 tests passed on each of Python 3.11, 3.12 and 3.13 (177 executions total) | Hosted Windows Server 2025 CI verified; fake repository/auth/evidence adapters only, no live Windows integration |
 
 ## Test coverage boundary
