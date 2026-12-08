@@ -173,3 +173,12 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - The queue only stores bounded metadata-only requests. There is no dequeue/dispatch interface and no action execution path.
 - Hosted CI run 48123111382 passed the 59-test suite across Python 3.11/3.12/3.13 (177 test executions), including the disabled fail-closed assembly.
 - No local Windows 11, real IPC, DPAPI, Windows Job Object, child-process containment, voice UI or ERP integration test was performed.
+
+## Guardian storage and graceful shutdown candidate — 2026-12-08
+
+- Added `guardian/sqlite_repository.py` as a standard-library candidate adapter. It performs SQLite transactional state-plus-audit commits, revision compare-and-swap, explicit FROZEN first-install initialization, schema/application identity checks and integrity quick-check.
+- Added `docs/GUARDIAN_STORAGE_DESIGN.md`; the adapter is not selected for production because authenticated data integrity, anti-rollback, Windows ACLs, DPAPI/key custody and backup/recovery design remain unresolved.
+- Added a `ShutdownCoordinator` interface. After verified human DISENGAGE confirmation, Guardian enters DISENGAGING and sends an idempotent graceful-stop request. It does not force-terminate or choose timeouts/escalation; evidence verification is blocked until the coordinator accepts.
+- Coordinator failure leaves DISENGAGING; an idempotent retry is available. Acceptance is not proof of process termination.
+- Hosted run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 (243 total executions), including SQLite/controller integration.
+- No concrete Windows IPC coordinator, production authentication UI, Job Object supervisor, DPAPI/HMAC integrity or local Windows 11 process tests exist.
