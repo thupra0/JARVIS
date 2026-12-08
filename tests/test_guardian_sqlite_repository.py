@@ -1,3 +1,4 @@
+import gc
 import sqlite3
 import tempfile
 import unittest
@@ -226,8 +227,15 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
     def test_corrupt_database_is_rejected(self):
         corrupt_path = Path(self.temp_dir.name) / "corrupt.sqlite"
         corrupt_path.write_bytes(b"not a sqlite database")
-        with self.assertRaises(sqlite3.DatabaseError):
-            SQLiteGuardianRepository(corrupt_path)
+        try:
+            with self.assertRaises(sqlite3.DatabaseError):
+                SQLiteGuardianRepository(corrupt_path)
+        finally:
+            # sqlite3's raised exception may retain its traceback (and local
+            # connection frame) until cyclic garbage collection runs.
+            gc.collect()
+            if corrupt_path.exists():
+                corrupt_path.unlink()
 
     def test_non_absolute_path_is_rejected(self):
         with self.assertRaises(ValueError):
