@@ -175,3 +175,13 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Added `docs/GUARDIAN_STORAGE_DESIGN.md` documenting the SQLite candidate and explicitly stating its missing cryptographic integrity, anti-rollback, DPAPI/key custody, Windows ACL, backup and recovery guarantees.
 - Hosted run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (243 test executions). Tests use fake adapters for authentication, notification and process evidence.
 - SQLite remains a non-default reference candidate. No process-control experiments, ERP access, merge, or edits to main/claude-work/gemini-work.
+
+## 2026-12-08 — Immediate FREEZE component notification
+
+- Added `FreezeCoordinator` / `FreezeNotificationDecision` contracts alongside the graceful DISENGAGE coordinator.
+- `GuardianController.freeze()` now closes the local action gate and clears its local queue before attempting persistence or calling the external notifier. The notifier is nonblocking and idempotent for runtime ID/state epoch.
+- A successful notification asks Core/Executor components to close their own action-acceptance gates and discard queued work while preserving conversation/microphone availability.
+- Notification delivery is not evidence that an in-flight side effect was cancelled, rolled back or terminated. OWNER_REVIEW.md §F6 remains open for per-operation cancellation semantics.
+- Notification failure leaves Guardian FROZEN and can be retried using `retry_freeze_notification()`. The default disabled assembly has no working authenticated notification channel.
+- Added tests for notification success/failure/retry, startup-FROZEN notification and preservation of in-flight action state.
+- Hosted Windows run 48126744008 passed 92 tests for each of Python 3.11, 3.12 and 3.13 (276 total executions).
