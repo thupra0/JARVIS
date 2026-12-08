@@ -470,11 +470,11 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         self.assertTrue(start_results[0].applied)
         self.assertTrue(freeze_results[0].applied)
         self.assertEqual(controller.state, GuardianState.FROZEN)
-        self.assertEqual(registry.in_flight_action_ids(), frozenset({self.request.request_id}))
+        self.assertEqual(registry.in_flight_action_ids(), frozenset({race_request.request_id}))
 
         abort = controller.abort_unstarted_action(
             executor=self.executor,
-            request=self.request,
+            request=race_request,
             state_epoch=consumed.state_epoch,
         )
         self.assertFalse(abort.applied)
@@ -482,7 +482,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
 
         completed = controller.complete_authorized_action(
             executor=self.executor,
-            request=self.request,
+            request=race_request,
             state_epoch=consumed.state_epoch,
             runtime_id=consumed.runtime_id,
         )
