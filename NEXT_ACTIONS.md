@@ -32,6 +32,7 @@ Gate: do not represent the prior partial Gemini review as complete.
 - [x] Implement immediate/idempotent FREEZE, verifier-gated resume/DISENGAGE and bounded metadata-only action intake.
 - [x] Implement typed shutdown evidence requirements and final state recheck.
 - [x] Add graceful-shutdown coordinator contract; block evidence finalization until accepted notification.
+- [x] Add immediate FREEZE coordinator with an epoch-bound notification and retry path; local gate closes before persistence/notifier I/O.
 - [x] Add a retryable/idempotent shutdown-notification handoff.
 - [x] Add SQLite candidate repository with transactional state-and-audit commit and CAS.
 - [x] Add a disabled-by-default assembly whose missing adapters deny all work.
@@ -196,6 +197,14 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Add SQLite reference adapter, explicit FROZEN initialization, revision CAS, transactional audit append and schema/corruption checks.
 - [x] Add SQLite-backed controller integration tests.
 - [x] Add graceful-shutdown coordinator contract, retry semantics and evidence-finalization gate.
-- [x] Verify 81 tests on Python 3.11, 3.12 and 3.13 in hosted Windows run 48125217096.
+- [x] Verify 92 tests on Python 3.11, 3.12 and 3.13 in hosted Windows run 48126744008.
 - [ ] Do not wire SQLite into the default assembly until authenticated integrity, anti-rollback, Windows ACL, backup and first-install/recovery decisions are approved.
 - [ ] Implement the actual process coordinator only after authenticated IPC and Core/Executor role identity are selected.
+
+## FREEZE notification handoff — 2026-12-08
+
+- [x] Implement the FREEZE coordinator interface and idempotent notification semantics.
+- [x] Keep in-flight side-effect cancellation outside the notifier contract; no false rollback/termination claims.
+- [x] Add disabled default notifier and retry behaviour.
+- [x] Verify 92 tests on all three Python versions in run 48126744008.
+- [ ] Implement authenticated Core/Executor notification receivers after owner-approved IPC and role identity decisions.
