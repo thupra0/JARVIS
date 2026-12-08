@@ -173,3 +173,32 @@ These choices are not required to continue offline design and synthetic testing.
 
 **Status: OPEN.** A real pilot requires separate explicit owner approval after the technical and school-policy gates pass.
 
+
+
+## F. Guardian IPC and local-process trust decisions
+
+These questions must be resolved before a production GuardianController or IPC implementation. The transport-neutral requirements are in `docs/GUARDIAN_IPC_THREAT_MODEL.md`.
+
+### F1. Same-user attacker scope
+
+**Question:** Must JARVIS defend against malicious software already running as the same Windows user, or is the initial threat model limited to accidental bugs, untrusted model/page content and unauthorized clients without same-user code execution?
+
+**Status: OPEN.** Three processes under the same Windows account are not automatically isolated from one another. The project must not claim protection that the selected Windows token/DACL model does not provide.
+
+### F2. Guardian privilege model
+
+**Recommendation:** start with the least-privileged ordinary user process; do not elevate Guardian by default. Any operation requiring elevation should be separately designed and explicitly authorized rather than silently granting Guardian broad administrative rights.
+
+**Status: OPEN.** Confirm whether any required JARVIS capability truly needs elevation and what separate boundary would be used.
+
+### F3. IPC transport and server identity
+
+**Status: OPEN.** Compare Windows named pipes, local sockets and supported RPC options. The selected design must authenticate both directions: clients verify they are talking to the real Guardian endpoint, and Guardian verifies client identity/role. Endpoint squatting, remote access, stale endpoints and duplicate Guardian instances must be addressed.
+
+### F4. Authorization capability and retry semantics
+
+**Status: OPEN.** The protocol must bind each one-use authorization to the exact Executor, operation, target, parameters, state epoch and expiry. Consumption must be atomic before the side effect. A lost response must not cause an unsafe automatic retry.
+
+### F5. Human authentication and emergency UI
+
+**Status: OPEN.** The existing FREEZE/DISENGAGE semantics remain owner-approved. The exact Guardian-controlled UI/authentication mechanism, resume authentication, DISENGAGE confirmation, lockout and recovery remain unresolved as listed in `DECISIONS.md`.
