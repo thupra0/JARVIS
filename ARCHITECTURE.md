@@ -46,20 +46,22 @@ Guardian responsibilities:
 
 ### State ownership and transition policy
 
-A future GuardianController owns the live state and serializes every transition so simultaneous requests cannot race. It is responsible for checking the required human authorization, DISENGAGE confirmation and shutdown-verification conditions before changing state.
+The serialized in-process controller core now exists in `guardian/controller.py`. It owns the live state under one synchronization lock, advances a state epoch, closes the action gate before emergency persistence attempts, and checks that human-verification challenges are still current before accepting their results. It uses typed contracts from `guardian/contracts.py`. This is a controller core, not a complete production Guardian process or IPC security boundary.
 
-The guardian/transitions.py module is a pure policy predicate, not an authentication or process-verification boundary. Its Boolean guard arguments represent facts that the GuardianController must independently establish. They are not credentials, tokens or proof by themselves. Production code must not let Core, Executor or external AI call the predicate as an authority.
+The `guardian/transitions.py` module remains a pure policy predicate. Its Boolean guard arguments represent facts that the controller must independently establish. They are not credentials, tokens or proof by themselves. Production callers must not treat the predicate as an authentication or process-verification boundary.
 
-A monotonically increasing state epoch may be used by the controller and IPC authorization leases to invalidate stale approvals; exact mechanics are an implementation detail to validate before IPC is built.
+The controller's repository, human authorization verifier, action-runtime registry and shutdown-evidence provider are dependency interfaces. The repository must atomically compare-and-swap state and append the corresponding audit event. No production adapter has been selected or implemented. The controller therefore fails closed when persisted state is missing/unreadable or storage is unhealthy. A previous RUNNING/FROZEN record is loaded into FROZEN with an incremented epoch; a persisted DISENGAGING record remains blocked after restart; DISENGAGED remains terminal.
+
+The controller supports bounded metadata-only action intake, but does not expose dequeue, dispatch or execution. It cannot authorize an Executor until a reviewed IPC/role-identity boundary and canonical action authorization protocol exist.
 
 ### Crash behaviour and persistence
 
-- Persist state changes and shutdown progress safely.
+- Persist state changes and shutdown progress safely through a repository that atomically commits state and audit events.
 - A persisted DISENGAGING or DISENGAGED state must never cause automatic entry into RUNNING on restart.
-- If Guardian crashes or the machine restarts during DISENGAGING, the next startup must detect the interrupted shutdown and remain fail-closed; normal automation must not start.
-- Missing, corrupt or ambiguous state must fail closed.
-- Persistence must use an atomic-write strategy and preserve enough state to detect an interrupted shutdown.
-- The exact storage format, atomic-write implementation and human-led procedure for inspecting and resolving an interrupted shutdown remain open. This startup procedure must not be implemented as a reversal of DISENGAGING within the original runtime.
+- If Guardian crashes or the machine restarts during DISENGAGING, the controller leaves the new instance DISENGAGING and blocks finalization until a human-led recovery procedure is designed; it does not infer that prior termination succeeded.
+- Missing, corrupt or ambiguous state leaves the action gate closed and the controller unavailable.
+- The concrete storage format, atomic-write/integrity mechanism, first-install initialization, and human-led interrupted-shutdown recovery procedure remain open owner/design decisions.
+- The controller's interface and startup rules are unit-tested, but do not certify any concrete filesystem storage adapter or crash/power-loss behaviour.
 
 ## 3. Core Process
 
