@@ -62,3 +62,11 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 5. Red-team changes and fix confirmed findings.
 6. Update continuity files after each major change.
 7. Never merge to main without explicit owner approval.
+
+## Supplemental audit actions
+- [x] Read full Windows process-supervision spike.
+- [x] Read full Claude Job Object harness plan.
+- [x] Identify duplicate/conflicting T07-5 definitions in harness §11.
+- [ ] Resolve T07-5 identity on the plan-owning branch with all references and approvals reconciled; do not modify another contributor's branch without authorization.
+- [ ] Review repository workflows, dependency manifests, test configuration and complete source inventory.
+- [ ] Run non-invasive static checks where supported and record exact outputs.
