@@ -250,3 +250,5 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 
 - Added `OWNER_REVIEW.md` as a dedicated, non-binding decision brief. It separates harness folder/results/interpreter/Windows-scope choices, optional/race-test approvals, Guardian policy decisions, and technical blockers that are not preferences.
 - `TASK_BOARD.md` now links to that brief rather than duplicating the full decision list. No decision was made on the owner's behalf; no harness stage or process experiment was authorized by this documentation work.
+
+- Updated `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md` to link the production acceptance contract and distinguish the two creator-death windows. This is a cross-document consistency change only; no API guarantee or implementation status was upgraded.
