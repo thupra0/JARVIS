@@ -6,7 +6,7 @@ Phase: Guardian implementation planning — owner-decision gate
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest owner-run Windows verification: all 15 tests passed on 2026-12-08 after fast-forwarding chatgpt-work to commit 3dc09de and running `python -m unittest discover -s tests -v` with the project's virtual environment. The owner supplied the terminal output in chat. This verifies the pure transition-policy test suite on that Windows environment only; the review did not execute the suite independently. The suite has since been expanded to 17 test methods in commit `34a8d357`; the two added tests are pending a fresh Windows run.
+Latest owner-run Windows verification: the owner reports that the expanded 17-test Guardian transition suite passed. This is owner-supplied evidence; the exact fresh terminal output was not reproduced in this review. It verifies only the pure transition-policy suite on the owner's Windows environment, not a running Guardian controller or Windows process supervision. No Windows Job Object integration test has been run.
 
 ## Collaboration Rules
 
@@ -17,7 +17,7 @@ Latest owner-run Windows verification: all 15 tests passed on 2026-12-08 after f
 - Human approval is mandatory for merging into main.
 - Clearly separate approved requirements, recommendations and unresolved decisions.
 - Every review must identify the exact branch/commit or uploaded snapshot inspected.
-- No independent reviewer has been selected. Do not treat a candidate tool as assigned until the human owner decides.
+- No formal independent reviewer has been selected. The owner supplied a one-off Gemini red-team review of the Windows Job Object plan; that review is recorded in SECURITY_REVIEW.md but does not appoint Gemini to an ongoing reviewer role.
 
 ## AI Roles
 
@@ -162,8 +162,9 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 
 - [x] Claude produced `docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` on `claude-work`, commit `1dbdb2c9c7a8e69fb46ba38ff7c5b54517dfbc69536bdc4af5685c3ffd73abca`.
 - [x] ChatGPT performed an initial read-only review and recorded findings in `SECURITY_REVIEW.md` (commit `a87c4153`).
-- [ ] Claude revises the plan for the verifier-sweep omission, same-handle cleanup identity/TOCTOU requirement, and the `SuspendThread` probe side effect.
-- [ ] Verify Job List constants/access rights/SDK declarations against primary Microsoft documentation and Windows SDK headers.
+- [x] ChatGPT revised the plan on `claude-work` for Gemini's termination-sweep, cleanup-identity, journal-validation, process-cap, and JOB_LIST verdict findings; removed reliance on named jobs for T07-3; added T00-4, T04-6, T05-8 and T07-5. See the Gemini review addendum in the plan.
+- [x] The plan records the `PROC_THREAD_ATTRIBUTE_JOB_LIST` header expression and the still-undocumented minimum access mask; the owner's installed SDK header check (T00-3) remains pending.
+- [x] Updated the process-supervision spike to account for assignment failures that terminate the child and the limits of point-in-time process snapshots.
 - [ ] Owner reviews the revised plan and explicitly approves any implementation stage. No harness code or Windows process tests are authorized by this handoff alone.
 
-The plan is documentation only. Claude reports that nothing was executed and no Windows access was available. User reports the expanded 17-test Guardian unit suite passed locally; this is owner-supplied evidence. No new Windows Job Object integration test has been run.
+The plan remains documentation only. Gemini's review and ChatGPT's revisions did not execute the harness or perform Windows experiments. No Windows Job Object integration test has been run. The revised plan still needs a fresh ChatGPT red-team pass and owner review before any implementation stage. Owner decisions remain open for harness location, results storage, interpreter default, optional tests, and Windows 10/11 scope. Stage 0 requires the owner's local machine; any later stage that creates jobs, assigns/terminates processes, injects failures, or kills a runner requires separate explicit approval.
