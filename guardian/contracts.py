@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import re
-from typing import Protocol, FrozenSet
+from typing import Protocol, FrozenSet, Callable
 
 from guardian.state import GuardianState
 
@@ -404,9 +404,22 @@ class CapabilityConsumeResult:
 
 
 class GuardianSnapshotProvider(Protocol):
-    """Trusted in-process read of the current Guardian snapshot."""
+    """Trusted in-process read/linearization boundary for Guardian state."""
 
     def snapshot(self) -> GuardianSnapshot:
+        ...
+
+    def run_if_current(
+        self,
+        expected: GuardianSnapshot,
+        operation: Callable[[GuardianSnapshot], object],
+    ) -> tuple[bool, object | None]:
+        """Run operation while state transitions are serialized, iff unchanged.
+
+        The callback must be a short Guardian-owned, nonblocking operation.
+        It must not execute external side effects or call back into the
+        controller through another thread.
+        """
         ...
 
 
