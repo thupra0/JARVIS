@@ -180,5 +180,13 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - Added `docs/GUARDIAN_STORAGE_DESIGN.md`; the adapter is not selected for production because authenticated data integrity, anti-rollback, Windows ACLs, DPAPI/key custody and backup/recovery design remain unresolved.
 - Added a `ShutdownCoordinator` interface. After verified human DISENGAGE confirmation, Guardian enters DISENGAGING and sends an idempotent graceful-stop request. It does not force-terminate or choose timeouts/escalation; evidence verification is blocked until the coordinator accepts.
 - Coordinator failure leaves DISENGAGING; an idempotent retry is available. Acceptance is not proof of process termination.
-- Hosted run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 (243 total executions), including SQLite/controller integration.
-- No concrete Windows IPC coordinator, production authentication UI, Job Object supervisor, DPAPI/HMAC integrity or local Windows 11 process tests exist.
+- Hosted run 48126744008 passed 92 tests on Python 3.11, 3.12 and 3.13 (276 total executions), including SQLite/controller integration and FREEZE notification tests.
+- Freeze and shutdown notification contracts exist, but no authenticated IPC-based Core/Executor receiver or real component coordinator exists. No production authentication UI, Job Object supervisor, DPAPI/HMAC storage integrity or local Windows 11 process tests exist.
+
+## FREEZE component notification update — 2026-12-08
+
+- The controller now sends an idempotent `FreezeCoordinator` notification after the local action gate is closed and the local queue is cleared.
+- A delivered notification tells Core/Executor adapters to close their own action-acceptance gates and discard queued work. It must preserve the conversational Core/microphone path.
+- Notification failure keeps Guardian FROZEN and can be retried with the same runtime/epoch. Delivery is not proof that an in-flight action was cancelled or rolled back.
+- The default disabled assembly has no authenticated IPC receiver and does not report a successful component notification.
+- Hosted run 48126744008 passed 92 tests on each supported CI Python version (276 total executions) on Windows Server 2025.
