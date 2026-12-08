@@ -32,8 +32,8 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | B-02 | Page/document content is untrusted and cannot authorize actions | Browser/ERP contract | Static design; no browser adapter | Designed only |
 | B-03 | Initial ERP workflow is passive/read-only and synthetic/offline | Browser/ERP contract | Explicit scope statement; no ERP adapter | Design boundary only; no integration |
 | P-01 | Credentials, cookies and tokens never enter prompts/logs/project files | Project rules, architecture, browser contract | Documentation only; no secret-handling implementation | Policy documented; implementation not present |
-| T-01 | Pure transition policy runs automatically on Windows across supported Python versions | `.github/workflows/guardian-policy-tests.yml` | Runs 48040597030, 48041670986, 48116070541 and 48121925132 | Hosted Windows Server 2025 CI verified; not a validation of the owner's Windows 11 laptop |
-| T-03 | Guardian controller lifecycle and fail-closed guards are regression-tested | `tests/test_guardian_controller.py` | Run 48121925132: 51 tests passed on each of Python 3.11, 3.12 and 3.13 (153 executions total) | Hosted Windows Server 2025 CI verified; fake repository/auth/evidence adapters only, no live Windows integration |
+| T-01 | Pure transition policy runs automatically on Windows across supported Python versions | `.github/workflows/guardian-policy-tests.yml` | Runs 48040597030, 48041670986, 48116070541 and 48122022432 | Hosted Windows Server 2025 CI verified; not a validation of the owner's Windows 11 laptop |
+| T-03 | Guardian controller lifecycle and fail-closed guards are regression-tested | `tests/test_guardian_controller.py` | Run 48122022432: 51 tests passed on each of Python 3.11, 3.12 and 3.13 (153 executions total) | Hosted Windows Server 2025 CI verified; fake repository/auth/evidence adapters only, no live Windows integration |
 
 ## Test coverage boundary
 
@@ -91,5 +91,5 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 - Added `guardian/contracts.py` with immutable state/audit/action/evidence records and typed repository, human-authorization, action-registry and shutdown-evidence interfaces.
 - Added `guardian/controller.py` with serialized transitions, monotonic epochs, fail-closed startup, immediate/idempotent FREEZE, verifier-gated resume and DISENGAGE, bounded metadata-only queue intake, atomic repository event requirements and strict shutdown evidence finalization.
 - Added `tests/test_guardian_controller.py` covering lifecycle, concurrency/stale-verifier races, repository failures, queue cancellation, interrupted shutdown, evidence completeness and finalization races.
-- Hosted run [48121925132](https://github.com/thupra0/JARVIS/actions/runs/48121925132): 51 tests passed on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (153 executions).
+- Hosted run [48122022432](https://github.com/thupra0/JARVIS/actions/runs/48122022432): 51 tests passed on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (153 executions).
 - The controller has no concrete persistence, human-authentication, IPC, Executor dispatch, Windows process-supervision or shutdown-evidence adapters. No protected desktop action can be executed through this code.
