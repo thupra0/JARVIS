@@ -1,0 +1,44 @@
+"""Run the production-shaped WindowsJobSupervisor adapter against harmless Python.
+
+From the repository root:
+    python tools/windows_job_harness/test_supervisor_adapter.py
+"""
+import sys
+import time
+
+from guardian.windows_job import WindowsJobSupervisor
+
+
+def main() -> int:
+    supervisor = WindowsJobSupervisor()
+    process = None
+    try:
+        process = supervisor.launch(
+            sys.executable,
+            ["-c", "import time; time.sleep(300)"],
+        )
+        print(f"[PASS] Adapter launched suspended/assigned process PID={process.process_id}")
+        if not supervisor.is_member(process):
+            raise AssertionError("launched process is not in the owned Job Object")
+        print("[PASS] Adapter verified Job Object membership")
+
+        if supervisor.wait(process, timeout_ms=0) is not None:
+            raise AssertionError("test process exited before termination request")
+        print("[PASS] Process remains alive before termination")
+
+        if not supervisor.terminate_all(exit_code=0xBEEF, timeout_ms=10000):
+            raise AssertionError("one or more owned processes did not terminate")
+        print("[PASS] Job termination signalled all owned process handles")
+
+        exit_code = supervisor.wait(process, timeout_ms=0)
+        if exit_code != 0xBEEF:
+            raise AssertionError(f"unexpected exit code: {exit_code!r}")
+        print(f"[PASS] Exit code verified: 0x{exit_code:04X}")
+        print("WINDOWS SUPERVISOR ADAPTER TEST PASSED")
+        return 0
+    finally:
+        supervisor.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
