@@ -351,3 +351,7 @@ The built-in `create_disabled_guardian_controller()` deliberately remains FROZEN
 - `docs/GUARDIAN_STORAGE_DESIGN.md` records its limitations. It does not provide cryptographic file integrity, rollback protection, DPAPI/key custody or hardened Windows ACLs; it is not enabled by the default assembly.
 - `ShutdownCoordinator` provides a typed graceful-stop request and idempotent retry contract. Controller shutdown verification remains blocked until the request is accepted; acceptance is not proof of process termination.
 - Hosted run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 (243 executions) on Windows Server 2025. Fake authentication, notification and process evidence adapters remain in use.
+
+- `FreezeCoordinator` now provides an idempotent immediate gate-closure notification port. The controller closes its local gate and clears its local queue first; the notifier cannot claim an in-flight action was rolled back or terminated.
+- No actual authenticated Core/Executor notification receiver or Windows IPC implementation exists. The disabled default assembly cannot deliver component notifications.
+- Hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/48126744008) passed 92 tests per Python 3.11, 3.12 and 3.13 (276 executions) on Windows Server 2025.
