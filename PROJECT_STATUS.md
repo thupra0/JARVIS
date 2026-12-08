@@ -103,7 +103,7 @@ Update these records after every major project change, review result, approval, 
 - Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft.
 - It defines Guardian-only authorization, Core/Executor roles, exact-action one-use authorization, freshness/replay protection, state-epoch invalidation, emergency race ordering, Windows endpoint identity/ACL requirements, bounded parsing and adversarial test cases.
 - Clarified `ARCHITECTURE.md`: Executor performs user-requested computer actions; Guardian's separate authority is limited to launching/supervising JARVIS components and registered workers through its controlled launch path.
-- No IPC transport, token format, GuardianController, IPC server/client or process launcher is implemented. Same-user process isolation limits remain explicit.
+- The in-process GuardianController and reference capability/in-flight lifecycle exist, but no IPC transport, OS-backed role identity, production token transport, action dispatcher or process launcher is implemented. Same-user process isolation limits remain explicit.
 
 
 ## Latest CI workflow configuration
@@ -159,7 +159,7 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - Review-batch tooling encodes URL path segments, permits only explicitly allowlisted intentional empty files (the empty `tests/__init__.py` marker), rejects other empty downloads, and checks ZIP entry inventory, lengths and SHA-256 read-back against downloaded source bytes. Hosted run 48117016999 passed on Windows PowerShell 5.1 and verified all three archives (9/7/6 source files); follow-up run 48117410771 also passed after restricting downloads to TLS 1.2. This verifies archive fidelity, not an independently pinned upstream content digest.
 - Added design documents for Executor path/process-input normalization and Core/Executor role-identity alternatives. Neither document is implementation evidence or an owner decision.
 - FREEZE remains immediate at the authorization gate. Operation-specific cancellation/containment for already-started actions is explicitly open in OWNER_REVIEW.md §F6.
-- Same-user attacker scope, role identity, persistence/recovery and human authentication/confirmation remain owner/design gates. No GuardianController, IPC, process supervisor or browser adapter is implemented.
+- Same-user attacker scope, role identity, authenticated persistence/recovery and human authentication/confirmation remain owner/design gates. The Guardian controller core and reference action lifecycle are implemented; real IPC, process supervisor and browser adapter are not.
 - GitHub branch metadata reported all four inspected branches (main, chatgpt-work, claude-work, gemini-work) unprotected during this check. No repository settings were changed.
 - No changes were made to main, claude-work or gemini-work; no merge, rebase, force-push or history rewrite was performed.
 
