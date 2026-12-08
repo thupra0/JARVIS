@@ -1,3 +1,4 @@
+import threading
 import unittest
 
 from guardian.capabilities import ActionCapabilityLedger
@@ -14,6 +15,7 @@ from guardian.state import GuardianState
 
 class MutableSnapshotProvider:
     def __init__(self):
+        self.lock = threading.RLock()
         self.value = GuardianSnapshot(
             state=GuardianState.RUNNING,
             epoch=10,
@@ -26,7 +28,18 @@ class MutableSnapshotProvider:
         )
 
     def snapshot(self):
-        return self.value
+        with self.lock:
+            return self.value
+
+    def run_if_current(self, expected, operation):
+        with self.lock:
+            if self.value != expected:
+                return False, None
+            return True, operation(self.value)
+
+    def set_snapshot(self, value):
+        with self.lock:
+            self.value = value
 
 
 class FakeActionPolicy:
@@ -39,7 +52,7 @@ class FakeActionPolicy:
     def authorize_action(self, snapshot, executor, request):
         self.calls += 1
         if self.mutate_during_authorization is not None:
-            self.provider.value = self.mutate_during_authorization
+            self.provider.set_snapshot(self.mutate_during_authorization)
         return self.decision
 
 
@@ -189,7 +202,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
 
     def test_epoch_change_invalidates_all_outstanding_capabilities(self):
         token = self.issue()
-        self.provider.value = snapshot(GuardianState.FROZEN, epoch=11, gate=False)
+        self.provider.set_snapshot(snapshot(GuardianState.FROZEN, epoch=11, gate=False))
         result = self.ledger.consume(
             executor=self.executor, opaque_token=token, request=self.request
         )
@@ -198,9 +211,9 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
 
     def test_new_running_epoch_does_not_accept_previous_epoch_token(self):
         token = self.issue()
-        self.provider.value = snapshot(GuardianState.FROZEN, epoch=11, gate=False)
+        self.provider.set_snapshot(snapshot(GuardianState.FROZEN, epoch=11, gate=False))
         self.ledger.active_count
-        self.provider.value = snapshot(GuardianState.RUNNING, epoch=12, gate=True)
+        self.provider.set_snapshot(snapshot(GuardianState.RUNNING, epoch=12, gate=True))
         result = self.ledger.consume(
             executor=self.executor, opaque_token=token, request=self.request
         )
@@ -279,5 +292,39 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(result.decision, CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
 
 
+
+    def test_consume_rejects_snapshot_that_became_stale_before_atomic_check(self):
+        token = self.issue()
+        expected = self.provider.snapshot()
+
+        class FreezeBeforeAtomicCheck(MutableSnapshotProvider):
+            def __init__(self, wrapped):
+                self.wrapped = wrapped
+                self.changed = False
+
+            def snapshot(self):
+                return self.wrapped.snapshot()
+
+            def run_if_current(self, expected_snapshot, operation):
+                if not self.changed:
+                    self.changed = True
+                    self.wrapped.set_snapshot(
+                        snapshot(GuardianState.FROZEN, epoch=11, gate=False)
+                    )
+                return self.wrapped.run_if_current(expected_snapshot, operation)
+
+        race_provider = FreezeBeforeAtomicCheck(self.provider)
+        race_ledger = ActionCapabilityLedger(
+            snapshot_provider=race_provider,
+            authorization_policy=self.policy,
+            clock=self.clock,
+        )
+        # The token was issued in the old epoch; the atomic consume check must
+        # refuse it once FREEZE wins between the initial read and the lock.
+        race_result = race_ledger.consume(
+            executor=self.executor, opaque_token=token, request=self.request
+        )
+        self.assertEqual(race_result.decision, CapabilityConsumeDecision.STALE_STATE)
+        self.assertEqual(self.provider.snapshot().state, GuardianState.FROZEN)
 if __name__ == "__main__":
     unittest.main()
