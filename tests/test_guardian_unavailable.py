@@ -32,7 +32,7 @@ class GuardianUnavailableAssemblyTests(unittest.TestCase):
         controller = create_disabled_guardian_controller()
         result = controller.request_disengage(request_id="disabled-shutdown")
         self.assertFalse(result.applied)
-        self.assertEqual(result.reason_code, "DISENGAGE_NOT_ALLOWED_FROM_CURRENT_STATE")
+        self.assertEqual(result.reason_code, "PERSISTENCE_UNAVAILABLE")
         self.assertEqual(controller.state, GuardianState.FROZEN)
 
         shutdown = controller.verify_shutdown()
