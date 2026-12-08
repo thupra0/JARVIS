@@ -153,7 +153,7 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 ## Security-audit remediation snapshot — 2026-12-08
 
 - Deterministic Guardian policy tests are separated from network-dependent review-batch tooling validation.
-- Review-batch tooling encodes URL path segments, rejects empty downloads, and checks ZIP entry lengths and SHA-256 read-back against downloaded source bytes. This verifies archive fidelity, not an independently pinned upstream content digest.
+- Review-batch tooling encodes URL path segments, permits only explicitly allowlisted intentional empty files (the empty `tests/__init__.py` marker), rejects other empty downloads, and checks ZIP entry inventory, lengths and SHA-256 read-back against downloaded source bytes. Hosted run 48117016999 passed on Windows PowerShell 5.1 and verified all three archives (9/7/6 source files). This verifies archive fidelity, not an independently pinned upstream content digest.
 - Added design documents for Executor path/process-input normalization and Core/Executor role-identity alternatives. Neither document is implementation evidence or an owner decision.
 - FREEZE remains immediate at the authorization gate. Operation-specific cancellation/containment for already-started actions is explicitly open in OWNER_REVIEW.md §F6.
 - Same-user attacker scope, role identity, persistence/recovery and human authentication/confirmation remain owner/design gates. No GuardianController, IPC, process supervisor or browser adapter is implemented.
