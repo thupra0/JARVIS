@@ -67,5 +67,18 @@ jobs:
           }
           Write-Host "PowerShell syntax validation passed."
 
+      - name: Smoke-test Gemini review batch builder
+        if: matrix.python-version == '3.11'
+        shell: pwsh
+        run: |
+          $outputDirectory = Join-Path $env:RUNNER_TEMP 'jarvis-gemini-review-batches'
+          $scriptPath = Join-Path $env:GITHUB_WORKSPACE 'tools/Create-JARVIS-Gemini-Review-Batches.ps1'
+          & $scriptPath -OutputDirectory $outputDirectory
+          $archives = @(Get-ChildItem -Path $outputDirectory -Filter '*.zip' -File -Recurse)
+          if ($archives.Count -ne 3) {
+            throw "Expected 3 verified ZIP archives; found $($archives.Count)."
+          }
+          $archives | ForEach-Object { Write-Host ("Smoke-test archive: {0} ({1} bytes)" -f $_.Name, $_.Length) }
+
       - name: Run Guardian transition-policy tests
         run: python -m unittest discover -s tests -t . -v
