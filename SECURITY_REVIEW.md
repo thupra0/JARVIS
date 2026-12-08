@@ -427,7 +427,7 @@ The project now has an in-process controller core, but the original operational-
 - `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`: implementation record and non-claims.
 - `docs/REQUIREMENTS_TRACEABILITY.md`: implementation/evidence map.
 
-Hosted Windows Server 2025 run 48123111382 passed 59 tests on each of Python 3.11, 3.12 and 3.13 (177 executions), including disabled-assembly tests. This verifies Python controller logic using fake adapters only.
+Hosted Windows Server 2025 run 48125217096 passed 81 tests on each of Python 3.11, 3.12 and 3.13 (243 executions), including disabled-assembly, SQLite repository and controller integration tests. Authentication, coordinator and process evidence adapters remain fakes.
 
 ### Remaining operational blockers
 
@@ -436,7 +436,15 @@ Hosted Windows Server 2025 run 48123111382 passed 59 tests on each of Python 3.1
 - **IPC and roles:** no transport, server/client, OS-backed Core/Executor role identity or mutual endpoint authentication exists.
 - **Action authorization:** no canonicalizer, one-use capability ledger, replay store or Executor dispatch exists. The bounded queue is metadata-only and intentionally has no dequeue/execute method.
 - **In-flight FREEZE handling:** the authorization gate closes immediately and queued work is cleared; operation-specific cancellation of already-started work remains an owner decision.
-- **Process supervision:** no Windows process launcher, Job Object supervisor, shutdown coordinator, retained-handle registry or live shutdown evidence provider exists. Every harness stage remains separately gated.
+- **Process supervision:** the controller now has a typed graceful-stop notification port and retry gate, but no real cross-process coordinator, Windows process launcher, Job Object supervisor, retained-handle registry or live shutdown evidence provider exists. Every harness stage remains separately gated.
 - **Startup after DISENGAGING/DISENGAGED:** interrupted DISENGAGING remains blocked. Manual new-runtime initialization/recovery is not implemented.
 
 **Verdict:** the Guardian controller *core* has moved from design-only to implemented/unit-tested. The Guardian *system* remains not ready for operational desktop automation, process supervision or real ERP access.
+
+## SQLite repository and graceful-stop coordinator follow-up — 2026-12-08
+
+- Added a reference SQLite repository with transactional state-plus-audit writes, revision compare-and-swap, explicit FROZEN initialization and schema/corruption checks.
+- Added a typed graceful-shutdown coordinator handoff. It must be nonblocking/idempotent and only requests cooperative component stop; acceptance is not process-termination evidence.
+- Hosted run 48125217096 passed 81 tests per Python 3.11, 3.12 and 3.13 on Windows Server 2025 (243 executions), including SQLite and controller/repository integration.
+- The repository candidate has no cryptographic data authenticity, anti-rollback or hardened Windows ACLs and is not selected in the default Guardian. The coordinator has no real IPC or component-process implementation.
+- No Job Object experiments, local Windows 11 runtime validation or real ERP access were performed.
