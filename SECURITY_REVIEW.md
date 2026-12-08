@@ -427,7 +427,7 @@ The project now has an in-process controller core, but the original operational-
 - `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`: implementation record and non-claims.
 - `docs/REQUIREMENTS_TRACEABILITY.md`: implementation/evidence map.
 
-Hosted Windows Server 2025 run 48126744008 passed 92 tests on each of Python 3.11, 3.12 and 3.13 (276 executions), including disabled-assembly, SQLite repository, controller integration and FREEZE notifier tests. Authentication, notification and process-evidence adapters remain fakes.
+Hosted Windows Server 2025 run 48132271749 passed 134 tests on each of Python 3.11, 3.12 and 3.13 (402 executions), including disabled-assembly, SQLite repository, controller integration and FREEZE notifier tests. Authentication, notification and process-evidence adapters remain fakes.
 
 ### Remaining operational blockers
 
@@ -457,3 +457,12 @@ Hosted Windows Server 2025 run 48126744008 passed 92 tests on each of Python 3.1
 - The receiver contract tells Core/Executor to close their action-acceptance gates and discard their queued work while preserving conversation/microphone availability. It does not cancel, roll back or terminate in-flight operations.
 - No authenticated IPC or real receiver is implemented. The default assembly has no functional FREEZE notification channel.
 - Hosted run 48126744008 passed 92 tests per Python 3.11, 3.12 and 3.13 (276 executions). The tests use fake notification adapters.
+
+
+## One-use action capability and in-flight registry follow-up — 2026-12-08
+
+- Guardian now has a bounded in-flight action registry and a one-use, short-lived, epoch-bound capability ledger. Grants bind to an authenticated Executor connection assertion, exact request ID, operation, canonical action digest and expiry; consumption atomically reserves work with the controller state lock.
+- The registry keeps accepted work visible to shutdown verification until the trusted adapter completes the exact reservation. DISENGAGED is blocked while a reservation remains.
+- FREEZE/DISENGAGE epoch changes invalidate outstanding grants. Wrong-connection, replayed, modified, expired, stale-epoch and capacity-exhaustion requests are denied.
+- The Executor identity value is not self-authenticating. No Windows IPC transport or OS-backed role identity has been selected/implemented, and the action digest is not yet produced by a real path/argument canonicalizer.
+- Hosted run 48132271749 passed 134 tests per Python 3.11/3.12/3.13 (402 executions). This verifies Python logic using test adapters, not real OS isolation or side effects.
