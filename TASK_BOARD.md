@@ -241,3 +241,17 @@ This continuity work does not authorize implementation of gated features, local-
 **Evidence limits:** This was a static review, not a runtime penetration test. No tests were run in this pass, no Windows process experiments were run, no ERP was accessed, and no confirmed exploit against a running JARVIS system is claimed. The review is preliminary until the remaining pinned files and repository configuration are inspected.
 
 **Current audit report:** [docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md](docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md)
+
+
+## Supplemental Windows supervision audit — 2026-12-08
+- [x] Read complete `chatgpt-work:docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md`.
+- [x] Read complete `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md`.
+- [x] Add JARVIS-AUD-008 to `docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md`: §11 contains two distinct optional test definitions both labelled T07-5 (lines 572–573).
+- [x] Confirm handle ownership requires retaining the original process handle through verification; the wording is internally consistent.
+- [x] Confirm unknown process/descendant evidence remains INCONCLUSIVE and experimental code is marked illustrative/not run.
+- [ ] Resolve duplicate T07-5 on the plan-owning branch, including all references, stage gates, approval lists and result identifiers.
+- [ ] Inspect CI/workflows, dependency manifests, repository configuration and full tracked-file inventory.
+- [ ] Complete repository-wide and reachable-history secret/privacy scan.
+- [ ] Build the invariant-to-implementation-to-test evidence matrix.
+
+No edits to claude-work were made. No Windows process experiment or harness execution was performed.
