@@ -510,7 +510,7 @@ Dummy workers exit by themselves at their time-to-live. For anything left over, 
 
 1. Wait about a minute.
 2. Run `python cleanup_orphans.py --run-id <id>` (dry run), inspect each full candidate identity and refusal reason, then confirm each exact candidate interactively by typing its displayed PID plus creation FILETIME. There is no blanket confirmation flag. Run IDs are the folder names under `%LOCALAPPDATA%\JarvisJobHarness\`.
-3. Last resort: open Task Manager, Details tab, add the **Command line** column, and end only processes whose command line contains both `dummy_worker.py` and `--run-id`. Never end processes by name alone, and never end `python.exe` entries you did not start.
+3. If the cleanup tool cannot establish identity unambiguously, **do not terminate anything through Task Manager or by process name/command line**. Save other work and use a normal Windows restart as the last-resort cleanup for a known suspended test orphan. Never broaden cleanup to an unverified PID.
 
 ## 11. Expected results and failure conditions
 
@@ -523,7 +523,7 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 | T00-2 | `ctypes` struct sizes match the documented layout (my calculation: 144 and 48 bytes on 64-bit) | A size differs (harness bug; abort the stage) | |
 | T00-3 | Manual: every numeric constant the harness uses (job-list attribute, limit flags, creation flags, information classes) matches the SDK header text | Any mismatch | Header not available to check |
 | T01-1 | Worker writes its start marker, then exits with its time-to-live code | No marker, or it outlives time-to-live plus grace | |
-| T01-2 | Cleanup dry-run lists the right process and refuses changed identities | Wrong process listed or a mismatch accepted | |
+| T01-2 | Dry-run lists the expected candidate and refuses every stale/mismatched identity | Wrong candidate listed as eligible or any mismatch accepted | No interactive confirmation or destructive cleanup stage has been separately approved |
 | T02-1 | Limits round-trip; kill-on-close set; both breakaway flags clear | Any flag wrong | |
 | T02-2 | Worker is a member by every primary observer; active count 1 | Not a member; or worker ran before assignment | |
 | T02-3 | As T02-2, with membership from creation | Not a member; or creation fails with a valid handle | `SKIPPED` below Windows 10; `INCONCLUSIVE` on `ERROR_INVALID_PARAMETER` (constant or struct suspect) |
@@ -578,7 +578,7 @@ Each stage ends with a short report that states the Windows build, which tests r
 
 - [ ] Implement `dummy_worker.py`, `journal`, `cleanup_orphans.py`.
 - [ ] Linux or Windows: run the pure self-tests. Windows: run T01-1 and T01-2.
-- Done when a leftover worker can be found and reclaimed by identity, with no job involved.
+- Done when dry-run discovery and identity-refusal self-tests pass. Actual process termination/reclamation is deferred to a separately owner-approved stage; Stage 1 must not terminate a process.
 
 **Stage 2 — Job wrapper and the two launch methods**
 
