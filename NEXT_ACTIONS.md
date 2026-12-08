@@ -26,13 +26,21 @@ Gate: static review only; no Windows process experiments or real ERP access.
 - [ ] Independently validate every finding before changing implementation.
 Gate: do not represent the prior partial Gemini review as complete.
 
-## P2 — Safe Guardian design hardening
-- [ ] Specify authenticated Guardian IPC and controller ownership.
-- [ ] Specify typed shutdown evidence and complete expected-process accounting.
-- [ ] Specify crash-safe persistence, startup recovery and fail-closed semantics.
-- [ ] Reconcile design requirements with tests and produce traceability matrix.
-- [ ] Add only pure, non-process tests that do not pre-empt unresolved owner policy.
-Gate: no production controller or process-launch code until required owner decisions and design review are complete.
+## P2 — Guardian controller core and production adapters
+- [x] Implement serialized in-process GuardianController with monotonic state epoch.
+- [x] Implement fail-closed startup handling for missing/unreadable state, persisted RUNNING/FROZEN, interrupted DISENGAGING and terminal DISENGAGED.
+- [x] Implement immediate/idempotent FREEZE, verifier-gated resume/DISENGAGE and bounded metadata-only action intake.
+- [x] Implement typed shutdown evidence requirements and final state recheck.
+- [x] Add a disabled-by-default assembly whose missing adapters deny all work.
+- [x] Add lifecycle, concurrency, evidence, persistence-failure and queue tests.
+- [x] Update the requirements-to-evidence traceability matrix and controller implementation record.
+- [ ] Verify the expanded disabled-assembly test suite after its current hosted CI run.
+- [ ] Resolve owner decisions for human authentication, confirmation, interrupted-shutdown recovery and in-flight FREEZE cancellation.
+- [ ] Implement a concrete atomic/integrity-protected repository and durable audit adapter.
+- [ ] Compare/choose IPC transport and an OS-backed Core/Executor role identity boundary.
+- [ ] Implement one-use action capabilities and canonical-action validation only after role identity and path normalization are approved.
+- [ ] Implement Windows process launch/supervision only after each separately approved harness stage and creator-death blockers are addressed.
+Gate: no protected desktop action, production IPC or process-control implementation is enabled by the controller core.
 
 ## P3 — Browser and ERP
 - [ ] Keep all work synthetic/offline.
@@ -170,3 +178,12 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Define typed shutdown evidence, persistence and interrupted-shutdown recovery without pre-empting owner decisions.
 - [ ] Coordinate the duplicate T07-5 correction with the owner of claude-work; do not edit that branch here.
 - [ ] Do not implement GuardianController, IPC transport, process supervision or real ERP integration until their explicit owner/design gates are satisfied.
+
+## Guardian controller implementation status — 2026-12-08
+
+- [x] Implement `guardian/contracts.py`, `guardian/controller.py` and `guardian/unavailable.py`.
+- [x] Export the controller, state enum and fail-closed disabled assembly from the Guardian package.
+- [x] Add `tests/test_guardian_controller.py` and `tests/test_guardian_unavailable.py`.
+- [x] Hosted run 48122022432 passed 51 tests on each Python 3.11, 3.12 and 3.13 (153 executions).
+- [ ] Confirm green CI for the expanded suite including the disabled-default assembly.
+- [ ] Keep the controller non-operational until real authentication, durable repository, IPC/action capability and Windows supervisor adapters have been separately implemented and reviewed.
