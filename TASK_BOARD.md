@@ -299,3 +299,8 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Add path filters for `guardian/**`, `tests/**` and the workflow file on pushes/PRs.
 - [x] Keep manual dispatch enabled.
 - [ ] Verify the latest hosted run for the path-filtered workflow definition.
+
+
+## Review process guardrail
+- [x] Add `.github/pull_request_template.md` with evidence-based tests, security impact, owner-gate and rollback sections.
+- [ ] Apply it to future PRs and require independent review for Guardian/IPC/process/browser security changes.
