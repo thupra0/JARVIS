@@ -204,7 +204,7 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 
 ### ChatGPT follow-up static red-team pass — revised plan
 
-- Final plan snapshot after the static red-team pass, D1/D3 cross-document alignment, explicit stage-approval gate, and traceability wording correction: claude-work commit b0363a9b8a78e35fa89586f8415b7c5277f75d4fc6cbf55c4672f35411c70d18.
+- Final plan snapshot after the static red-team pass, D1/D3 cross-document alignment, explicit stage-approval gate, traceability wording and authorship correction: claude-work commit 287504b70b8ffdcc9c722c07040d0e6a056777f5e5cb414e6d14f4105db65204.
 - This was a static document review only. No code was executed, no Windows process was created or terminated, and no SDK header on the owner's laptop was inspected.
 - Additional issues caught and corrected during this pass:
   - Removed a contradictory precondition that required a global --yes flag while the cleanup section prohibited it.
