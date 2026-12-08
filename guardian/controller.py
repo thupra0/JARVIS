@@ -30,6 +30,8 @@ from guardian.contracts import (
     ShutdownDecision,
     ShutdownEvidence,
     ShutdownEvidenceProvider,
+    ShutdownCoordinator,
+    ShutdownStartDecision,
     ActionRuntimeRegistry,
 )
 from guardian.state import GuardianState
@@ -78,6 +80,7 @@ class GuardianController:
         authorization: HumanAuthorizationVerifier,
         action_registry: ActionRuntimeRegistry,
         shutdown_evidence: ShutdownEvidenceProvider,
+        shutdown_coordinator: ShutdownCoordinator,
         max_queued_actions: int,
     ) -> None:
         if type(max_queued_actions) is not int or max_queued_actions < 0:
@@ -88,6 +91,9 @@ class GuardianController:
         self._authorization = authorization
         self._action_registry = action_registry
         self._shutdown_evidence = shutdown_evidence
+        self._shutdown_coordinator = shutdown_coordinator
+        self._shutdown_start_ready = False
+        self._disengage_request_id: str | None = None
         self._max_queued_actions = max_queued_actions
         self._queued: list[ActionRequest] = []
 
@@ -391,6 +397,8 @@ class GuardianController:
             # controller irreversibly DISENGAGING, never RUNNING/FROZEN.
             self._state = GuardianState.DISENGAGING
             self._epoch += 1
+            self._disengage_request_id = request_id
+            self._shutdown_start_ready = False
             committed = self._commit_record(
                 next_state=GuardianState.DISENGAGING,
                 next_epoch=self._epoch,
@@ -402,17 +410,94 @@ class GuardianController:
             if not committed:
                 self._storage_healthy = False
                 self._startup_reason = "PERSISTENCE_FAILURE_DURING_DISENGAGE"
+            else:
+                self._startup_recovery_required = False
+                self._startup_reason = "SHUTDOWN_IN_PROGRESS"
+
+            challenge_after_commit = self._snapshot_locked()
+
+        # The coordinator contract is nonblocking and idempotent. It only
+        # requests graceful component stop; it does not choose a timeout,
+        # cancel an already-started user side effect, or force-terminate.
+        start_result = self._notify_shutdown_coordinator(
+            challenge_after_commit, request_id=request_id
+        )
+        with self._lock:
+            return ControllerOperationResult(
+                True,
+                start_result.reason_code,
+                self._snapshot_locked(),
+                cancelled,
+            )
+
+    def retry_shutdown_notification(self) -> ControllerOperationResult:
+        """Retry an idempotent graceful-stop notification after adapter failure."""
+        with self._lock:
+            if self._state is not GuardianState.DISENGAGING:
                 return ControllerOperationResult(
-                    True,
-                    "DISENGAGING_IN_MEMORY_PERSISTENCE_FAILED",
+                    False, "NOT_DISENGAGING", self._snapshot_locked()
+                )
+            if self._interrupted_shutdown or self._disengage_request_id is None:
+                return ControllerOperationResult(
+                    False,
+                    "INTERRUPTED_SHUTDOWN_NOTIFICATION_CANNOT_BE_REPLAYED",
                     self._snapshot_locked(),
-                    cancelled,
+                )
+            if self._shutdown_start_ready:
+                return ControllerOperationResult(
+                    True, "SHUTDOWN_NOTIFICATION_ALREADY_ACCEPTED", self._snapshot_locked()
+                )
+            challenge = self._snapshot_locked()
+            request_id = self._disengage_request_id
+
+        result = self._notify_shutdown_coordinator(challenge, request_id=request_id)
+        with self._lock:
+            return ControllerOperationResult(
+                self._state is GuardianState.DISENGAGING,
+                result.reason_code,
+                self._snapshot_locked(),
+            )
+
+    def _notify_shutdown_coordinator(
+        self, challenge: GuardianSnapshot, *, request_id: str
+    ) -> ControllerOperationResult:
+        try:
+            decision = self._shutdown_coordinator.begin_graceful_shutdown(
+                challenge, request_id=request_id
+            )
+        except Exception:
+            decision = ShutdownStartDecision.UNAVAILABLE
+
+        with self._lock:
+            if self._snapshot_locked() != challenge:
+                return ControllerOperationResult(
+                    False, "STALE_SHUTDOWN_COORDINATOR_RESPONSE", self._snapshot_locked()
+                )
+            if decision is not ShutdownStartDecision.REQUESTED:
+                self._shutdown_start_ready = False
+                self._startup_reason = "SHUTDOWN_COORDINATOR_UNAVAILABLE"
+                self._append_event_locked(
+                    event_type=AuditEventType.SHUTDOWN_COORDINATOR_FAILED,
+                    request_id=request_id,
+                    reason_code="GRACEFUL_SHUTDOWN_REQUEST_NOT_ACCEPTED",
+                )
+                return ControllerOperationResult(
+                    True, "DISENGAGING_COORDINATOR_UNAVAILABLE", self._snapshot_locked()
                 )
 
-            self._startup_recovery_required = False
-            self._startup_reason = "SHUTDOWN_IN_PROGRESS"
+            self._shutdown_start_ready = True
+            self._startup_reason = "GRACEFUL_SHUTDOWN_REQUEST_ACCEPTED"
+            audited = self._append_event_locked(
+                event_type=AuditEventType.SHUTDOWN_COORDINATOR_ACCEPTED,
+                request_id=request_id,
+                reason_code="GRACEFUL_SHUTDOWN_REQUEST_ACCEPTED",
+            )
             return ControllerOperationResult(
-                True, "DISENGAGING", self._snapshot_locked(), cancelled
+                True,
+                "DISENGAGING_SHUTDOWN_REQUESTED"
+                if audited
+                else "DISENGAGING_SHUTDOWN_REQUESTED_AUDIT_FAILED",
+                self._snapshot_locked(),
             )
 
     def verify_shutdown(self) -> ShutdownVerificationResult:
@@ -434,6 +519,12 @@ class GuardianController:
                 return ShutdownVerificationResult(
                     ShutdownDecision.INCOMPLETE,
                     "INTERRUPTED_SHUTDOWN_RECOVERY_NOT_IMPLEMENTED",
+                    snapshot,
+                )
+            if not self._shutdown_start_ready:
+                return ShutdownVerificationResult(
+                    ShutdownDecision.UNAVAILABLE,
+                    "SHUTDOWN_COORDINATOR_NOT_ACCEPTED",
                     snapshot,
                 )
             if not self._storage_healthy or self._record is None:
