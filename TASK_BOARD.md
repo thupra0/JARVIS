@@ -138,27 +138,9 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 
 ## Owner Review Queue — Separate From Engineering Work
 
-These decisions require the human owner's judgement. They are not prerequisites for documentation-only work and have not been silently selected by an AI contributor.
+The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). It separates Windows harness setup choices, optional/race-test approvals, Guardian product-policy decisions, and technical blockers that cannot be resolved by preference alone.
 
-### Windows harness choices
-
-- [ ] Choose the harness folder location (the plan proposes `spikes/windows_job_object/`).
-- [ ] Choose whether runtime reports/results remain outside Git (the plan proposes `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`).
-- [ ] Choose the default interpreter (the plan recommends the base interpreter and compares it with the venv in T07-4).
-- [ ] Choose supported Windows scope (Windows 10 and 11, or Windows 11 only).
-- [ ] Decide individually whether to approve optional/race tests. None is pre-approved.
-- [ ] After reviewing the plan and recovery notes, explicitly approve or decline each harness implementation/run stage. Stage 1 creates bounded dummy processes; later stages perform Job Object operations and/or controlled failure injection.
-
-### Guardian policy decisions
-
-- [ ] DISENGAGE confirmation interaction and pre-entry timeout/cancellation behaviour.
-- [ ] Graceful worker-shutdown timeout, escalation policy and stalled-shutdown presentation.
-- [ ] Human-led startup procedure after interrupted DISENGAGING.
-- [ ] Persistence format, atomic-write strategy and corruption recovery.
-- [ ] FREEZE resume authentication and lockout/recovery details.
-- [ ] Whether to appoint an independent reviewer, and whom/tool to assign.
-
-**No response is needed while the owner is away.** Documentation and static review may continue without resolving these choices; controller implementation and process experiments remain gated.
+No response is needed while the owner is away. Documentation and static review may continue without resolving these choices; harness implementation, process experiments and GuardianController implementation remain gated.
 
 ## Later Milestones
 
