@@ -151,6 +151,8 @@ class InMemoryActionRuntimeRegistry:
         if (
             snapshot.state is not GuardianState.RUNNING
             or snapshot.action_gate_open is not True
+            or snapshot.startup_recovery_required is not False
+            or snapshot.interrupted_shutdown is not False
             or snapshot.epoch != state_epoch
             or not isinstance(snapshot.runtime_id, str)
             or not snapshot.runtime_id
