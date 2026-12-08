@@ -69,7 +69,7 @@ Produce evidence, on the owner's actual Windows laptop, about how Job Objects be
 | Cleanup identity refusal | T05-8 |
 | Runner killed during cleanup | T07-5 |
 | Parent exits first | T03-3 |
-| Explicit breakaway denied | T06-2, with detector-validity control T06-3 |
+| Explicit breakaway attempt | T06-2, with detector-validity control T06-3 |
 | Silent breakaway absent | T06-1, control T06-4 |
 | Group termination | T04-1 |
 | Kill-on-last-handle-close | T04-2, T04-4 |
