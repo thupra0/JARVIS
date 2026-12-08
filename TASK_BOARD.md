@@ -392,3 +392,12 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Document SQLite's limitations and owner acceptance gates in `docs/GUARDIAN_STORAGE_DESIGN.md`.
 - [ ] Owner/security review: decide final database path, ACL, authenticated integrity/anti-rollback key strategy, backup and first-install/recovery workflow.
 - [ ] Implement the actual process/component coordinator over the selected authenticated IPC boundary.
+
+## Immediate FREEZE notification handoff — 2026-12-08
+
+- [x] Define the `FreezeCoordinator` contract: nonblocking/idempotent gate closure notification to Core/Executor, preserving conversation/microphone and avoiding in-flight rollback claims.
+- [x] Implement local gate closure and queue clearing before persistence or component notification.
+- [x] Implement failure handling and `retry_freeze_notification()`; failed notification leaves Guardian FROZEN.
+- [x] Add tests for delivery, failure, retry, startup-FROZEN notification and in-flight action non-cancellation.
+- [x] Verify 92 tests per Python version in hosted Windows run 48126744008.
+- [ ] Implement the actual authenticated IPC-based Core/Executor receivers only after owner-approved role identity and transport decisions.
