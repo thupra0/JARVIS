@@ -121,3 +121,9 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Script pins chatgpt-work snapshot `27e015b0624664badffa0177005280c54ad8d96e3b0e36898aae4c334fe6df19` and Claude harness plan `482874f9c61972f0fc76303fa09b6f5419cdc8c0c7f3fe2576d9c51d35316e47`; it creates three archives with per-file SHA-256 provenance and verifies ZIP inventory.
 - The script writes to a new timestamped Desktop folder, does not touch the original ZIP, does not modify the local Git repository, and uses no credentials.
 - Added a Windows PowerShell parser check to CI, triggered for `tools/**` changes. Current workflow run is pending; script has not been executed and ZIP behaviour is not yet locally verified.
+
+
+## 2026-12-08 — Gemini batch script syntax verified
+- GitHub Actions run 48043203542 parsed `tools/Create-JARVIS-Gemini-Review-Batches.ps1` successfully using PowerShell 7 on Windows Server 2025.
+- The same run passed all 17 Guardian policy tests on Python 3.11, 3.12 and 3.13.
+- This did not execute the script or verify its downloads/ZIP creation on Windows PowerShell 5.1. Owner-local execution remains required.

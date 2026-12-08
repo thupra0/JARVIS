@@ -84,3 +84,8 @@ Keep the original `JARVIS-Gemini-RedTeam-Package.zip` as a backup until all thre
 
 ## Script validation note
 The PowerShell batch builder is designed for Windows PowerShell 5.1. GitHub Actions now parses it with PowerShell 7 on a hosted Windows runner when `tools/**` changes. That parser check verifies syntax only; it does not execute the script, download files, create ZIPs, or verify local Windows PowerShell 5.1 runtime behaviour. The owner must run the script locally to verify the actual archives before uploading them.
+
+## Validation status
+- PowerShell parser validation passed in GitHub Actions run [48043203542](https://github.com/thupra0/JARVIS/actions/runs/48043203542) using PowerShell 7 on Windows Server 2025.
+- The same run passed all 17 Guardian policy tests on Python 3.11, 3.12 and 3.13.
+- This is syntax validation only. The script has not been executed; Windows PowerShell 5.1 download, checksum and ZIP inventory behaviour still requires the owner to run it locally.

@@ -332,3 +332,9 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Confirm syntax check passes in run 48043203542.
 - [ ] Owner runs the script locally; confirm three ZIPs and SHA-256 inventories before upload.
 - [ ] Obtain full Gemini coverage report for all batch files and independently validate findings.
+
+
+## Gemini batch tooling evidence
+- [x] PowerShell syntax parser passed in run 48043203542 on hosted Windows Server 2025 / PowerShell 7.
+- [x] Python 3.11, 3.12 and 3.13 jobs each passed all 17 Guardian policy tests.
+- [ ] Owner must still run the script on local Windows PowerShell 5.1 and verify downloaded ZIP contents/checksums before Gemini upload.

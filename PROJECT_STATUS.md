@@ -136,3 +136,9 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - Source pins: chatgpt-work `27e015b0624664badffa0177005280c54ad8d96e3b0e36898aae4c334fe6df19`; claude-work `482874f9c61972f0fc76303fa09b6f5419cdc8c0c7f3fe2576d9c51d35316e47`.
 - Instructions: `docs/GEMINI_REVIEW_BATCHES.md`. The script creates a new timestamped Desktop folder and does not delete the original ZIP or modify the local repository.
 - The script has not been run locally; hosted PowerShell syntax validation is pending in the current CI run. ZIP download/checksum/inventory behaviour remains unexecuted until the owner runs it on Windows.
+
+
+## Gemini batch builder verification
+- The PowerShell parser step passed in run 48043203542 (Windows Server 2025 / PowerShell 7).
+- The three Python matrix jobs also passed 17 tests each.
+- The script itself has not been executed on the owner's Windows PowerShell 5.1 environment. Local archive creation and ZIP inventory verification remain pending.
