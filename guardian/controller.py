@@ -1,0 +1,591 @@
+"""Fail-closed Guardian state controller.
+
+This is the in-process policy/lifecycle core. It deliberately does not provide
+Windows IPC, human-authentication UI, durable storage, process launching,
+Job Object control, or browser/desktop execution. Those are injected ports and
+remain unavailable until their platform-specific designs are implemented and
+reviewed.
+
+The controller never treats caller-supplied booleans as authorization or
+shutdown evidence. All privileged decisions come from its configured
+Guardian-owned adapters.
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+from dataclasses import dataclass
+
+from guardian.contracts import (
+    ActionRequest,
+    AuditEvent,
+    AuditEventType,
+    AuthorizationDecision,
+    GuardianRepository,
+    GuardianSnapshot,
+    HumanAuthorizationVerifier,
+    PersistedGuardianState,
+    QueueDecision,
+    ShutdownDecision,
+    ShutdownEvidenceProvider,
+    ActionRuntimeRegistry,
+)
+from guardian.state import GuardianState
+
+
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+
+
+@dataclass(frozen=True, slots=True)
+class ControllerOperationResult:
+    applied: bool
+    reason_code: str
+    snapshot: GuardianSnapshot
+    cancelled_request_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ShutdownVerificationResult:
+    decision: ShutdownDecision
+    reason_code: str
+    snapshot: GuardianSnapshot
+
+
+class GuardianController:
+    """Single serialized owner of Guardian's live state and action gate.
+
+    Startup is fail-closed:
+    - Missing/unreadable state leaves the controller FROZEN and unavailable.
+    - A previously RUNNING/FROZEN record is persisted as FROZEN with a new
+      epoch before any resume can be considered.
+    - A persisted DISENGAGING record remains DISENGAGING and cannot be
+      finalized after restart by this implementation.
+    - A persisted DISENGAGED record remains terminal.
+
+    A repository implementation must provide atomic compare-and-swap state
+    commits and durable audit append in one transaction. No concrete
+    filesystem implementation is supplied because the owner has not selected
+    the persistence/recovery format and guarantees.
+    """
+
+    def __init__(
+        self,
+        *,
+        repository: GuardianRepository,
+        authorization: HumanAuthorizationVerifier,
+        action_registry: ActionRuntimeRegistry,
+        shutdown_evidence: ShutdownEvidenceProvider,
+        max_queued_actions: int,
+    ) -> None:
+        if type(max_queued_actions) is not int or max_queued_actions < 0:
+            raise ValueError("max_queued_actions must be a non-negative integer")
+
+        self._lock = threading.RLock()
+        self._repository = repository
+        self._authorization = authorization
+        self._action_registry = action_registry
+        self._shutdown_evidence = shutdown_evidence
+        self._max_queued_actions = max_queued_actions
+        self._queued: list[ActionRequest] = []
+
+        self._record: PersistedGuardianState | None = None
+        self._state = GuardianState.FROZEN
+        self._epoch = 0
+        self._runtime_id: str | None = None
+        self._storage_healthy = False
+        self._startup_recovery_required = True
+        self._interrupted_shutdown = False
+        self._startup_reason = "STATE_NOT_LOADED"
+
+        try:
+            record = repository.load_state()
+            if not isinstance(record, PersistedGuardianState):
+                raise ValueError("missing or invalid persisted Guardian state")
+            self._record = record
+            self._runtime_id = record.runtime_id
+
+            if record.state in (GuardianState.RUNNING, GuardianState.FROZEN):
+                # Never restore an active action gate automatically after a
+                # process restart. Close it durably and invalidate old leases.
+                self._state = GuardianState.FROZEN
+                self._epoch = record.epoch + 1
+                self._startup_recovery_required = True
+                self._storage_healthy = True
+                committed = self._commit_record(
+                    next_state=GuardianState.FROZEN,
+                    next_epoch=self._epoch,
+                    event_type=AuditEventType.STARTUP_FAIL_CLOSED,
+                    reason_code="MANUAL_RECOVERY_AUTH_REQUIRED",
+                    fail_closed_state=GuardianState.FROZEN,
+                )
+                if committed:
+                    self._startup_reason = "MANUAL_RECOVERY_AUTH_REQUIRED"
+                else:
+                    self._startup_reason = "PERSISTENCE_FAILURE"
+            elif record.state is GuardianState.DISENGAGING:
+                # The original process handles/launch registry cannot be
+                # reconstructed safely from this record alone.
+                self._state = GuardianState.DISENGAGING
+                self._epoch = record.epoch
+                self._storage_healthy = True
+                self._interrupted_shutdown = True
+                self._startup_recovery_required = True
+                self._startup_reason = "INTERRUPTED_SHUTDOWN_RECOVERY_REQUIRED"
+            elif record.state is GuardianState.DISENGAGED:
+                self._state = GuardianState.DISENGAGED
+                self._epoch = record.epoch
+                self._storage_healthy = True
+                self._startup_recovery_required = True
+                self._startup_reason = "PREVIOUS_RUNTIME_TERMINAL"
+            else:
+                raise ValueError("unsupported persisted Guardian state")
+        except Exception:
+            # No absent/corrupt/ambiguous state is converted into RUNNING.
+            self._record = None
+            self._runtime_id = None
+            self._state = GuardianState.FROZEN
+            self._epoch = 0
+            self._storage_healthy = False
+            self._startup_recovery_required = True
+            self._startup_reason = "STATE_UNAVAILABLE_FAIL_CLOSED"
+
+    @property
+    def state(self) -> GuardianState:
+        with self._lock:
+            return self._state
+
+    @property
+    def action_gate_open(self) -> bool:
+        with self._lock:
+            return (
+                self._state is GuardianState.RUNNING
+                and self._storage_healthy
+                and not self._startup_recovery_required
+                and not self._interrupted_shutdown
+            )
+
+    @property
+    def storage_healthy(self) -> bool:
+        with self._lock:
+            return self._storage_healthy
+
+    @property
+    def startup_reason(self) -> str:
+        with self._lock:
+            return self._startup_reason
+
+    def snapshot(self) -> GuardianSnapshot:
+        with self._lock:
+            return self._snapshot_locked()
+
+    def queued_actions(self) -> tuple[ActionRequest, ...]:
+        """Return metadata-only queued requests; this does not authorize dispatch."""
+        with self._lock:
+            return tuple(self._queued)
+
+    def enqueue_action(self, request: ActionRequest) -> QueueDecision:
+        """Record a bounded request while RUNNING; never executes it.
+
+        No dequeue/dispatch API is exposed until authenticated Executor IPC and
+        one-use action capabilities are implemented.
+        """
+        if not isinstance(request, ActionRequest):
+            raise TypeError("request must be an ActionRequest")
+
+        with self._lock:
+            if not self._action_gate_open_locked():
+                return QueueDecision.ACTION_GATE_CLOSED
+            if any(item.request_id == request.request_id for item in self._queued):
+                return QueueDecision.ALREADY_QUEUED
+            if len(self._queued) >= self._max_queued_actions:
+                return QueueDecision.FULL
+
+            if not self._append_event_locked(
+                event_type=AuditEventType.ACTION_QUEUED,
+                request_id=request.request_id,
+                operation_id=request.operation_id,
+            ):
+                return QueueDecision.STORAGE_UNAVAILABLE
+
+            self._queued.append(request)
+            return QueueDecision.ACCEPTED
+
+    def freeze(self) -> ControllerOperationResult:
+        """Close the action gate immediately and idempotently.
+
+        Queued requests are cancelled synchronously. In-flight operations are
+        not falsely claimed to be cancelled; operation-specific cancellation
+        remains an explicit owner decision.
+        """
+        with self._lock:
+            cancelled = tuple(item.request_id for item in self._queued)
+            self._queued.clear()
+
+            if self._state is GuardianState.DISENGAGED:
+                return ControllerOperationResult(
+                    False, "ALREADY_DISENGAGED", self._snapshot_locked(), cancelled
+                )
+            if self._state is GuardianState.DISENGAGING:
+                return ControllerOperationResult(
+                    False, "SHUTDOWN_ALREADY_IN_PROGRESS", self._snapshot_locked(), cancelled
+                )
+            if self._state is GuardianState.FROZEN:
+                return ControllerOperationResult(
+                    True, "ALREADY_FROZEN", self._snapshot_locked(), cancelled
+                )
+
+            # Linearization point: close the in-memory gate before attempting
+            # I/O. A persistence failure can never reopen it.
+            self._state = GuardianState.FROZEN
+            self._epoch += 1
+            committed = self._commit_record(
+                next_state=GuardianState.FROZEN,
+                next_epoch=self._epoch,
+                event_type=AuditEventType.FREEZE_ACTIVATED,
+                reason_code="IMMEDIATE_EMERGENCY_BRAKE",
+                fail_closed_state=GuardianState.FROZEN,
+            )
+            if not committed:
+                self._storage_healthy = False
+                self._startup_reason = "PERSISTENCE_FAILURE_AFTER_FREEZE"
+                return ControllerOperationResult(
+                    True, "FROZEN_IN_MEMORY_PERSISTENCE_FAILED", self._snapshot_locked(), cancelled
+                )
+
+            self._startup_recovery_required = False
+            self._startup_reason = "FROZEN_BY_HUMAN_OR_GUARDIAN_REQUEST"
+            return ControllerOperationResult(
+                True, "FROZEN", self._snapshot_locked(), cancelled
+            )
+
+    def resume(self) -> ControllerOperationResult:
+        """Resume only after a Guardian-owned verifier approves the human."""
+        with self._lock:
+            if self._state is not GuardianState.FROZEN:
+                return ControllerOperationResult(
+                    False, "RESUME_REQUIRES_FROZEN", self._snapshot_locked()
+                )
+            if not self._storage_healthy or self._record is None:
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
+                )
+            if self._interrupted_shutdown:
+                return ControllerOperationResult(
+                    False, "INTERRUPTED_SHUTDOWN_CANNOT_RESUME", self._snapshot_locked()
+                )
+            challenge = self._snapshot_locked()
+            recovery_required = self._startup_recovery_required
+
+        try:
+            decision = self._authorization.verify_resume(
+                challenge, recovery_required=recovery_required
+            )
+        except Exception:
+            decision = AuthorizationDecision.DENIED
+
+        with self._lock:
+            if self._snapshot_locked() != challenge:
+                return ControllerOperationResult(
+                    False, "STALE_RESUME_CHALLENGE", self._snapshot_locked()
+                )
+            if decision is not AuthorizationDecision.APPROVED:
+                self._append_event_locked(
+                    event_type=AuditEventType.RESUME_DENIED,
+                    reason_code="HUMAN_AUTHENTICATION_DENIED_OR_UNAVAILABLE",
+                )
+                return ControllerOperationResult(
+                    False, "HUMAN_AUTHENTICATION_DENIED", self._snapshot_locked()
+                )
+
+            next_epoch = self._epoch + 1
+            committed = self._commit_record(
+                next_state=GuardianState.RUNNING,
+                next_epoch=next_epoch,
+                event_type=AuditEventType.RESUME_AUTHORIZED,
+                reason_code="GUARDIAN_VERIFIED_HUMAN_AUTHORIZATION",
+            )
+            if not committed:
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_FAILURE", self._snapshot_locked()
+                )
+
+            self._startup_recovery_required = False
+            self._startup_reason = "RUNNING_AFTER_GUARDIAN_AUTHORIZATION"
+            return ControllerOperationResult(
+                True, "RUNNING", self._snapshot_locked()
+            )
+
+    def request_disengage(self, *, request_id: str) -> ControllerOperationResult:
+        """Begin irreversible shutdown only after Guardian-owned confirmation."""
+        if not isinstance(request_id, str) or not _REQUEST_ID_PATTERN.fullmatch(request_id):
+            raise ValueError("request_id contains invalid characters or length")
+
+        with self._lock:
+            if self._state not in (GuardianState.RUNNING, GuardianState.FROZEN):
+                return ControllerOperationResult(
+                    False, "DISENGAGE_NOT_ALLOWED_FROM_CURRENT_STATE", self._snapshot_locked()
+                )
+            if not self._storage_healthy or self._record is None:
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
+                )
+            if self._startup_recovery_required or self._interrupted_shutdown:
+                return ControllerOperationResult(
+                    False, "STARTUP_RECOVERY_REQUIRED", self._snapshot_locked()
+                )
+            challenge = self._snapshot_locked()
+
+        try:
+            decision = self._authorization.confirm_disengage(
+                challenge, request_id=request_id
+            )
+        except Exception:
+            decision = AuthorizationDecision.DENIED
+
+        with self._lock:
+            if self._snapshot_locked() != challenge:
+                return ControllerOperationResult(
+                    False, "STALE_DISENGAGE_CONFIRMATION", self._snapshot_locked()
+                )
+            if decision is not AuthorizationDecision.APPROVED:
+                self._append_event_locked(
+                    event_type=AuditEventType.DISENGAGE_CONFIRMATION_DENIED,
+                    request_id=request_id,
+                    reason_code="HUMAN_CONFIRMATION_DENIED_OR_UNAVAILABLE",
+                )
+                return ControllerOperationResult(
+                    False, "HUMAN_CONFIRMATION_REQUIRED", self._snapshot_locked()
+                )
+
+            cancelled = tuple(item.request_id for item in self._queued)
+            self._queued.clear()
+
+            # Close the gate before persistence. Failure leaves the live
+            # controller irreversibly DISENGAGING, never RUNNING/FROZEN.
+            self._state = GuardianState.DISENGAGING
+            self._epoch += 1
+            committed = self._commit_record(
+                next_state=GuardianState.DISENGAGING,
+                next_epoch=self._epoch,
+                event_type=AuditEventType.DISENGAGE_STARTED,
+                request_id=request_id,
+                reason_code="GUARDIAN_CONFIRMED_HUMAN_INTENT",
+                fail_closed_state=GuardianState.DISENGAGING,
+            )
+            if not committed:
+                self._storage_healthy = False
+                self._startup_reason = "PERSISTENCE_FAILURE_DURING_DISENGAGE"
+                return ControllerOperationResult(
+                    True,
+                    "DISENGAGING_IN_MEMORY_PERSISTENCE_FAILED",
+                    self._snapshot_locked(),
+                    cancelled,
+                )
+
+            self._startup_recovery_required = False
+            self._startup_reason = "SHUTDOWN_IN_PROGRESS"
+            return ControllerOperationResult(
+                True, "DISENGAGING", self._snapshot_locked(), cancelled
+            )
+
+    def verify_shutdown(self) -> ShutdownVerificationResult:
+        """Finalize only on complete typed evidence from the trusted verifier.
+
+        This method does not terminate processes. A separately reviewed
+        Windows supervisor must request shutdown and supply handle-backed
+        evidence. No timeouts or force-termination policy are chosen here.
+        """
+        with self._lock:
+            snapshot = self._snapshot_locked()
+            if self._state is not GuardianState.DISENGAGING:
+                return ShutdownVerificationResult(
+                    ShutdownDecision.INCOMPLETE,
+                    "NOT_DISENGAGING",
+                    snapshot,
+                )
+            if self._interrupted_shutdown:
+                return ShutdownVerificationResult(
+                    ShutdownDecision.INCOMPLETE,
+                    "INTERRUPTED_SHUTDOWN_RECOVERY_NOT_IMPLEMENTED",
+                    snapshot,
+                )
+            if not self._storage_healthy or self._record is None:
+                return ShutdownVerificationResult(
+                    ShutdownDecision.UNAVAILABLE, "PERSISTENCE_UNAVAILABLE", snapshot
+                )
+            if self._queued:
+                return ShutdownVerificationResult(
+                    ShutdownDecision.INCOMPLETE, "QUEUED_ACTIONS_REMAIN", snapshot
+                )
+
+        try:
+            in_flight = self._action_registry.in_flight_action_ids()
+            if not isinstance(in_flight, frozenset) or any(
+                not isinstance(item, str) or not item for item in in_flight
+            ):
+                raise TypeError("action registry returned invalid evidence")
+        except Exception:
+            return self._record_shutdown_incomplete(
+                "ACTION_REGISTRY_UNAVAILABLE", snapshot
+            )
+
+        if in_flight:
+            return self._record_shutdown_incomplete(
+                "IN_FLIGHT_ACTIONS_REMAIN", snapshot
+            )
+
+        try:
+            evidence = self._shutdown_evidence.collect_evidence(
+                snapshot, in_flight_action_ids=in_flight
+            )
+            if not hasattr(evidence, "is_complete_for") or not evidence.is_complete_for(
+                snapshot.epoch
+            ):
+                return self._record_shutdown_incomplete(
+                    "SHUTDOWN_EVIDENCE_INCOMPLETE", snapshot
+                )
+        except Exception:
+            return self._record_shutdown_incomplete(
+                "SHUTDOWN_EVIDENCE_UNAVAILABLE", snapshot
+            )
+
+        # Recheck every mutable gate immediately before committing DISENGAGED.
+        with self._lock:
+            if self._snapshot_locked() != snapshot:
+                return ShutdownVerificationResult(
+                    ShutdownDecision.INCOMPLETE,
+                    "STALE_SHUTDOWN_EVIDENCE",
+                    self._snapshot_locked(),
+                )
+            try:
+                final_in_flight = self._action_registry.in_flight_action_ids()
+            except Exception:
+                final_in_flight = frozenset({"ACTION_REGISTRY_UNAVAILABLE"})
+            if final_in_flight:
+                return ShutdownVerificationResult(
+                    ShutdownDecision.INCOMPLETE,
+                    "IN_FLIGHT_ACTIONS_CHANGED_DURING_VERIFICATION",
+                    self._snapshot_locked(),
+                )
+
+            committed = self._commit_record(
+                next_state=GuardianState.DISENGAGED,
+                next_epoch=self._epoch + 1,
+                event_type=AuditEventType.DISENGAGED_VERIFIED,
+                reason_code="ALL_REQUIRED_SHUTDOWN_EVIDENCE_SATISFIED",
+            )
+            if not committed:
+                return ShutdownVerificationResult(
+                    ShutdownDecision.INCOMPLETE,
+                    "PERSISTENCE_FAILURE_FINALIZING_SHUTDOWN",
+                    self._snapshot_locked(),
+                )
+            self._startup_reason = "DISENGAGED_VERIFIED"
+            return ShutdownVerificationResult(
+                ShutdownDecision.DISENGAGED, "VERIFIED", self._snapshot_locked()
+            )
+
+    def _record_shutdown_incomplete(
+        self, reason_code: str, snapshot: GuardianSnapshot
+    ) -> ShutdownVerificationResult:
+        with self._lock:
+            if self._snapshot_locked() == snapshot:
+                self._append_event_locked(
+                    event_type=AuditEventType.SHUTDOWN_VERIFICATION_INCOMPLETE,
+                    reason_code=reason_code,
+                )
+            return ShutdownVerificationResult(
+                ShutdownDecision.INCOMPLETE, reason_code, self._snapshot_locked()
+            )
+
+    def _action_gate_open_locked(self) -> bool:
+        return (
+            self._state is GuardianState.RUNNING
+            and self._storage_healthy
+            and not self._startup_recovery_required
+            and not self._interrupted_shutdown
+        )
+
+    def _snapshot_locked(self) -> GuardianSnapshot:
+        return GuardianSnapshot(
+            state=self._state,
+            epoch=self._epoch,
+            revision=self._record.revision if self._record is not None else None,
+            runtime_id=self._runtime_id,
+            action_gate_open=self._action_gate_open_locked(),
+            startup_recovery_required=self._startup_recovery_required,
+            interrupted_shutdown=self._interrupted_shutdown,
+            queued_request_ids=tuple(item.request_id for item in self._queued),
+        )
+
+    def _append_event_locked(
+        self,
+        *,
+        event_type: AuditEventType,
+        request_id: str | None = None,
+        operation_id: str | None = None,
+        reason_code: str | None = None,
+    ) -> bool:
+        return self._commit_record(
+            next_state=self._state,
+            next_epoch=self._epoch,
+            event_type=event_type,
+            request_id=request_id,
+            operation_id=operation_id,
+            reason_code=reason_code,
+        )
+
+    def _commit_record(
+        self,
+        *,
+        next_state: GuardianState,
+        next_epoch: int,
+        event_type: AuditEventType,
+        request_id: str | None = None,
+        operation_id: str | None = None,
+        reason_code: str | None = None,
+        fail_closed_state: GuardianState | None = None,
+    ) -> bool:
+        if self._record is None or not self._storage_healthy:
+            if fail_closed_state is not None:
+                self._state = fail_closed_state
+                self._epoch = max(self._epoch, next_epoch)
+            return False
+
+        current = self._record
+        candidate = PersistedGuardianState(
+            state=next_state,
+            epoch=next_epoch,
+            revision=current.revision + 1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=event_type,
+            epoch=next_epoch,
+            state=next_state,
+            request_id=request_id,
+            operation_id=operation_id,
+            reason_code=reason_code,
+        )
+
+        try:
+            saved = self._repository.commit(
+                expected_revision=current.revision,
+                new_state=candidate,
+                event=event,
+            )
+            if saved != candidate:
+                raise RuntimeError("repository returned a mismatched committed record")
+        except Exception:
+            self._storage_healthy = False
+            if fail_closed_state is not None:
+                self._state = fail_closed_state
+                self._epoch = max(self._epoch, next_epoch)
+            return False
+
+        self._record = saved
+        self._state = saved.state
+        self._epoch = saved.epoch
+        self._runtime_id = saved.runtime_id
+        return True
