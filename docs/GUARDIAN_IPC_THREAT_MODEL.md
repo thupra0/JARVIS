@@ -4,7 +4,7 @@
 - Branch: `chatgpt-work`
 - Date: 2026-12-08
 - Authority: `DECISIONS.md` and `PROJECT_RULES.md` remain authoritative.
-- Implementation status: no Guardian IPC server, client, authorization lease, or controller exists in the reviewed tree.
+- Implementation status: an in-process controller core and reference one-use capability/in-flight registry exist. No authenticated Windows IPC server/client, OS-backed Core/Executor role identity, or production authorization lease transport exists.
 
 ## 1. Purpose
 
@@ -152,6 +152,10 @@ The precise wire format and cryptographic construction are open design choices. 
 - In-flight work is not automatically safe merely because the state changed to FROZEN. Each permitted operation must declare a bounded cancellation/containment contract before it is enabled. Until that contract is approved, actions with unbounded or non-cancellable side effects must remain unavailable.
 - The UI/state may report FROZEN immediately while separately reporting cancellation pending or outcome unknown for an already-started operation. Do not delay closing the authorization gate while waiting for a worker, and do not claim that an in-flight side effect was rolled back unless that is verified.
 - No client-side cached state may keep an action authorized after FREEZE.
+- **Resume is a two-phase peer-gate handoff.** Before Guardian begins human resume authentication, it must establish that the peer components acknowledged the current FROZEN gate for the current runtime and epoch. If acknowledgement is unavailable or stale, resume is denied and the local gate remains closed.
+- After Guardian verifies the human and durably commits the transition to RUNNING with a new state epoch, the local action gate remains closed while Guardian sends a resume notification bound to that exact runtime/epoch. Only a current peer acknowledgement plus successful audit persistence may open Guardian's local action gate.
+- If resume notification fails, times out, or returns for a stale epoch, the local action gate remains closed. Retry must be idempotent for the same runtime/epoch. A concurrent FREEZE advances the epoch and makes any delayed resume acknowledgement invalid.
+- A peer's resume acknowledgement is not an action authorization. Every protected operation still requires a fresh, exact, one-use Guardian capability after the handoff is complete.
 - DISENGAGE confirmation must be established through Guardian-controlled human interaction; Core cannot send `disengage_confirmed=true` as proof.
 - Entering DISENGAGING closes the launch/action gate and invalidates all outstanding unused authorizations.
 - DISENGAGING remains irreversible for the current runtime.
@@ -201,6 +205,7 @@ A named pipe may be a candidate, but choosing it does not by itself solve same-u
 - [ ] Define the canonical action schema and parameter normalization rules.
 - [ ] Define a reviewed authorization capability format, one-time consumption and runtime epoch semantics.
 - [ ] Specify concurrency ordering for action authorization versus FREEZE/DISENGAGE.
+- [ ] Specify peer-gate close acknowledgement before resume and two-phase resume acknowledgement after the persisted RUNNING transition; stale/failed acknowledgements must keep the local action gate closed.
 - [ ] Specify Guardian crash, restart, duplicate-instance and stale-endpoint handling.
 - [ ] Specify bounded queue, message, timeout and denial-of-service behaviour.
 - [ ] Define safe audit events and secret redaction.
@@ -285,3 +290,18 @@ The in-process reference implementation now includes `guardian/capabilities.py` 
 - The registry is process-local; a Guardian restart invalidates all grants, and interrupted DISENGAGING remains blocked until a separate recovery procedure reconciles the OS processes/resources.
 
 Required additional transport/runtime tests: role identity spoofing; connection replacement; token replay; changed action digest; reservation/consume racing FREEZE; reservation held through DISENGAGE; completion identity mismatch; crash after consume before side effect; crash after side effect before completion acknowledgement; registry capacity exhaustion; restart with stale capabilities; and unknown-outcome fail-closed recovery.
+
+
+## 13. Reference implementation alignment — 2026-12-08
+
+The repository now contains an in-process reference implementation of the controller's action lifecycle:
+
+- A bounded one-use capability ledger binds grants to the authenticated-connection assertion, request ID, operation, canonical action digest, state epoch and runtime ID.
+- Capability consumption registers an in-flight action in the Guardian-owned registry within the same controller state-lock boundary. The reservation is visible before the consume operation returns success.
+- FREEZE and DISENGAGE invalidate unused capabilities and prevent new reservations. Existing reservations remain visible until a trusted adapter reports completion.
+- Completion is bound to the original Executor connection, request parameters, state epoch and Guardian runtime ID. Stale completion from a previous runtime cannot clear a current reservation.
+- The controller will not finalize DISENGAGED while an action reservation remains.
+
+The controller also implements typed FREEZE and resume peer-coordinator ports. The resume port uses a two-phase handoff: peer gate closure must be acknowledged before human resume verification, and peer resume acknowledgement after the persisted RUNNING transition is required before Guardian's local action gate opens.
+
+These components are in-process reference logic and unit tests. They do **not** implement an authenticated IPC transport, Windows token/role verification, a production canonicalizer, an action dispatcher, durable capability replay storage, or process termination. The default assembly remains disabled. The transport and role-binding options in `docs/IPC_ROLE_IDENTITY_OPTIONS.md` and owner gates in `OWNER_REVIEW.md` remain authoritative.
