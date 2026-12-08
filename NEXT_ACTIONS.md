@@ -20,7 +20,7 @@ Gate: static review only; no Windows process experiments or real ERP access.
 
 ## P1 — Gemini handoff repair
 - [x] Create the pinned three-batch source archive builder and document exact source revisions and provenance.
-- [ ] Re-run the updated batch builder on the owner's local Windows PowerShell 5.1 and verify the three archive inventories before upload.
+- [ ] Run the updated batch builder on the owner's local Windows PowerShell 5.1 to create upload-ready Desktop archives; hosted CI already verified the script and archive contents.
 - [ ] Upload in numerical order and require Gemini to confirm actual file access.
 - [ ] Obtain complete read-only findings across all 13 source files and supplemental brief.
 - [ ] Independently validate every finding before changing implementation.
@@ -78,7 +78,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Add requirement-to-evidence traceability matrix.
 - [x] Document test command and safety scope in README.
 - [x] Record unprotected branches and public commit-email exposure in security review.
-- [x] Verify the Guardian policy matrix: run 48116070541 succeeded. The separate Gemini batch-tooling workflow is being validated and its failures are being investigated.
+- [x] Verify the Guardian policy matrix: run 48116070541 succeeded. The separate Gemini batch-tooling workflow also passed run 48117016999 on hosted Windows PowerShell 5.1.
 - [ ] Owner decision: enable branch protection for main and appropriate protections for contributor branches.
 - [ ] Owner config: verify GitHub noreply address and use it for future local commits.
 - [ ] Owner decision: whether to coordinate a public-history rewrite; do not rewrite history without explicit approval.
@@ -164,7 +164,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Add IPC role-identity options and a deny-by-default Executor input/path security specification.
 - [x] Clarify immediate FREEZE gate closure versus unresolved cancellation of already-started operations; add OWNER_REVIEW.md §F6.
 - [x] Reconcile the security audit with Antigravity's second pass and correct stale test evidence and independence wording.
-- [ ] Obtain a green run of the updated Gemini batch-tooling workflow after the latest archive-entry fix.
+- [x] Obtain a green run of the updated Gemini batch-tooling workflow after the latest archive-entry fix: run 48117016999 verified all three archives.
 - [ ] Owner decides same-user attacker scope, Guardian privilege model and Core/Executor role boundary.
 - [ ] Owner decides operation-specific in-flight FREEZE cancellation/containment policy.
 - [ ] Define typed shutdown evidence, persistence and interrupted-shutdown recovery without pre-empting owner decisions.
