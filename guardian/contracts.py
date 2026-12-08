@@ -338,6 +338,7 @@ class ActionRuntimeRegistry(Protocol):
         executor: AuthenticatedExecutorConnection,
         request: ActionRequest,
         state_epoch: int,
+        runtime_id: str,
     ) -> ActionCompletionDecision:
         ...
 
@@ -469,6 +470,7 @@ class CapabilityConsumeResult:
     operation_id: str | None = None
     action_digest: str | None = None
     state_epoch: int | None = None
+    runtime_id: str | None = None
 
 
 class GuardianSnapshotProvider(Protocol):
