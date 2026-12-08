@@ -17,6 +17,7 @@ from guardian.contracts import (
     PersistedGuardianState,
     ShutdownEvidence,
     ShutdownStartDecision,
+    ShutdownDecision,
 )
 from guardian.controller import GuardianController
 from guardian.runtime import InMemoryActionRuntimeRegistry
@@ -420,18 +421,15 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             max_queued_actions=4,
             action_authorization_policy=policy,
         )
-        ledger = ActionCapabilityLedger(
-            snapshot_provider=controller,
-            authorization_policy=policy,
-            action_registry=registry,
-        )
         self.assertTrue(controller.resume().applied)
         race_request = ActionRequest(
             request_id="start-freeze-race-request",
             operation_id="files.read",
             canonical_action_digest="e" * 64,
         )
-        issued = ledger.issue(executor=self.executor, request=race_request)
+        issued = controller.issue_action_capability(
+            executor=self.executor, request=race_request
+        )
         self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
         consumed = controller.consume_action_capability(
             executor=self.executor,
