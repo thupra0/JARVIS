@@ -105,3 +105,8 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Define a concrete authenticated channel and one-use action-capability format.
 - [ ] Independently review the concrete protocol before implementing Guardian IPC.
 - [ ] Implement only after owner decisions and design review; add adversarial replay, role-confusion, epoch, race, flood and disconnect tests.
+
+
+## CI workflow follow-up
+- [x] Restrict automatic CI to Guardian source, tests and workflow changes; preserve manual dispatch.
+- [ ] Verify the path-filtered workflow definition in its hosted run.
