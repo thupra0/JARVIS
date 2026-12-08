@@ -133,3 +133,17 @@ Append an entry for every major architecture/design change, owner decision, revi
 - It downloaded pinned sources, created three archives, generated SHA-256 manifests and verified inventory: 9 governance files, 7 Guardian/supervision files, 6 browser/IPC/audit files.
 - The same run passed 17 Guardian tests on Python 3.11, 3.12 and 3.13.
 - This validates the script on hosted PS 5.1; it did not place archives on the owner's local machine. Local execution remains needed to create the files for Gemini upload.
+
+
+## 2026-12-08 — Antigravity second-pass remediation
+
+- Reconciled the Antigravity second-pass findings in `docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md`; calibrated conditional/theoretical findings and corrected the audit's independence wording.
+- Split deterministic Guardian policy CI from the network-dependent review-batch tooling workflow. Guardian matrix run 48116070541 succeeded.
+- Hardened the PowerShell review-batch builder: per-segment URL encoding, explicit intentional-empty-file allowance for `tests/__init__.py`, non-empty checks for all other downloads, duplicate/inventory checks, entry-length checks and SHA-256 read-back verification.
+- CI initially exposed two real compatibility issues: the expected empty `tests/__init__.py` marker and Windows PowerShell ZIP entry separator differences. Both were corrected based on hosted Windows PowerShell 5.1 logs.
+- Final batch-tooling run 48117016999 succeeded on Windows Server 2025 / Windows PowerShell 5.1. It created and verified all three archives (9 governance, 7 Guardian/supervision, 6 browser/IPC/audit source files); each archive passed inventory, length and SHA-256 read-back checks.
+- Added `docs/IPC_ROLE_IDENTITY_OPTIONS.md` and `docs/EXECUTOR_INPUT_BOUNDARY.md`; both are design documents only and do not select an owner policy or implement enforcement.
+- Added OWNER_REVIEW.md §F6 for in-flight FREEZE cancellation/containment. The authorization gate must close immediately; operation-specific cancellation remains open.
+- Updated TASK_BOARD.md, NEXT_ACTIONS.md and PROJECT_STATUS.md to remove stale evidence/status claims.
+- Current branch head after the recorded status/queue updates is tracked by the live `chatgpt-work` ref. No changes to `main`, `claude-work` or `gemini-work`; no merge, rebase, force-push, history rewrite, branch-protection change, Windows Job Object experiment or ERP access.
+- CI verification is hosted Windows Server 2025 evidence only. The owner-local Windows 11 run and local archive creation/upload remain separate.
