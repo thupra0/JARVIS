@@ -100,3 +100,12 @@ The PowerShell batch builder is designed for Windows PowerShell 5.1. GitHub Acti
 ## Integrity-check scope clarification
 
 The ZIP read-back check proves that each archive entry has the same byte length and SHA-256 digest as the corresponding file downloaded during that run. It detects truncation or archive corruption between download and packaging. It does **not** independently authenticate the downloaded bytes against a separately pinned per-file digest; the source revision is pinned by immutable Git commit SHA and retrieved over HTTPS. Do not describe the post-download digest as an independent upstream authenticity check.
+
+
+## Updated tooling verification — 2026-12-08
+
+- The separated tooling workflow is `.github/workflows/gemini-review-batch-tooling.yml`; it runs when the batch builder changes or by manual dispatch. Guardian's policy-test workflow no longer invokes network-dependent downloads.
+- Hosted run [48117016999](https://github.com/thupra0/JARVIS/actions/runs/48117016999) passed on Windows Server 2025 using Windows PowerShell 5.1.
+- All three archives were created and verified: 9 governance files, 7 Guardian/supervision files and 6 browser/IPC/audit files.
+- The script explicitly permits the intentionally empty `tests/__init__.py` package marker and rejects other empty downloads. It normalizes ZIP entry separators before checking entry inventory, length and SHA-256 read-back.
+- This validates the current script on a hosted runner. It does not create the ZIPs on the owner's Desktop; local execution is still needed for upload-ready files.
