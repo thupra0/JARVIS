@@ -4,7 +4,7 @@ import unittest
 from guardian.capabilities import ActionCapabilityLedger
 from guardian.contracts import (
     ActionRequest,
-    AuthenticatedExecutorConnection,
+    ActionCompletionDecision,
     CapabilityConsumeDecision,
     CapabilityIssueDecision,
     AuditEvent,
@@ -17,6 +17,7 @@ from guardian.contracts import (
     ShutdownStartDecision,
 )
 from guardian.controller import GuardianController
+from guardian.runtime import InMemoryActionRuntimeRegistry
 from guardian.state import GuardianState
 
 
@@ -100,10 +101,11 @@ class AllowActionPolicy:
 class GuardianCapabilityIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.repository = MemoryRepository()
+        self.action_registry = InMemoryActionRuntimeRegistry()
         self.controller = GuardianController(
             repository=self.repository,
             authorization=AllowHumanAuth(),
-            action_registry=NoInFlightActions(),
+            action_registry=self.action_registry,
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
@@ -113,6 +115,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         self.ledger = ActionCapabilityLedger(
             snapshot_provider=self.controller,
             authorization_policy=self.policy,
+            action_registry=self.action_registry,
             max_active=4,
             ttl_seconds=5,
         )
@@ -144,6 +147,18 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             request=self.request,
         )
         self.assertEqual(consumed.decision.value, "CONSUMED")
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({self.request.request_id}),
+        )
+        self.assertEqual(
+            self.action_registry.complete_authorized_action(
+                executor=self.executor,
+                request=self.request,
+                state_epoch=consumed.state_epoch,
+            ),
+            ActionCompletionDecision.COMPLETED,
+        )
         replay = self.ledger.consume(
             executor=self.executor,
             opaque_token=issued.opaque_token,
@@ -208,7 +223,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         controller = GuardianController(
             repository=MemoryRepository(),
             authorization=AllowHumanAuth(),
-            action_registry=NoInFlightActions(),
+            action_registry=InMemoryActionRuntimeRegistry(),
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
