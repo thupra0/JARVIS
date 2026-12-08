@@ -14,6 +14,7 @@ See:
 - [Security review](SECURITY_REVIEW.md)
 - [Independent static audit](docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md)
 - [Requirements-to-evidence matrix](docs/REQUIREMENTS_TRACEABILITY.md)
+- [Guardian IPC threat model](docs/GUARDIAN_IPC_THREAT_MODEL.md)
 
 ## Run the current unit tests
 
