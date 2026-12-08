@@ -180,8 +180,7 @@ class WindowsJobSupervisor:
 
     def launch(self, executable: str | os.PathLike[str],
                args: Sequence[str] = (), *,
-               working_directory: str | os.PathLike[str] | None = None,
-               creation_flags: int = CREATE_NO_WINDOW) -> ManagedProcess:
+               working_directory: str | os.PathLike[str] | None = None) -> ManagedProcess:
         """Create suspended, assign to this job, then resume.
 
         Executable must be an absolute existing file. Arguments are individual
@@ -193,6 +192,7 @@ class WindowsJobSupervisor:
             exe = Path(executable)
             if not exe.is_absolute() or not exe.is_file():
                 raise ValueError("executable must be an absolute path to an existing file")
+            exe = exe.resolve(strict=True)
             if isinstance(args, (str, bytes)) or any(
                 not isinstance(arg, str) or "\x00" in arg for arg in args
             ):
@@ -209,7 +209,7 @@ class WindowsJobSupervisor:
             startup = STARTUPINFO()
             startup.cb = ctypes.sizeof(STARTUPINFO)
             info = PROCESS_INFORMATION()
-            flags = CREATE_SUSPENDED | creation_flags
+            flags = CREATE_SUSPENDED | CREATE_NO_WINDOW
 
             _check(
                 kernel32.CreateProcessW(
@@ -220,13 +220,11 @@ class WindowsJobSupervisor:
             )
             process_handle = info.hProcess
             thread_handle = info.hThread
-            assigned = False
             try:
                 _check(
                     kernel32.AssignProcessToJobObject(self._job, process_handle),
                     "AssignProcessToJobObject",
                 )
-                assigned = True
                 previous = kernel32.ResumeThread(thread_handle)
                 if previous == 0xFFFFFFFF:
                     raise ctypes.WinError(ctypes.get_last_error(), "ResumeThread")
@@ -234,8 +232,8 @@ class WindowsJobSupervisor:
                 self._processes[managed.process_id] = managed
                 return managed
             except Exception:
-                # The process was created suspended. If assignment succeeded,
-                # terminate it through the job; otherwise terminate its handle.
+                # The process was created suspended. Terminate only this handle;
+                # never terminate unrelated processes already in the shared job.
                 kernel32.TerminateProcess(process_handle, 1)
                 kernel32.WaitForSingleObject(process_handle, 5000)
                 kernel32.CloseHandle(process_handle)
@@ -299,11 +297,16 @@ class WindowsJobSupervisor:
             self._closed = True
         if job:
             _check(kernel32.CloseHandle(job), "CloseHandle(Job Object)")
-        # Closing the job triggers KILL_ON_JOB_CLOSE. Wait on retained handles
-        # and release them to avoid leaking process handles.
+        # KILL_ON_JOB_CLOSE requests termination. Keep each process handle until
+        # the wait completes; report unresolved processes instead of claiming success.
+        unresolved = []
         for process in processes:
-            kernel32.WaitForSingleObject(process._handle, 10000)
+            result = kernel32.WaitForSingleObject(process._handle, 10000)
+            if result != WAIT_OBJECT_0:
+                unresolved.append(process.process_id)
             kernel32.CloseHandle(process._handle)
+        if unresolved:
+            raise RuntimeError(f"processes did not signal exit after Job Object close: {unresolved}")
 
     def _require_owned(self, process: ManagedProcess) -> None:
         self._ensure_open()
