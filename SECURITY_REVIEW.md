@@ -133,3 +133,25 @@ A Microsoft External Staff moderator's 2026-11-19 Q&A response says public docum
 - No CI workflow was present in the inspected repository tree, so no GitHub Actions test run is claimed.
 
 The existing operational-readiness verdict is unchanged: JARVIS is not ready for operational desktop automation. The review remains internal and is not an independent audit or Windows integration test.
+
+
+## Claude Job Object harness-plan review — 2026-12-08
+
+- Reviewed file: `docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` on `claude-work`, commit `1dbdb2c9c7a8e69fb46ba38ff7c5b54517dfbc69536bdc4af5685c3ffd73abca` (blob `8fdbaa10726f929098966393a73d444f662c8d7fdeabb484918c74fac44c48c5`). This is a read-only review; no Claude branch changes were made.
+- Overall assessment: strong, unusually careful planning document. It distinguishes documented behaviour, assumptions and Windows-only verification; keeps the harness outside production and unittest discovery; uses harmless bounded workers; records important caveats about breakaway, assignment failure, kill-on-close verification and creator interruption. It is not implementation or evidence of Windows behaviour.
+- Owner reports the expanded Guardian unit suite completed successfully (17 tests); this is owner-supplied evidence, not independently executed in this review.
+
+### Findings to resolve before implementation
+
+1. **Termination verifier pseudocode omits its stated dead-parent/journal sweep.** Section 9.2 requires a sweep but `verify_stopped()` only checks job count, PID list and tracked handles. Add the sweep result to the actual predicate, and make the kill-on-close path perform an equivalent post-close identity check.
+2. **Cleanup identity check must be race-safe.** Section 10.3 lists PID, creation time and image path, but must explicitly require opening the candidate once, validating creation time and image path through that same process handle, and calling `TerminateProcess` through that same still-open handle. Never validate by PID and then reopen/terminate by PID; that creates a PID-reuse/TOCTOU risk. If any identity query is unavailable or ambiguous, refuse termination.
+3. **Suspended-thread probe changes the state it measures.** Section 7.2 proposes calling `SuspendThread` to inspect the previous suspend count. That call increments the count. Either remove this probe and rely on the launcher's recorded control flow plus process/thread-handle state, or explicitly guarantee exactly one compensating `ResumeThread` on every live-process path and test that cleanup. Do not accidentally leave the dummy suspended an extra time.
+4. **Cleanup tool is destructive even though it targets dummies.** Require dry-run output to show full identity and reason for each candidate; require explicit per-run confirmation (not merely a generic `--yes` with no displayed identities); keep termination restricted to a handle opened and validated as in finding 2. Manual Task Manager recovery should remain a last resort.
+5. **T05-5 and some API assumptions need sharper outcomes.** Keep the result `INCONCLUSIVE` rather than asserting no child exists if the documented API contract / observation cannot establish it. Confirm `PROC_THREAD_ATTRIBUTE_JOB_LIST` constant, access rights, structure layout and supported OS directly against SDK headers and current Microsoft documentation before implementation.
+
+### Disposition
+
+- Do not implement the harness yet. First revise the plan for findings 1–4, then perform a source/API verification pass for finding 5.
+- Stage 0–1 can be considered for owner approval only after the revised plan is reviewed. Stages that create jobs, assign processes, inject failures, or terminate processes require a separate explicit owner go-ahead and a clearly bounded Windows run.
+- No shutdown timeout, escalation, persistence, authentication, interrupted-startup or Guardian architecture decision is made by this review.
+- This remains an internal design review, not an independent audit, not a Windows test, and not operational-readiness approval.
