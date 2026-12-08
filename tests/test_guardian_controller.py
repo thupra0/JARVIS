@@ -337,7 +337,11 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
         self.assertFalse(self.controller.action_gate_open)
         self.assertFalse(self.controller.storage_healthy)
-        self.assertEqual(result.reason_code, "FROZEN_IN_MEMORY_PERSISTENCE_FAILED")
+        self.assertEqual(
+            result.reason_code, "FROZEN_NOTIFICATION_DELIVERED_AUDIT_FAILED"
+        )
+        self.assertTrue(self.controller.freeze_notification_ready)
+        self.assertFalse(self.controller.storage_healthy)
         self.assertFalse(self.controller.resume().applied)
 
     def test_queue_is_bounded_and_never_executes_actions(self):
