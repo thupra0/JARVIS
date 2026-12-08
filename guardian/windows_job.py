@@ -236,10 +236,7 @@ class WindowsJobSupervisor:
             except Exception:
                 # The process was created suspended. If assignment succeeded,
                 # terminate it through the job; otherwise terminate its handle.
-                if assigned:
-                    kernel32.TerminateJobObject(self._job, 1)
-                else:
-                    kernel32.TerminateProcess(process_handle, 1)
+                kernel32.TerminateProcess(process_handle, 1)
                 kernel32.WaitForSingleObject(process_handle, 5000)
                 kernel32.CloseHandle(process_handle)
                 raise
@@ -297,9 +294,16 @@ class WindowsJobSupervisor:
             if self._closed:
                 return
             job, self._job = self._job, None
+            processes = tuple(self._processes.values())
+            self._processes.clear()
             self._closed = True
         if job:
             _check(kernel32.CloseHandle(job), "CloseHandle(Job Object)")
+        # Closing the job triggers KILL_ON_JOB_CLOSE. Wait on retained handles
+        # and release them to avoid leaking process handles.
+        for process in processes:
+            kernel32.WaitForSingleObject(process._handle, 10000)
+            kernel32.CloseHandle(process._handle)
 
     def _require_owned(self, process: ManagedProcess) -> None:
         self._ensure_open()
