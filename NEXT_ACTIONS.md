@@ -31,12 +31,15 @@ Gate: do not represent the prior partial Gemini review as complete.
 - [x] Implement fail-closed startup handling for missing/unreadable state, persisted RUNNING/FROZEN, interrupted DISENGAGING and terminal DISENGAGED.
 - [x] Implement immediate/idempotent FREEZE, verifier-gated resume/DISENGAGE and bounded metadata-only action intake.
 - [x] Implement typed shutdown evidence requirements and final state recheck.
+- [x] Add graceful-shutdown coordinator contract; block evidence finalization until accepted notification.
+- [x] Add a retryable/idempotent shutdown-notification handoff.
+- [x] Add SQLite candidate repository with transactional state-and-audit commit and CAS.
 - [x] Add a disabled-by-default assembly whose missing adapters deny all work.
 - [x] Add lifecycle, concurrency, evidence, persistence-failure and queue tests.
 - [x] Update the requirements-to-evidence traceability matrix and controller implementation record.
 - [x] Verify the expanded disabled-assembly test suite: run 48123111382 passed 59 tests on Python 3.11, 3.12 and 3.13.
 - [ ] Resolve owner decisions for human authentication, confirmation, interrupted-shutdown recovery and in-flight FREEZE cancellation.
-- [ ] Implement a concrete atomic/integrity-protected repository and durable audit adapter.
+- [ ] Review and approve the SQLite candidate's path, Windows ACL, authenticated integrity/anti-rollback, key custody, backup and first-install/recovery semantics.
 - [ ] Compare/choose IPC transport and an OS-backed Core/Executor role identity boundary.
 - [ ] Implement one-use action capabilities and canonical-action validation only after role identity and path normalization are approved.
 - [ ] Implement Windows process launch/supervision only after each separately approved harness stage and creator-death blockers are addressed.
@@ -187,3 +190,12 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Hosted run 48123111382 passed 59 tests on each Python 3.11, 3.12 and 3.13 (177 executions).
 - [x] Confirm green CI for the expanded suite including the disabled-default assembly: run 48123111382.
 - [ ] Keep the controller non-operational until real authentication, durable repository, IPC/action capability and Windows supervisor adapters have been separately implemented and reviewed.
+
+## Guardian storage candidate and graceful-stop handoff — 2026-12-08
+
+- [x] Add SQLite reference adapter, explicit FROZEN initialization, revision CAS, transactional audit append and schema/corruption checks.
+- [x] Add SQLite-backed controller integration tests.
+- [x] Add graceful-shutdown coordinator contract, retry semantics and evidence-finalization gate.
+- [x] Verify 81 tests on Python 3.11, 3.12 and 3.13 in hosted Windows run 48125217096.
+- [ ] Do not wire SQLite into the default assembly until authenticated integrity, anti-rollback, Windows ACL, backup and first-install/recovery decisions are approved.
+- [ ] Implement the actual process coordinator only after authenticated IPC and Core/Executor role identity are selected.
