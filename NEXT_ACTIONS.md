@@ -5,39 +5,49 @@ Working branch: chatgpt-work
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
-## P0 — Gemini handoff
-- [ ] Owner uploads JARVIS-Gemini-RedTeam-Package.zip to Gemini.
-- [ ] Gemini verifies all 15 archive entries and pinned commit provenance before reviewing.
-- [ ] Gemini completes the read-only review in docs/GEMINI_RED_TEAM_BRIEF_2026-12-08.md.
-- [ ] Owner brings back the complete report.
-- [ ] Independently validate and rank each finding; record accepted, rejected and uncertain findings.
-- [ ] Fix confirmed safe issues on chatgpt-work, add regression tests, repeat review and update continuity/security records.
-Gate: Do not claim the review has started or completed before receiving evidence/report. Gemini's assignment is read-only.
+## P0 — Complete independent static audit
+- [x] Inspect Guardian state model, transitions and unit tests.
+- [x] Inspect project rules and owner decisions.
+- [x] Inspect Guardian process-supervision contract.
+- [x] Inspect browser/ERP workflow contract.
+- [x] Record preliminary findings in docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md.
+- [ ] Inspect complete docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md.
+- [ ] Inspect complete claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md.
+- [ ] Inspect remaining governance/security files and repository CI/dependency configuration.
+- [ ] Build a requirements-to-tests/evidence traceability matrix.
+- [ ] Compare Gemini's partial report against source and record accepted/rejected/unverified findings.
+Gate: static review only; no Windows process experiments or real ERP access.
 
-## P1 — Repository privacy/security
+## P1 — Gemini handoff repair
+- [ ] Create three small source ZIPs with exact pinned revisions and SHA-256 manifest.
+- [ ] Verify each archive inventory locally before upload.
+- [ ] Upload in numerical order and require Gemini to confirm actual file access.
+- [ ] Obtain complete read-only findings across all 13 source files and supplemental brief.
+- [ ] Independently validate every finding before changing implementation.
+Gate: do not represent the prior partial Gemini review as complete.
+
+## P2 — Safe Guardian design hardening
+- [ ] Specify authenticated Guardian IPC and controller ownership.
+- [ ] Specify typed shutdown evidence and complete expected-process accounting.
+- [ ] Specify crash-safe persistence, startup recovery and fail-closed semantics.
+- [ ] Reconcile design requirements with tests and produce traceability matrix.
+- [ ] Add only pure, non-process tests that do not pre-empt unresolved owner policy.
+Gate: no production controller or process-launch code until required owner decisions and design review are complete.
+
+## P3 — Browser and ERP
+- [ ] Keep all work synthetic/offline.
+- [ ] Review browser contract threat scenarios and acceptance criteria.
+- [ ] Define synthetic fixtures and passive extraction tests.
+- [ ] Defer any real ERP pilot pending explicit owner approval and policy/privacy gates.
+
+## P4 — Repository privacy/security
 - [ ] Perform reproducible secret and sensitive-data scanning across tracked files and reachable history.
 - [ ] Recheck branch heads and protection settings.
 - [ ] Decide future commit author email policy (GitHub noreply is an option).
 - [ ] If history cleanup is desired, prepare coordinated plan for all branches, tags, clones and active reviewers.
-Gate: No history rewrite, force-push, branch-protection change, visibility change or deletion without explicit owner approval.
+Gate: no history rewrite, force-push, branch-protection change, visibility change or deletion without explicit owner approval.
 
-## P2 — Safe design/static review
-- [ ] Reconcile Windows Job Object harness plan with approved defaults and duplicate test-ID findings; work on chatgpt-work review notes unless separately authorized to edit claude-work.
-- [ ] Compare process-supervision contract and harness plan against Gemini findings when available.
-- [ ] Continue cross-document consistency review across project rules, architecture, decisions, owner review, task board and security review.
-- [ ] Identify safe tests that do not start processes, access ERP systems or weaken Guardian invariants.
-
-## P3 — Owner decision gates
-- [ ] Guardian-owned DISENGAGE confirmation and timeout/cancellation.
-- [ ] Graceful shutdown timeout, escalation/retry and stalled-shutdown presentation.
-- [ ] Startup after interrupted DISENGAGING.
-- [ ] Persistence format, atomic writes and corruption recovery.
-- [ ] FREEZE resume authentication and lockout/recovery.
-- [ ] Explicit local approval for Windows harness Stage 0; every later stage and optional/race test separately.
-- [ ] Browser technology and synthetic adapter approval.
-- [ ] Any real ERP pilot: exact origin, school-policy/terms permission, profile isolation, retention, remote AI processing and strictly bounded read-only scope.
-
-## P4 — Product foundation
+## P5 — Product foundation
 - [ ] Define Core conversation/provider interface.
 - [ ] Define Guardian-to-Executor authorization protocol and threat model.
 - [ ] Design permission-scoped application launch, file operations and terminal execution.
