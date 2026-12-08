@@ -31,6 +31,9 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | G-16 | DISENGAGE sends a graceful component-stop request before shutdown verification | Typed `ShutdownCoordinator` port; verification gate requires accepted notification; retry requires idempotency | Coordinator accepted/unavailable/exception/retry and interrupted-restart tests | In-process handoff implemented + unit-tested; no actual IPC/component coordinator exists |
 | G-17 | SQLite storage uses CAS, schema checks and atomic state+audit commits | `guardian/sqlite_repository.py` | SQLite stale revision, epoch, event match, schema and controller integration tests | Reference candidate implemented + tested; not production-authenticated or ACL-hardened |
 | G-18 | FREEZE notifies Core/Executor of the closed action gate without claiming in-flight rollback | Typed `FreezeCoordinator` port; nonblocking/idempotent notification; explicit retry | Delivery, failure, retry, startup-FROZEN and in-flight-preservation tests | In-process handoff implemented + unit-tested; no actual authenticated IPC delivery or Core/Executor receiver exists |
+| G-19 | Consumed one-use action grants remain visible to shutdown until terminal completion | guardian/capabilities.py, guardian/runtime.py, GuardianController consume/complete methods | Reservation-before-consumption, duplicate request, capacity, FREEZE/DISENGAGE race, exact Executor/action/epoch/runtime completion tests | In-memory reference implementation + unit-tested; no authenticated IPC/Executor adapter and no durable replay/in-flight recovery |
+| G-20 | Resume cannot reopen action intake until peer gates have acknowledged both FREEZE and the authenticated resume handoff | ResumeCoordinator, resume_notification_ready, and controller local action-gate predicate | Missing/failed FREEZE acknowledgement, resume notifier failure/retry, stale ack racing FREEZE and capability gate tests | In-process two-phase handoff + unit-tested; no authenticated cross-process notifier exists |
+| G-21 | Queue limits are bounded by an implementation-defined hard maximum | GuardianController rejects queue capacities above 4,096 and rejects bool-as-int | Negative/boolean/over-limit configuration tests | Implemented + unit-tested; production tuning remains to be justified against deployment resource budget |
 | B-01 | Browser navigation is constrained to approved HTTPS origins and redirects | Browser/ERP contract | Static design and abuse-case list | Designed only |
 | B-02 | Page/document content is untrusted and cannot authorize actions | Browser/ERP contract | Static design; no browser adapter | Designed only |
 | B-03 | Initial ERP workflow is passive/read-only and synthetic/offline | Browser/ERP contract | Explicit scope statement; no ERP adapter | Design boundary only; no integration |
@@ -44,7 +47,7 @@ The tests exercise the finite policy graph, in-process controller, SQLite reposi
 
 ## CI boundary
 
-`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48132271749 passed 134 tests per version (402 executions). This is still a regression suite, not a Guardian security certification or local Windows 11 integration test. The first workflow run must complete before CI can be called verified.
+`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48132813311 passed 134 tests per version (402 executions); after queue-cap hardening, run 48133375570 passed 136 tests per version (408 executions). This is still a regression suite, not a Guardian security certification or local Windows 11 integration test. The first workflow run must complete before CI can be called verified.
 
 ## Exit criteria before production Guardian work
 
@@ -122,3 +125,14 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 - Controller serializes capability consumption/reservation with state transitions through `run_if_current`; a concurrent FREEZE invalidates stale issuance/consumption.
 - Added controller integration for capability issue, consume and completion. DISENGAGE cannot finalize while reserved/executing work remains.
 - Hosted run 48132271749 passed 134 tests per Python 3.11/3.12/3.13 (402 executions). The real IPC identity, action canonicalizer, Windows executor and process evidence adapter remain unimplemented.
+
+
+## Guardian action lifecycle and resume handoff — 2026-12-08
+
+- The one-use capability ledger hashes bearer tokens at rest in memory, enforces bounded issuance/expiry and binds each grant to the exact Executor connection assertion, request, operation, canonical digest, state epoch and runtime ID.
+- Capability consumption creates a bounded in-flight reservation before returning CONSUMED. The controller holds the state transition lock across the audit event, capability consumption and reservation, so FREEZE/DISENGAGE cannot pass an already-accepted action unnoticed.
+- A trusted Executor adapter must later complete the reservation using the same connection, request, original epoch and original Guardian runtime ID. A stale-runtime completion is rejected.
+- A reserved action remains visible during FREEZE and DISENGAGING. Shutdown evidence cannot finalize DISENGAGED while reservations remain.
+- Resume first confirms the peer FREEZE gate, then verifies human authorization and commits RUNNING while keeping the local gate closed. The local gate opens only after the current peer resume acknowledgement and successful audit persistence.
+- These are in-process reference implementations. There is no real authenticated IPC, canonicalizer, Executor dispatcher, durable replay/in-flight ledger or OS process evidence.
+- Hosted run 48133375570 passed 136 tests per Python version on Windows Server 2025 (408 executions total).
