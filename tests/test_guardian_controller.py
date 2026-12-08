@@ -12,6 +12,7 @@ from guardian.contracts import (
     ShutdownDecision,
     ShutdownEvidence,
     ShutdownStartDecision,
+    FreezeNotificationDecision,
 )
 from guardian.controller import GuardianController
 from guardian.state import GuardianState
@@ -92,6 +93,20 @@ class FakeActionRegistry:
         return self.in_flight
 
 
+class FakeFreezeCoordinator:
+    def __init__(self):
+        self.decision = FreezeNotificationDecision.DELIVERED
+        self.fail = False
+        self.calls = 0
+        self.snapshots = []
+
+    def notify_frozen(self, snapshot):
+        self.calls += 1
+        self.snapshots.append(snapshot)
+        if self.fail:
+            raise OSError("simulated FREEZE notifier failure")
+        return self.decision
+
 class FakeShutdownCoordinator:
     def __init__(self):
         self.decision = ShutdownStartDecision.REQUESTED
@@ -155,12 +170,14 @@ class GuardianControllerTests(unittest.TestCase):
         self.action_registry = FakeActionRegistry()
         self.shutdown_provider = FakeShutdownEvidenceProvider()
         self.shutdown_coordinator = FakeShutdownCoordinator()
+        self.freeze_coordinator = FakeFreezeCoordinator()
         self.controller = GuardianController(
             repository=self.repository,
             authorization=self.authorization,
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
+            freeze_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
 
@@ -204,6 +221,7 @@ class GuardianControllerTests(unittest.TestCase):
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
+            freeze_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         result = controller.resume()
@@ -221,6 +239,7 @@ class GuardianControllerTests(unittest.TestCase):
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
+            freeze_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.FROZEN)
@@ -236,6 +255,7 @@ class GuardianControllerTests(unittest.TestCase):
             action_registry=self.action_registry,
             shutdown_evidence=provider,
             shutdown_coordinator=FakeShutdownCoordinator(),
+            freeze_coordinator=FakeFreezeCoordinator(),
             max_queued_actions=2,
         )
         result = controller.verify_shutdown()
@@ -254,6 +274,7 @@ class GuardianControllerTests(unittest.TestCase):
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
+            freeze_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.DISENGAGED)
@@ -381,6 +402,7 @@ class GuardianControllerTests(unittest.TestCase):
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
+            freeze_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         controller.resume()
@@ -626,6 +648,7 @@ class GuardianControllerTests(unittest.TestCase):
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
+            freeze_coordinator=self.freeze_coordinator,
             max_queued_actions=0,
         )
         self.assertTrue(controller.resume().applied)
@@ -646,6 +669,7 @@ class GuardianControllerTests(unittest.TestCase):
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
+            freeze_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.FROZEN)
@@ -718,11 +742,66 @@ class GuardianControllerTests(unittest.TestCase):
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=coordinator,
+            freeze_coordinator=FakeFreezeCoordinator(),
             max_queued_actions=2,
         )
         result = controller.retry_shutdown_notification()
         self.assertFalse(result.applied)
         self.assertEqual(result.reason_code, "INTERRUPTED_SHUTDOWN_NOTIFICATION_CANNOT_BE_REPLAYED")
         self.assertEqual(coordinator.calls, 0)
+
+    def test_freeze_notifies_other_components_after_local_gate_closes(self):
+        self.start_running()
+        result = self.controller.freeze()
+        self.assertTrue(result.applied)
+        self.assertEqual(result.reason_code, "FROZEN_NOTIFICATION_DELIVERED")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertTrue(self.controller.freeze_notification_ready)
+        self.assertEqual(self.freeze_coordinator.calls, 1)
+        self.assertEqual(self.freeze_coordinator.snapshots[0].state, GuardianState.FROZEN)
+        self.assertFalse(self.freeze_coordinator.snapshots[0].action_gate_open)
+
+    def test_freeze_notification_failure_keeps_gate_closed_and_can_retry(self):
+        self.start_running()
+        self.freeze_coordinator.decision = FreezeNotificationDecision.UNAVAILABLE
+        first = self.controller.freeze()
+        self.assertTrue(first.applied)
+        self.assertEqual(first.reason_code, "FROZEN_COORDINATOR_UNAVAILABLE")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertFalse(self.controller.freeze_notification_ready)
+
+        self.freeze_coordinator.decision = FreezeNotificationDecision.DELIVERED
+        retried = self.controller.retry_freeze_notification()
+        self.assertTrue(retried.applied)
+        self.assertEqual(retried.reason_code, "FROZEN_NOTIFICATION_DELIVERED")
+        self.assertTrue(self.controller.freeze_notification_ready)
+        self.assertEqual(self.freeze_coordinator.calls, 2)
+
+    def test_freeze_notifier_exception_fails_closed(self):
+        self.start_running()
+        self.freeze_coordinator.fail = True
+        result = self.controller.freeze()
+        self.assertTrue(result.applied)
+        self.assertEqual(result.reason_code, "FROZEN_COORDINATOR_UNAVAILABLE")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
+    def test_startup_frozen_gate_can_be_notified_before_components_start(self):
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        result = self.controller.freeze()
+        self.assertTrue(result.applied)
+        self.assertEqual(result.reason_code, "FROZEN_NOTIFICATION_DELIVERED")
+        self.assertEqual(self.freeze_coordinator.calls, 1)
+
+    def test_freeze_does_not_claim_inflight_action_cancelled(self):
+        self.start_running()
+        self.action_registry.in_flight = frozenset({"already-running"})
+        result = self.controller.freeze()
+        self.assertTrue(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertEqual(self.action_registry.in_flight, frozenset({"already-running"}))
+        self.assertEqual(self.freeze_coordinator.calls, 1)
 if __name__ == "__main__":
     unittest.main()
