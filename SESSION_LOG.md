@@ -2,6 +2,16 @@
 
 A concise chronology of major changes and handoffs. This is not a transcript; detailed requirements remain in source documents.
 
+## 2026-12-08 — Preliminary independent static security audit
+- Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
+- Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
+- Added docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md in commit 64b13837022a62b3ea54688b16d2ecf44a4f0f6f2c73533cde559ac9728b6e41.
+- Main conclusion: not ready for production execution, process supervision or real ERP automation. Findings are readiness blockers/design gaps, not demonstrated runtime exploits.
+- Key findings: no enforcing GuardianController/authenticated IPC in reviewed implementation; no typed shutdown evidence model; crash-safe persistence/startup semantics unresolved; process launch/containment race remains a blocker; ERP integration remains design-only; transition predicate's booleans are assertions, not proof.
+- Positive controls: immutable transition mapping, strict enum/exact-bool validation, exhaustive guard-combination tests, irreversible DISENGAGING, explicit fail-closed owner decisions, and clear synthetic-only browser boundaries.
+- No tests were run, no process experiments were run, no ERP was accessed, no code behaviour changed, and no merge to main occurred.
+- Scope limitation: full Windows Job Object harness plan, full Windows spike, complete repository configuration/history and dependency pipeline remain to be reviewed.
+
 ## 2026-12-08 — Continuity system
 - Owner instructed ChatGPT to maintain durable project continuity documents proactively and update them after major changes.
 - Inspected chatgpt-work TASK_BOARD.md and DECISIONS.md before writing.
@@ -12,10 +22,9 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 ## 2026-12-08 — Gemini package handoff
 - Owner ran Create-JARVIS-Gemini-Package.ps1 using a process-scoped PowerShell execution-policy bypass.
 - Owner terminal reported ZIP created and inventory verified: 12 chatgpt-work source files, 1 claude-work harness plan, 1 supplemental brief, 1 provenance README.
-- Expected archive: C:\Users\hp\Desktop\JARVIS-Gemini-RedTeam-Package.zip.
-- Gemini previously reported no archive/source files and correctly declined to review.
-- Owner was instructed to attach ZIP and request provenance verification before the read-only review.
-- Gemini's archive inspection and full report remain pending.
+- Owner located archive: C:\Users\hp\Desktop\JARVIS-Gemini-RedTeam-Package.zip.
+- Gemini later reported it could read only 4 of 13 source files and did not complete the full review.
+- Smaller review batches are planned; no split archives have yet been created.
 
 ## 2026-12-08 — Public repository audit (limited)
 - Repository visibility confirmed public.
