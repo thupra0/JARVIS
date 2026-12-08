@@ -220,7 +220,7 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 
 ### Second static red-team pass — evidence-query and crash-observer gaps
 
-- Additional reviewed snapshot: `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` at `561a4fe1432e71020d2d91ecf3e82edf344bb18e31979e69bd6029ee9e7e4463`.
+- Additional reviewed snapshot: `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` at `9aab6ce7934baba607c72d9a160a7e2c0ce31199650843d583e54c7620e8d9dd`.
 - Static review found that the illustrative `verify_stopped` pseudocode treated an unqueryable Job Object as `active_count=None` and an empty PID list, then allowed those values through the clean predicate. That could turn unavailable evidence into an apparent zero.
   - **Fixed:** PASS now requires the job to remain queryable for that predicate, `ActiveProcesses == 0`, and an explicitly empty PID list. If the job is unqueryable before the required verification sample, the result cannot converge to PASS; it remains INCONCLUSIVE unless another authoritative observation confirms a survivor.
   - Kill-on-close remains a separate case: after the last job handle is closed, the job cannot be queried, so verification uses retained process handles and the documented post-close observer path rather than this predicate.
@@ -235,3 +235,6 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 
 - Added `chatgpt-work:docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` as a design draft. It separates authorization, containment, termination and verification; lists ten invariants; records the suspended-create/assign creator-death gap as a production blocker; and defines minimum acceptance evidence.
 - The contract is not owner-approved, not independently reviewed and not implemented. It does not resolve the owner-open timeout, escalation, persistence, confirmation or recovery decisions.
+
+- A further consistency check found that the plan's default `bInheritHandles = FALSE` rule still named only T04-5 as an exception even though T07-3/T07-5 now need explicit handle transfer. **Fixed:** the rule now lists only T04-5, T07-3 and T07-5, each requiring `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` and exact allow-listed inheritable handles; T07-5 explicitly excludes the Job Object handle.
+- T07-3 now specifies transfer of the original child process handle to the driver after `CreateProcessW` returns. If the creator is killed before transfer and the child cannot otherwise be identified and opened once with validated identity, that trial is INCONCLUSIVE.
