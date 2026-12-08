@@ -24,6 +24,7 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | G-09 | All child execution is contained before it can run | Process-supervision contract and Windows spike | No production launcher or runtime experiment | Designed only; Windows harness stages remain separately gated |
 | G-10 | Shutdown accounts for all accepted launches and tracked descendants | Process-supervision contract | No controller/launch-gate implementation or process evidence | Designed only; critical implementation blocker |
 | G-11 | Executor receives fresh Guardian authorization for protected actions | Architecture and browser contract | No IPC/Executor implementation or authorization tests | Not implemented |
+| G-12 | Guardian/Core/Executor IPC authenticates roles, binds one-use authorization to exact action, rejects replay and fails closed | New `docs/GUARDIAN_IPC_THREAT_MODEL.md` | Static design requirements and abuse-case matrix; no transport/controller code | Designed only; transport and identity decisions remain open |
 | B-01 | Browser navigation is constrained to approved HTTPS origins and redirects | Browser/ERP contract | Static design and abuse-case list | Designed only |
 | B-02 | Page/document content is untrusted and cannot authorize actions | Browser/ERP contract | Static design; no browser adapter | Designed only |
 | B-03 | Initial ERP workflow is passive/read-only and synthetic/offline | Browser/ERP contract | Explicit scope statement; no ERP adapter | Design boundary only; no integration |
@@ -60,3 +61,8 @@ No row marked designed-only or not-implemented may be represented as production-
 - Successful run: [48040597030](https://github.com/thupra0/JARVIS/actions/runs/48040597030).
 - Result: 17/17 passed on Python 3.11, 3.12 and 3.13 (51 total test executions).
 - Hosted environment was Windows Server 2025. Actual Windows 11 laptop behaviour remains unverified.
+
+
+## IPC design update — 2026-12-08
+
+Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft. It defines Guardian authority, Core/Executor roles, action-bound one-time authorization, freshness/replay requirements, FREEZE/DISENGAGE race handling, Windows identity caveats, abuse cases and required tests. No IPC transport was selected and no server/client/controller code was implemented.
