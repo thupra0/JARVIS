@@ -401,3 +401,14 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Add tests for delivery, failure, retry, startup-FROZEN notification and in-flight action non-cancellation.
 - [x] Verify 92 tests per Python version in hosted Windows run 48126744008.
 - [ ] Implement the actual authenticated IPC-based Core/Executor receivers only after owner-approved role identity and transport decisions.
+
+
+## Guardian action capability and in-flight registry — 2026-12-08
+
+- [x] Add bounded in-flight action reservation/completion registry.
+- [x] Add one-use opaque action grants bound to executor principal/connection, exact request/action digest and epoch.
+- [x] Serialize capability consumption with controller state transitions; stale FREEZE/DISENGAGE epochs deny consumption.
+- [x] Connect completion to controller and shutdown verification; DISENGAGED is blocked while reservations remain.
+- [x] Verify 134 tests on Python 3.11/3.12/3.13 in hosted run 48132271749.
+- [ ] Implement actual authenticated Core/Executor IPC and OS-backed role identity before issuing any production grant.
+- [ ] Implement operation-specific canonical action validation and a real Executor side-effect adapter.
