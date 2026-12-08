@@ -427,7 +427,7 @@ The project now has an in-process controller core, but the original operational-
 - `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`: implementation record and non-claims.
 - `docs/REQUIREMENTS_TRACEABILITY.md`: implementation/evidence map.
 
-Hosted Windows Server 2025 run 48125217096 passed 81 tests on each of Python 3.11, 3.12 and 3.13 (243 executions), including disabled-assembly, SQLite repository and controller integration tests. Authentication, coordinator and process evidence adapters remain fakes.
+Hosted Windows Server 2025 run 48126744008 passed 92 tests on each of Python 3.11, 3.12 and 3.13 (276 executions), including disabled-assembly, SQLite repository, controller integration and FREEZE notifier tests. Authentication, notification and process-evidence adapters remain fakes.
 
 ### Remaining operational blockers
 
