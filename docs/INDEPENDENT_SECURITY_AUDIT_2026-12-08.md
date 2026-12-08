@@ -1,4 +1,4 @@
-# JARVIS — Independent Security Audit (ChatGPT)
+# JARVIS — ChatGPT-Coordinated Security Architecture Review
 
 - Branch reviewed: `chatgpt-work`
 - Reviewed branch tip: `275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e`
@@ -261,3 +261,50 @@ The first workflow run exposed two real automation defects. Both were repaired b
 - At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`, GitHub compare reported `chatgpt-work` was 172 commits ahead and 5 commits behind `main` (diverged).
 - The five main-only commits are earlier collaboration-rule, gitignore and inscription changes. The gitignore blobs are identical and the owner-approved inscription content is now synchronized. The newer project rules on chatgpt-work intentionally retain the stricter reviewer/branch governance.
 - This branch must not be merged or broadly synchronized blindly. A future integration should use an explicit file/commit review and owner-approved plan. No rebase, force-push, merge, or main modification was performed.
+
+
+## 10. Second-pass reconciliation and remediation notes — 2026-12-08
+
+This section reconciles the preliminary findings with the subsequent read-only Antigravity second pass. The second pass is adversarial static-review input, not runtime verification and not an appointment as JARVIS's ongoing independent reviewer. ChatGPT remains the project's coordinator/architect under `PROJECT_RULES.md`. This report is therefore **not** an independent external audit.
+
+### Finding calibration
+
+| Finding | Reconciled status |
+|---|---|
+| AUD-001 / controller absence | Confirmed implementation absence; critical operational-readiness blocker, not a demonstrated exploit. |
+| AUD-002 / shutdown evidence | Confirmed design gap. A typed evidence model and reconciliation protocol remain prerequisites. |
+| AUD-003 / persistence | Confirmed unresolved requirement and owner decision. Do not implement speculative recovery semantics. |
+| AUD-004 / process launch race | Conditional/platform design blocker. Creator-death windows and Job Object behaviour require the separately approved Windows harness stages; no runtime escape is claimed. |
+| AUD-005 / browser and ERP absence | Correct as an implementation gate, but not a separate demonstrated vulnerability. Keep synthetic/offline-only and do not treat the absence itself as a high-severity exploit. |
+| AUD-006 / policy module boundary | Confirmed integration warning. The pure predicate is not a process/authentication boundary. Python module-global rebinding is a language/runtime property, not a standalone vulnerability in the current pure module. |
+| AUD-007 / traceability | Process-quality requirement; useful, but documentation does not establish implementation or runtime verification. |
+| AUD-008 / duplicate T07-5 | Confirmed documentation defect on `claude-work`. Do not edit that contributor's branch from this branch; coordinate the correction with its owner. |
+
+### Antigravity second-pass findings
+
+- **F01, F03 and F07:** remain critical readiness blockers before operational Guardian/IPC use. No controller, durable state machine, authenticated transport or one-use authorization implementation exists.
+- **F02:** downgrade to low-priority integration guidance. Python module-global rebinding is inherent to in-process Python and does not make the current pure policy module exploitable by itself. Future controller encapsulation still matters.
+- **F04:** conditional architectural risk. Same-user processes may have broad access under ordinary desktop tokens, but a sandboxed Chromium/Edge/Firefox renderer is not automatically equivalent to an unsandboxed same-user Executor. Do not claim a renderer can open or tamper with Guardian without establishing its token/integrity level and access rights. Owner threat-scope decision remains open.
+- **F05:** theoretical/conditional platform blocker. The create-suspended/assign window, JOB_LIST creation failure semantics, broker-created process escape and Guardian crash recovery require design analysis and approved Windows experiments. Finite tests cannot prove an API guarantee.
+- **F06:** verified plan-document defect on the Claude-owned branch only. The duplicate test identifier and stale preamble are not current runtime vulnerabilities.
+- **F08:** unresolved contract detail. FREEZE closes the authorization gate immediately and cancels queued work; already-started work needs an operation-specific cancellation/containment policy. The IPC draft now clarifies that state activation must not wait for cancellation acknowledgement and that uncertain side effects must not be described as rolled back.
+- **F09:** browser/ERP adapter absence is a pilot gate, not a separate high-severity vulnerability.
+- **F10:** retain as a browser-automation design warning but qualify the transport claim. Playwright's default browser transport is not equivalent to explicitly exposing a localhost Chrome remote-debugging port; Selenium/WebDriver and custom CDP configurations have different exposure models. Any future controller still has powerful browser scripting and profile/session access that must be constrained.
+- **F11:** conditional privacy/design risk. No AI/ERP adapter currently exists. Remote-provider data handling must be decided before real school data is sent anywhere.
+- **F12:** genuine CI reliability/coupling issue, not evidence of arbitrary unpinned code execution. The Guardian workflow has now been separated from the network-dependent batch-tooling workflow.
+- **F13:** arithmetic correction: the pinned ChatGPT snapshot is 10 commits behind the reviewed branch tip, not 9. The pin is intentional for reproducible review archives and is not automatically stale or defective. The batch script's URL path encoding and ZIP read-back checks have been improved; the pinned snapshot was not silently advanced.
+- **F14:** personal author email in public commit metadata is a privacy exposure, not by itself a code vulnerability. GitHub branch metadata reported all four inspected branches unprotected during this check. No branch settings or history were changed.
+- **F15:** the task-board evidence contradiction has been corrected: hosted run 48043681363 records the 17-test matrix and Windows PowerShell 5.1 batch-builder smoke test. Hosted Windows Server 2025 evidence is not local Windows 11 evidence.
+
+### New findings and disposition
+
+- **NEW-01 — Core/Executor role identity:** valid design blocker. Shared user SID/logon SID/session ID cannot distinguish two processes running under the same account. Added `docs/IPC_ROLE_IDENTITY_OPTIONS.md` with alternatives and limitations. Owner must choose a role boundary matching the attacker model; no option has been silently selected.
+- **NEW-02 — Windows path and command input:** valid design blocker before Executor implementation. Added `docs/EXECUTOR_INPUT_BOUNDARY.md` with deny-by-default path, reparse-point, UNC, ADS, hard-link, argument and Python/DLL-loading requirements. It is a design specification, not implementation.
+- **NEW-03 — independence wording:** corrected this report's title and explicitly identified it as ChatGPT-coordinated, not an independent external audit.
+- **NEW-04 — batch-builder validation:** corrected URL segment encoding, empty-file handling and ZIP entry read-back length/hash checks. The integrity scope is explicitly limited to archive fidelity against downloaded bytes.
+- **NEW-05 — test evidence contradiction:** corrected the task-board summary to cite the hosted 17-test matrix and distinguish it from local-machine verification.
+- **NEW-06 — Python environment hygiene:** the repository's `.gitignore` already ignores root `.venv/`; a dependency lockfile is not required for the current standard-library-only suite. The new Executor boundary specification requires isolated Python invocation and hardened DLL search before future worker execution. The prior untracked local `.venv` observation was not independently verifiable from the GitHub tracked tree.
+
+### Remaining readiness verdict
+
+**NOT READY for operational desktop automation, Guardian enforcement, process supervision, or real ERP access.** The work above improves documentation, CI separation and review tooling. It does not implement GuardianController, IPC, durable state, Windows Job Object supervision, Executor path enforcement or browser automation. Owner decisions and separately approved local Windows experiments remain mandatory.
