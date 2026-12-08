@@ -412,11 +412,13 @@ All of these must hold, or the result is not a PASS:
 4. The journal/dead-parent sweep completes successfully: every journaled identity and every candidate discovered as a child of a dead harness parent is resolved to a held process handle; every such handle is signalled; no matching candidate remains alive outside the job; and no candidate is left unclassified. A partial, failed, or ambiguous sweep is INCONCLUSIVE, never clean.
 5. The same complete predicate holds on **two consecutive samples** separated by a settle interval, so a late arrival is caught.
 
+A sweep is complete only when the process snapshot succeeds, every journal entry is parsed and checked, and every possible child of a journaled harness parent that has exited is resolved. The snapshot's parent PID is correlated with the journaled parent's PID and lifetime: a candidate's creation time must fall after that parent's creation time and no later than its recorded exit time. Open each candidate once, verify its creation time and image path through that same handle, retain the handle, and classify it as alive or signalled. A candidate whose parent relationship or identity cannot be established is unclassified; an inaccessible candidate, failed snapshot, malformed journal, or incomplete enumeration makes the sweep incomplete and the overall result INCONCLUSIVE. Do not infer absence from a missing marker or a single PID-list sample. The sweep is repeated as part of both stable samples.
+
 A stable zero in a finite window still cannot prove that nothing will ever appear later. The report states the window used.
 
 ```python
 # ILLUSTRATIVE — NOT RUN, NOT TESTED. The sweep is part of the predicate, not a later advisory check.
-def verify_stopped(job, tracked, journal, deadline_s, settle_s):
+def verify_stopped(job, tracked, journal, launch_gate, deadline_s, settle_s):
     end = time.monotonic() + deadline_s
     stable = 0
     last = None
@@ -576,7 +578,7 @@ Each stage ends with a short report that states the Windows build, which tests r
 **Stage 5 — Assignment failure**
 
 - [ ] Windows: T05-1 to T05-6 (T05-7 optional).
-- Done when every injected failure leaves a never-resumed, reaped child and a clean process list.
+- Done when each failed assignment path that created a child proves the child was never resumed (otherwise INCONCLUSIVE), the child is reaped, and the complete identity sweep is clean; the JOB_LIST reduced-access probe has no assumed access-mask outcome.
 
 **Stage 6 — Breakaway**
 
@@ -618,7 +620,7 @@ Each stage ends with a short report that states the Windows build, which tests r
 
 ### 13.2 Race and comparison tests
 
-**T07-1 — spawn storm versus `TerminateJobObject`.** A `storm` worker starts descendants as fast as it can, within `--max-descendants`. The controller terminates the job after a varying delay, over about 20 trials. After each trial: verify stopped (§9.2), then sweep for children of the storm worker that were created before the worker's exit time (a true child cannot have a reused parent PID while the parent is alive). Any survivor, in or out of the job, fails the trial. Which outcomes occur is recorded **[V]**.
+**T07-1 — spawn storm versus `TerminateJobObject`.** A `storm` worker starts descendants as fast as it can, within `--max-descendants`. The controller terminates the job after a varying delay, over about 20 trials. After each trial: run the full §9.2 stopped predicate, whose journal/dead-parent sweep includes children of the storm worker created before the worker's recorded exit time (a true child cannot have a reused parent PID while the parent is alive). Any confirmed survivor, in or out of the job, fails the trial; an incomplete identity sweep is INCONCLUSIVE. Which outcomes occur is recorded **[V]**.
 
 **T07-2 — launch-gate logic.** A harness-internal gate (not a Guardian design) shows how "no new launch after closure" can be tested:
 
