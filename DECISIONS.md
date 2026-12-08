@@ -116,7 +116,7 @@ The following details remain open and must be designed and tested before the rel
 The owner approved the following harness setup defaults on 2026-12-08:
 
 - The experimental harness belongs in `spikes/windows_job_object/`, outside production Guardian code and ordinary test discovery.
-- Raw machine-specific runtime results stay outside Git under `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`. Only a reviewed summary may be committed when useful.
+- Raw machine-specific runtime results stay outside Git under `%LOCALAPPDATA%\JarvisJobHarness\<run-id>\`. Only a reviewed summary may be committed when useful.
 - The base Python interpreter is the default for dummy workers. The planned venv comparison remains a separate characterization test.
 - Windows 11 is the initial target. No broader Windows support claim may be made without evidence on each claimed version; the actual build and SDK must be recorded before experiments.
 
