@@ -109,4 +109,4 @@ The review scope above remains the code snapshot at commit `201e95c`; it is not 
 - Added a regression test confirming the removed `recovery_authorized` keyword is rejected.
 - Corrected the task-board wording so the initial review is described as internal, not independent.
 
-**Verification status:** These added tests still require execution on the owner's Windows laptop. No new test result is claimed here. The transition implementation itself was not changed by these additions, and the operational-readiness verdict above is unchanged.
+**Verification status (updated 2026-12-08):** The owner fast-forwarded the local Windows checkout from `d43ecce` to `3dc09de` and supplied output from `python -m unittest discover -s tests -v`: all 15 tests passed (`Ran 15 tests ... OK`). This includes the exhaustive guard-combination test and the removed-argument regression test. This is owner-provided test evidence, not an independently reproduced run. The transition implementation itself was not changed by these additions, and the operational-readiness verdict above is unchanged.
