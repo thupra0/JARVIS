@@ -90,3 +90,8 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Added push/PR path filters to `.github/workflows/guardian-policy-tests.yml` for Guardian source, tests and workflow changes only; manual dispatch remains available.
 - Reason: documentation-only commits were creating redundant workflow runs and repeatedly cancelling earlier jobs during the documentation-heavy audit.
 - Updated the requirements matrix, independent audit and security review. A new hosted run was triggered for the workflow change; it remains pending validation at this log entry.
+
+
+## 2026-12-08 — Safety-focused PR template
+- Added `.github/pull_request_template.md` to require exact source scope, implementation-vs-design status, test evidence, security impact, owner gates, rollback and reviewer checks.
+- No PR was created and no merge was performed.
