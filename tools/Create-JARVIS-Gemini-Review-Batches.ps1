@@ -71,6 +71,7 @@ try {
         New-Item -ItemType Directory -Path $BatchDirectory -Force | Out-Null
 
         $ManifestLines = New-Object System.Collections.Generic.List[string]
+        $SourceEvidence = @{}
         $ManifestLines.Add("JARVIS Gemini read-only review batch")
         $ManifestLines.Add("Batch: $($Batch.Name)")
         $ManifestLines.Add("Purpose: $($Batch.Description)")
@@ -89,7 +90,9 @@ try {
                 New-Item -ItemType Directory -Path $Parent -Force | Out-Null
             }
 
-            $EncodedPath = ($RelativePath -split '/') -join '/'
+            # Encode each path segment independently so spaces, %, # and ? remain path data.
+            $EncodedSegments = @($RelativePath.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) })
+            $EncodedPath = [string]::Join('/', $EncodedSegments)
             $RawUrl = "https://raw.githubusercontent.com/$Repository/$($File.Commit)/$EncodedPath"
             Invoke-WebRequest -Uri $RawUrl -OutFile $Destination -UseBasicParsing
 
@@ -97,8 +100,17 @@ try {
                 throw "Download missing after request: $RelativePath"
             }
 
+            $DownloadedFile = Get-Item -LiteralPath $Destination
+            if ($DownloadedFile.Length -le 0) {
+                throw "Downloaded source file is empty: $RelativePath"
+            }
+
             $Hash = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant()
-            $ManifestLines.Add("$Hash  $RelativePath  [$($File.Branch)@$($File.Commit)]")
+            $SourceEvidence[$RelativePath] = [pscustomobject]@{
+                Hash = $Hash
+                Length = $DownloadedFile.Length
+            }
+            $ManifestLines.Add("$Hash  $($DownloadedFile.Length) bytes  $RelativePath  [$($File.Branch)@$($File.Commit)]")
         }
 
         $ManifestPath = Join-Path $BatchDirectory "README-PROVENANCE.txt"
@@ -120,13 +132,40 @@ try {
             }
 
             $ArchiveNames = @($FileEntries | ForEach-Object { $_.FullName.Replace('\', '/') })
+            if (@($ArchiveNames | Sort-Object -Unique).Count -ne $ArchiveNames.Count) {
+                throw "Archive contains duplicate file names: $($Batch.Name)"
+            }
+
             foreach ($File in $Batch.Files) {
-                if ($ArchiveNames -notcontains $File.Path) {
+                $Entry = $Archive.GetEntry($File.Path)
+                if ($null -eq $Entry) {
                     throw "Archive is missing expected file: $($File.Path)"
                 }
+
+                $Expected = $SourceEvidence[$File.Path]
+                if ($Entry.Length -ne $Expected.Length) {
+                    throw "Archive length mismatch for $($File.Path): expected $($Expected.Length), found $($Entry.Length)"
+                }
+
+                $EntryStream = $Entry.Open()
+                $Sha256 = [System.Security.Cryptography.SHA256]::Create()
+                try {
+                    $ArchiveHashBytes = $Sha256.ComputeHash($EntryStream)
+                    $ArchiveHash = ([System.BitConverter]::ToString($ArchiveHashBytes)).Replace('-', '').ToLowerInvariant()
+                }
+                finally {
+                    $EntryStream.Dispose()
+                    $Sha256.Dispose()
+                }
+
+                if ($ArchiveHash -ne $Expected.Hash) {
+                    throw "Archive SHA-256 read-back mismatch for $($File.Path)"
+                }
             }
-            if ($ArchiveNames -notcontains "README-PROVENANCE.txt") {
-                throw "Archive is missing README-PROVENANCE.txt"
+
+            $ManifestEntry = $Archive.GetEntry("README-PROVENANCE.txt")
+            if ($null -eq $ManifestEntry -or $ManifestEntry.Length -le 0) {
+                throw "Archive is missing a non-empty README-PROVENANCE.txt"
             }
         }
         finally {
@@ -137,7 +176,7 @@ try {
     }
 
     Write-Host ""
-    Write-Host "SUCCESS: all three review archives were downloaded, checksummed and inventory-verified."
+    Write-Host "SUCCESS: all three review archives were downloaded, checksummed, inventory-verified and read-back hash-verified."
     Write-Host "Output directory: $RunDirectory"
     Write-Host "Source snapshots are pinned; the script does not access credentials or modify the JARVIS repository."
 }
