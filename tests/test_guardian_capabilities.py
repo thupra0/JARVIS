@@ -130,7 +130,8 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(self.ledger.active_count, 0)
         self.assertEqual(self.registry.in_flight_action_ids(), frozenset({self.request.request_id}))
         completed = self.registry.complete_authorized_action(
-            executor=self.executor, request=self.request, state_epoch=result.state_epoch
+            executor=self.executor, request=self.request, state_epoch=result.state_epoch,
+            runtime_id="runtime-cap-1",
         )
         self.assertEqual(completed, ActionCompletionDecision.COMPLETED)
         self.assertEqual(self.registry.in_flight_action_ids(), frozenset())
@@ -388,7 +389,8 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(ledger.active_count, 1)
         self.assertEqual(
             limited_registry.complete_authorized_action(
-                executor=self.executor, request=blocker, state_epoch=10
+                executor=self.executor, request=blocker, state_epoch=10,
+                runtime_id="runtime-cap-1",
             ),
             ActionCompletionDecision.COMPLETED,
         )
