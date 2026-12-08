@@ -33,7 +33,7 @@ Implication for JARVIS: keep breakaway disabled for the JARVIS worker job, rejec
 
 `AssignProcessToJobObject` associates an existing process with a job. The process handle needs `PROCESS_SET_QUOTA` and `PROCESS_TERMINATE`; the job handle needs `JOB_OBJECT_ASSIGN_PROCESS`. Assignment can fail, including when the existing job hierarchy is incompatible. Windows 8 introduced nested-job support; older Windows versions have materially different rules.
 
-If using the post-creation assignment approach, the child must be created suspended, assigned successfully, and only then resumed. If assignment fails, the child must remain suspended and be explicitly terminated/closed; never resume an uncontained child. This sequence still needs a Windows implementation and failure-injection tests.
+If using the post-creation assignment approach, the child must be created suspended, assigned successfully, and only then resumed. If assignment fails, never resume an uncontained child. Keep the original process/thread handles and determine whether the process is already signalled: Microsoft documents that assignment failure caused by an active-process or time limit can itself terminate the process. If it is still alive, terminate only through the original held process handle, wait on that same handle, and account for the outcome. Do not assume every assignment failure leaves a live suspended child. This sequence still needs a Windows implementation and failure-injection tests.
 
 ### 3. Job assignment during process creation
 
@@ -55,6 +55,8 @@ A force-termination API is a shutdown escalation mechanism, not a graceful shutd
 `QueryInformationJobObject` can return `JOBOBJECT_BASIC_ACCOUNTING_INFORMATION`, including `ActiveProcesses`. It can also return a process-ID list. These are useful verification inputs for the supervisor and test harness.
 
 Job completion-port messages can be useful for observing lifecycle events, but Microsoft says delivery is not guaranteed for all messages (with documented exceptions for certain notification-limit messages). Do not treat the absence of a notification as proof that no process remains. The implementation should reconcile notifications with authoritative queries and tracked process handles.
+
+A Toolhelp/process snapshot is also only a point-in-time discovery aid. It can miss a process created immediately after enumeration, descendants of a still-live parent, or a candidate whose parent identity cannot be established. Two stable snapshots and a zero active-process count are stability observations, not proof that every process created on behalf of JARVIS has been accounted for. A process-supervision design must retain process handles and launch/parent-lifetime evidence; where descendant completeness cannot be established, shutdown verification must remain inconclusive rather than claiming DISENGAGED.
 
 ## Candidate architecture for a later implementation
 
@@ -93,7 +95,7 @@ These tests must be implemented with benign, short-lived test workers only. Do n
 | External launch path | Verify the policy blocks or explicitly tracks WMI/service/scheduled-task delegation | No delegated process is silently treated as contained |
 | Handle inheritance | Launch with ordinary inherited handles disabled | No unintended Guardian/job handles are inherited by the child |
 
-The test harness must record Windows version/build and Python/runtime version. Tests must use unique, named test events or other robust synchronization rather than arbitrary sleeps wherever practical. Every test needs cleanup in a `finally` path, plus a separate recovery instruction if the test harness itself is interrupted.
+The test harness must record Windows version/build and Python/runtime version. Tests must use benign, short-lived test workers only. Do not use real user applications or destructive commands. Tests must use unique, named test events or other robust synchronization rather than arbitrary sleeps wherever practical. Every test needs cleanup in a `finally` path, plus a separate recovery instruction if the test harness itself is interrupted. The test report must distinguish a confirmed survivor (FAIL) from incomplete process discovery/identity evidence (INCONCLUSIVE); a finite snapshot window cannot establish a universal absence claim.
 
 ## Red-team questions to resolve during the spike
 
