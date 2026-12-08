@@ -159,6 +159,56 @@ class GuardianTransitionTests(unittest.TestCase):
                         )
                     )
 
+    def test_exhaustive_guard_combinations_match_transition_policy(self):
+        # Exercise every state pair against all eight combinations of the
+        # three Boolean guards. The expected policy is explicit and does not
+        # derive its answer from ALLOWED_TRANSITIONS.
+        always_allowed = {
+            (GuardianState.RUNNING, GuardianState.FROZEN),
+        }
+        required_guard = {
+            (GuardianState.RUNNING, GuardianState.DISENGAGING): "disengage_confirmed",
+            (GuardianState.FROZEN, GuardianState.RUNNING): "human_authorized",
+            (GuardianState.FROZEN, GuardianState.DISENGAGING): "disengage_confirmed",
+            (GuardianState.DISENGAGING, GuardianState.DISENGAGED): "shutdown_verified",
+        }
+        guard_names = (
+            "human_authorized",
+            "disengage_confirmed",
+            "shutdown_verified",
+        )
+
+        for current in GuardianState:
+            for target in GuardianState:
+                pair = (current, target)
+                for mask in range(8):
+                    guards = {
+                        name: bool(mask & (1 << index))
+                        for index, name in enumerate(guard_names)
+                    }
+                    with self.subTest(
+                        current=current, target=target, guards=guards
+                    ):
+                        if pair in always_allowed:
+                            expected = True
+                        elif pair in required_guard:
+                            expected = guards[required_guard[pair]]
+                        else:
+                            expected = False
+
+                        self.assertEqual(
+                            is_transition_allowed(current, target, **guards),
+                            expected,
+                        )
+
+    def test_removed_recovery_guard_is_not_accepted(self):
+        with self.assertRaises(TypeError):
+            is_transition_allowed(
+                GuardianState.DISENGAGING,
+                GuardianState.RUNNING,
+                recovery_authorized=True,
+            )
+
     def test_enum_values_are_explicit_and_order_independent(self):
         self.assertEqual(GuardianState.RUNNING.value, "RUNNING")
         self.assertEqual(GuardianState.FROZEN.value, "FROZEN")
