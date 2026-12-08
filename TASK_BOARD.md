@@ -293,3 +293,9 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Compare candidate IPC transports and document trade-offs.
 - [ ] Resolve same-user threat model, privilege model, identity proof and capability/key custody.
 - [ ] Obtain independent design review before any IPC implementation.
+
+
+## CI workflow efficiency
+- [x] Add path filters for `guardian/**`, `tests/**` and the workflow file on pushes/PRs.
+- [x] Keep manual dispatch enabled.
+- [ ] Verify the latest hosted run for the path-filtered workflow definition.
