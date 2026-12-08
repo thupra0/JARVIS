@@ -317,6 +317,7 @@ class GuardianController:
         executor: AuthenticatedExecutorConnection,
         request: ActionRequest,
         state_epoch: int,
+        runtime_id: str,
     ) -> ControllerOperationResult:
         """Close a reservation after a trusted adapter verifies the operation stopped.
 
@@ -332,13 +333,20 @@ class GuardianController:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
+        if not isinstance(runtime_id, str) or not runtime_id:
+            raise ValueError("runtime_id must be a non-empty string")
 
         with self._lock:
+            if runtime_id != self._runtime_id:
+                return ControllerOperationResult(
+                    False, "ACTION_COMPLETION_WRONG_RUNTIME", self._snapshot_locked()
+                )
             try:
                 decision = self._action_registry.complete_authorized_action(
                     executor=executor,
                     request=request,
                     state_epoch=state_epoch,
+                    runtime_id=runtime_id,
                 )
             except Exception:
                 decision = ActionCompletionDecision.NOT_FOUND
