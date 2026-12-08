@@ -10,6 +10,7 @@ from guardian.contracts import (
     CapabilityIssueDecision,
     ActionReservationDecision,
     ActionCompletionDecision,
+    ActionStartDecision,
     GuardianSnapshot,
 )
 from guardian.runtime import InMemoryActionRuntimeRegistry
@@ -129,6 +130,13 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(result.state_epoch, 10)
         self.assertEqual(self.ledger.active_count, 0)
         self.assertEqual(self.registry.in_flight_action_ids(), frozenset({self.request.request_id}))
+        started = self.registry.start_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=result.state_epoch,
+            snapshot=self.provider.snapshot(),
+        )
+        self.assertEqual(started, ActionStartDecision.STARTED)
         completed = self.registry.complete_authorized_action(
             executor=self.executor, request=self.request, state_epoch=result.state_epoch,
             runtime_id="runtime-cap-1",
@@ -387,6 +395,15 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
             rejected.decision, CapabilityConsumeDecision.RESERVATION_REJECTED
         )
         self.assertEqual(ledger.active_count, 1)
+        self.assertEqual(
+            limited_registry.start_authorized_action(
+                executor=self.executor,
+                request=blocker,
+                state_epoch=10,
+                snapshot=self.provider.snapshot(),
+            ),
+            ActionStartDecision.STARTED,
+        )
         self.assertEqual(
             limited_registry.complete_authorized_action(
                 executor=self.executor, request=blocker, state_epoch=10,
