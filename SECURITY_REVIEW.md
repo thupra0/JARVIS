@@ -406,3 +406,10 @@ A bounded regex scan of 24 current tracked text files found no matches for the s
 - Run [48041670986](https://github.com/thupra0/JARVIS/actions/runs/48041670986) validated the final workflow configuration at commit `ec4acd62e9ca1e3a23c7892a5274a3a96cf698b4fdb19142736f27fa8ce59543`.
 - All Windows Server 2025 jobs succeeded; 17 tests passed on each of Python 3.11, 3.12 and 3.13.
 - Path filters, immutable action pins and branch-ref checkout are now verified together.
+
+
+### IPC protocol refinements and owner gates
+- Required mutual endpoint identity: clients must verify the Guardian server, not merely trust an endpoint name.
+- Required atomic consumption of one-use authorization before a protected side effect; duplicate request IDs cannot cause re-execution; uncertain outcomes after disconnect/crash remain unresolved and cannot be blindly retried.
+- Added `OWNER_REVIEW.md` §F for same-user attacker scope, least-privilege Guardian model, transport/server identity, authorization capability/retry semantics and human authentication/confirmation UI.
+- No transport or implementation has been selected. The threat model remains a design draft.
