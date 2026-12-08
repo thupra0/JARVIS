@@ -323,6 +323,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         ledger = ActionCapabilityLedger(
             snapshot_provider=provider,
             authorization_policy=FakeActionPolicy(provider),
+            action_registry=InMemoryActionRuntimeRegistry(),
             clock=self.clock,
         )
         issued = ledger.issue(executor=self.executor, request=self.request)
@@ -441,7 +442,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertTrue(entered.wait(timeout=2))
 
         frozen = snapshot(GuardianState.FROZEN, epoch=11, gate=False)
-        freezer = threading.Thread(target=lambda: self.provider.set(frozen))
+        freezer = threading.Thread(target=lambda: self.provider.set_snapshot(frozen))
         freezer.start()
         # The provider's state lock is held by run_if_current while the
         # in-flight reservation is committed. FREEZE cannot overtake it.
