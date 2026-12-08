@@ -63,7 +63,7 @@ The controller checks the action registry both before and immediately before fin
 
 The test suite now includes controller lifecycle, startup recovery, immediate/idempotent FREEZE, queue bounds, authorization denial, concurrent resume/DISENGAGE races, persistence failure, interrupted shutdown, evidence completeness, stale evidence and finalization races. Tests use in-memory fakes defined in the test module; those fakes are not production adapters.
 
-Hosted Windows CI evidence is recorded in GitHub Actions. A hosted CI pass verifies Python behaviour on that runner, not the user's Windows 11 process APIs, Job Objects, DACLs, IPC or desktop integration.
+Hosted Windows CI run 48123111382 passed 59 tests on each of Python 3.11, 3.12 and 3.13 (177 executions) on Windows Server 2025. A hosted CI pass verifies Python behaviour on that runner, not the user's Windows 11 process APIs, Job Objects, DACLs, IPC or desktop integration.
 
 ## Explicitly not implemented
 
