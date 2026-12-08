@@ -238,3 +238,36 @@ The role-identity problem is not solved by checking the connecting process's PID
 All file paths, URLs, command arguments, working directories and environment values are untrusted request data. The IPC protocol must not hash raw strings and then authorize them before canonicalization. The exact normalization and deny-by-default rules are specified in `docs/EXECUTOR_INPUT_BOUNDARY.md`; the canonical operation object must be validated first and only then digested and bound to a one-use authorization.
 
 FREEZE is an immediate authorization-gate operation, not a promise that every external side effect can be rolled back. The action contract must define how in-flight work is cancelled or contained and how uncertain outcomes are surfaced. Until then, do not enable actions whose in-flight cancellation semantics are undefined.
+
+## 12. Component emergency-notification semantics
+
+The in-process controller now defines two notification ports. They are contracts only; no Windows transport or Core/Executor receiver is implemented.
+
+### 12.1 FREEZE notification
+
+- Guardian closes its own action gate, advances the state epoch, clears its local queue and attempts durable state/audit persistence before notifying peers. The in-memory gate closure is the immediate local linearization point and is not delayed waiting for IPC.
+- The notification is bound to the Guardian runtime identity and current state epoch. A transport adapter must authenticate Guardian to each component and prevent stale/replayed notifications from reopening or changing state.
+- Core and Executor must close their local action-acceptance gates, reject new protected work, invalidate unused action capabilities and discard their queued work for the affected epoch.
+- The conversational Core and microphone path remain available. FREEZE is not DISENGAGE.
+- Receipt/delivery acknowledgement means only that the peer accepted the gate-closure directive. It is not proof that every queued item or side effect was stopped.
+- No component may claim an in-flight operation was cancelled, rolled back or terminated unless its operation-specific contract and evidence establish that fact. Until those policies are approved, uncertain in-flight work remains separately tracked and prevents a false shutdown-complete claim.
+- Notification must be nonblocking and idempotent for a given runtime/epoch. Failure leaves Guardian FROZEN; retrying the same epoch must not broaden permissions or duplicate side effects.
+
+### 12.2 DISENGAGE notification
+
+- Guardian first obtains human confirmation through the Guardian-controlled path, closes the local gate, enters irreversible DISENGAGING and commits that state/audit event.
+- The graceful-shutdown notification is sent only after this transition. The component coordinator must be nonblocking and idempotent for `(runtime_id, state_epoch, request_id)`.
+- An accepted notification means the component coordinator accepted a cooperative stop request. It does not mean workers exited, processes terminated, handles closed or resources released.
+- The coordinator must not choose unapproved timeouts/escalation or force-terminate processes. Those actions belong to a separately approved process-supervision design.
+- Guardian must refuse to report DISENGAGED until the separate trusted shutdown-evidence provider verifies process identities, complete launch reconciliation, process-creation coverage and all required resource releases.
+- If notification fails, Guardian remains DISENGAGING and can retry the same idempotent request. It must never return to RUNNING/FROZEN.
+
+### 12.3 Required transport tests
+
+- Guardian-to-Core and Guardian-to-Executor notification authentication and role binding.
+- Stale epoch, duplicate notification, reordered notification and replay rejection.
+- Core/Executor gate closure and queue discard after FREEZE while chat/microphone remain available.
+- FREEZE notification failure and retry without action-gate reopening.
+- DISENGAGE cooperative-stop request delivery and idempotent retry.
+- Explicit proof that notification acknowledgement cannot be converted into process-termination evidence.
+- Disconnect, component crash and partial-delivery handling with fail-closed behaviour.
