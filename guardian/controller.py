@@ -28,6 +28,7 @@ from guardian.contracts import (
     PersistedGuardianState,
     QueueDecision,
     ShutdownDecision,
+    ShutdownEvidence,
     ShutdownEvidenceProvider,
     ActionRuntimeRegistry,
 )
@@ -439,7 +440,7 @@ class GuardianController:
             evidence = self._shutdown_evidence.collect_evidence(
                 snapshot, in_flight_action_ids=in_flight
             )
-            if not hasattr(evidence, "is_complete_for") or not evidence.is_complete_for(
+            if not isinstance(evidence, ShutdownEvidence) or not evidence.is_complete_for(
                 snapshot.epoch
             ):
                 return self._record_shutdown_incomplete(
@@ -460,6 +461,10 @@ class GuardianController:
                 )
             try:
                 final_in_flight = self._action_registry.in_flight_action_ids()
+                if not isinstance(final_in_flight, frozenset) or any(
+                    not isinstance(item, str) or not item for item in final_in_flight
+                ):
+                    raise TypeError("action registry returned invalid evidence")
             except Exception:
                 final_in_flight = frozenset({"ACTION_REGISTRY_UNAVAILABLE"})
             if final_in_flight:
