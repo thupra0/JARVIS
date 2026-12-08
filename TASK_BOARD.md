@@ -138,9 +138,7 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 
 ## Owner Review Queue — Separate From Engineering Work
 
-The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). It separates Windows harness setup choices, optional/race-test approvals, Guardian product-policy decisions, and technical blockers that cannot be resolved by preference alone.
-
-No response is needed while the owner is away. Documentation and static review may continue without resolving these choices; harness implementation, process experiments and GuardianController implementation remain gated.
+The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). On 2026-12-08, the owner approved the four setup defaults: `spikes/windows_job_object/`, raw results outside Git under `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`, base Python by default, and Windows 11 as the initial target. Optional/race tests and every execution stage remain unapproved. Guardian product-policy decisions also remain open.
 
 ## Later Milestones
 
@@ -177,4 +175,4 @@ No response is needed while the owner is away. Documentation and static review m
 - [x] Updated the process-supervision spike to account for assignment failures that terminate the child and the limits of point-in-time process snapshots.
 - [ ] Owner reviews the revised plan and explicitly approves any implementation stage. No harness code or Windows process tests are authorized by this handoff alone.
 
-The plan remains documentation only. Gemini's review and ChatGPT's revisions did not execute the harness or perform Windows experiments. No Windows Job Object integration test has been run. ChatGPT's follow-up static red-team pass and cross-document consistency pass are complete; owner review remains before any implementation stage. Owner decisions remain open for harness location, results storage, interpreter default, optional tests, and Windows 10/11 scope. Stage 0 requires the owner's local machine; any later stage that creates jobs, assigns/terminates processes, injects failures, or kills a runner requires separate explicit approval.
+The plan remains documentation only. Gemini's review and ChatGPT's revisions did not execute the harness or perform Windows experiments. No Windows Job Object integration test has been run. ChatGPT's follow-up static red-team pass and cross-document consistency pass are complete; owner review remains before any implementation stage. The owner has approved the harness location, raw-results storage, default interpreter and Windows 11 initial target. Stage 0 still requires explicit local-machine approval; any later stage that creates jobs, assigns/terminates processes, injects failures, or kills a runner requires separate explicit approval. Optional/race tests remain individually gated.
