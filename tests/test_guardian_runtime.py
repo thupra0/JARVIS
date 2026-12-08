@@ -53,7 +53,8 @@ class InMemoryActionRuntimeRegistryTests(unittest.TestCase):
         )
         self.assertEqual(
             self.registry.complete_authorized_action(
-                executor=self.executor, request=self.request, state_epoch=5
+                executor=self.executor, request=self.request, state_epoch=5,
+                runtime_id="runtime-1",
             ),
             ActionCompletionDecision.COMPLETED,
         )
@@ -70,7 +71,8 @@ class InMemoryActionRuntimeRegistryTests(unittest.TestCase):
         self.assertEqual(self.reserve(), ActionReservationDecision.RESERVED)
         wrong = AuthenticatedExecutorConnection("other-executor", "connection-1")
         result = self.registry.complete_authorized_action(
-            executor=wrong, request=self.request, state_epoch=5
+            executor=wrong, request=self.request, state_epoch=5,
+                runtime_id="runtime-1",
         )
         self.assertEqual(result, ActionCompletionDecision.IDENTITY_MISMATCH)
         self.assertEqual(self.registry.in_flight_action_ids(), frozenset({"action-1"}))
@@ -80,7 +82,8 @@ class InMemoryActionRuntimeRegistryTests(unittest.TestCase):
         altered = ActionRequest("action-1", "files.read", "b" * 64)
         self.assertEqual(
             self.registry.complete_authorized_action(
-                executor=self.executor, request=altered, state_epoch=5
+                executor=self.executor, request=altered, state_epoch=5,
+                runtime_id="runtime-1",
             ),
             ActionCompletionDecision.ACTION_MISMATCH,
         )
