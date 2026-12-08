@@ -331,7 +331,7 @@ Evidence:
 - `tests/test_guardian_controller.py`
 - `tests/test_guardian_unavailable.py`
 - `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`
-- Hosted run 48122022432 passed 51 tests on Python 3.11, 3.12 and 3.13 (153 executions) on Windows Server 2025. This run preceded the latest disabled-assembly tests; those are subject to a fresh CI run.
+- Hosted run 48123111382 passed 59 tests on Python 3.11, 3.12 and 3.13 (177 executions) on Windows Server 2025, including disabled-assembly tests. This is fake-adapter unit evidence only.
 
 Residual blockers:
 - No concrete durable/integrity-protected repository or crash-safe file backend.
