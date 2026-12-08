@@ -56,3 +56,14 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Confirmed the process-handle ownership wording requires retaining the original handle through verification; no issue there.
 - Confirmed the plan explicitly treats incomplete descendant/launch evidence as INCONCLUSIVE and labels implementation snippets illustrative/not run.
 - No claude-work edits, harness implementation, local-machine inspection or process experiments were performed.
+
+
+## 2026-12-08 — Repository quality and governance pass
+- Enumerated the complete current `chatgpt-work` Git tree via GitHub API (24 entries; no truncation). No prior Actions workflow, dependency manifest, packaging metadata, linter configuration or project-level test config was present.
+- Added `.github/workflows/guardian-policy-tests.yml`: Windows hosted runners, Python 3.11/3.12/3.13, read-only contents permission, five-minute job timeout, superseded-run cancellation.
+- Added `docs/REQUIREMENTS_TRACEABILITY.md` mapping Guardian/browser/privacy requirements to current code, tests, and implementation gaps.
+- Updated README with the standard-library test command and clear project readiness boundaries.
+- Added repository governance/privacy findings to the independent audit and SECURITY_REVIEW: all four branches unprotected; public commit metadata exposes a personal author email.
+- No branch protection changes or history rewrite were performed. Those require owner approval; recommend noreply identity for future local commits.
+- First CI runs were pending/in progress at last poll. No test pass is claimed yet.
+- No dependencies added; current tests use only Python standard library. No Windows process experiments or ERP access.
