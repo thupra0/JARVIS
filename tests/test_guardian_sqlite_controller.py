@@ -3,6 +3,10 @@ import unittest
 from pathlib import Path
 
 from guardian.contracts import (
+    ActionRequest,
+    AuthenticatedExecutorConnection,
+    CapabilityConsumeDecision,
+    CapabilityIssueDecision,
     AuditEventType,
     AuthorizationDecision,
     ProcessIdentity,
@@ -13,6 +17,7 @@ from guardian.contracts import (
     ResumeNotificationDecision,
 )
 from guardian.controller import GuardianController
+from guardian.runtime import InMemoryActionRuntimeRegistry
 from guardian.sqlite_repository import SQLiteGuardianRepository
 from guardian.state import GuardianState
 
@@ -25,6 +30,10 @@ class ApprovedAuthorization:
         return AuthorizationDecision.APPROVED
 
 
+
+class ApprovedActionPolicy:
+    def authorize_action(self, snapshot, executor, request):
+        return AuthorizationDecision.APPROVED
 class EmptyActionRegistry:
     def in_flight_action_ids(self):
         return frozenset()
@@ -83,15 +92,22 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         self.coordinator = AcceptingShutdownCoordinator()
         self.freeze_coordinator = AcceptingFreezeCoordinator()
         self.resume_coordinator = AcceptingResumeCoordinator()
+        self.action_registry = InMemoryActionRuntimeRegistry()
+        self.executor = AuthenticatedExecutorConnection(
+            principal_id="executor-sqlite-role",
+            connection_id="executor-sqlite-connection",
+        )
+        self.action_policy = ApprovedActionPolicy()
         self.controller = GuardianController(
             repository=self.repository,
             authorization=ApprovedAuthorization(),
-            action_registry=EmptyActionRegistry(),
+            action_registry=self.action_registry,
             shutdown_evidence=CompleteEmptyShutdownEvidence(),
             shutdown_coordinator=self.coordinator,
             freeze_coordinator=self.freeze_coordinator,
             resume_coordinator=self.resume_coordinator,
             max_queued_actions=4,
+            action_authorization_policy=self.action_policy,
         )
 
     def test_real_sqlite_repository_fails_closed_then_resumes_after_verifier(self):
@@ -152,6 +168,54 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         self.assertFalse(controller.action_gate_open)
         self.assertFalse(controller.resume().applied)
 
+
+    def test_sqlite_shutdown_waits_for_capability_reserved_action_completion(self):
+        self.assertTrue(self.controller.resume().applied)
+        request = ActionRequest(
+            request_id="sqlite-inflight-1",
+            operation_id="files.read",
+            canonical_action_digest="a" * 64,
+        )
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=request
+        )
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        consumed = self.controller.consume_action_capability(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=request,
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({request.request_id}),
+        )
+
+        started = self.controller.request_disengage(
+            request_id="sqlite-inflight-disengage"
+        )
+        self.assertTrue(started.applied)
+        blocked = self.controller.verify_shutdown()
+        self.assertEqual(blocked.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(blocked.reason_code, "IN_FLIGHT_ACTIONS_REMAIN")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+        # Completion is accepted only from the trusted adapter, and is still
+        # allowed after DISENGAGING because it closes an existing reservation.
+        completed = self.controller.complete_authorized_action(
+            executor=self.executor,
+            request=request,
+            state_epoch=consumed.state_epoch,
+        )
+        self.assertTrue(completed.applied)
+        self.assertEqual(completed.reason_code, "ACTION_COMPLETED")
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+
+        final = self.controller.verify_shutdown()
+        self.assertEqual(final.decision, ShutdownDecision.DISENGAGED)
+        self.assertEqual(self.repository.load_state().state, GuardianState.DISENGAGED)
+        audit = self.repository.read_audit_events()
+        self.assertIn(AuditEventType.ACTION_COMPLETED, [event.event_type for event in audit])
 
 if __name__ == "__main__":
     unittest.main()
