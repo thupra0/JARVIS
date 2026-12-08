@@ -94,3 +94,10 @@ Update these records after every major project change, review result, approval, 
 - A bounded regex scan of 24 current tracked text files found no selected common key/token/credential patterns. This is not a complete secret or history scan.
 - Current CI does not test the owner's Windows 11 machine, GuardianController, authentication, IPC, persistence, concurrency, process containment or ERP/browser integration.
 - Synced the owner-approved current PROJECT_INSCRIPTION.md content from main into chatgpt-work. No main changes, merge, rebase or broad branch sync occurred.
+
+
+## Guardian IPC design baseline — 2026-12-08
+- Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft.
+- It defines Guardian-only authorization, Core/Executor roles, exact-action one-use authorization, freshness/replay protection, state-epoch invalidation, emergency race ordering, Windows endpoint identity/ACL requirements, bounded parsing and adversarial test cases.
+- Clarified `ARCHITECTURE.md`: Executor performs user-requested computer actions; Guardian's separate authority is limited to launching/supervising JARVIS components and registered workers through its controlled launch path.
+- No IPC transport, token format, GuardianController, IPC server/client or process launcher is implemented. Same-user process isolation limits remain explicit.
