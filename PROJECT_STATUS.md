@@ -119,3 +119,9 @@ Update these records after every major project change, review result, approval, 
 - All three Windows Server 2025 jobs passed: Python 3.11, 3.12 and 3.13, with 17 tests each.
 - Immutable action pins, branch-ref checkout and path filters verified together.
 - Subsequent commits were documentation-only and excluded by the path filters; Guardian source/tests did not change.
+
+
+## IPC threat-model refinement
+- IPC draft now requires clients to authenticate the Guardian server as well as Guardian authenticating clients.
+- One-use authorization must be consumed atomically before the protected side effect; duplicate requests cannot re-execute, and uncertain crash/disconnect outcomes remain unresolved rather than retried blindly.
+- Added `OWNER_REVIEW.md` §F covering same-user threat scope, least-privilege Guardian model, transport identity, authorization capability semantics and human authentication UI.
