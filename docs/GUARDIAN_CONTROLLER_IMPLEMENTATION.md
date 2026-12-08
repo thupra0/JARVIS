@@ -125,3 +125,13 @@ The correct current verdict remains:
 - The disabled default assembly has no authenticated notification channel and reports the notifier unavailable; it remains non-operational.
 
 Latest hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/48126744008) passed 92 tests on each of Python 3.11, 3.12 and 3.13 (276 executions total) on Windows Server 2025. The tests exercise fake coordinators, not real IPC or process delivery.
+
+## Immediate FREEZE notification handoff — 2026-12-08
+
+- Added `FreezeCoordinator` / `FreezeNotificationDecision` contracts.
+- `freeze()` closes the local gate and clears the controller's queue before persistence or notification, then sends a nonblocking, epoch-bound notification to the configured coordinator.
+- The coordinator must close Core/Executor action-acceptance gates and discard their queued work while preserving conversational Core and microphone availability.
+- If notification fails, Guardian remains FROZEN and the same epoch can be retried with `retry_freeze_notification()`.
+- Notification delivery does not claim that an in-flight user side effect was cancelled, rolled back or terminated. OWNER_REVIEW.md §F6 still gates operation-specific cancellation behaviour.
+- The disabled assembly has no authenticated cross-process notifier and deliberately reports notification unavailable.
+- Hosted run 48126744008 passed 92 tests on each Python version 3.11, 3.12 and 3.13 (276 executions total).
