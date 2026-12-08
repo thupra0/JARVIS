@@ -1,0 +1,243 @@
+# JARVIS — Guardian Process-Supervision Contract (Design Draft)
+
+- Branch: `chatgpt-work`
+- Date: 2026-12-08
+- Status: **design contract / review draft; not production implementation**
+- Depends on: `ARCHITECTURE.md`, `DECISIONS.md`, `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md`, and the Windows Job Object harness plan on `claude-work`.
+- Scope: define the safety properties a future Guardian process supervisor must satisfy, and the evidence required before it may report shutdown complete.
+- Explicitly out of scope: choosing shutdown timeouts, escalation timing, confirmation UI, persistence format, recovery UX, or approving/running the Windows harness.
+
+## 1. Purpose
+
+This document translates the owner-approved emergency-control decisions into a process-supervision contract. It is intended to prevent a future implementation from treating "asked Windows to terminate a process" as equivalent to "proved the process tree is gone."
+
+The contract separates four things:
+
+1. **Authorization** — who may request or approve an operation.
+2. **Launch containment** — whether every Guardian-created process is placed under the intended supervision before it can execute.
+3. **Termination** — whether the supervisor has requested shutdown/termination.
+4. **Verification** — whether the supervisor has enough trustworthy evidence to report the required processes have actually stopped.
+
+A successful API return, an empty PID snapshot, a worker exit marker, or a timeout expiring is not by itself proof of complete shutdown.
+
+## 2. Authority and trust boundaries
+
+### 2.1 Guardian is the authority
+
+- Guardian owns emergency state and the process-supervision policy.
+- Core, Executor, workers and external AI providers are not authorities for process membership, authorization or shutdown completion.
+- A worker may report its own progress, but that report is advisory and untrusted.
+- Executor must obtain fresh authorization directly from Guardian before each protected action. A Core-supplied approval or cached authorization is not a substitute.
+- Emergency activation must remain available if Core or an external AI provider is unresponsive.
+
+### 2.2 Process roles
+
+| Role | Trust level | Permitted responsibility |
+|---|---|---|
+| Guardian controller | Trusted policy authority, subject to its own implementation correctness | Owns the launch gate, process registry, Job Object handle, shutdown state and final verdict |
+| Core | Untrusted with respect to policy decisions | Conversation, voice and AI-provider integration; requests actions |
+| Executor | Constrained action process | Performs only individually authorized actions; requests worker launches through Guardian |
+| Worker / descendant | Untrusted observation source | Performs bounded assigned work; may emit diagnostic markers but cannot authorize itself |
+| Cleanup/recovery utility | Separate privileged safety-sensitive tool | May inspect candidate records; must refuse ambiguous identity and cannot broaden its scope |
+
+### 2.3 No authority by journal
+
+A journal is evidence storage, not an authority source. Data written by Core, Executor, a worker, or a process outside Guardian's protected in-memory registry must never be sufficient by itself to authorize termination of a PID. Persisted records can be stale, truncated, replayed, malformed or inconsistent with current process identity.
+
+## 3. Required invariants
+
+The following are design requirements, not claims that the current code satisfies them.
+
+### I-01 — No uncontained execution
+
+A newly created worker must not execute application code until Guardian has confirmed that the process belongs to the intended supervision boundary. If the selected Windows launch mechanism cannot establish that ordering, the mechanism is not acceptable for production.
+
+### I-02 — One launch authority
+
+Every process launch on behalf of JARVIS must pass through one Guardian-controlled launch path. Direct child creation by Core/Executor, shell-mediated launches, WMI process creation and undocumented helper paths are prohibited unless separately designed, explicitly tracked and proven to meet the same containment contract.
+
+### I-03 — Serialized launch gate
+
+The launch gate and shutdown transition must be serialized by the Guardian controller. Once shutdown closes the gate:
+- no new launch request is accepted;
+- launch requests already accepted must reach a recorded terminal outcome;
+- every process created by an accepted request must be accounted for;
+- no worker may retain an untracked ability to create descendants.
+
+A boolean flag read independently by multiple threads is not enough. The implementation must use a synchronization primitive/serialized controller operation and test its race behaviour.
+
+### I-04 — Containment before resume
+
+For suspended creation, the child remains suspended until assignment succeeds and membership is independently confirmed using the original process handle. On any failure, the child is never resumed. Its state must be established through the original handle; assignment failure may already have caused termination under documented limit conditions.
+
+### I-05 — No breakaway by default
+
+Production jobs must not enable breakaway or silent-breakaway limits. JARVIS launch code must not request `CREATE_BREAKAWAY_FROM_JOB`. Any intentional exception requires a separate threat analysis and owner decision.
+
+### I-06 — Handle ownership is explicit
+
+- Guardian retains the original process handle for each tracked process until the required stopped predicate is satisfied.
+- The Job Object handle has a single, documented owner and is not inherited or duplicated into workers.
+- A handle is never closed and later reacquired by PID for the purpose of identity-sensitive termination.
+- All Win32 handles have one owner, one close path and explicit error handling.
+- The implementation must distinguish a process handle becoming signalled from a successful resource-release or application-level cleanup claim.
+
+### I-07 — Evidence must be complete enough
+
+A process is not considered stopped merely because it is absent from one Toolhelp snapshot, a PID list, a marker file, or a job accounting query. The supervisor must reconcile:
+- controller-owned launch requests and in-flight launch state;
+- retained process handles and wait results;
+- Job Object accounting where available;
+- independently discovered descendants and their identity/lifetime;
+- any process-creation routes that bypass ordinary inherited Job Object membership.
+
+If descendant completeness cannot be established, the verdict is **INCONCLUSIVE**, not PASS.
+
+### I-08 — Fail closed on uncertainty
+
+Missing handles, ambiguous identity, malformed or stale records, incomplete enumeration, inaccessible process state, controller crash in a critical window, or unresolved launch-in-flight status must never be converted into a successful shutdown verdict.
+
+### I-09 — DISENGAGED is a verified claim
+
+Guardian may declare DISENGAGED only after the approved shutdown contract is satisfied for every required process and resource. If any required process remains alive or its termination is unverified, Guardian remains DISENGAGING and records/surfaces the failure according to the still-open owner-approved reporting design.
+
+### I-10 — No false resource-release claim
+
+Process termination and resource release are distinct. The process supervisor can provide evidence about process handles and job membership; it cannot, by itself, prove that every external service, device, file lock, remote session or kernel resource has been released. Each required resource needs its own owner and verification method.
+
+## 4. Launch protocol contract
+
+The following is an abstract sequence. It does not choose between `CREATE_SUSPENDED` + assignment and `PROC_THREAD_ATTRIBUTE_JOB_LIST`; that choice remains blocked on the harness evidence and owner review.
+
+1. Guardian checks that the runtime is in a state that permits the requested action.
+2. Guardian checks authorization and validates a bounded launch specification (executable, arguments, working directory, environment, limits and run identifier).
+3. Guardian registers the launch request as accepted and in-flight in controller-owned state.
+4. Guardian invokes the selected process-creation method using an explicit executable path and no shell.
+5. Before the worker can execute, Guardian must establish Job Object membership and retain the original process/thread handles.
+6. Guardian records immutable process identity from the retained handle (including creation time and image path where available) and associates it with the accepted launch request.
+7. Guardian independently verifies membership.
+8. Only after the required checks succeed may Guardian resume a suspended worker or otherwise permit it to execute.
+9. Guardian marks the launch request complete and keeps the process handle in the registry until the stopped predicate is satisfied.
+
+Any error before step 8 leaves the worker unresumed. Guardian must determine whether the process is already signalled; if it remains alive, cleanup must use the original verified handle. If its state cannot be established, record INCONCLUSIVE and keep the runtime fail-closed.
+
+### 4.1 Critical unresolved creation window
+
+With `CREATE_SUSPENDED`, a process object exists between `CreateProcessW` returning and successful Job Object assignment. If Guardian dies in that interval, the suspended child may remain outside the Job Object and cannot run its own TTL because it has not been resumed. A controller-side `finally` block does not protect against process termination, power loss or forced kill.
+
+This is a **production-blocking gap**, not something this document assumes away. The future design must either:
+- demonstrate a launch primitive that atomically establishes the required job membership for the supported Windows versions; or
+- provide a separately owned, independently surviving recovery mechanism with verified identity and bounded scope; or
+- reject the launch design as insufficient.
+
+The harness plan includes empirical investigation, but a finite test cannot prove undocumented atomicity. If the API contract and test evidence do not support a defensible guarantee, the production design must retain the limitation and must not claim crash-safe containment.
+
+## 5. Shutdown protocol contract
+
+This section defines ordering only; it deliberately does not set timeouts or escalation policy.
+
+1. Guardian receives a valid human-approved DISENGAGE confirmation through the Guardian-controlled path.
+2. Guardian serializes the transition into DISENGAGING and closes the launch gate.
+3. Guardian rejects all new protected actions and new worker launches.
+4. Guardian drains or cancels queued requests according to the separately approved queue policy; every accepted in-flight launch is reconciled.
+5. Guardian requests cooperative shutdown from tracked components where that mechanism is approved.
+6. Guardian applies only the separately approved escalation policy. This document does not authorize a particular timeout or force-termination sequence.
+7. Guardian terminates the Job Object only when the approved shutdown policy requires it.
+8. Guardian verifies all tracked process handles are signalled, reconciles job accounting and descendant discovery, and checks that no accepted launch remains unresolved.
+9. Guardian verifies non-process resources through their own subsystem-specific acknowledgements.
+10. Only when every required predicate is satisfied may Guardian persist and report DISENGAGED.
+
+If any required predicate cannot be established, Guardian remains DISENGAGING. It must not infer success from elapsed time, a zero process count alone, a missing marker, or an empty process snapshot.
+
+## 6. Process identity and cleanup contract
+
+### 6.1 Identity
+
+A process candidate must be identified through a retained process handle opened/validated before any destructive action. The implementation should capture, where available:
+- process creation time from the process handle;
+- image path queried through that same handle;
+- process ID as a locator/diagnostic field, never as sole identity;
+- parent process identity backed by a retained parent handle where the relationship is material;
+- the Guardian launch-request/run identifier and the controller-owned registry entry.
+
+PID and command-line matching alone are never sufficient identity.
+
+### 6.2 Cleanup rules
+
+- Dry-run is the default.
+- Destructive cleanup is out of scope for the production controller contract unless separately designed and approved.
+- An ambiguous candidate is refused; there is no PID/name/command-line fallback.
+- No blanket non-interactive approval flag may authorize cleanup of multiple candidates.
+- A cleanup utility must not terminate processes merely because their journal entry claims they belong to JARVIS.
+- A candidate whose identity cannot be proven remains untouched and is reported as unresolved.
+
+Interactive confirmation is an operator-safety measure, not a security boundary against a hostile same-user process that can manipulate the same session or user-writable files.
+
+## 7. Evidence model and verdicts
+
+| Evidence | What it can establish | What it cannot establish alone |
+|---|---|---|
+| Original process handle is signalled | That specific process object has terminated | That all descendants or resources are gone |
+| Job active-process accounting is zero | No active process is currently counted in that job at query time | That no process escaped, no creation is in flight, or no future child can appear |
+| Job PID list is empty | Snapshot of members reported by that query | Complete ancestry/descendant discovery |
+| Toolhelp/process snapshot | Point-in-time discovery leads | Race-free completeness |
+| Worker marker | Worker reached a reporting point | Truth after crash, malicious/stale state, or termination |
+| Versioned journal | Recorded controller events and identities | Truth unless validated against live retained handles |
+| Closed and drained launch gate | No new accepted launches and no known in-flight accepted launch | No descendants if workers retain independent spawn paths |
+| Reconciled controller registry + held handles | State of known accepted launches and tracked processes | Unknown out-of-band launch routes |
+| Subsystem-specific resource acknowledgement | The named subsystem reports its resource is released | Unrelated processes/resources |
+
+### 7.1 Verdict definitions
+
+- **PASS:** all required conditions for the specific test/operation are established with authoritative evidence; no required identity, launch or resource state is ambiguous.
+- **FAIL:** evidence confirms a required invariant was violated (for example, a confirmed worker ran outside the required job, a confirmed required process survived the required termination condition, or a protected action was accepted after the gate closed).
+- **INCONCLUSIVE:** the test/operation cannot establish the necessary facts (for example, incomplete descendant accounting, inaccessible handles, ambiguous identity, unresolved creation race or incomplete enumeration).
+- **ERROR:** the harness/controller implementation itself failed unexpectedly; this is not a pass.
+- **SKIPPED:** an explicit precondition is absent or the test is not approved; skipped tests provide no positive evidence.
+
+A record-only race experiment may report observations/anomalies but cannot produce a security PASS or establish a production guarantee.
+
+## 8. Minimum acceptance criteria before production use
+
+No production process supervisor may be approved until all applicable items are satisfied:
+
+- [ ] Every process-creation route used by JARVIS is inventoried; unmediated routes are prohibited or separately brought under the contract.
+- [ ] The selected launch method establishes containment before execution for every supported Windows version.
+- [ ] The creator-death window between process creation and containment is resolved by a documented, tested mechanism or explicitly blocks the design.
+- [ ] The launch gate is serialized with process creation; accepted in-flight requests are reconciled at shutdown.
+- [ ] Job Object configuration disables breakaway and silent breakaway.
+- [ ] Job/process handle ownership, inheritance and close semantics are tested.
+- [ ] Identity-sensitive termination uses the same retained handle validated before termination; no PID reopen race.
+- [ ] The verifier distinguishes confirmed survivors (FAIL) from incomplete evidence (INCONCLUSIVE).
+- [ ] The verifier does not rely on finite snapshots or repeated zero samples as exhaustive descendant proof.
+- [ ] Controller crash, forced termination and interrupted shutdown are covered by an independently reviewed recovery design.
+- [ ] Process termination and non-process resource release have separate verification mechanisms.
+- [ ] Tests run on every Windows version claimed as supported, with exact build and SDK recorded.
+- [ ] An independent security review examines the implementation and test evidence before any operational desktop automation is enabled.
+- [ ] Owner explicitly approves the production design and its residual risks.
+
+## 9. Known limitations and explicit non-claims
+
+- A Windows Job Object is a process-management mechanism, not a complete sandbox.
+- The harness plan is a bounded benign experiment, not proof against hostile same-user code.
+- Job Object inheritance does not cover every possible process-creation API or external service.
+- A process snapshot is not an exhaustive process-tree oracle.
+- A successful `TerminateJobObject` call is a request/result from an API, not by itself proof that every relevant process and resource is gone.
+- The creator-death behaviour inside `CreateProcessW`, JOB_LIST minimum access mask and multi-job rollback details remain uncertain unless authoritative documentation and reproducible evidence settle them.
+- This contract does not define the owner-open graceful timeout, escalation, confirmation, persistence or recovery decisions.
+
+## 10. Relationship to existing project documents
+
+- `DECISIONS.md` remains the authority for owner-approved emergency-control behaviour.
+- `ARCHITECTURE.md` remains the high-level component architecture.
+- `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md` remains the research summary of Windows mechanisms and limitations.
+- `docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` on `claude-work` remains the detailed experimental plan.
+- This document translates those inputs into production acceptance requirements; it does not replace the test plan or authorize implementation.
+- Any conflict must be resolved in favour of owner-approved `DECISIONS.md`; this draft must be revised rather than silently changing an approved decision.
+
+## 11. Review status
+
+- Static design draft prepared on `chatgpt-work`; no production code changed.
+- Not yet reviewed by the owner or an independently assigned reviewer.
+- Not implemented or experimentally validated.
+- The process-creation/assignment crash window in §4.1 is an explicit blocker.
