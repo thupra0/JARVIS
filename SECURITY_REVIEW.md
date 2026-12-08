@@ -336,8 +336,8 @@ These approvals are recorded in `DECISIONS.md`, `OWNER_REVIEW.md` and `TASK_BOAR
 
 1. **The transition predicate is policy logic, not an authorization boundary — correctly documented.**
    - The three keyword-only guards are caller-supplied Boolean assertions. A caller can pass `True`; exact Boolean type checking prevents accidental truthy coercion but does not authenticate a human or prove shutdown.
-   - The module docstring and architecture correctly require a future GuardianController to establish these facts independently and be the sole production caller.
-   - No code change is appropriate until the controller/authentication decisions are resolved.
+   - At the time of this original review, no controller existed. A later in-process GuardianController now calls the predicate after its injected Guardian-owned verifier ports return typed decisions. The production authentication/UI adapters remain unimplemented.
+   - The controller core is tested, but the predicate and controller remain inside one Python process and do not establish the Windows process/IPC trust boundary.
 
 2. **Python module globals are not tamper-resistant.**
    - `MappingProxyType` prevents mutation through the exposed mapping object, but a process with arbitrary Python execution can rebind the module's `ALLOWED_TRANSITIONS` name. The imported `GuardianState` module binding can also be altered by sufficiently privileged in-process code.
@@ -347,7 +347,7 @@ These approvals are recorded in `DECISIONS.md`, `OWNER_REVIEW.md` and `TASK_BOAR
 3. **The tests exhaust the declared policy matrix but do not test a live controller.**
    - The suite covers state-pair/guard combinations, invalid state/guard types, table immutability, explicit enum values and illegal transitions.
    - It does not cover concurrency, caller authentication, process identity, IPC replay, persistence, crash recovery, or Windows process containment. These are not current test failures; they are explicitly unimplemented scope.
-   - No claim of Guardian operational readiness should be based on these 17 tests.
+   - No claim of Guardian operational readiness should be based on the original 17 pure-policy tests. The later 59-test controller suite is still fake-adapter unit evidence, not a production integration test.
 
 ### Disposition
 
