@@ -192,7 +192,7 @@ I believe the Windows venv `python.exe` may be a redirector that starts the base
 
 Plan **[A]**:
 
-- Record `sys.executable`, `sys.base_prefix` and whether the controller is already in a job (T00-1).
+- Record `sys.executable`, `sys.base_prefix`, whether the controller is already in a job, and the controller's observable ambient-job context (T00-1 and T00-4).
 - By default launch dummies with the base interpreter, located through `sys.base_exec_prefix`. The dummy needs only the standard library, so the venv is unnecessary.
 - Compare both interpreters in T07-4 so the owner learns whether launching through the venv changes membership, tree shape or termination.
 
@@ -253,11 +253,15 @@ Intended steps (pseudocode, not code):
 
 ### 4.6 The journal
 
+The journal is **untrusted recovery input**, not an authority to terminate a process. A journal row can nominate a candidate for inspection, but it cannot by itself prove parentage, process identity, or membership in this run. Validate the entire file against a strict versioned schema before considering any row: reject unknown schema versions, wrong field types, negative or out-of-range timestamps, malformed run IDs, duplicate or conflicting identities, impossible timestamp ordering, truncated final records, and inconsistent parent references. Never repair malformed records by guessing. A valid row is still only a claim that must be checked against live kernel observations through a single retained process handle (§10.3).
+
+Retain each directly created parent process handle for as long as any child relationship or cleanup decision depends on it. Derive parent creation time from that handle and record its signalled/exit observation while the handle is still held. A PID plus an exit-marker timestamp is not an adequate substitute. If the parent handle was not retained, parent identity/lifetime is ambiguous, or the handle cannot be queried, do not classify a candidate as a confirmed descendant; return INCONCLUSIVE.
+
 On creation the launcher appends one JSON line: run ID, PID, parent PID, parent creation time when known, process creation time (the exact Windows FILETIME integer), image path, role, method and a wall-clock timestamp. The creation time makes the identity unique even if Windows reuses the PID **[A]**. When the controller still holds the parent process handle, it records the parent's exit time after that handle signals; a durable exit marker may corroborate it but is not trusted alone. If a parent exit time or parent identity cannot be established, the dead-parent sweep must leave related candidates unclassified and return INCONCLUSIVE. The journal exists so that cleanup after a crash can prove a process is the harness's own before touching it (§10).
 
 ## 5. Testing Job Object assignment and child inheritance
 
-All tests use a job configured by the harness default: kill-on-close **on**, both breakaway flags **off**, and a small active-process limit as a runaway-spawn backstop **[A]**. The runaway backstop's exact behaviour when exceeded is itself unverified **[V]**, so the workers also bound themselves.
+All ordinary tests use a job configured with kill-on-close **on**, both breakaway flags **off**, and an active-process limit high enough not to interfere with the declared worker count **[A]**. The deliberately tight active-process limit is enabled only inside T05-4. Its exact behaviour when exceeded remains **[V]**, so workers also enforce their own descendant/depth caps.
 
 | ID | What it checks | Procedure | Evidence |
 | --- | --- | --- | --- |
@@ -283,6 +287,7 @@ The termination exit code is chosen so that "killed by the harness" is distingui
 | T04-3 | Accounting convergence | Sample the active count and PID list every ~50 ms while workers start and exit. Record the time series; the final state must match the known tree. | documented-expectation; transient mismatches recorded only |
 | T04-4 | Kill-on-close with a deep tree | T04-2 with depth-3 descendants. Passing is indirect evidence that no handle leaked into a worker. | documented-expectation |
 | T04-5 | Negative control, **optional** | Deliberately pass an inheritable job handle to one child by explicit handle list, then close the controller's handle. Expect workers to survive until their time-to-live. This demonstrates the leak hazard. | record-only [V] |
+| T04-6 (new) | Assignment racing job termination | Race `AssignProcessToJobObject` against `TerminateJobObject` with only a suspended dummy; capture API result and handle state. Never resume unless membership is confirmed; account for and reap every child. | Record-only; INCONCLUSIVE if ordering/identity is ambiguous; any resumed uncontained child or unaccounted survivor is FAIL |
 
 Notes:
 
@@ -302,7 +307,7 @@ The goal is to prove that **a child whose assignment fails is never resumed, is 
 | T05-2 | Duplicate the job handle with only query access, then try to assign. | Same. | The job handle "must have the JOB_OBJECT_ASSIGN_PROCESS access right", so assignment is denied; `ERROR_ACCESS_DENIED` is the likely code. | [D][V] |
 | T05-3 | Incompatible job: put dummy P in job J1, put a different dummy Q in job J2, then try to assign P to J2. | P stays contained in J1. | If a process is already in a job, the target "must be empty or it must be in the hierarchy of nested jobs to which the process already belongs". J2 is non-empty and unrelated, so it should fail. | [D][V] |
 | T05-4 | Active-process limit: set the limit to 1, contain one worker, then try to assign a second suspended child. | The system, not the harness, is documented to remove the second child. | "AssignProcessToJobObject fails, and the specified process is terminated." | [D][V] |
-| T05-5 | Method B with a reduced-access job handle (exploratory only; no assumed minimum access mask). | Record whether attribute-list construction and process creation succeed; if a child exists, identify and clean up only through verified handles. | No PASS/FAIL expectation for a particular access mask: Microsoft does not document the JOB_LIST minimum. Any ambiguous child-discovery result is INCONCLUSIVE. | [V] |
+| T05-5 | Method B with a reduced-access job handle (exploratory only; no assumed minimum access mask). | Record whether attribute-list construction and process creation succeed; if a child exists, identify and clean up only through verified handles. | **Record-only; never a PASS/FAIL gate for the JOB_LIST access contract.** No minimum mask is documented. Any ambiguous child-discovery, creation, or membership result is INCONCLUSIVE. | [V] |
 
 T05-3 must make J2 non-empty. An **empty** J2 may be accepted as a nested job rather than rejected **[D]** ("must be empty or ... in the hierarchy"), which would test nesting, not failure. T05-7 covers that case separately.
 
@@ -335,6 +340,10 @@ This tests the harness's own recovery path **by construction**; it is not a clai
 ### 7.5 Optional: nesting characterisation (T05-7)
 
 Assign suspended P to J1, then to an **empty** J2. Expect success with J2 becoming a nested job under J1, and `TerminateJobObject(J1)` ending P **[D][V]** (nested jobs exist since Windows 8). Record-only; it informs the design question about a watchdog's second job handle, which this plan does not decide.
+
+### 7.6 New identity-refusal test (T05-8)
+
+T05-8 feeds the cleanup verifier deliberately stale or conflicting journal candidates: (a) same PID but changed creation FILETIME (PID reuse simulation), (b) matching creation time but different image path, (c) parent PID reused with a different parent creation time, (d) missing/invalid parent exit evidence, (e) ambiguous DOS/NT path representation, and (f) duplicate/conflicting journal rows. Expected outcome: refuse before `TerminateProcess`; canary and unrelated processes remain untouched. Assert that the exact single handle used for identity validation is also used for any permitted termination. This is a negative-control safety test; it does not prove the cleanup tool can discover every orphan.
 
 ## 8. Testing that breakaway is prevented
 
@@ -407,15 +416,15 @@ Cautions:
 
 For a child-of-dead-parent candidate, the parent PID alone is never sufficient. Match the candidate's creation time to the recorded parent lifetime and validate the candidate's own creation time and image path through its single held process handle. If the parent's creation/exit interval cannot be established from the retained parent handle or a durable controller observation, the candidate is unclassified and the complete sweep cannot pass.
 
-All of these must hold, or the result is not a PASS:
+All of these must hold, or the result is not a PASS. A zero job count and two stable samples are insufficient if descendant accounting is incomplete:
 
-1. The harness launch gate is closed and in-flight launches are drained (when the test launches concurrently).
+1. The harness launch gate is closed and in-flight launches are drained. It must reject every later launch request, and every request accepted before closure must have a final recorded outcome. A closed gate alone does not prove a running worker cannot create descendants.
 2. Active count is 0 and the PID list is empty (when the job is queryable).
 3. Every tracked and opened process handle is signalled.
-4. The journal/dead-parent sweep completes successfully: every journaled identity and every candidate discovered as a child of a dead harness parent is resolved to a held process handle; every such handle is signalled; no matching candidate remains alive, whether inside or outside the job; and no candidate is left unclassified. A partial, failed, or ambiguous sweep is INCONCLUSIVE, never clean.
-5. The same complete predicate holds on **two consecutive samples** separated by a settle interval, so a late arrival is caught.
+4. Every directly created process is accounted for by a retained process handle and validated identity record. Descendants discovered after creation must also be resolved to one retained handle and validated identity. The Toolhelp/process snapshot and dead-parent sweep are **discovery aids only**, not an exhaustive process-creation audit: snapshots are point-in-time and can miss a process created immediately after enumeration, a descendant of a still-live parent, or a process whose ancestry cannot be established. They may not convert absence from one snapshot into proof that no descendant exists. If the harness lacks complete creation/launch evidence for any process tree under test, if a live parent's descendants are not fully accounted for, if a candidate cannot be correlated to a retained parent handle and lifetime, or if enumeration is partial/ambiguous, the result is INCONCLUSIVE. Any confirmed surviving process is FAIL.
+5. The same predicate holds on **two consecutive samples** separated by a settle interval. This is a stability check only; it does not prove that no future process can appear. The report must state the observation window and source of launch-completeness evidence.
 
-A sweep is complete only when the process snapshot succeeds, every journal entry is parsed and checked, and every possible child of a journaled harness parent that has exited is resolved. The snapshot's parent PID is correlated with the journaled parent's PID and lifetime: a candidate's creation time must fall after that parent's creation time and no later than its recorded exit time. Open each candidate once, verify its creation time and image path through that same handle, retain the handle, and classify it as alive or signalled. A candidate whose parent relationship or identity cannot be established is unclassified; an inaccessible candidate, failed snapshot, malformed journal, or incomplete enumeration makes the sweep incomplete and the overall result INCONCLUSIVE. Do not infer absence from a missing marker or a single PID-list sample. The sweep is repeated as part of both stable samples.
+A sweep is complete only for identities the harness can positively account for; it is not proof that a point-in-time OS snapshot enumerated every process that could have been created. For each discovered candidate, correlate the parent PID with a retained parent handle and observed lifetime; candidate creation time must fall after parent creation and no later than observed parent exit. Open each candidate once, verify creation time and image path through that same handle, retain it, and classify it as alive or signalled. Do not classify a child of a still-live parent as an orphan merely because a snapshot shows a parent PID. If parentage or identity cannot be established, it is unclassified. An inaccessible candidate, failed snapshot, malformed journal, partial enumeration, or missing parent-handle evidence makes the sweep incomplete and overall result INCONCLUSIVE. Do not infer absence from a missing marker or a single PID-list sample. Repeat the sweep as part of both stable samples, but repeated snapshots do not cure the completeness limitation.
 
 A stable zero in a finite window still cannot prove that nothing will ever appear later. The report states the window used.
 
@@ -489,7 +498,7 @@ For each candidate selected for cleanup, the tool must:
 3. Keep that exact handle open and, only after a human has reviewed the displayed identity and explicitly confirms that candidate, call TerminateProcess through the same handle; wait and verify through that same handle.
 4. Refuse to act if opening, identity queries, parent relation, rights, or wait/termination verification are unavailable or ambiguous. Never close and reopen by PID; never fall back to image-name matching.
 
-Confirmation is per candidate: display the complete identity first, then require the operator to type a candidate-specific phrase containing the PID and creation FILETIME (for example TERMINATE <pid> <creation-filetime>). No global --yes, generic --force, or non-interactive destructive mode is allowed. If there is no interactive console, remain dry-run and report confirmation_unavailable. The journal is untrusted input: malformed, duplicate, stale, or conflicting entries are refused. Its self-tests cover changed creation time, changed image path, PID reuse, parent mismatch, unknown PID, incomplete enumeration, and confirmation refusal.
+Confirmation is per candidate: display the complete identity first, then require the operator to type a candidate-specific phrase containing the PID and creation FILETIME (for example TERMINATE <pid> <creation-filetime>). No global --yes, generic --force, or non-interactive destructive mode is allowed. If there is no interactive console, remain dry-run and report confirmation_unavailable. The journal is untrusted input: malformed, duplicate, stale, or conflicting entries are refused. Path comparison must use a documented normalization policy and must not guess between DOS, NT (`\\??\\`), device, case, reparse-point, or symbolic-link representations. If the live path cannot be compared unambiguously with the recorded path, refuse termination. The journal schema must be versioned with strict field types/ranges. Self-tests cover malformed/truncated JSONL, wrong types, duplicate/conflicting rows, changed creation time, changed image path, path-normalization ambiguity, PID reuse, parent mismatch, missing parent lifetime, unknown PID, incomplete enumeration, and confirmation refusal.
 
 ### 10.4 Manual recovery if the harness itself dies
 
@@ -506,6 +515,7 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 | ID | Expected | FAIL if | INCONCLUSIVE / SKIPPED if |
 | --- | --- | --- | --- |
 | T00-1 | Environment record complete (Windows build, Python, bitness, venv, elevation, controller-in-job) | Not Windows, or elevated (the run aborts) | |
+| T00-4 (new) | Ambient parent-job detection: compare a controller started outside a known parent job with one started inside it; record membership and observable limits | A claimed no-parent-job result contradicts a known controlled setup | INCONCLUSIVE if parent-job context/limits cannot be established; context test, not a Guardian guarantee |
 | T00-2 | `ctypes` struct sizes match the documented layout (my calculation: 144 and 48 bytes on 64-bit) | A size differs (harness bug; abort the stage) | |
 | T00-3 | Manual: every numeric constant the harness uses (job-list attribute, limit flags, creation flags, information classes) matches the SDK header text | Any mismatch | Header not available to check |
 | T01-1 | Worker writes its start marker, then exits with its time-to-live code | No marker, or it outlives time-to-live plus grace | |
@@ -535,10 +545,11 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 | T06-3 | Some process in the flagged chain escapes | | `INCONCLUSIVE` if no escape is seen (detector unproven) |
 | T06-4 | Ordinary child is outside the silent-breakaway control job | | `INCONCLUSIVE` if not |
 | T06-5 (optional) | WMI-created process is outside the job and the harness reports it uncontained | The harness reports it as contained | Owner has not approved |
-| T07-1 | After every trial: converged, stable zero, no storm descendant alive, none outside the job | A descendant alive or outside after convergence | Record-only on mid-flight races |
+| T07-1 | After every trial: launch gate closed/drained; accepted launches have final outcomes; tracked handles are signalled; job count/PID list are zero where queryable | Any confirmed descendant remains alive or outside after the observation window | INCONCLUSIVE if descendant accounting, snapshot completeness, live-parent tracking, or launch-in-flight status is ambiguous. Mid-flight race distribution is record-only; two zero samples alone are not PASS |
 | T07-2 | No launch accepted after the gate closes; launches accepted before are all members | A launch is accepted after closure, or an accepted launch is untracked | |
-| T07-3 (optional) | Counts of outcome classes recorded; no child outside the job | Any child found outside the job | Record-only; a clean run is **not** a guarantee |
+| T07-3 (optional) | Counts of outcome classes recorded; no child outside the job | Any confirmed child outside the job is recorded as an anomaly and blocks a containment claim | Record-only; a clean run is **not** a guarantee. Use an unnamed job and transfer a specifically duplicated/inherited handle through a tightly scoped handle list; do not use a named job as the sharing shortcut. If safe unnamed-handle transfer cannot be implemented and verified, SKIP. Named jobs introduce namespace, session, collision, and stale-object ambiguity |
 | T07-4 | Both interpreters recorded; differences reported | | Record-only |
+| T07-5 (new, optional) | Kill the launcher/controller subprocess during its own cleanup `finally` path; verify kill-on-close/TTL and recovery reclaim only this run's dummies, while the canary survives | Any canary/unrelated process is touched, or a confirmed dummy survives the recovery window | INCONCLUSIVE if job-handle lifetime, process identity, or complete cleanup evidence cannot be established; owner approval required |
 
 ## 12. Staged implementation and Windows verification checklist
 
@@ -553,7 +564,7 @@ Each stage ends with a short report that states the Windows build, which tests r
 **Stage 0 — Environment and sanity (no job, no dummy)**
 
 - [ ] Implement `env_report`, struct-size checks, constant printing.
-- [ ] Windows: run T00-1 to T00-3; check every printed constant against the SDK header text.
+- [ ] Windows: run T00-1 to T00-4; check every printed constant against the SDK header text and record ambient parent-job context.
 - Done when the environment record exists and every layout check passes.
 
 **Stage 1 — Dummy worker, journal and cleanup tool (no job)**
@@ -575,12 +586,12 @@ Each stage ends with a short report that states the Windows build, which tests r
 
 **Stage 4 — Termination**
 
-- [ ] Windows: T04-1 to T04-4 (T04-5 only if approved).
+- [ ] Windows: T04-1 to T04-4 (T04-5 and T04-6 only after explicit owner approval).
 - Done when group termination and kill-on-close are verified by the observers in §9, with the canary alive.
 
 **Stage 5 — Assignment failure**
 
-- [ ] Windows: T05-1 to T05-6 (T05-7 optional).
+- [ ] Windows: T05-1 to T05-6 and T05-8 (T05-7 optional).
 - Done when each failed assignment path that created a child proves the child was never resumed (otherwise INCONCLUSIVE), the child is reaped, and the complete identity sweep is clean; the JOB_LIST reduced-access probe has no assumed access-mask outcome.
 
 **Stage 6 — Breakaway**
@@ -590,7 +601,7 @@ Each stage ends with a short report that states the Windows build, which tests r
 
 **Stage 7 — Races and comparisons**
 
-- [ ] Windows: T07-1, T07-2, T07-4 (T07-3 only if approved).
+- [ ] Windows: T07-1, T07-2, T07-4 (T07-3 and T07-5 only after explicit owner approval).
 - Done when race results are recorded with their trial counts and no unclassified process remains.
 
 **Stage 8 — Review**
@@ -710,7 +721,21 @@ None of these concerns shutdown timeouts, escalation, persistence, authenticatio
 | O6 | Whether a Windows 10 machine is in scope, or only Windows 11 | Record the build first (T00-1) and decide after |
 | O7 | Whether ChatGPT updates the spike document for D1 to D4, or leaves it as history | ChatGPT's call; I have not edited it |
 
-## 16. Sources and provenance
+## 16. Gemini independent red-team review — 2026-12-08
+
+The owner supplied an independent Gemini review of this plan revision. Gemini did not run the harness, modify repository files, or perform Windows experiments. Its verdict was **APPROVE WITH CONDITIONS**. The following corrections are incorporated; they do not constitute implementation approval:
+
+- A Toolhelp/dead-parent snapshot is now explicitly a discovery aid, not proof of exhaustive process creation. A point-in-time snapshot cannot prove absence of a just-created child, a descendant of a still-live parent, or an unclassifiable process. Missing launch/parent evidence forces INCONCLUSIVE; two stable zero samples are stability evidence only.
+- Retain parent process handles while dependent child relationships are evaluated. Derive parent identity/lifetime from those handles; PID and journal exit markers alone are insufficient.
+- Journal rows are untrusted nominations, not authority to terminate. Strict versioned schema validation, same-handle identity validation/termination, explicit path-normalization refusal, and per-candidate interactive confirmation are required.
+- T05-5 remains exploratory/record-only; no JOB_LIST minimum access mask, multi-job rollback guarantee, or creator-death guarantee is invented.
+- T00-4 characterizes ambient parent jobs. Ordinary tests use a sufficiently high process cap; the tight cap is confined to T05-4.
+- T04-6 (assignment versus job termination), T05-8 (stale/mismatched cleanup identity refusal), and T07-5 (runner killed during cleanup) are added as owner-gated tests. T07-3 no longer uses a named Job Object; if safe unnamed-handle transfer cannot be implemented, skip it.
+- T07-1 cannot pass solely on stable zero samples. Incomplete descendant accounting is INCONCLUSIVE; confirmed survivors/escapes are FAIL. T07-3 remains empirical record-only and cannot establish a guarantee.
+
+Same-user/session limitation: per-candidate interactive confirmation is an operator-safety measure, not a kernel security boundary against a hostile same-user process that can manipulate the interactive session or user-writable files. This harness is for bounded benign testing, not hostile same-user containment.
+
+## 17. Sources and provenance
 
 Primary Microsoft documentation checked live on 2026-12-08:
 
