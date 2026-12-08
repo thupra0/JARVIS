@@ -1,0 +1,267 @@
+"""Typed contracts for the JARVIS Guardian core.
+
+These are interfaces and immutable records, not Windows security primitives.
+A production adapter must satisfy the documented trust and durability contracts.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from typing import Protocol, FrozenSet
+
+from guardian.state import GuardianState
+
+
+class AuthorizationDecision(Enum):
+    APPROVED = "APPROVED"
+    DENIED = "DENIED"
+
+
+class QueueDecision(Enum):
+    ACCEPTED = "ACCEPTED"
+    ALREADY_QUEUED = "ALREADY_QUEUED"
+    FULL = "FULL"
+    ACTION_GATE_CLOSED = "ACTION_GATE_CLOSED"
+    STORAGE_UNAVAILABLE = "STORAGE_UNAVAILABLE"
+
+
+class ShutdownDecision(Enum):
+    DISENGAGED = "DISENGAGED"
+    INCOMPLETE = "INCOMPLETE"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+class AuditEventType(Enum):
+    STARTUP_FAIL_CLOSED = "STARTUP_FAIL_CLOSED"
+    STARTUP_STATE_UNAVAILABLE = "STARTUP_STATE_UNAVAILABLE"
+    ACTION_QUEUED = "ACTION_QUEUED"
+    ACTION_QUEUE_REJECTED = "ACTION_QUEUE_REJECTED"
+    FREEZE_ACTIVATED = "FREEZE_ACTIVATED"
+    RESUME_DENIED = "RESUME_DENIED"
+    RESUME_AUTHORIZED = "RESUME_AUTHORIZED"
+    DISENGAGE_CONFIRMATION_DENIED = "DISENGAGE_CONFIRMATION_DENIED"
+    DISENGAGE_STARTED = "DISENGAGE_STARTED"
+    SHUTDOWN_VERIFICATION_INCOMPLETE = "SHUTDOWN_VERIFICATION_INCOMPLETE"
+    DISENGAGED_VERIFIED = "DISENGAGED_VERIFIED"
+    PERSISTENCE_FAILURE = "PERSISTENCE_FAILURE"
+
+
+@dataclass(frozen=True, slots=True)
+class PersistedGuardianState:
+    """Versioned state record; storage format remains an adapter decision."""
+
+    state: GuardianState
+    epoch: int
+    revision: int
+    runtime_id: str
+    schema_version: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.state, GuardianState):
+            raise TypeError("state must be a GuardianState")
+        if type(self.epoch) is not int or self.epoch < 0:
+            raise ValueError("epoch must be a non-negative integer")
+        if type(self.revision) is not int or self.revision < 0:
+            raise ValueError("revision must be a non-negative integer")
+        if type(self.schema_version) is not int or self.schema_version != 1:
+            raise ValueError("unsupported Guardian state schema version")
+        if not isinstance(self.runtime_id, str) or not self.runtime_id.strip():
+            raise ValueError("runtime_id must be a non-empty string")
+
+
+@dataclass(frozen=True, slots=True)
+class AuditEvent:
+    """Secret-free event metadata committed atomically with state."""
+
+    event_type: AuditEventType
+    epoch: int
+    state: GuardianState
+    request_id: str | None = None
+    operation_id: str | None = None
+    reason_code: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.event_type, AuditEventType):
+            raise TypeError("event_type must be an AuditEventType")
+        if type(self.epoch) is not int or self.epoch < 0:
+            raise ValueError("epoch must be a non-negative integer")
+        if not isinstance(self.state, GuardianState):
+            raise TypeError("state must be a GuardianState")
+        for name, value in (
+            ("request_id", self.request_id),
+            ("operation_id", self.operation_id),
+            ("reason_code", self.reason_code),
+        ):
+            if value is not None and (not isinstance(value, str) or len(value) > 128):
+                raise ValueError(f"{name} must be a string of at most 128 characters")
+
+
+@dataclass(frozen=True, slots=True)
+class ActionRequest:
+    """Metadata-only request envelope; it is not an authorization or executable command."""
+
+    request_id: str
+    operation_id: str
+    canonical_action_digest: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.request_id, str) or not self.request_id or len(self.request_id) > 128:
+            raise ValueError("request_id must contain 1 to 128 characters")
+        if not isinstance(self.operation_id, str) or not self.operation_id or len(self.operation_id) > 64:
+            raise ValueError("operation_id must contain 1 to 64 characters")
+        digest = self.canonical_action_digest
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(character not in "0123456789abcdef" for character in digest)
+        ):
+            raise ValueError("canonical_action_digest must be a lowercase SHA-256 hex digest")
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessIdentity:
+    """Identity captured by a trusted process supervisor from a retained handle."""
+
+    pid: int
+    creation_time_ns: int
+    image_identity_digest: str
+
+    def __post_init__(self) -> None:
+        if type(self.pid) is not int or self.pid <= 0:
+            raise ValueError("pid must be a positive integer")
+        if type(self.creation_time_ns) is not int or self.creation_time_ns <= 0:
+            raise ValueError("creation_time_ns must be a positive integer")
+        digest = self.image_identity_digest
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(character not in "0123456789abcdef" for character in digest)
+        ):
+            raise ValueError("image_identity_digest must be a lowercase SHA-256 hex digest")
+
+
+@dataclass(frozen=True, slots=True)
+class GuardianSnapshot:
+    state: GuardianState
+    epoch: int
+    revision: int | None
+    runtime_id: str | None
+    action_gate_open: bool
+    startup_recovery_required: bool
+    interrupted_shutdown: bool
+    queued_request_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ShutdownEvidence:
+    """Structured evidence, supplied only by a trusted Guardian-owned verifier.
+
+    A process/provider must base identities on retained handles, not PID-only
+    rediscovery. The flags are evidence claims, not proof when supplied by an
+    untrusted worker or IPC client.
+    """
+
+    captured_epoch: int
+    expected_processes: FrozenSet[ProcessIdentity]
+    terminated_processes: FrozenSet[ProcessIdentity]
+    unresolved_processes: FrozenSet[ProcessIdentity]
+    required_resources: FrozenSet[str]
+    released_resources: FrozenSet[str]
+    unresolved_launch_ids: FrozenSet[str]
+    unresolved_action_ids: FrozenSet[str]
+    launch_gate_closed: bool
+    accepted_launches_reconciled: bool
+    process_creation_coverage_complete: bool
+
+    def __post_init__(self) -> None:
+        if type(self.captured_epoch) is not int or self.captured_epoch < 0:
+            raise ValueError("captured_epoch must be a non-negative integer")
+        for name in (
+            "launch_gate_closed",
+            "accepted_launches_reconciled",
+            "process_creation_coverage_complete",
+        ):
+            if type(getattr(self, name)) is not bool:
+                raise TypeError(f"{name} must be an exact bool")
+        for name in (
+            "expected_processes",
+            "terminated_processes",
+            "unresolved_processes",
+            "required_resources",
+            "released_resources",
+            "unresolved_launch_ids",
+            "unresolved_action_ids",
+        ):
+            value = getattr(self, name)
+            if not isinstance(value, frozenset):
+                raise TypeError(f"{name} must be a frozenset")
+
+    def is_complete_for(self, epoch: int) -> bool:
+        """Return False unless every required shutdown predicate is proven."""
+        return (
+            self.captured_epoch == epoch
+            and self.launch_gate_closed is True
+            and self.accepted_launches_reconciled is True
+            and self.process_creation_coverage_complete is True
+            and self.expected_processes == self.terminated_processes
+            and not self.unresolved_processes
+            and self.required_resources == self.released_resources
+            and not self.unresolved_launch_ids
+            and not self.unresolved_action_ids
+        )
+
+
+class GuardianRepository(Protocol):
+    """Trusted persistence adapter.
+
+    commit() MUST atomically compare expected_revision, write the complete
+    state record, and append its audit event. It must raise on conflict,
+    corruption, I/O failure, or uncertain durability. No filesystem adapter
+    is supplied until the owner selects the persistence/recovery design.
+    """
+
+    def load_state(self) -> PersistedGuardianState | None:
+        ...
+
+    def commit(
+        self,
+        *,
+        expected_revision: int,
+        new_state: PersistedGuardianState,
+        event: AuditEvent,
+    ) -> PersistedGuardianState:
+        ...
+
+
+class HumanAuthorizationVerifier(Protocol):
+    """Guardian-owned UI/authentication adapter; caller-provided booleans are forbidden."""
+
+    def verify_resume(
+        self, snapshot: GuardianSnapshot, *, recovery_required: bool
+    ) -> AuthorizationDecision:
+        ...
+
+    def confirm_disengage(
+        self, snapshot: GuardianSnapshot, *, request_id: str
+    ) -> AuthorizationDecision:
+        ...
+
+
+class ActionRuntimeRegistry(Protocol):
+    """Guardian-owned registry, not worker-supplied status or a PID snapshot."""
+
+    def in_flight_action_ids(self) -> FrozenSet[str]:
+        ...
+
+
+class ShutdownEvidenceProvider(Protocol):
+    """Trusted process/resource verifier; must use retained process identities."""
+
+    def collect_evidence(
+        self,
+        snapshot: GuardianSnapshot,
+        *,
+        in_flight_action_ids: FrozenSet[str],
+    ) -> ShutdownEvidence:
+        ...
