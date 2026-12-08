@@ -81,7 +81,7 @@ The owner may later choose a reviewer or decide not to use one. Google AI Studio
 
 **Security boundary note:** The predicate's Boolean arguments are assertions, not proof. The new in-process GuardianController calls the transition predicate only after its injected Guardian-owned authorization/evidence verifiers return typed decisions. Those verifier adapters and Windows process enforcement are not implemented.
 
-**Latest controller-core test evidence:** Hosted run 48122022432 passed 51 test methods on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (153 executions). The suite uses in-memory fake repository/authentication/evidence adapters. It verifies controller logic, not production integrations or local Windows 11 behaviour. The default disabled-assembly tests have since expanded the suite and await a fresh green run.
+**Latest controller-core test evidence:** Hosted run 48123111382 passed 59 test methods on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (177 executions). The suite uses in-memory fake repository/authentication/evidence adapters and verifies the disabled default assembly. It verifies controller logic, not production integrations or local Windows 11 behaviour.
 
 ## Milestone 1B — Guardian Controller Core and Human Authorization
 
@@ -381,5 +381,5 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Add shutdown evidence verification and final state recheck.
 - [x] Add fake-adapter unit tests for races, persistence failure, evidence failure and disabled default assembly.
 - [x] Verify controller core run 48122022432: 51 tests per Python version (3.11/3.12/3.13).
-- [ ] Verify the expanded 58-test suite after safe disabled assembly tests; current run is pending.
+- [x] Verify the expanded 59-test suite after safe disabled assembly tests: run 48123111382 passed on all three Python versions.
 - [ ] Implement production repository, authentication UI, IPC, action-capability and Windows process-supervision adapters only after their owner/security gates.
