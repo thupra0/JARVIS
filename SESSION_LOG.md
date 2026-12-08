@@ -76,3 +76,11 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Added CI validation and limitations to the independent audit, SECURITY_REVIEW and requirements traceability matrix.
 - Bounded regex scan of 24 current tracked text files returned no matches for selected common key/token/credential patterns; not a full history/binary/entropy scan.
 - Compared main and chatgpt-work: branch was 124 ahead/5 behind at comparison. Synced only the owner-approved current PROJECT_INSCRIPTION.md content; .gitignore was already identical. PROJECT_RULES differs intentionally; no merge/rebase/cherry-pick and no main modification.
+
+
+## 2026-12-08 — Guardian IPC threat model
+- Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft before any IPC implementation.
+- Covered client role separation, Guardian-only authority, exact-action one-use capabilities, freshness/replay protection, runtime state epochs, FREEZE/DISENGAGE race handling, Windows endpoint identity/ACLs, same-user threat limits, bounded parsing/queues and abuse-case tests.
+- Clarified architecture wording so Executor's user-requested computer actions are distinct from Guardian's narrow JARVIS component/worker supervision authority.
+- Linked the threat model from README and requirements traceability; updated security review and independent audit.
+- No IPC transport selected and no controller, server, client, token scheme or process launcher implemented.
