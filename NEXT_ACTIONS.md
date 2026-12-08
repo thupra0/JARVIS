@@ -70,3 +70,16 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Resolve T07-5 identity on the plan-owning branch with all references and approvals reconciled; do not modify another contributor's branch without authorization.
 - [ ] Review repository workflows, dependency manifests, test configuration and complete source inventory.
 - [ ] Run non-invasive static checks where supported and record exact outputs.
+
+
+## Repository quality and governance
+- [x] Enumerate current tracked tree and identify missing CI/config baseline.
+- [x] Add Windows CI for pure Guardian transition policy on Python 3.11–3.13.
+- [x] Add requirement-to-evidence traceability matrix.
+- [x] Document test command and safety scope in README.
+- [x] Record unprotected branches and public commit-email exposure in security review.
+- [ ] Confirm latest GitHub Actions matrix completes successfully; inspect each job log if any fail and repair the workflow/test invocation.
+- [ ] Owner decision: enable branch protection for main and appropriate protections for contributor branches.
+- [ ] Owner config: verify GitHub noreply address and use it for future local commits.
+- [ ] Owner decision: whether to coordinate a public-history rewrite; do not rewrite history without explicit approval.
+- [ ] Complete full secret/privacy scan across all reachable history and branches using a suitable scanner; current-tree inventory is not enough.
