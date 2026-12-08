@@ -201,7 +201,7 @@ Plan **[A]**:
 | Flag | Use | Tag |
 | --- | --- | --- |
 | `CREATE_SUSPENDED` | Method A only | [D] |
-| `EXTENDED_STARTUPINFO_PRESENT` | Method B only, to pass the attribute list | [A][V] |
+| `EXTENDED_STARTUPINFO_PRESENT` | Method B only, to pass the `STARTUPINFOEX` attribute list | [D] |
 | `CREATE_NO_WINDOW` | Avoid console windows and shared-console Ctrl+C reaching dummies | [A][V] |
 | `CREATE_BREAKAWAY_FROM_JOB` | **Never** used by the controller; used only inside the `breakaway-attempt` worker | [D] |
 
@@ -340,7 +340,7 @@ Assign suspended P to J1, then to an **empty** J2. Expect success with J2 becomi
 
 ### 8.1 Configuration check (T06-1)
 
-Query the limits of the production-style job and assert that neither `JOB_OBJECT_LIMIT_BREAKAWAY_OK` (`0x800`) nor `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK` (`0x1000`) is set, and that kill-on-close (`0x2000`) is set. The flags are documented **[D]**; the numeric values here are from my memory of the SDK header and must be confirmed in T00-3 **[V]**. The function that builds the flag word is pure Python, so a Linux self-test can prove it never sets a breakaway bit unless called with `control=True`, which only controls T06-3 and T06-4 use.
+Query the limits of the production-style job and assert that neither `JOB_OBJECT_LIMIT_BREAKAWAY_OK` (`0x800`) nor `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK` (`0x1000`) is set, and that kill-on-close (`0x2000`) is set. The flag meanings and values are documented by Microsoft Learn and cross-checked against SDK-header definitions; T00-3 must still compare the installed local SDK header before implementation **[D][V]**. The function that builds the flag word is pure Python, so a Linux self-test can prove it never sets a breakaway bit unless called with `control=True`, which only controls T06-3 and T06-4 use.
 
 ### 8.2 Behavioural check (T06-2)
 
@@ -348,7 +348,7 @@ The `breakaway-attempt` worker runs inside the job and tries to start a harmless
 
 ```python
 # ILLUSTRATIVE — NOT RUN, NOT TESTED. Runs inside the worker, role "breakaway-attempt".
-CREATE_BREAKAWAY_FROM_JOB = 0x01000000        # confirm against the SDK header text
+CREATE_BREAKAWAY_FROM_JOB = 0x01000000        # checked against Microsoft Learn / WinBase.h; recheck local SDK in T00-3
 ok = CreateProcessW(app, cmd_buffer, None, None, False,
                     CREATE_BREAKAWAY_FROM_JOB | CREATE_NO_WINDOW,
                     None, None, byref(startup), byref(info))
@@ -481,7 +481,7 @@ These are **[A]**: values chosen only to bound a hung harness. They are not the 
 
 For each candidate selected for cleanup, the tool must:
 
-1. Open the process once with the minimum rights needed for identity verification, synchronization and termination (PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE | PROCESS_TERMINATE).
+1. Open the process once with the minimum rights needed for identity verification, synchronization and termination (`PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE | PROCESS_TERMINATE`). Microsoft documents QUERY_LIMITED_INFORMATION for GetProcessTimes / QueryFullProcessImageName, PROCESS_TERMINATE for TerminateProcess, and SYNCHRONIZE for waiting on process termination.
 2. Query creation time and full image path through that same handle and compare them to the journal. Also validate the recorded parent/child relationship where applicable.
 3. Keep that exact handle open and, only after a human has reviewed the displayed identity and explicitly confirms that candidate, call TerminateProcess through the same handle; wait and verify through that same handle.
 4. Refuse to act if opening, identity queries, parent relation, rights, or wait/termination verification are unavailable or ambiguous. Never close and reopen by PID; never fall back to image-name matching.
@@ -717,8 +717,11 @@ Primary Microsoft documentation checked live on 2026-12-08:
 4. Microsoft Learn, [CreateJobObjectW](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-createjobobjectw): creation API and returned handle access.
 5. Microsoft Learn, [UpdateProcThreadAttribute](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute): JOB_LIST is a pointer to ordered job handles; Windows 10+/Server 2016+ support; attribute storage lifetime; no minimum access mask stated.
 6. Microsoft Learn, [CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw): STARTUPINFOEX / extended startup info usage, writable command-line buffer, returned process/thread handles.
-7. Microsoft SDK header cross-check: Windows SDK 10.0.10240.0 um/WinBase.h (public mirror, not Microsoft-hosted), showing ProcThreadAttributeJobList = 13, PROC_THREAD_ATTRIBUTE_INPUT = 0x00020000, and ProcThreadAttributeValue; expression evaluates to 0x0002000D. Cross-check source: https://github.com/tpn/winsdk-10/blob/master/Include/10.0.10240.0/um/WinBase.h. Microsoft-hosted generated WinSDK header repository: https://github.com/microsoft/win32metadata (generation/WinSDK/RecompiledIdlHeaders and Partitions/Threading); compare the actual installed SDK header during T00-3.
-8. Microsoft Q&A, [JOB_LIST access-right question](https://learn.microsoft.com/en-us/answers/questions/6066476/what-job-object-access-rights-are-required-for-pro): the question documents the missing public contract; it is not treated as a specification or authoritative API answer.
-9. Repository inputs read from the earlier handoff: docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md, SECURITY_REVIEW.md, and TASK_BOARD.md. The chatgpt-work branch has continued changing; this document does not claim those refs are current.
+7. Microsoft SDK header cross-check: Windows SDK 10.0.10240.0 um/WinBase.h (public mirror, not Microsoft-hosted), showing ProcThreadAttributeJobList = 13, PROC_THREAD_ATTRIBUTE_INPUT = 0x00020000, and ProcThreadAttributeValue; expression evaluates to 0x0002000D. The same WinBase.h header family defines CREATE_SUSPENDED (0x00000004), EXTENDED_STARTUPINFO_PRESENT (0x00080000), CREATE_BREAKAWAY_FROM_JOB (0x01000000), and CREATE_NO_WINDOW (0x08000000). Cross-check source: https://github.com/tpn/winsdk-10/blob/master/Include/10.0.10240.0/um/WinBase.h. Microsoft-hosted generated WinSDK headers: https://github.com/microsoft/win32metadata (generation/WinSDK/RecompiledIdlHeaders and Partitions/Threading); compare the actual installed SDK header during T00-3.
+8. Microsoft Learn, [JOBOBJECT_BASIC_LIMIT_INFORMATION](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_limit_information): documented numeric values for BREAKAWAY_OK (0x00000800), SILENT_BREAKAWAY_OK (0x00001000), and KILL_ON_JOB_CLOSE (0x00002000).
+9. Microsoft Learn, [Process Creation Flags](https://learn.microsoft.com/en-us/windows/win32/procthread/process-creation-flags): documented values and semantics for CREATE_SUSPENDED, EXTENDED_STARTUPINFO_PRESENT, CREATE_BREAKAWAY_FROM_JOB, and CREATE_NO_WINDOW.
+10. Microsoft Learn, [Process Security and Access Rights](https://learn.microsoft.com/en-us/windows/win32/procthread/process-security-and-access-rights), [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes), [QueryFullProcessImageName](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-queryfullprocessimagenamea), and [TerminateProcess](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess): process-handle rights used for identity verification, waiting, and termination.
+11. Microsoft Q&A, [JOB_LIST access-right question](https://learn.microsoft.com/en-us/answers/questions/6066476/what-job-object-access-rights-are-required-for-pro): the question documents the missing public contract; it is not treated as a specification or authoritative API answer.
+12. Repository inputs read from the earlier handoff: docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md, SECURITY_REVIEW.md, and TASK_BOARD.md. The chatgpt-work branch has continued changing; this document does not claim those refs are current.
 
 Still to be checked against the owner's installed SDK before implementation: exact local header version and macro expansion for PROC_THREAD_ATTRIBUTE_JOB_LIST, plus all other constants/structure layouts printed by T00-3. The public SDK-header mirror is a cross-check, not a substitute for the local installed header. JOB_LIST minimum access mask and multi-job rollback remain undocumented by the cited Learn contract.
