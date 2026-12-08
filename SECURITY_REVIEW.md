@@ -280,3 +280,47 @@ These approvals are recorded in `DECISIONS.md`, `OWNER_REVIEW.md` and `TASK_BOAR
 - The Claude plan remains a planning document only. Its stale decision text and duplicate T07-5 identifier need reconciliation before implementation planning is considered internally consistent.
 - No optional/race test, implementation stage, or Windows process experiment is approved by this review.
 - Operational-readiness verdict is unchanged: JARVIS is not ready for operational desktop automation.
+
+## ChatGPT static red-team review — Browser/ERP workflow contract — 2026-12-08
+
+### Scope and provenance
+
+- Reviewed `chatgpt-work:docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md` after its initial draft and follow-up hardening commit `265b68708cfe2f4154744456aa25d8519ef18f4fc0f1bee7ba15bb60a551a2cf`.
+- Cross-checked `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, `TASK_BOARD.md`, and `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md`.
+- Static document review only. No code, browser, ERP, credentials, school records, local machine or network workflow was accessed. No tests were run.
+
+### Findings caught and disposition
+
+1. **Generic browser automation can exceed the intended read-only scope.**
+   - Risk: a broad CDP or UI automation interface could expose cookie APIs, arbitrary JavaScript, keyboard/mouse injection, clipboard access, browser profile files or process launch. A prompt telling the model not to use those powers is not an enforcement boundary.
+   - Disposition: added a browser capability-minimization section requiring named, typed operations and explicitly excluding raw CDP, arbitrary JavaScript, unrestricted input injection, cookie/profile access, extension installation and shell/process launch from the initial adapter.
+
+2. **GET navigation is not a reliable read-only guarantee.**
+   - Risk: a server may implement state-changing actions through GET, or a normal-looking link may trigger logout, registration or another consequential action.
+   - Disposition: added an explicit rule that GET is not presumed harmless; restrict automatic navigation to understood listing/document routes; do not activate ambiguous, registration, RSVP, payment, delete, withdraw or submit controls; use a synthetic side-effect-free site for the offline prototype.
+
+3. **An authenticated browser executes the ERP origin's own scripts.**
+   - Risk: even if JARVIS does not extract cookies, a compromised same-origin page script can act with the active session's browser privileges. A dedicated profile reduces unrelated exposure but does not neutralize a compromised ERP.
+   - Disposition: documented this residual trust assumption and prohibited arbitrary script injection/evaluation. It remains a residual risk requiring Gemini challenge and technology-specific review.
+
+4. **Exact-origin enforcement is a policy requirement, not yet an implementation.**
+   - Risk: normalization, IDN/punycode, redirects, DNS resolution, alternate ports, private-network destinations, download hosts and same-origin server-side actions are difficult to validate correctly.
+   - Disposition: kept as a hard acceptance gate; no implementation or allowlist is claimed. Gemini is specifically asked to attack these cases.
+
+5. **Document extraction and privacy controls are not implemented.**
+   - Risk: parser resource exhaustion, malicious files, sensitive school data leakage, temporary-file persistence and incorrect/conflicting event summaries.
+   - Disposition: contract requires passive bounded extraction, synthetic hostile fixtures, minimum-necessary data, provenance and explicit retention policy. Exact limits and retention remain open; no parser is approved.
+
+### Residual risks / implementation blockers
+
+- Browser technology is not selected. Its actual permissions, debug-port exposure, profile isolation, extension model and download behaviour must be examined before code.
+- Exact ERP origin and school-policy/terms permission are unknown and intentionally not requested here.
+- Temporary-file retention/deletion policy remains an owner decision.
+- No remote-AI data-flow approval exists; local/minimum-necessary processing is the default.
+- A compromised ERP origin can misuse the authenticated session. The design cannot eliminate that risk through prompt instructions.
+- URL validation, navigation allowlists, browser process containment and emergency cancellation must be implemented and tested, not inferred from this document.
+- The real ERP pilot remains explicitly gated; no credentials or school data have been accessed.
+
+### Current verdict
+
+**Design improved; implementation not authorized or ready.** The document is a proposed contract, not an implemented security boundary. A synthetic offline prototype may be considered only after a browser technology review and the relevant Guardian/Executor prerequisites. Real ERP access requires explicit owner approval and school-policy review. The project owner explicitly requested a one-off Gemini red-team assignment; its scope is recorded in `docs/GEMINI_RED_TEAM_BRIEF_2026-12-08.md`. Gemini has not yet reviewed this snapshot.
