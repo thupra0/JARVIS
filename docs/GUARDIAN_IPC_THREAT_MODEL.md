@@ -271,3 +271,17 @@ The in-process controller now defines two notification ports. They are contracts
 - DISENGAGE cooperative-stop request delivery and idempotent retry.
 - Explicit proof that notification acknowledgement cannot be converted into process-termination evidence.
 - Disconnect, component crash and partial-delivery handling with fail-closed behaviour.
+
+## 13. One-use capability and in-flight action lifecycle
+
+The in-process reference implementation now includes `guardian/capabilities.py` and `guardian/runtime.py`. This section specifies how a future authenticated transport/action adapter must preserve their invariants; it does not authorize a production IPC or Executor implementation.
+
+- A grant is opaque, short-lived, one-use and bound to the authenticated Executor connection, request ID, operation ID, canonical action digest and current Guardian epoch.
+- A grant token is not permission to reuse the connection for other operations. Any change to action target or parameter digest requires a new Guardian policy decision and grant.
+- Capability consumption atomically creates a bounded in-flight reservation. The reservation must be visible to the Guardian shutdown verifier before the Executor can begin its protected side effect.
+- The identity structure passed to the in-process ledger is not proof. Only a selected OS-backed IPC adapter can construct it after mutual endpoint authentication and distinct Core/Executor role authentication.
+- FREEZE/DISENGAGE invalidates unused grants by epoch change, but does not erase an action reservation that was already consumed. In-flight work remains visible until a trusted Executor adapter records actual completion/stop.
+- The adapter must not call completion merely because it requested cancellation, lost a connection or timed out. Unknown outcomes remain unresolved and block DISENGAGED.
+- The registry is process-local; a Guardian restart invalidates all grants, and interrupted DISENGAGING remains blocked until a separate recovery procedure reconciles the OS processes/resources.
+
+Required additional transport/runtime tests: role identity spoofing; connection replacement; token replay; changed action digest; reservation/consume racing FREEZE; reservation held through DISENGAGE; completion identity mismatch; crash after consume before side effect; crash after side effect before completion acknowledgement; registry capacity exhaustion; restart with stale capabilities; and unknown-outcome fail-closed recovery.
