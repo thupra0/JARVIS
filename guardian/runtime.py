@@ -135,6 +135,7 @@ class InMemoryActionRuntimeRegistry:
         executor: AuthenticatedExecutorConnection,
         request: ActionRequest,
         state_epoch: int,
+        runtime_id: str,
     ) -> ActionCompletionDecision:
         """Remove a reservation only after trusted adapter confirms termination."""
         if not isinstance(executor, AuthenticatedExecutorConnection):
@@ -143,6 +144,8 @@ class InMemoryActionRuntimeRegistry:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
+        if not isinstance(runtime_id, str) or not runtime_id:
+            raise ValueError("runtime_id must be a non-empty string")
 
         with self._lock:
             reservation = self._active.get(request.request_id)
@@ -157,6 +160,8 @@ class InMemoryActionRuntimeRegistry:
 
             same_action = (
                 reservation.operation_id == request.operation_id
+                and reservation.runtime_id == runtime_id
+                and self._runtime_id == runtime_id
                 and reservation.state_epoch == state_epoch
                 and hmac.compare_digest(
                     reservation.action_digest, request.canonical_action_digest
