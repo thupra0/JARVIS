@@ -71,3 +71,10 @@ Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft. I
 ## Workflow efficiency update
 
 The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the workflow file itself, plus manual dispatch. Documentation-only commits no longer start/cancel redundant policy-test runs. Pull requests to `main` use the same path filter.
+
+
+### Path-filtered workflow validation
+- Workflow definition commit: `ec4acd62e9ca1e3a23c7892a5274a3a96cf698b4fdb19142736f27fa8ce59543`.
+- Hosted run: [48041670986](https://github.com/thupra0/JARVIS/actions/runs/48041670986).
+- Result: all three Windows Server 2025 jobs succeeded; Python 3.11, 3.12 and 3.13 each ran the 17-test suite successfully.
+- The workflow's branch-ref checkout, immutable action pins and path filters are now verified.
