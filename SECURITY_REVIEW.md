@@ -324,3 +324,32 @@ These approvals are recorded in `DECISIONS.md`, `OWNER_REVIEW.md` and `TASK_BOAR
 ### Current verdict
 
 **Design improved; implementation not authorized or ready.** The document is a proposed contract, not an implemented security boundary. A synthetic offline prototype may be considered only after a browser technology review and the relevant Guardian/Executor prerequisites. Real ERP access requires explicit owner approval and school-policy review. The project owner explicitly requested a one-off Gemini red-team assignment; its scope is recorded in `docs/GEMINI_RED_TEAM_BRIEF_2026-12-08.md`. Gemini has not yet reviewed this snapshot.
+
+
+## ChatGPT static code review — Guardian transition-policy boundary — 2026-12-08
+
+### Scope
+
+- Read `guardian/state.py`, `guardian/transitions.py` and `tests/test_guardian_transitions.py` on `chatgpt-work` at the current sprint snapshot.
+- This was source inspection only. The tests were not executed in this environment. The 17-test Windows pass remains owner-reported evidence.
+
+### Findings
+
+1. **The transition predicate is policy logic, not an authorization boundary — correctly documented.**
+   - The three keyword-only guards are caller-supplied Boolean assertions. A caller can pass `True`; exact Boolean type checking prevents accidental truthy coercion but does not authenticate a human or prove shutdown.
+   - The module docstring and architecture correctly require a future GuardianController to establish these facts independently and be the sole production caller.
+   - No code change is appropriate until the controller/authentication decisions are resolved.
+
+2. **Python module globals are not tamper-resistant.**
+   - `MappingProxyType` prevents mutation through the exposed mapping object, but a process with arbitrary Python execution can rebind the module's `ALLOWED_TRANSITIONS` name. The imported `GuardianState` module binding can also be altered by sufficiently privileged in-process code.
+   - This is not a defect in the pure policy helper's stated scope; it confirms that the helper cannot defend itself against hostile code executing in the same interpreter.
+   - The production boundary must come from process isolation, narrow IPC, Guardian ownership and OS-enforced permissions—not from Python-level immutability alone.
+
+3. **The tests exhaust the declared policy matrix but do not test a live controller.**
+   - The suite covers state-pair/guard combinations, invalid state/guard types, table immutability, explicit enum values and illegal transitions.
+   - It does not cover concurrency, caller authentication, process identity, IPC replay, persistence, crash recovery, or Windows process containment. These are not current test failures; they are explicitly unimplemented scope.
+   - No claim of Guardian operational readiness should be based on these 17 tests.
+
+### Disposition
+
+**Pure transition-policy foundation remains acceptable within its narrow scope; production authorization and lifecycle enforcement remain unimplemented.** Do not expand the meaning of the test pass. The next implementation requires the unresolved owner decisions and a separately reviewed controller/process boundary.
