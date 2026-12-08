@@ -154,3 +154,14 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Changed the review-batch downloader to require TLS 1.2 explicitly rather than OR-ing TLS 1.2 with any legacy protocol flags already enabled.
 - Hosted Windows PowerShell 5.1 workflow run 48117410771 passed after the change. Parsing and all three archive smoke tests succeeded.
 - No other branch or repository settings were changed.
+
+## 2026-12-08 — Guardian controller core implemented
+
+- Added `guardian/contracts.py` with typed persistence/audit, authorization, action-registry, process-identity and shutdown-evidence contracts.
+- Added `guardian/controller.py`: one-lock state ownership, monotonically increasing state epoch, fail-closed startup, immediate/idempotent FREEZE, verifier-gated resume/DISENGAGE, bounded metadata-only action queue, stale-challenge rejection and typed shutdown finalization.
+- Added `guardian/unavailable.py` and exported `create_disabled_guardian_controller()` as the safe default. It remains FROZEN, has no durable state, zero queue capacity, denies human authentication and cannot verify shutdown.
+- Added `tests/test_guardian_controller.py` and `tests/test_guardian_unavailable.py`; coverage includes startup recovery, persistence failures, freeze/disengage races, queue bounds/cancellation, in-flight actions, malformed/stale evidence and disabled default behaviour.
+- Added `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`; updated ARCHITECTURE.md, README.md, REQUIREMENTS_TRACEABILITY.md, TASK_BOARD.md, NEXT_ACTIONS.md and PROJECT_STATUS.md.
+- Hosted run 48123111382 passed 59 tests on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (177 total executions). Tests use in-memory fake adapters only.
+- No durable repository, human authentication UI, IPC, one-use Executor grant ledger, action dispatcher, Windows process launcher/Job Object supervisor or live shutdown evidence provider exists. The controller is not operational for desktop automation.
+- No Windows 11 local test, Job Object experiment, real ERP access, merge or changes to main/claude-work/gemini-work were performed.
