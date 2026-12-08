@@ -125,3 +125,7 @@ Update these records after every major project change, review result, approval, 
 - IPC draft now requires clients to authenticate the Guardian server as well as Guardian authenticating clients.
 - One-use authorization must be consumed atomically before the protected side effect; duplicate requests cannot re-execute, and uncertain crash/disconnect outcomes remain unresolved rather than retried blindly.
 - Added `OWNER_REVIEW.md` §F covering same-user threat scope, least-privilege Guardian model, transport identity, authorization capability semantics and human authentication UI.
+
+
+## Branch integration status
+At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`, chatgpt-work was 172 commits ahead and 5 commits behind main. The branch is intentionally not synchronized automatically because main-only history includes earlier governance and inscription changes, while chatgpt-work contains newer project rules and the current audit/design work. The inscription content has been synchronized; the gitignore content is identical. No merge/rebase/force-push was performed.

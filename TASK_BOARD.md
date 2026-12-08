@@ -317,3 +317,10 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Specify duplicate-request non-reexecution and unresolved outcomes after disconnect/crash.
 - [x] Add IPC-specific owner gates in `OWNER_REVIEW.md` §F.
 - [ ] Complete technology-specific transport comparison and independent protocol review.
+
+
+## Branch integration review
+- [x] Record divergence at parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`: chatgpt-work 172 ahead / 5 behind main.
+- [x] Confirm .gitignore content matches and owner-approved inscription text is synchronized.
+- [ ] Before any integration, review the five main-only commits and current chatgpt-work governance changes; obtain explicit owner approval for the integration method.
+- [ ] Do not merge to main, rebase, force-push or rewrite history without explicit approval.

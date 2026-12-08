@@ -255,3 +255,9 @@ The first workflow run exposed two real automation defects. Both were repaired b
 - Specified atomic one-use authorization consumption before a protected side effect, duplicate-request non-reexecution, and fail-closed handling when a disconnect/crash leaves the outcome uncertain.
 - Added owner review gates for same-user attacker scope, least-privilege Guardian execution, transport/server identity, authorization capability semantics, and human authentication/confirmation UI.
 - These remain design requirements; no transport or implementation has been selected.
+
+
+### Branch divergence recheck
+- At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`, GitHub compare reported `chatgpt-work` was 172 commits ahead and 5 commits behind `main` (diverged).
+- The five main-only commits are earlier collaboration-rule, gitignore and inscription changes. The gitignore blobs are identical and the owner-approved inscription content is now synchronized. The newer project rules on chatgpt-work intentionally retain the stricter reviewer/branch governance.
+- This branch must not be merged or broadly synchronized blindly. A future integration should use an explicit file/commit review and owner-approved plan. No rebase, force-push, merge, or main modification was performed.

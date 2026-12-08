@@ -127,3 +127,9 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Require atomic one-use authorization consumption before side effects and prevent duplicate-request re-execution.
 - [x] Add owner review questions for same-user attacker scope and Guardian privilege model.
 - [ ] Compare transport options and validate the selected design against those gates.
+
+
+## Branch integration gate
+- [x] Recheck branch divergence at parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`: 172 ahead / 5 behind main.
+- [x] Confirm gitignore content identical and owner-approved inscription text synchronized.
+- [ ] Prepare a selective integration plan only when the owner requests a PR/merge; do not blindly merge/rebase or rewrite history.

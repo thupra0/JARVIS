@@ -108,3 +108,9 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Strengthened the IPC draft with mutual endpoint identity, atomic one-use authorization consumption before side effects, duplicate-request non-reexecution and fail-closed uncertain-outcome handling.
 - Added owner-review gates for same-user attacker scope, least-privilege Guardian process model, transport/server identity, capability semantics and authentication/confirmation UI.
 - Updated independent audit and security review. No transport selected and no implementation added.
+
+
+## 2026-12-08 — Branch divergence recheck
+- At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`, GitHub reported chatgpt-work 172 ahead / 5 behind main.
+- The five main-only commits concern collaboration rules, gitignore and inscription updates. gitignore content is identical; current owner-approved inscription content was copied to chatgpt-work. Project rules intentionally differ because chatgpt-work has stronger reviewer-selection and branch-scope rules.
+- No broad sync, merge, rebase, force-push or main change was performed. Future integration needs explicit review and an owner-approved plan.
