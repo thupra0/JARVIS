@@ -200,3 +200,19 @@ The existing operational-readiness verdict is unchanged: JARVIS is not ready for
 **Planning document improved; implementation remains BLOCKED.** No harness code has been written or executed, no Windows Job Object integration tests have run, and no Guardian process-supervision guarantee is established. Before implementation, the revised plan still needs a fresh read-through/red-team pass, the owner must resolve the harness-specific choices, and the actual Windows environment must complete Stage 0 before any process-creation/termination stage is considered. Stages that create jobs, assign or terminate processes, inject failures, or kill a runner require explicit owner approval and bounded test instructions.
 
 This review does not change the broader operational-readiness verdict: JARVIS is not ready for operational desktop automation. The 17-test Guardian transition suite is pure policy testing and does not validate Windows process containment.
+
+
+### ChatGPT follow-up static red-team pass — revised plan
+
+- Final plan snapshot reviewed: claude-work commit 2d67f85b39fe74daf944bd51ec032ece1bf115a0ad286df7232645f0213d01b9.
+- This was a static document review only. No code was executed, no Windows process was created or terminated, and no SDK header on the owner's laptop was inspected.
+- Additional issues caught and corrected during this pass:
+  - Removed a contradictory precondition that required a global --yes flag while the cleanup section prohibited it.
+  - Stage 1 is now dry-run/identity-refusal only; it must not terminate a process. The Task Manager process-kill fallback was removed; ambiguous cleanup means stop rather than kill by PID/name/command line.
+  - T07-1 is explicitly record-only, not a PASS/FAIL termination-proof gate. A clean finite storm trial cannot prove complete discovery or establish a shutdown guarantee.
+  - The generic stopped predicate now requires creation-coverage evidence computed from controller-owned gate/registry/held-handle state. It may not trust a journal field, worker marker, or snapshot to assert coverage.
+  - T00-4 was moved to Stage 2 because it needs a controlled wrapper job; Stage 0 remains no harness job/no dummy.
+  - T07-3 no longer uses a named job; it must be skipped if safe unnamed-handle transfer cannot be implemented.
+- Remaining static-design limitations: the exact canonical path comparison policy is not yet implemented; the controller-owned creation-coverage protocol is conceptual and needs a concrete implementation/test; parent lifetime cannot be reconstructed safely after arbitrary crashes unless an external driver retained the required process handle/evidence; if that evidence is missing, cleanup must refuse and remain INCONCLUSIVE.
+
+**Disposition:** The revised plan is more conservative and internally clearer, but it is still a plan. Implementation remains blocked pending owner review and owner decisions. No process-containment PASS or Guardian DISENGAGED guarantee can be claimed from this document.
