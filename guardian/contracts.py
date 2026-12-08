@@ -8,9 +8,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import re
 from typing import Protocol, FrozenSet
 
 from guardian.state import GuardianState
+
+
+_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+_OPERATION_ID_RE = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
+_REASON_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_.:-]{0,127}$")
 
 
 class AuthorizationDecision(Enum):
@@ -73,8 +79,8 @@ class PersistedGuardianState:
             raise ValueError("revision must be a non-negative integer")
         if type(self.schema_version) is not int or self.schema_version != 1:
             raise ValueError("unsupported Guardian state schema version")
-        if not isinstance(self.runtime_id, str) or not self.runtime_id.strip():
-            raise ValueError("runtime_id must be a non-empty string")
+        if not isinstance(self.runtime_id, str) or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
+            raise ValueError("runtime_id must be a safe identifier of 1 to 128 characters")
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,13 +101,21 @@ class AuditEvent:
             raise ValueError("epoch must be a non-negative integer")
         if not isinstance(self.state, GuardianState):
             raise TypeError("state must be a GuardianState")
-        for name, value in (
-            ("request_id", self.request_id),
-            ("operation_id", self.operation_id),
-            ("reason_code", self.reason_code),
+        if self.request_id is not None and (
+            not isinstance(self.request_id, str)
+            or not _IDENTIFIER_RE.fullmatch(self.request_id)
         ):
-            if value is not None and (not isinstance(value, str) or len(value) > 128):
-                raise ValueError(f"{name} must be a string of at most 128 characters")
+            raise ValueError("request_id must be a safe identifier of 1 to 128 characters")
+        if self.operation_id is not None and (
+            not isinstance(self.operation_id, str)
+            or not _OPERATION_ID_RE.fullmatch(self.operation_id)
+        ):
+            raise ValueError("operation_id must be a lowercase operation identifier")
+        if self.reason_code is not None and (
+            not isinstance(self.reason_code, str)
+            or not _REASON_CODE_RE.fullmatch(self.reason_code)
+        ):
+            raise ValueError("reason_code must be an uppercase safe code of 1 to 128 characters")
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,10 +127,10 @@ class ActionRequest:
     canonical_action_digest: str
 
     def __post_init__(self) -> None:
-        if not isinstance(self.request_id, str) or not self.request_id or len(self.request_id) > 128:
-            raise ValueError("request_id must contain 1 to 128 characters")
-        if not isinstance(self.operation_id, str) or not self.operation_id or len(self.operation_id) > 64:
-            raise ValueError("operation_id must contain 1 to 64 characters")
+        if not isinstance(self.request_id, str) or not _IDENTIFIER_RE.fullmatch(self.request_id):
+            raise ValueError("request_id must be a safe identifier of 1 to 128 characters")
+        if not isinstance(self.operation_id, str) or not _OPERATION_ID_RE.fullmatch(self.operation_id):
+            raise ValueError("operation_id must be a lowercase operation identifier of 1 to 64 characters")
         digest = self.canonical_action_digest
         if (
             not isinstance(digest, str)
