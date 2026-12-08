@@ -15,34 +15,40 @@ JARVIS is a broad personal AI assistant project. Browser/ERP document workflows 
 - Never present a design as implemented, a plan as executed, or owner-reported evidence as independently verified.
 
 ## Current snapshot
-Known chatgpt-work tip before this continuity update: c6e563a86cc905f750dfdc7513200409ca13f3983fd8d2990b2c9397f86e1f7f. Its commit was fetched successfully. It corrects the Gemini brief to review primary design snapshot d28cbac2844cb3b9f70d6e5aa1dc9ecf87562a353260db84bb9c68e759690ad7. TASK_BOARD.md and DECISIONS.md were fetched and inspected before this update.
+- Latest recorded chatgpt-work commit: 64b13837022a62b3ea54688b16d2ecf44a4f0f6f2c73533cde559ac9728b6e41 (preliminary static audit added; continuity updates follow).
+- Reviewed source baseline before audit: 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
+- Preliminary independent audit: docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md.
+- Audit is static and scoped; no runtime exploit claim, no tests run, and remaining Windows/harness/repository files still require review.
 
 ## Workstream status
 
 ### Guardian state model
 - Pure transition policy exists in guardian/state.py and guardian/transitions.py.
-- Project records 17 test methods. Owner reports all 17 passed on Windows; this is owner-supplied evidence, not freshly rerun here.
-- No production GuardianController, authentication flow, persistence layer or Windows process enforcement is established by this record.
+- The transition test suite contains 17 test methods. Owner reports all 17 passed on Windows; this is owner-supplied evidence, not freshly rerun here.
+- No production GuardianController, authenticated IPC, persistence layer or Windows process enforcement is established.
+- Audit blockers: no enforcing controller; Boolean guard arguments are assertions, not proof; shutdown evidence model and crash-safe startup semantics remain undefined.
 
 ### Windows process supervision
 - Research: docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md.
 - Design draft: docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md.
 - Staged harness plan: claude-work branch, docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md.
 - Owner approved planning defaults only: spikes/windows_job_object/, runtime results outside Git under %LOCALAPPDATA%\JarvisJobHarness\<run-id>\, base Python default, Windows 11 initial target.
-- No harness implementation or Job Object experiment is recorded as authorized or run. Creator-death windows, containment and termination proof remain blockers.
+- No harness implementation or Job Object experiment is authorized or recorded as run. Creator-death windows, containment and termination proof remain blockers.
 
 ### Browser and school ERP
 - Design contract: docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
 - Design-only. No browser adapter, ERP login, credential handling, real school-data processing or live pilot is implemented or authorized.
+- Synthetic/offline-only boundary remains in force.
 
 ### Gemini red-team handoff
 - Owner ran the package builder. PowerShell reported a verified ZIP inventory: 12 chatgpt-work source files, 1 claude-work harness plan, 1 supplemental brief and 1 provenance README.
-- Expected owner-local path: C:\Users\hp\Desktop\JARVIS-Gemini-RedTeam-Package.zip.
-- ChatGPT has not inspected the archive. Gemini's upload, provenance check and full report are pending. Do not claim review has started or completed until the report arrives.
+- Owner located the archive at C:\Users\hp\Desktop\JARVIS-Gemini-RedTeam-Package.zip.
+- Gemini reported it could read only 4 of 13 source files and did not complete the full review. Treat its result as partial, not complete.
+- Smaller independently verifiable review batches are the next handoff improvement; the split-package builder script has not yet been created.
 
 ### Public repository audit
 - Repository visibility was confirmed public.
-- Earlier selected-file scans found no credential-pattern matches in the selected files, but did not cover every file, historical object or deleted blob.
+- Earlier selected-file scans found no credential-pattern matches in selected files, but did not cover every file, historical object or deleted blob.
 - Existing commit metadata exposes the owner's personal email.
 - Branch protection was reported disabled on all four branches at the time of the earlier audit; recheck before relying on that status.
 - No history rewrite, branch protection change or visibility change was performed.
