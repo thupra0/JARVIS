@@ -95,3 +95,10 @@ Append an entry for every major architecture/design change, owner decision, revi
 ## 2026-12-08 — Safety-focused PR template
 - Added `.github/pull_request_template.md` to require exact source scope, implementation-vs-design status, test evidence, security impact, owner gates, rollback and reviewer checks.
 - No PR was created and no merge was performed.
+
+
+## 2026-12-08 — Final CI workflow verification
+- Path-filtered workflow run 48041670986 passed on commit ec4acd62e9ca1e3a23c7892a5274a3a96cf698b4fdb19142736f27fa8ce59543.
+- All 3 Windows Server 2025 jobs succeeded; Python 3.11, 3.12 and 3.13 each passed all 17 tests.
+- Verified immutable action pins, branch-ref checkout and code/test-only path filters.
+- Updated independent audit, security review and requirements traceability with the run evidence.
