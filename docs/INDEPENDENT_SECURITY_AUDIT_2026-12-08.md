@@ -331,10 +331,10 @@ Evidence:
 - `tests/test_guardian_controller.py`
 - `tests/test_guardian_unavailable.py`
 - `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`
-- Hosted run 48123111382 passed 59 tests on Python 3.11, 3.12 and 3.13 (177 executions) on Windows Server 2025, including disabled-assembly tests. This is fake-adapter unit evidence only.
+- Hosted run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 (243 executions) on Windows Server 2025, including disabled-assembly, SQLite repository and controller/repository integration tests. Authentication, coordinator and process-evidence adapters remain fakes.
 
 Residual blockers:
-- No concrete durable/integrity-protected repository or crash-safe file backend.
+- A SQLite transactional repository candidate exists, but no approved cryptographically authenticated/anti-rollback storage or hardened Windows ACL implementation exists.
 - No Guardian-owned authentication/confirmation UI.
 - No IPC transport, mutual endpoint authentication or OS-backed Core/Executor role identity.
 - No one-use action capability ledger, canonical action validation or Executor dispatch.
@@ -344,3 +344,10 @@ Residual blockers:
 - No approved first-install or new-runtime startup flow, and no human-led interrupted-shutdown recovery path.
 
 The built-in `create_disabled_guardian_controller()` deliberately remains FROZEN and non-operational. The controller core is a meaningful implementation milestone, but it does not make JARVIS safe for desktop automation, process supervision or real ERP access.
+
+### Storage and shutdown-notification implementation update
+
+- `guardian/sqlite_repository.py` supplies a standard-library SQLite candidate with explicit FROZEN initialization, transactional state-plus-audit commit, revision CAS, epoch fencing and schema/corruption checks.
+- `docs/GUARDIAN_STORAGE_DESIGN.md` records its limitations. It does not provide cryptographic file integrity, rollback protection, DPAPI/key custody or hardened Windows ACLs; it is not enabled by the default assembly.
+- `ShutdownCoordinator` provides a typed graceful-stop request and idempotent retry contract. Controller shutdown verification remains blocked until the request is accepted; acceptance is not proof of process termination.
+- Hosted run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 (243 executions) on Windows Server 2025. Fake authentication, notification and process evidence adapters remain in use.
