@@ -115,7 +115,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
-            resume_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredResume(),
             max_queued_actions=4,
         )
         self.policy = AllowActionPolicy()
@@ -234,7 +234,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
-            resume_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredResume(),
             max_queued_actions=4,
             action_authorization_policy=policy,
         )
@@ -268,7 +268,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
-            resume_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredResume(),
             max_queued_actions=4,
             action_authorization_policy=policy,
         )
@@ -298,7 +298,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
-            resume_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredResume(),
             max_queued_actions=4,
         )
         self.assertTrue(controller.resume().applied)
