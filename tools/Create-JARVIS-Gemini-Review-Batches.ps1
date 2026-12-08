@@ -64,7 +64,8 @@ New-Item -ItemType Directory -Path $RunDirectory -Force | Out-Null
 
 try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    # Windows PowerShell 5.1/.NET Framework: require TLS 1.2 rather than retaining legacy protocol flags.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
     foreach ($Batch in $Batches) {
         $BatchDirectory = Join-Path $RunDirectory $Batch.Name
