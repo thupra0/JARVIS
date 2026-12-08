@@ -5,6 +5,7 @@ from guardian.capabilities import ActionCapabilityLedger
 from guardian.contracts import (
     ActionRequest,
     ActionCompletionDecision,
+    ActionStartDecision,
     CapabilityConsumeDecision,
     CapabilityIssueDecision,
     AuditEvent,
@@ -155,6 +156,13 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             request=self.request,
         )
         self.assertEqual(consumed.decision.value, "CONSUMED")
+        started = self.controller.start_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+        )
+        self.assertTrue(started.applied)
+        self.assertEqual(started.reason_code, "ACTION_STARTED")
         self.assertEqual(
             self.action_registry.in_flight_action_ids(),
             frozenset({self.request.request_id}),
@@ -386,6 +394,95 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         self.assertTrue(completed.applied)
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
+
+    def test_concurrent_freeze_cannot_overtake_action_start_boundary(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class BlockingStartRegistry(InMemoryActionRuntimeRegistry):
+            def start_authorized_action(self, **kwargs):
+                entered.set()
+                if not release.wait(timeout=3):
+                    return ActionStartDecision.ACTION_GATE_CLOSED
+                return super().start_authorized_action(**kwargs)
+
+        registry = BlockingStartRegistry()
+        policy = AllowActionPolicy()
+        repository = MemoryRepository()
+        controller = GuardianController(
+            repository=repository,
+            authorization=AllowHumanAuth(),
+            action_registry=registry,
+            shutdown_evidence=CompleteEvidence(),
+            shutdown_coordinator=AcceptedShutdown(),
+            freeze_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredResume(),
+            max_queued_actions=4,
+            action_authorization_policy=policy,
+        )
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=controller,
+            authorization_policy=policy,
+            action_registry=registry,
+        )
+        self.assertTrue(controller.resume().applied)
+        issued = ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        consumed = controller.consume_action_capability(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+
+        start_results = []
+        start_thread = threading.Thread(
+            target=lambda: start_results.append(
+                controller.start_authorized_action(
+                    executor=self.executor,
+                    request=self.request,
+                    state_epoch=consumed.state_epoch,
+                )
+            )
+        )
+        start_thread.start()
+        self.assertTrue(entered.wait(timeout=2))
+
+        freeze_results = []
+        freeze_thread = threading.Thread(
+            target=lambda: freeze_results.append(controller.freeze())
+        )
+        freeze_thread.start()
+        # Guardian holds its state lock across the RESERVED -> STARTED change.
+        # FREEZE therefore cannot close the gate between the start check and
+        # the registry transition.
+        self.assertTrue(freeze_thread.is_alive())
+        release.set()
+        start_thread.join(timeout=3)
+        freeze_thread.join(timeout=3)
+        self.assertFalse(start_thread.is_alive())
+        self.assertFalse(freeze_thread.is_alive())
+        self.assertTrue(start_results[0].applied)
+        self.assertTrue(freeze_results[0].applied)
+        self.assertEqual(controller.state, GuardianState.FROZEN)
+        self.assertEqual(registry.in_flight_action_ids(), frozenset({self.request.request_id}))
+
+        abort = controller.abort_unstarted_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+        )
+        self.assertFalse(abort.applied)
+        self.assertEqual(abort.reason_code, "ALREADY_STARTED")
+
+        completed = controller.complete_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
+        )
+        self.assertTrue(completed.applied)
+        self.assertEqual(registry.in_flight_action_ids(), frozenset())
 
     def test_controller_without_action_policy_issues_no_capability(self):
         controller = GuardianController(
