@@ -1,0 +1,83 @@
+# JARVIS — Guardian Storage Design and SQLite Reference Adapter
+
+- Branch: `chatgpt-work`
+- Date: 2026-12-08
+- Status: **SQLite reference adapter implemented and tested; production acceptance remains an owner/security gate**
+- Code: `guardian/sqlite_repository.py`
+- Tests: `tests/test_guardian_sqlite_repository.py`, `tests/test_guardian_sqlite_controller.py`
+
+## 1. Purpose and boundary
+
+The Guardian controller requires an atomic repository that can compare-and-swap the current state revision while appending the corresponding audit event in the same transaction. The repository must fail closed when state is missing, malformed, ambiguous or not durably committed.
+
+A standard-library SQLite adapter has been implemented as a concrete candidate. It is not wired into `create_disabled_guardian_controller()`, and this document does not choose it as the final production storage system.
+
+## 2. Implemented behaviour
+
+`SQLiteGuardianRepository` provides:
+
+- A versioned SQLite schema for one current Guardian state record and an append-only audit-event table.
+- Explicit application ID and schema version checks; it refuses to adopt unrelated non-empty SQLite databases.
+- A single-state-row invariant.
+- Explicit `initialize_frozen(runtime_id=...)` for first-install provisioning. It creates FROZEN at epoch 0/revision 0 and an audit event. The repository constructor never creates a RUNNING state or any state row.
+- Short-lived SQLite connections; no connection is shared across controller threads.
+- `BEGIN IMMEDIATE` transactions for state updates and audit append.
+- Revision compare-and-swap to reject stale concurrent writers.
+- Exact runtime identity preservation within one runtime.
+- Epoch fencing: a state change advances the epoch exactly once; an audit-only write may keep the epoch, while startup fail-closed FROZEN persistence may increment it without changing the state enum.
+- Audit-event matching to the exact state and epoch being committed.
+- `PRAGMA synchronous=FULL`, rollback-journal mode, foreign-key enforcement, trusted-schema disabled, busy timeout and SQLite quick-check on reads.
+- Bounded audit-tail reads; the schema contains only event IDs/metadata, not passwords, tokens, cookies or raw action payloads.
+
+The adapter does not invent a recovery path for an interrupted DISENGAGING runtime. The controller continues to keep that state blocked.
+
+## 3. Deliberate non-claims and unresolved storage security
+
+SQLite transactions provide a useful local consistency primitive. They do **not** provide the complete security properties required for production Guardian state.
+
+This adapter currently does not provide:
+
+- Cryptographic authentication/integrity of the database contents.
+- Anti-rollback protection if an attacker restores an older copy of the database.
+- Hardened Windows file or directory DACLs.
+- DPAPI-backed key custody, HMAC keys or a protected monotonic counter.
+- Secure deletion or protection against a privileged local administrator/kernel attacker.
+- A safe automatic backup/restore or interrupted-write recovery UX.
+- A production first-install workflow that is tied to the human owner's authenticated setup.
+
+SQLite `quick_check` detects structural database damage; it does not detect a malicious actor rewriting valid rows or reconstructing a valid database. SHA/checksum fields stored beside mutable data would not solve that problem. A same-user attacker may be able to alter a file in a user-writable directory, so the unresolved owner decision in `OWNER_REVIEW.md` §F1 materially affects the final storage boundary.
+
+The adapter's `initialize_frozen()` method is explicit, but its existence is not approval to use it as the product's first-install flow. The final file location, ACL model, integrity/key strategy, backup model and startup UX require review and owner approval before deployment.
+
+## 4. Failure behaviour
+
+- No state row: `load_state()` returns `None`; controller remains FROZEN/unavailable.
+- Unknown application ID, unsupported schema version, unrelated database tables, incomplete Guardian schema or corrupt database: initialization/load fails; controller remains fail-closed.
+- Revision conflict: commit raises; controller closes/unavailable rather than accepting a stale write.
+- State/audit transaction error: transaction rolls back; caller does not receive a successful committed record.
+- A state transition with an incorrect epoch, a state change without epoch advance, an epoch jump/rollback, mismatched audit state, or a changed runtime ID is rejected.
+
+## 5. Verification
+
+Hosted Windows Server 2025 run [48125217096](https://github.com/thupra0/JARVIS/actions/runs/48125217096) passed 81 tests on each of Python 3.11, 3.12 and 3.13 (243 executions total). The tests cover:
+
+- Empty first-install database and explicit FROZEN initialization.
+- Atomic state-plus-audit commits and audit ordering.
+- Stale revision/CAS rejection and multiple repository instances.
+- Audit-only commits, epoch rules, runtime identity and mismatched audit events.
+- Unrelated and corrupt database rejection.
+- Real controller integration using the SQLite repository for startup fail-closed, resume, FREEZE, DISENGAGE, coordinator handoff and verified DISENGAGED.
+
+The controller integration tests use fake human-authorization, action-registry, coordinator and shutdown-evidence adapters. They do not validate DPAPI, ACLs, concurrent multi-process file tampering, power-loss durability on the user's laptop, process containment or a real authentication UI.
+
+## 6. Acceptance gates before production use
+
+1. Resolve the same-user attacker scope and Guardian privilege model in `OWNER_REVIEW.md`.
+2. Review whether SQLite is acceptable or whether another storage primitive is required.
+3. Define and implement authenticated state/audit integrity and anti-rollback protection compatible with the selected threat model.
+4. Set and verify restrictive Windows DACLs for the repository directory, database, journal and backups.
+5. Approve first-install provisioning, backup/restore, interrupted-DISENGAGING recovery and DISENGAGED new-runtime semantics.
+6. Test corruption, truncation, replay, rollback, concurrent writers, power loss and file-lock failures on the supported Windows 11 target.
+7. Keep the repository unselected in the default assembly until all of the above are reviewed.
+
+**Current disposition:** useful transactional reference implementation; not yet a production security boundary.
