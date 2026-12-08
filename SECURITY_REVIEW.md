@@ -244,3 +244,9 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 - **Additional least-privilege correction:** the first handle-transfer sketch would have given the runner `PROCESS_DUP_HANDLE` access to the driver process. Microsoft's process-rights documentation warns that this right can be used to duplicate the target process's pseudo-handle and obtain broader access. The plan now reverses the operation: the driver uses its own retained runner process handle as the source in `DuplicateHandle`, and `GetCurrentProcess()` as the target, so the runner never receives a handle granting `PROCESS_DUP_HANDLE` access to the driver. Source handles remain open until the driver acknowledges duplication. This is a safer design sketch; it still requires implementation testing.
 
 - The production contract now distinguishes two separate creator-death cases: process creation has returned but assignment has not happened, and creator termination while still inside `CreateProcessW`/JOB_LIST setup. The latter remains undocumented/record-only; finite race samples cannot close it.
+
+
+### Owner-decision separation
+
+- Added `OWNER_REVIEW.md` as a dedicated, non-binding decision brief. It separates harness folder/results/interpreter/Windows-scope choices, optional/race-test approvals, Guardian policy decisions, and technical blockers that are not preferences.
+- `TASK_BOARD.md` now links to that brief rather than duplicating the full decision list. No decision was made on the owner's behalf; no harness stage or process experiment was authorized by this documentation work.
