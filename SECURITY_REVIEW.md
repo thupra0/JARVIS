@@ -385,3 +385,12 @@ The new Windows policy-test workflow initially failed before test execution beca
 - The suite still covers only the pure transition policy; it does not test controller authentication, IPC, persistence, concurrency, Windows Job Objects, descendant containment or browser/ERP actions.
 
 A bounded regex scan of 24 current tracked text files found no matches for the selected common private-key/token/credential patterns. This is not a full secret scan and did not inspect binary objects or complete Git history.
+
+
+## Guardian IPC and component-authority follow-up — 2026-12-08
+
+- Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft. It defines the trust model, Guardian-only action authorization, one-use action-bound capabilities, freshness/replay requirements, state-epoch invalidation, FREEZE/DISENGAGE race handling, Windows endpoint/client identity requirements, bounded parsing, abuse cases and adversarial tests.
+- No IPC transport or credential/token scheme was selected; no IPC server/client or GuardianController was implemented.
+- Clarified `ARCHITECTURE.md`: Executor alone performs user-requested computer actions; Guardian may only launch/supervise JARVIS components and registered workers through its controlled path. This resolves wording ambiguity without changing authority semantics.
+- Same-user process isolation remains a documented limitation; no claim of resistance to local administrator/kernel compromise or arbitrary code already executing inside Guardian is made.
+- The IPC document remains design-only pending technology-specific review and unresolved owner/technical decisions.
