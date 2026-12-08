@@ -2,11 +2,11 @@
 
 ## Project Status
 
-Phase: Guardian in-process controller core implemented; production adapters remain gated  
+Phase: Guardian in-process controller, action lifecycle and peer-gate handoff implemented; production adapters remain gated  
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Hosted Guardian CI run 48123111382 passed 59 tests on each of Python 3.11, 3.12 and 3.13 (177 executions) on Windows Server 2025, including disabled-default assembly tests. Hosted CI does not verify the owner's Windows 11 environment, real authentication, durable storage, IPC, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
+Latest hosted Guardian CI run 48133375570 passed 136 tests on each of Python 3.11, 3.12 and 3.13 (408 executions total) on Windows Server 2025. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
 
 ## Collaboration Rules
 
@@ -412,3 +412,21 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Verify 134 tests on Python 3.11/3.12/3.13 in hosted run 48132271749.
 - [ ] Implement actual authenticated Core/Executor IPC and OS-backed role identity before issuing any production grant.
 - [ ] Implement operation-specific canonical action validation and a real Executor side-effect adapter.
+
+
+## Guardian action lifecycle, resume handoff and resource hardening — 2026-12-08
+
+- [x] Add bounded in-memory one-use capability ledger bound to Executor identity assertion, request ID, operation, canonical digest, state epoch, runtime ID and short monotonic expiry.
+- [x] Add bounded in-flight action registry; consumption reserves work before returning success, and duplicate IDs/capacity exhaustion fail closed.
+- [x] Serialize audit, capability consumption and in-flight reservation with the Guardian state lock so FREEZE/DISENGAGE cannot overtake an accepted action.
+- [x] Require trusted completion to match the original Executor connection, action digest, state epoch and Guardian runtime ID; reject stale-runtime completion.
+- [x] Keep reservations visible through FREEZE and DISENGAGING; final shutdown evidence cannot pass while actions remain in flight.
+- [x] Add two-phase resume handoff: peer FREEZE acknowledgement before human resume verification; peer resume acknowledgement after persisted RUNNING and before local action gate opens.
+- [x] Add retryable fail-closed resume notification and stale-ack race protection.
+- [x] Hard-cap metadata queue capacity at 4,096 and reject bool-as-int configuration.
+- [x] Verify run 48133375570: 136 tests per Python 3.11, 3.12 and 3.13 (408 executions) on hosted Windows Server 2025.
+- [ ] Owner/security review of same-user attacker scope, Guardian privilege, IPC transport and Core/Executor role identity.
+- [ ] Implement authenticated IPC and real peer notification receivers only after those decisions are recorded.
+- [ ] Implement a production action canonicalizer and real Executor adapter; no action dispatcher currently exists.
+- [ ] Decide authenticated storage integrity, anti-rollback, Windows DACLs and key custody before selecting/wiring a persistent repository into the default assembly.
+- [ ] Complete real Windows process launch/Job Object supervision only after separately approved harness stages and creator-death blockers are addressed.
