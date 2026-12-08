@@ -355,3 +355,13 @@ The built-in `create_disabled_guardian_controller()` deliberately remains FROZEN
 - `FreezeCoordinator` now provides an idempotent immediate gate-closure notification port. The controller closes its local gate and clears its local queue first; the notifier cannot claim an in-flight action was rolled back or terminated.
 - No actual authenticated Core/Executor notification receiver or Windows IPC implementation exists. The disabled default assembly cannot deliver component notifications.
 - Hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/48126744008) passed 92 tests per Python 3.11, 3.12 and 3.13 (276 executions) on Windows Server 2025.
+
+
+### In-flight action reservation and one-use capability update
+
+- Added a bounded runtime registry and one-use short-lived capability ledger.
+- A capability is bound to the Executor principal/connection assertion, request ID, operation ID, exact canonical action digest, state epoch and monotonic expiry. Only its one-use consume path creates a reservation in the in-flight registry.
+- The consume/reserve step is serialized against controller state transitions. A stale state snapshot cannot authorize consumption after FREEZE/DISENGAGE has won.
+- Shutdown verification reads the in-flight registry and cannot declare DISENGAGED until every accepted reservation is completed by its trusted adapter.
+- These are in-process reference components only. No authenticated Windows IPC, OS-backed role identity, operation canonicalizer or side-effect Executor is implemented. The identity record itself is not proof.
+- Hosted run 48132271749 passed 134 tests per Python 3.11/3.12/3.13 (402 executions) on Windows Server 2025; fake adapters remain for platform security boundaries.
