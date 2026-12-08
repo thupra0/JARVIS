@@ -1,0 +1,135 @@
+# JARVIS — Owner Review Brief
+
+- Branch: `chatgpt-work`
+- Prepared: 2026-12-08
+- Status: **Waiting for owner decisions**
+- This file contains choices for the human owner only. No choice below has been made on the owner's behalf.
+- Engineering documentation and static review may continue without these decisions. Harness implementation, process experiments and GuardianController implementation remain gated as described below.
+
+## A. Windows Job Object harness choices
+
+### A1. Harness folder
+
+**Proposal:** `spikes/windows_job_object/`
+
+- Keeps experimental code outside `guardian/` production code.
+- Keeps it outside `tests/`, so ordinary `python -m unittest discover -s tests` does not run Windows process experiments automatically.
+- Makes it easier to delete/archive the spike without affecting production modules.
+
+**Owner choice:** accept this folder or specify another location.
+
+### A2. Test-result storage
+
+**Proposal:** keep machine-specific runtime results outside Git at `%LOCALAPPDATA%\JarvisJobHarness\<run-id>\`; commit only a short human-reviewed summary if useful.
+
+- Avoids committing PIDs, local paths, machine build details and transient logs.
+- The harness plan does not require committing raw JSONL reports.
+
+**Owner choice:** outside Git (recommended), or commit selected results.
+
+### A3. Default Python interpreter
+
+**Proposal:** use the base Python interpreter for dummy workers by default; compare it with the venv interpreter in T07-4.
+
+- The workers use only the standard library.
+- This avoids assuming the venv launcher has no extra process layer.
+- The comparison test records whether the process tree or job membership differs.
+
+**Owner choice:** base interpreter (recommended), venv, or another explicit interpreter path.
+
+### A4. Supported Windows versions
+
+**Choice:** Windows 11 only, or Windows 10 and Windows 11.
+
+- The plan's JOB_LIST method requires Windows 10 / Server 2016 or later.
+- Supporting both desktop versions requires evidence on both; a successful test on one build does not establish support on the other.
+- T00-1 and T00-3 first record the actual Windows build and installed SDK.
+
+**Recommendation:** do not promise a support matrix until the actual build is recorded and tests have run on each claimed version.
+
+### A5. Optional and race tests
+
+No optional/race test is pre-approved. Decide each individually after reviewing its preconditions and recovery steps.
+
+| Test | What it examines | Main caution |
+|---|---|---|
+| T04-5 | Negative control: an intentionally inherited Job Object handle can defeat last-handle-close | Deliberately creates a handle-leak condition; isolated control only |
+| T04-6 | Assignment racing with job termination | Concurrent process-control calls; child must never resume without confirmed membership |
+| T05-7 | Nested Job Object assignment | Characterisation only; does not decide production watchdog design |
+| T06-5 | WMI-created process outside normal job inheritance | Uses a separate process-creation route and reports an escape; not a containment solution |
+| T07-3 | Creator interruption around process creation | Record-only; no finite trial count proves an API guarantee |
+| T07-5 | Runner forcibly terminated during cleanup | Requires a separate driver and explicit process-handle transfer; recovery must be verified |
+
+### A6. Stage-by-stage approval
+
+Approval of this plan is **not** approval to implement or execute every stage.
+
+| Stage | What it does | Approval boundary |
+|---|---|---|
+| Stage 0 | Environment/build/SDK-header inspection and structure checks; no harness Job Object and no dummy process | Local-machine run still needs explicit approval |
+| Stage 1 | Implements bounded dummy worker, journal and dry-run cleanup discovery; creates harmless dummy processes but must not terminate them | Requires separate approval |
+| Stage 2 | Creates Job Objects and launches/assigns processes using the two candidate methods | Requires separate approval |
+| Stages 3–6 | Inheritance, termination, assignment-failure injection and breakaway tests | Each stage requires approval before it runs |
+| Stage 7 | Race and interpreter comparisons | Each optional/race test requires separate approval |
+| Stage 8 | Report and review only | No process-control experiment; review required before any design conclusion |
+
+**Owner choice:** approve/decline stages individually. No approval is assumed from the earlier request to continue documentation work.
+
+## B. Guardian product-policy decisions
+
+These are separate from harness setup. The harness choices do not decide Guardian behaviour.
+
+### B1. DISENGAGE confirmation
+
+Choose the Guardian-controlled confirmation interaction and its timeout/cancellation behaviour *before* entering DISENGAGING.
+
+**Constraint already approved:** confirmation is required before shutdown begins; after DISENGAGING starts, the current runtime cannot recover to RUNNING/FROZEN or cancel the shutdown.
+
+### B2. Graceful shutdown and escalation
+
+Choose how long workers get to stop cooperatively, what escalation is permitted, and how a stalled shutdown is shown.
+
+**Constraint already approved:** a timeout or unresponsive worker must never be treated as successful shutdown. If termination cannot be verified, Guardian remains DISENGAGING.
+
+### B3. Interrupted-shutdown recovery
+
+Choose the human-led startup procedure after Guardian crashes or Windows restarts during DISENGAGING.
+
+**Constraint already approved:** startup fails closed; it must not silently resume normal automation or pretend the prior shutdown completed.
+
+### B4. Persistence
+
+Choose the state/log format, atomic-write strategy, and corruption-recovery procedure.
+
+**Constraint already approved:** missing, corrupt or ambiguous state fails closed.
+
+### B5. FREEZE resume authentication
+
+Choose the human authentication method and failed-attempt lockout/recovery details.
+
+**Constraint already approved:** FROZEN-to-RUNNING requires explicit human authorization verified by Guardian; Core/AI cannot authorize it.
+
+### B6. Independent reviewer
+
+Choose whether to appoint an independent reviewer and, if yes, which person/tool.
+
+**Current status:** Gemini supplied a one-off review of the Windows harness plan, but has not been appointed to an ongoing reviewer role.
+
+## C. Technical blockers that are not owner preferences
+
+These cannot be solved merely by choosing a folder or approving a test.
+
+1. **Create-suspended → assign crash window:** Guardian can die after process creation returns but before Job Object assignment. A suspended child may remain outside the job.
+2. **Creator dies inside CreateProcessW/JOB_LIST:** the public contract does not settle every outcome. T07-3 is record-only and finite trials cannot prove a guarantee.
+3. **Complete descendant accounting:** Toolhelp snapshots and repeated zero samples are not exhaustive process-creation proof. If creation coverage is incomplete, the result is INCONCLUSIVE.
+4. **JOB_LIST access/rollback uncertainty:** the local SDK header and actual Windows behaviour still need verification; no undocumented minimum access mask or multi-job rollback guarantee is assumed.
+5. **Handle-transfer implementation:** the T07-3/T07-5 driver protocols are design sketches. Their IPC framing, DuplicateHandle calls, handle lifetime and failure handling need implementation review before those tests can be approved.
+
+Even after harness experiments, the production supervisor must meet the acceptance criteria in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` and receive security review. No harness result alone makes JARVIS operationally ready.
+
+## D. Current status
+
+- Guardian transition-policy foundation exists; the owner reports all 17 transition tests passed on Windows. This is not Windows process-supervision evidence.
+- Windows Job Object research and test plans are documentation only; no harness code or Job Object experiment has run.
+- The process-supervision contract is a design draft, not owner-approved or implemented.
+- `main` remains untouched. No merge is requested by this brief.
