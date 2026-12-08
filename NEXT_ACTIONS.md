@@ -11,16 +11,16 @@ This is the execution queue, not approval to perform gated actions. Continue saf
 - [x] Inspect Guardian process-supervision contract.
 - [x] Inspect browser/ERP workflow contract.
 - [x] Record preliminary findings in docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md.
-- [ ] Inspect complete docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md.
-- [ ] Inspect complete claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md.
-- [ ] Inspect remaining governance/security files and repository CI/dependency configuration.
-- [ ] Build a requirements-to-tests/evidence traceability matrix.
-- [ ] Compare Gemini's partial report against source and record accepted/rejected/unverified findings.
+- [x] Inspect complete docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md.
+- [x] Inspect complete claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md (read-only; no Claude-branch edits).
+- [x] Inspect the relevant governance/security files and repository CI/dependency configuration for the second-pass audit.
+- [x] Build a requirements-to-tests/evidence traceability matrix.
+- [x] Compare the available adversarial review findings against source and record accepted, qualified and unresolved findings.
 Gate: static review only; no Windows process experiments or real ERP access.
 
 ## P1 — Gemini handoff repair
-- [ ] Create three small source ZIPs with exact pinned revisions and SHA-256 manifest.
-- [ ] Verify each archive inventory locally before upload.
+- [x] Create the pinned three-batch source archive builder and document exact source revisions and provenance.
+- [ ] Re-run the updated batch builder on the owner's local Windows PowerShell 5.1 and verify the three archive inventories before upload.
 - [ ] Upload in numerical order and require Gemini to confirm actual file access.
 - [ ] Obtain complete read-only findings across all 13 source files and supplemental brief.
 - [ ] Independently validate every finding before changing implementation.
@@ -42,7 +42,7 @@ Gate: no production controller or process-launch code until required owner decis
 
 ## P4 — Repository privacy/security
 - [ ] Perform reproducible secret and sensitive-data scanning across tracked files and reachable history.
-- [ ] Recheck branch heads and protection settings.
+- [x] Recheck main, chatgpt-work, claude-work and gemini-work branch metadata; all four were unprotected at the time of the check.
 - [ ] Decide future commit author email policy (GitHub noreply is an option).
 - [ ] If history cleanup is desired, prepare coordinated plan for all branches, tags, clones and active reviewers.
 Gate: no history rewrite, force-push, branch-protection change, visibility change or deletion without explicit owner approval.
@@ -78,7 +78,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Add requirement-to-evidence traceability matrix.
 - [x] Document test command and safety scope in README.
 - [x] Record unprotected branches and public commit-email exposure in security review.
-- [ ] Confirm latest GitHub Actions matrix completes successfully; inspect each job log if any fail and repair the workflow/test invocation.
+- [x] Verify the Guardian policy matrix: run 48116070541 succeeded. The separate Gemini batch-tooling workflow is being validated and its failures are being investigated.
 - [ ] Owner decision: enable branch protection for main and appropriate protections for contributor branches.
 - [ ] Owner config: verify GitHub noreply address and use it for future local commits.
 - [ ] Owner decision: whether to coordinate a public-history rewrite; do not rewrite history without explicit approval.
@@ -154,3 +154,19 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Verify three ZIPs and SHA-256/inventory checks: 9, 7 and 6 source files.
 - [ ] Owner runs the validated script locally to create Desktop archives and uploads them to Gemini.
 - [ ] Receive and independently validate Gemini's full three-batch report.
+
+
+## Antigravity second-pass remediation — 2026-12-08
+
+- [x] Split Guardian's deterministic policy-test workflow from the network-dependent Gemini archive builder.
+- [x] Add a separate Windows PowerShell 5.1 workflow for the pinned archive builder.
+- [x] Fix URL path-segment encoding, intentional empty-file handling and ZIP read-back verification; CI exposed and helped correct archive-entry separator handling.
+- [x] Add IPC role-identity options and a deny-by-default Executor input/path security specification.
+- [x] Clarify immediate FREEZE gate closure versus unresolved cancellation of already-started operations; add OWNER_REVIEW.md §F6.
+- [x] Reconcile the security audit with Antigravity's second pass and correct stale test evidence and independence wording.
+- [ ] Obtain a green run of the updated Gemini batch-tooling workflow after the latest archive-entry fix.
+- [ ] Owner decides same-user attacker scope, Guardian privilege model and Core/Executor role boundary.
+- [ ] Owner decides operation-specific in-flight FREEZE cancellation/containment policy.
+- [ ] Define typed shutdown evidence, persistence and interrupted-shutdown recovery without pre-empting owner decisions.
+- [ ] Coordinate the duplicate T07-5 correction with the owner of claude-work; do not edit that branch here.
+- [ ] Do not implement GuardianController, IPC transport, process supervision or real ERP integration until their explicit owner/design gates are satisfied.
