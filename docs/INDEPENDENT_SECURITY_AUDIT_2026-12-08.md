@@ -119,3 +119,27 @@ Files directly inspected in this pass:
 Branch tip recorded before this audit: `275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e`.
 
 The review is preliminary until the remaining pinned files and full repository configuration are inspected.
+
+
+## 7. Supplemental harness-plan review
+
+A subsequent static pass inspected the full 785-line `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` and the 147-line `chatgpt-work:docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md`.
+
+### JARVIS-AUD-008 — Conflicting duplicate T07-5 definitions remain in the harness test matrix
+- Severity: **Medium documentation/test-integrity blocker**
+- Status: Confirmed.
+- Evidence: In §11 of the harness plan, lines 572 and 573 both assign ID `T07-5` to different optional tests:
+  - line 572: recovery after the runner is killed during cleanup;
+  - line 573: kill the launcher/controller subprocess during its own cleanup `finally` path.
+  The plan's §13.2 gives a detailed definition for the second T07-5, but the first remains in the expected-results table. The duplicate can cause ambiguous approval, execution, reporting, and traceability.
+- Required action: On the plan-owning branch, choose one canonical T07-5 definition or allocate a distinct unused ID to one scenario; update every cross-reference, stage gate, approval list, and result schema consistently. Do not silently choose which test the owner approved.
+- Verification needed: enumerate all test IDs and assert uniqueness in the canonical test registry; separately verify that summary tables intentionally repeating IDs are clearly labelled as summaries rather than duplicate test definitions.
+
+### Additional harness observations
+- The handle-ownership table's wording is internally consistent: the process handle must not be closed before verification finishes; §9.1 independently requires retaining the original handle through identity and termination verification.
+- The harness plan is detailed and repeatedly labels code illustrative/not run. It has explicit INCONCLUSIVE outcomes for incomplete identity, launch coverage, snapshots, and creator-death evidence.
+- The plan records unresolved JOB_LIST access-mask/rollback guarantees and requires local SDK-header checks before implementation.
+- All harness stages and optional/race tests remain owner-gated. No harness implementation or Windows experiment was performed in this review.
+- The Windows spike explicitly says finite snapshots and Job Object active counts cannot prove exhaustive process absence; unknown process creation outcomes remain INCONCLUSIVE.
+
+This supplemental pass does not close the audit. Repository CI/dependency configuration, complete tracked-file and history secret scanning, and remaining governance/security consistency checks are still outstanding.
