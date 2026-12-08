@@ -449,3 +449,11 @@ Hosted Windows Server 2025 run 48126744008 passed 92 tests on each of Python 3.1
 - Hosted run 48125217096 passed 81 tests per Python 3.11, 3.12 and 3.13 on Windows Server 2025 (243 executions), including SQLite and controller/repository integration.
 - The repository candidate has no cryptographic data authenticity, anti-rollback or hardened Windows ACLs and is not selected in the default Guardian. The coordinator has no real IPC or component-process implementation.
 - No Job Object experiments, local Windows 11 runtime validation or real ERP access were performed.
+
+## FREEZE component-notification follow-up — 2026-12-08
+
+- Added a typed `FreezeCoordinator` contract and a nonblocking/idempotent notification handoff tied to the runtime ID and state epoch.
+- The controller closes its local action gate and clears its local queue before persistence or notification. A failed notification leaves the controller FROZEN and can be retried.
+- The receiver contract tells Core/Executor to close their action-acceptance gates and discard their queued work while preserving conversation/microphone availability. It does not cancel, roll back or terminate in-flight operations.
+- No authenticated IPC or real receiver is implemented. The default assembly has no functional FREEZE notification channel.
+- Hosted run 48126744008 passed 92 tests per Python 3.11, 3.12 and 3.13 (276 executions). The tests use fake notification adapters.
