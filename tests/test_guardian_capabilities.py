@@ -1,4 +1,5 @@
 import threading
+import threading
 import unittest
 
 from guardian.capabilities import ActionCapabilityLedger
@@ -8,8 +9,11 @@ from guardian.contracts import (
     AuthorizationDecision,
     CapabilityConsumeDecision,
     CapabilityIssueDecision,
+    ActionReservationDecision,
+    ActionCompletionDecision,
     GuardianSnapshot,
 )
+from guardian.runtime import InMemoryActionRuntimeRegistry
 from guardian.state import GuardianState
 
 
@@ -85,6 +89,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.provider = MutableSnapshotProvider()
         self.policy = FakeActionPolicy(self.provider)
         self.clock = FakeClock()
+        self.registry = InMemoryActionRuntimeRegistry(max_in_flight=2, max_seen_per_runtime=8)
         self.executor = AuthenticatedExecutorConnection(
             principal_id="executor-role-1",
             connection_id="pipe-connection-1",
@@ -97,6 +102,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.ledger = ActionCapabilityLedger(
             snapshot_provider=self.provider,
             authorization_policy=self.policy,
+            action_registry=self.registry,
             max_active=2,
             max_seen_requests_per_epoch=8,
             ttl_seconds=5,
@@ -123,6 +129,12 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(result.action_digest, self.request.canonical_action_digest)
         self.assertEqual(result.state_epoch, 10)
         self.assertEqual(self.ledger.active_count, 0)
+        self.assertEqual(self.registry.in_flight_action_ids(), frozenset({self.request.request_id}))
+        completed = self.registry.complete_authorized_action(
+            executor=self.executor, request=self.request, state_epoch=result.state_epoch
+        )
+        self.assertEqual(completed, ActionCompletionDecision.COMPLETED)
+        self.assertEqual(self.registry.in_flight_action_ids(), frozenset())
 
     def test_replay_is_rejected_after_one_use_consumption(self):
         token = self.issue()
@@ -231,6 +243,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         broken = ActionCapabilityLedger(
             snapshot_provider=self.provider,
             authorization_policy=BrokenPolicy(),
+            action_registry=self.registry,
             clock=self.clock,
         )
         result = broken.issue(executor=self.executor, request=self.request)
@@ -323,3 +336,123 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         )
         self.assertEqual(result.decision, CapabilityConsumeDecision.STALE_STATE)
         self.assertEqual(provider.snapshot().state, GuardianState.FROZEN)
+
+
+    def test_expired_request_id_cannot_be_reissued_in_same_epoch(self):
+        token = self.issue()
+        self.clock.advance(5.01)
+        expired = self.ledger.consume(
+            executor=self.executor, opaque_token=token, request=self.request
+        )
+        self.assertEqual(expired.decision, CapabilityConsumeDecision.EXPIRED)
+        retried = self.ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(retried.decision, CapabilityIssueDecision.DUPLICATE_REQUEST)
+
+    def test_revoke_does_not_reset_request_id_replay_protection(self):
+        token = self.issue()
+        self.ledger.revoke_all()
+        replay = self.ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(replay.decision, CapabilityIssueDecision.DUPLICATE_REQUEST)
+        self.assertEqual(
+            self.ledger.consume(
+                executor=self.executor, opaque_token=token, request=self.request
+            ).decision,
+            CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED,
+        )
+
+    def test_reservation_capacity_failure_does_not_consume_the_capability(self):
+        limited_registry = InMemoryActionRuntimeRegistry(
+            max_in_flight=1, max_seen_per_runtime=4
+        )
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=self.provider,
+            authorization_policy=self.policy,
+            action_registry=limited_registry,
+            clock=self.clock,
+        )
+        blocker = ActionRequest("blocker", "files.read", "b" * 64)
+        self.assertEqual(
+            limited_registry.reserve_authorized_action(
+                executor=self.executor, request=blocker, snapshot=self.provider.snapshot()
+            ),
+            ActionReservationDecision.RESERVED,
+        )
+        grant = ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(grant.decision, CapabilityIssueDecision.ISSUED)
+        rejected = ledger.consume(
+            executor=self.executor, opaque_token=grant.opaque_token, request=self.request
+        )
+        self.assertEqual(
+            rejected.decision, CapabilityConsumeDecision.RESERVATION_REJECTED
+        )
+        self.assertEqual(ledger.active_count, 1)
+        self.assertEqual(
+            limited_registry.complete_authorized_action(
+                executor=self.executor, request=blocker, state_epoch=10
+            ),
+            ActionCompletionDecision.COMPLETED,
+        )
+        accepted = ledger.consume(
+            executor=self.executor, opaque_token=grant.opaque_token, request=self.request
+        )
+        self.assertEqual(accepted.decision, CapabilityConsumeDecision.CONSUMED)
+        self.assertEqual(
+            limited_registry.in_flight_action_ids(), frozenset({self.request.request_id})
+        )
+
+    def test_freeze_wins_before_atomic_consumption_and_prevents_reservation(self):
+        token = self.issue()
+        self.provider.set(snapshot(GuardianState.FROZEN, epoch=11, gate=False))
+        result = self.ledger.consume(
+            executor=self.executor, opaque_token=token, request=self.request
+        )
+        self.assertEqual(result.decision, CapabilityConsumeDecision.ACTION_GATE_CLOSED)
+        self.assertEqual(self.registry.in_flight_action_ids(), frozenset())
+
+    def test_consume_linearizes_before_concurrent_freeze_with_reservation_visible(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class BlockingRegistry(InMemoryActionRuntimeRegistry):
+            def reserve_authorized_action(self, **kwargs):
+                entered.set()
+                if not release.wait(timeout=3):
+                    return ActionReservationDecision.UNAVAILABLE
+                return super().reserve_authorized_action(**kwargs)
+
+        registry = BlockingRegistry(max_in_flight=2, max_seen_per_runtime=8)
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=self.provider,
+            authorization_policy=self.policy,
+            action_registry=registry,
+            clock=self.clock,
+        )
+        grant = ledger.issue(executor=self.executor, request=self.request)
+        results = []
+        consumer = threading.Thread(
+            target=lambda: results.append(
+                ledger.consume(
+                    executor=self.executor,
+                    opaque_token=grant.opaque_token,
+                    request=self.request,
+                )
+            )
+        )
+        consumer.start()
+        self.assertTrue(entered.wait(timeout=2))
+
+        frozen = snapshot(GuardianState.FROZEN, epoch=11, gate=False)
+        freezer = threading.Thread(target=lambda: self.provider.set(frozen))
+        freezer.start()
+        # The provider's state lock is held by run_if_current while the
+        # in-flight reservation is committed. FREEZE cannot overtake it.
+        self.assertTrue(consumer.is_alive())
+        release.set()
+        consumer.join(timeout=3)
+        freezer.join(timeout=3)
+        self.assertFalse(consumer.is_alive())
+        self.assertFalse(freezer.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].decision, CapabilityConsumeDecision.CONSUMED)
+        self.assertEqual(registry.in_flight_action_ids(), frozenset({self.request.request_id}))
+        self.assertEqual(self.provider.snapshot().state, GuardianState.FROZEN)
