@@ -353,6 +353,7 @@ class ActionCapabilityLedger:
                     operation_id=grant.operation_id,
                     action_digest=grant.action_digest,
                     state_epoch=grant.state_epoch,
+                    runtime_id=grant.runtime_id,
                 )
 
         try:
