@@ -373,11 +373,11 @@ record_marker({"created": bool(ok), "last_error": get_last_error(),
 
 Pass rule (outcome-based, because the Learn page does not state that creation fails **[V]**, §14 D1):
 
-- **PASS** if creation failed, the complete journal/dead-parent sweep establishes that no child was created, **or** a process was created and `IsProcessInJob(it, job)` is true.
-- **INCONCLUSIVE** if creation failed but the sweep cannot establish absence, or membership/identity cannot be established.
-- **FAIL** if a confirmed process exists and is **not** in the job. Terminate it through cleanup and report it prominently.
+- **PASS** if a process was created and its identity is independently established and `IsProcessInJob(it, job)` is true; or the worker's single permitted creation attempt is known to have completed with a failed `CreateProcessW` result, the worker then exits normally with its expected completion code, and no child handle/identity was transferred. The latter is a bounded test of this controlled worker path, not proof about arbitrary descendant discovery.
+- **INCONCLUSIVE** if the worker is interrupted before its creation attempt is known to have completed, the completion result is missing/ambiguous, the child identity cannot be established, or the process/job accounting needed for the check is unavailable. A process snapshot alone cannot establish that no child was created.
+- **FAIL** if a confirmed process exists and is **not** in the job. Terminate it through the separately approved identity-verified cleanup path and report it prominently.
 
-The worker's own report is corroboration only. The authoritative evidence is the controller's `IsProcessInJob`, the job's PID list, and the sweep for children of the worker (§13.2).
+The worker's own report is not sufficient by itself. For a reported child, the controller must establish identity through a retained handle and query membership; the job PID list is corroborating accounting. For a reported failed creation, require the controlled worker's completed one-attempt protocol and normal signalled exit; a missing marker or empty snapshot is never enough. The sweep is a discovery aid only (§13.2).
 
 ### 8.3 Detector-validity control (T06-3)
 
@@ -546,7 +546,7 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 | T03-4 | All four siblings members; peak within cap | Any outside the job | |
 | T04-1 | All job members end with the harness exit code; converged; canary alive | A member survives, or the canary dies | |
 | T04-2 | All workers signalled after the last handle closes; canary alive | A worker survives | |
-| T04-3 | Time series converges to the known tree; stable zero at the end | Final state differs from the known tree | Transient count mismatches are only recorded |
+| T04-3 | Time series converges to the known tree; stable zero at the end; accounting queries remain available until the verification sample completes | Final state differs from the known tree | Any unavailable/failed accounting or PID-list query before the required verification is INCONCLUSIVE, never treated as zero; transient count mismatches are only recorded |
 | T04-4 | As T04-2 with a depth-3 tree | A descendant survives | |
 | T04-5 (optional) | Workers survive until time-to-live because a child holds the job handle | Workers die immediately (the hazard is not reproduced) | Owner has not approved |
 | T04-6 (new) | Every assignment/termination outcome is classified; no child is resumed without confirmed membership and every child is reaped | A child is resumed uncontained or a confirmed survivor remains | INCONCLUSIVE if API ordering or child identity cannot be established |
