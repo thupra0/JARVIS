@@ -57,6 +57,9 @@ class FakeAuthorization:
         self.block_resume = False
         self.resume_calls = 0
         self.disengage_calls = 0
+        self.disengage_entered = threading.Event()
+        self.disengage_release = threading.Event()
+        self.block_disengage = False
 
     def verify_resume(self, snapshot, *, recovery_required):
         self.resume_calls += 1
@@ -70,6 +73,10 @@ class FakeAuthorization:
     def confirm_disengage(self, snapshot, *, request_id):
         self.disengage_calls += 1
         self.last_disengage_request_id = request_id
+        if self.block_disengage:
+            self.disengage_entered.set()
+            if not self.disengage_release.wait(timeout=3):
+                return AuthorizationDecision.DENIED
         return self.disengage_decision
 
 
@@ -563,6 +570,63 @@ class GuardianControllerTests(unittest.TestCase):
             make_evidence(1, unresolved_action_ids=frozenset({123}))
         with self.assertRaises(TypeError):
             make_evidence(1, process_creation_coverage_complete=1)
+
+
+    def test_freeze_during_disengage_confirmation_invalidates_stale_approval(self):
+        self.start_running()
+        self.authorization.block_disengage = True
+        results = []
+        thread = threading.Thread(
+            target=lambda: results.append(
+                self.controller.request_disengage(request_id="race-freeze")
+            )
+        )
+        thread.start()
+        self.assertTrue(self.authorization.disengage_entered.wait(timeout=2))
+
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+
+        self.authorization.disengage_release.set()
+        thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertFalse(results[0].applied)
+        self.assertEqual(results[0].reason_code, "STALE_DISENGAGE_CONFIRMATION")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
+    def test_zero_queue_capacity_disables_action_intake(self):
+        controller = GuardianController(
+            repository=MemoryRepository(make_record()),
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            max_queued_actions=0,
+        )
+        self.assertTrue(controller.resume().applied)
+        self.assertEqual(
+            controller.enqueue_action(self.action("disabled")),
+            QueueDecision.FULL,
+        )
+        self.assertEqual(controller.queued_actions(), ())
+
+    def test_malformed_repository_record_fails_closed(self):
+        class InvalidRepository(MemoryRepository):
+            def load_state(self):
+                return object()
+
+        controller = GuardianController(
+            repository=InvalidRepository(make_record()),
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            max_queued_actions=2,
+        )
+        self.assertEqual(controller.state, GuardianState.FROZEN)
+        self.assertFalse(controller.storage_healthy)
+        self.assertFalse(controller.action_gate_open)
 
 
 if __name__ == "__main__":
