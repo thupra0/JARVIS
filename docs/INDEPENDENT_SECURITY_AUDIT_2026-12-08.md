@@ -248,3 +248,10 @@ The first workflow run exposed two real automation defects. Both were repaired b
 - All three Windows Server 2025 matrix jobs completed successfully; 17/17 tests passed on Python 3.11, 3.12 and 3.13.
 - This confirms the branch-ref checkout, pinned action revisions, path filters and unit-test invocation all work together.
 - Later commits since that run were documentation-only and excluded by the verified path filters; Guardian source and tests were unchanged.
+
+
+### IPC protocol review refinement
+- Tightened the draft to require mutual endpoint identity: clients must authenticate the Guardian server, not merely connect to a familiar endpoint name.
+- Specified atomic one-use authorization consumption before a protected side effect, duplicate-request non-reexecution, and fail-closed handling when a disconnect/crash leaves the outcome uncertain.
+- Added owner review gates for same-user attacker scope, least-privilege Guardian execution, transport/server identity, authorization capability semantics, and human authentication/confirmation UI.
+- These remain design requirements; no transport or implementation has been selected.
