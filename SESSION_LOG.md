@@ -49,3 +49,10 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 
 ## Logging rule
 Append an entry for every major architecture/design change, owner decision, review result, implementation milestone, test result, release/merge or material blocker. Include exact branch/commit when known and distinguish verified evidence from owner-reported evidence.
+
+## 2026-12-08 — Supplemental Windows supervision audit
+- Inspected the full 147-line chatgpt-work Windows process-supervision spike and full 785-line claude-work Job Object harness plan.
+- Added JARVIS-AUD-008 to the independent audit: two different optional test scenarios share T07-5 in §11 (harness plan lines 572–573), creating ambiguous approval and result traceability.
+- Confirmed the process-handle ownership wording requires retaining the original handle through verification; no issue there.
+- Confirmed the plan explicitly treats incomplete descendant/launch evidence as INCONCLUSIVE and labels implementation snippets illustrative/not run.
+- No claude-work edits, harness implementation, local-machine inspection or process experiments were performed.
