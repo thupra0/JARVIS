@@ -95,3 +95,13 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Run the same command on the owner's Windows 11 laptop when locally convenient; this remains separate from hosted CI.
 - [ ] Complete a dedicated full-history secret scan and review any results before remediation.
 - [ ] Resolve branch divergence and branch protection only through the project-approved review/owner gates.
+
+
+## Guardian IPC next actions
+- [x] Draft transport-neutral Guardian IPC threat model and abuse-case matrix.
+- [x] Clarify Guardian internal process-supervision authority versus Executor user-action authority.
+- [ ] Compare Windows named pipes, local sockets and supported RPC options against the documented threat model.
+- [ ] Decide the same-user attacker scope and Windows privilege model.
+- [ ] Define a concrete authenticated channel and one-use action-capability format.
+- [ ] Independently review the concrete protocol before implementing Guardian IPC.
+- [ ] Implement only after owner decisions and design review; add adversarial replay, role-confusion, epoch, race, flood and disconnect tests.
