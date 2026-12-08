@@ -460,14 +460,12 @@ def verify_stopped(job, tracked, journal, launch_gate, deadline_s, settle_s):
         last = sample
         if stable >= 2:
             return Evidence(converged=True, active=acct, pids=pids,
-                            alive=alive, sweep=sweep, complete=True)
+                            alive=alive, sweep=sweep, coverage_complete=True, complete=True)
         if time.monotonic() >= end:
             confirmed_alive = bool(alive or pids or acct not in (0, None) or sweep.alive_handles)
-            uncertain = (not gate_drained or not coverage_complete or not sweep.complete
-                         or bool(sweep.unclassified))
-            status = "FAIL" if confirmed_alive else ("INCONCLUSIVE" if uncertain else "INCONCLUSIVE")
+            status = "FAIL" if confirmed_alive else "INCONCLUSIVE"
             return Evidence(converged=False, status=status, active=acct, pids=pids,
-                            alive=alive, sweep=sweep)
+                            alive=alive, sweep=sweep, coverage_complete=coverage_complete)
         time.sleep(settle_s)
 ```
 
