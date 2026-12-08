@@ -217,3 +217,19 @@ The first workflow run exposed two real automation defects. Both were repaired b
 - The `.gitignore` content was byte-for-byte identical on both branches. The owner-approved current `PROJECT_INSCRIPTION.md` content was copied to `chatgpt-work` so the working branch does not later remove those approved additions.
 - `PROJECT_RULES.md` differs intentionally: the working branch contains the later explicit human-selection and contributor-branch governance rules. No broad merge/rebase/cherry-pick of `main` was performed.
 - No change was made to `main`.
+
+
+## 10. Guardian IPC design follow-up
+
+### JARVIS-AUD-013 — Component authority wording was ambiguous around process creation
+- Severity: **Low documentation consistency issue**
+- Status: Confirmed and clarified.
+- Evidence: `ARCHITECTURE.md` said Executor was the only process permitted to perform computer actions, while Guardian's responsibilities and process-supervision contract require Guardian to create/manage JARVIS components and registered workers. Without a distinction, future contributors could misread whether Guardian's internal supervised process launches violate the Executor-only action rule.
+- Fix: Clarified that Executor alone performs user-requested computer actions, while Guardian has a separate, narrow authority to launch/supervise only JARVIS components and registered workers through its controlled path. Core and workers cannot launch unmanaged processes or perform user-facing actions.
+- Verification: Re-fetched the updated architecture and confirmed the distinction is explicit. This is documentation only; no process launcher exists.
+
+### Guardian IPC threat model added
+- Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft.
+- It specifies Guardian-only authorization, role separation, action-bound one-use capabilities, freshness and replay resistance, state-epoch invalidation, FREEZE/DISENGAGE race ordering, bounded parsing/queues, Windows identity/ACL considerations, abuse cases and required adversarial tests.
+- No IPC transport was selected. No named pipe, socket, server, client, token, GuardianController or authorization implementation was created.
+- The draft explicitly limits claims about same-user process isolation and leaves transport, token/key custody, user privilege model, and authentication/confirmation UX as unresolved decisions.
