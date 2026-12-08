@@ -190,3 +190,15 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - Notification failure keeps Guardian FROZEN and can be retried with the same runtime/epoch. Delivery is not proof that an in-flight action was cancelled or rolled back.
 - The default disabled assembly has no authenticated IPC receiver and does not report a successful component notification.
 - Hosted run 48126744008 passed 92 tests on each supported CI Python version (276 total executions) on Windows Server 2025.
+
+
+## Guardian action lifecycle and resume handoff — 2026-12-08
+
+- Added an in-memory one-use capability ledger with short monotonic expiry, token-hash-only storage, per-runtime replay protection and bindings to the exact Executor connection assertion, request ID, operation, canonical action digest, state epoch and Guardian runtime ID.
+- Added a bounded in-flight action registry. Capability consumption and reservation run inside the same Guardian state-lock boundary before CONSUMED is returned. FREEZE/DISENGAGE either win first and reject the request, or observe the reservation before shutdown verification.
+- Added a controller-owned completion method. It requires the original Executor connection, request/action digest, original epoch and original Guardian runtime ID. Stale or mismatched completion cannot clear a reservation. DISENGAGED finalization is blocked while reservations remain.
+- Added two-phase resume peer handoff. Guardian confirms peers acknowledged the closed FREEZE gate before human resume verification; after committing RUNNING, it keeps the local action gate closed until a current ResumeCoordinator acknowledgement and audit persistence succeed. Failed handoff is retryable but leaves action intake closed.
+- Added a hard cap of 4,096 queued metadata requests; booleans and over-limit values are rejected.
+- Hosted Windows Server 2025 run 48133375570 passed 136 tests on Python 3.11, 3.12 and 3.13 (408 executions total).
+- These are in-process reference components, not a production action path. No authenticated Windows IPC, OS-backed role separation, canonicalizer, Executor dispatcher, authenticated durable replay ledger, real component notifier or Windows process supervisor exists.
+- The disabled default assembly remains fail-closed and non-operational. No changes were made to main, claude-work or gemini-work; no merge, force-push, rebase, history rewrite, Job Object experiment or ERP access occurred.
