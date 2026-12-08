@@ -216,5 +216,34 @@ class GuardianTransitionTests(unittest.TestCase):
         self.assertEqual(GuardianState.DISENGAGED.value, "DISENGAGED")
 
 
+    def test_transition_table_covers_every_state_and_only_state_targets(self):
+        self.assertEqual(set(ALLOWED_TRANSITIONS), set(GuardianState))
+        for source, targets in ALLOWED_TRANSITIONS.items():
+            with self.subTest(source=source):
+                self.assertIsInstance(source, GuardianState)
+                self.assertIsInstance(targets, frozenset)
+                self.assertTrue(
+                    all(isinstance(target, GuardianState) for target in targets)
+                )
+
+    def test_invalid_guards_are_rejected_even_for_disallowed_transitions(self):
+        # Input validation must not be skipped just because the state edge
+        # would ultimately be denied.
+        invalid_values = (0, 1, "true", None, [], {}, object())
+        for guard_name in (
+            "human_authorized",
+            "disengage_confirmed",
+            "shutdown_verified",
+        ):
+            for value in invalid_values:
+                with self.subTest(guard=guard_name, value=value):
+                    with self.assertRaises(TypeError):
+                        is_transition_allowed(
+                            GuardianState.DISENGAGED,
+                            GuardianState.RUNNING,
+                            **{guard_name: value},
+                        )
+
+
 if __name__ == "__main__":
     unittest.main()
