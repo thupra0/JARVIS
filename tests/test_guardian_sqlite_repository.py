@@ -1,0 +1,273 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from guardian.contracts import (
+    AuditEvent,
+    AuditEventType,
+    PersistedGuardianState,
+)
+from guardian.sqlite_repository import SQLiteGuardianRepository
+from guardian.state import GuardianState
+
+
+class SQLiteGuardianRepositoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.database_path = Path(self.temp_dir.name) / "guardian.sqlite"
+        self.repository = SQLiteGuardianRepository(self.database_path)
+
+    def initialize(self):
+        return self.repository.initialize_frozen(runtime_id="runtime-sqlite-test")
+
+    def test_new_database_has_no_implicit_active_or_frozen_state(self):
+        self.assertIsNone(self.repository.load_state())
+        self.assertEqual(self.repository.read_audit_events(), ())
+
+    def test_explicit_first_install_creates_only_frozen_state(self):
+        record = self.initialize()
+        self.assertEqual(record.state, GuardianState.FROZEN)
+        self.assertEqual(record.epoch, 0)
+        self.assertEqual(record.revision, 0)
+        self.assertEqual(self.repository.load_state(), record)
+
+        events = self.repository.read_audit_events()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].event_type, AuditEventType.STARTUP_FAIL_CLOSED)
+        self.assertEqual(events[0].state, GuardianState.FROZEN)
+
+    def test_first_install_cannot_overwrite_existing_state(self):
+        first = self.initialize()
+        with self.assertRaises(RuntimeError):
+            self.repository.initialize_frozen(runtime_id="different-runtime")
+        self.assertEqual(self.repository.load_state(), first)
+
+    def test_state_and_audit_event_commit_atomically(self):
+        current = self.initialize()
+        updated = PersistedGuardianState(
+            state=GuardianState.RUNNING,
+            epoch=1,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.RESUME_AUTHORIZED,
+            epoch=1,
+            state=GuardianState.RUNNING,
+            reason_code="TEST_AUTHORIZED",
+        )
+
+        self.assertEqual(
+            self.repository.commit(
+                expected_revision=0,
+                new_state=updated,
+                event=event,
+            ),
+            updated,
+        )
+        self.assertEqual(self.repository.load_state(), updated)
+        audit = self.repository.read_audit_events()
+        self.assertEqual([item.event_type for item in audit], [
+            AuditEventType.STARTUP_FAIL_CLOSED,
+            AuditEventType.RESUME_AUTHORIZED,
+        ])
+
+    def test_stale_revision_is_rejected(self):
+        current = self.initialize()
+        newer = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=0,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.ACTION_QUEUED,
+            epoch=0,
+            state=GuardianState.FROZEN,
+            request_id="rq-1",
+            operation_id="files.read",
+        )
+        self.repository.commit(
+            expected_revision=0, new_state=newer, event=event
+        )
+        with self.assertRaises(RuntimeError):
+            self.repository.commit(
+                expected_revision=0, new_state=newer, event=event
+            )
+        self.assertEqual(self.repository.load_state(), newer)
+        self.assertEqual(len(self.repository.read_audit_events()), 2)
+
+    def test_audit_only_commit_keeps_state_epoch(self):
+        current = self.initialize()
+        updated = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=current.epoch,
+            revision=current.revision + 1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.ACTION_QUEUED,
+            epoch=current.epoch,
+            state=current.state,
+            request_id="rq-audit-only",
+            operation_id="files.read",
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=updated,
+            event=event,
+        )
+        self.assertEqual(self.repository.load_state(), updated)
+
+    def test_state_change_must_advance_epoch_once(self):
+        current = self.initialize()
+        invalid = PersistedGuardianState(
+            state=GuardianState.RUNNING,
+            epoch=current.epoch,
+            revision=current.revision + 1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.RESUME_AUTHORIZED,
+            epoch=invalid.epoch,
+            state=invalid.state,
+        )
+        with self.assertRaises(ValueError):
+            self.repository.commit(
+                expected_revision=current.revision,
+                new_state=invalid,
+                event=event,
+            )
+        self.assertEqual(self.repository.load_state(), current)
+
+    def test_audit_event_must_match_committed_state(self):
+        current = self.initialize()
+        updated = PersistedGuardianState(
+            state=GuardianState.RUNNING,
+            epoch=1,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        mismatch = AuditEvent(
+            event_type=AuditEventType.RESUME_AUTHORIZED,
+            epoch=1,
+            state=GuardianState.FROZEN,
+        )
+        with self.assertRaises(ValueError):
+            self.repository.commit(
+                expected_revision=0,
+                new_state=updated,
+                event=mismatch,
+            )
+        self.assertEqual(self.repository.load_state(), current)
+
+    def test_runtime_identity_cannot_change_inside_a_runtime(self):
+        current = self.initialize()
+        updated = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=0,
+            revision=1,
+            runtime_id="replacement-runtime",
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.ACTION_QUEUED,
+            epoch=0,
+            state=GuardianState.FROZEN,
+        )
+        with self.assertRaises(ValueError):
+            self.repository.commit(
+                expected_revision=0,
+                new_state=updated,
+                event=event,
+            )
+        self.assertEqual(self.repository.load_state(), current)
+
+    def test_audit_tail_is_bounded_and_ordered(self):
+        current = self.initialize()
+        for index in range(3):
+            next_record = PersistedGuardianState(
+                state=GuardianState.FROZEN,
+                epoch=0,
+                revision=current.revision + 1,
+                runtime_id=current.runtime_id,
+            )
+            event = AuditEvent(
+                event_type=AuditEventType.ACTION_QUEUED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id=f"rq-{index}",
+                operation_id="files.read",
+            )
+            self.repository.commit(
+                expected_revision=current.revision,
+                new_state=next_record,
+                event=event,
+            )
+            current = next_record
+        tail = self.repository.read_audit_events(limit=2)
+        self.assertEqual([event.request_id for event in tail], ["rq-1", "rq-2"])
+        with self.assertRaises(ValueError):
+            self.repository.read_audit_events(limit=0)
+
+    def test_unrelated_sqlite_database_is_not_silently_adopted(self):
+        other_path = Path(self.temp_dir.name) / "other.sqlite"
+        connection = sqlite3.connect(other_path)
+        try:
+            connection.execute("CREATE TABLE unrelated (value TEXT)")
+            connection.commit()
+        finally:
+            connection.close()
+
+        with self.assertRaises(ValueError):
+            SQLiteGuardianRepository(other_path)
+
+    def test_corrupt_database_is_rejected(self):
+        corrupt_path = Path(self.temp_dir.name) / "corrupt.sqlite"
+        corrupt_path.write_bytes(b"not a sqlite database")
+        with self.assertRaises(sqlite3.DatabaseError):
+            SQLiteGuardianRepository(corrupt_path)
+
+    def test_non_absolute_path_is_rejected(self):
+        with self.assertRaises(ValueError):
+            SQLiteGuardianRepository("guardian.sqlite")
+
+    def test_concurrent_repository_instances_use_compare_and_swap(self):
+        second_repository = SQLiteGuardianRepository(self.database_path)
+        current = self.initialize()
+        winner = PersistedGuardianState(
+            state=GuardianState.RUNNING,
+            epoch=1,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.RESUME_AUTHORIZED,
+            epoch=1,
+            state=GuardianState.RUNNING,
+        )
+        self.repository.commit(expected_revision=0, new_state=winner, event=event)
+
+        loser = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=1,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        loser_event = AuditEvent(
+            event_type=AuditEventType.FREEZE_ACTIVATED,
+            epoch=1,
+            state=GuardianState.FROZEN,
+        )
+        with self.assertRaises(RuntimeError):
+            second_repository.commit(
+                expected_revision=0,
+                new_state=loser,
+                event=loser_event,
+            )
+        self.assertEqual(second_repository.load_state(), winner)
+
+
+if __name__ == "__main__":
+    unittest.main()
