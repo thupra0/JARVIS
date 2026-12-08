@@ -40,6 +40,8 @@ from guardian.contracts import (
     ShutdownStartDecision,
     FreezeCoordinator,
     FreezeNotificationDecision,
+    ResumeCoordinator,
+    ResumeNotificationDecision,
     ActionRuntimeRegistry,
 )
 from guardian.state import GuardianState
@@ -91,6 +93,7 @@ class GuardianController:
         shutdown_evidence: ShutdownEvidenceProvider,
         shutdown_coordinator: ShutdownCoordinator,
         freeze_coordinator: FreezeCoordinator,
+        resume_coordinator: ResumeCoordinator,
         max_queued_actions: int,
         action_authorization_policy: ActionAuthorizationPolicy | None = None,
     ) -> None:
@@ -104,6 +107,7 @@ class GuardianController:
         self._shutdown_evidence = shutdown_evidence
         self._shutdown_coordinator = shutdown_coordinator
         self._freeze_coordinator = freeze_coordinator
+        self._resume_coordinator = resume_coordinator
         self._capability_ledger = (
             ActionCapabilityLedger(
                 snapshot_provider=self,
@@ -114,6 +118,7 @@ class GuardianController:
             else None
         )
         self._freeze_notification_ready = False
+        self._resume_notification_ready = False
         self._shutdown_start_ready = False
         self._disengage_request_id: str | None = None
         self._max_queued_actions = max_queued_actions
@@ -332,6 +337,7 @@ class GuardianController:
                 # before persistence or any component notification.
                 self._state = GuardianState.FROZEN
                 self._epoch += 1
+                self._resume_notification_ready = False
                 self._revoke_action_capabilities_locked()
                 committed = self._commit_record(
                     next_state=GuardianState.FROZEN,
@@ -424,7 +430,13 @@ class GuardianController:
                 reason = "FROZEN_NOTIFICATION_DELIVERED"
             return ControllerOperationResult(True, reason, self._snapshot_locked())
     def resume(self) -> ControllerOperationResult:
-        """Resume only after a Guardian-owned verifier approves the human."""
+        """Resume only after peer gates are frozen and human auth is verified.
+
+        Guardian first establishes that Core/Executor acknowledged the closed
+        FREEZE gate. It then persists RUNNING with the local action gate still
+        closed, notifies peers of the authenticated resume, and opens its local
+        gate only after the peer coordinator acknowledges the handoff.
+        """
         with self._lock:
             if self._state is not GuardianState.FROZEN:
                 return ControllerOperationResult(
@@ -437,6 +449,27 @@ class GuardianController:
             if self._interrupted_shutdown:
                 return ControllerOperationResult(
                     False, "INTERRUPTED_SHUTDOWN_CANNOT_RESUME", self._snapshot_locked()
+                )
+            freeze_ready = self._freeze_notification_ready
+            freeze_challenge = self._snapshot_locked()
+
+        if not freeze_ready:
+            notified = self._notify_freeze_coordinator(freeze_challenge)
+            with self._lock:
+                if not self._freeze_notification_ready or not self._storage_healthy:
+                    return ControllerOperationResult(
+                        False,
+                        "FREEZE_PEER_GATE_NOT_CONFIRMED",
+                        self._snapshot_locked(),
+                    )
+                # FREEZE notification may have been delivered. Ensure the
+                # state has not changed before beginning human authentication.
+                freeze_challenge = self._snapshot_locked()
+
+        with self._lock:
+            if self._snapshot_locked() != freeze_challenge:
+                return ControllerOperationResult(
+                    False, "STALE_RESUME_CHALLENGE", self._snapshot_locked()
                 )
             challenge = self._snapshot_locked()
             recovery_required = self._startup_recovery_required
@@ -482,9 +515,77 @@ class GuardianController:
                 )
 
             self._startup_recovery_required = False
-            self._startup_reason = "RUNNING_AFTER_GUARDIAN_AUTHORIZATION"
+            self._resume_notification_ready = False
+            self._startup_reason = "RESUME_PEER_NOTIFICATION_PENDING"
+            resume_challenge = self._snapshot_locked()
+
+        notified = self._notify_resume_coordinator(resume_challenge)
+        with self._lock:
             return ControllerOperationResult(
-                True, "RUNNING", self._snapshot_locked()
+                True, notified.reason_code, self._snapshot_locked()
+            )
+
+    @property
+    def resume_notification_ready(self) -> bool:
+        with self._lock:
+            return self._resume_notification_ready
+
+    def retry_resume_notification(self) -> ControllerOperationResult:
+        """Retry an idempotent peer resume notification without opening early."""
+        with self._lock:
+            if self._state is not GuardianState.RUNNING:
+                return ControllerOperationResult(
+                    False, "NOT_RUNNING", self._snapshot_locked()
+                )
+            if not self._storage_healthy or self._record is None:
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
+                )
+            if self._resume_notification_ready:
+                return ControllerOperationResult(
+                    True, "RESUME_NOTIFICATION_ALREADY_DELIVERED", self._snapshot_locked()
+                )
+            challenge = self._snapshot_locked()
+
+        return self._notify_resume_coordinator(challenge)
+
+    def _notify_resume_coordinator(
+        self, challenge: GuardianSnapshot
+    ) -> ControllerOperationResult:
+        try:
+            decision = self._resume_coordinator.notify_resumed(challenge)
+        except Exception:
+            decision = ResumeNotificationDecision.UNAVAILABLE
+
+        with self._lock:
+            if self._snapshot_locked() != challenge:
+                return ControllerOperationResult(
+                    False, "STALE_RESUME_COORDINATOR_RESPONSE", self._snapshot_locked()
+                )
+            if decision is not ResumeNotificationDecision.DELIVERED:
+                self._resume_notification_ready = False
+                self._startup_reason = "RESUME_COORDINATOR_UNAVAILABLE"
+                self._append_event_locked(
+                    event_type=AuditEventType.RESUME_COORDINATOR_FAILED,
+                    reason_code="RESUME_PEER_GATE_NOT_DELIVERED",
+                )
+                return ControllerOperationResult(
+                    True, "RUNNING_PEER_NOTIFICATION_UNAVAILABLE", self._snapshot_locked()
+                )
+
+            audited = self._append_event_locked(
+                event_type=AuditEventType.RESUME_COORDINATOR_DELIVERED,
+                reason_code="RESUME_PEER_GATE_DELIVERED",
+            )
+            self._resume_notification_ready = audited and self._storage_healthy
+            if self._resume_notification_ready:
+                self._startup_reason = "RUNNING_AFTER_PEER_HANDOFF"
+                reason = "RUNNING"
+            else:
+                self._startup_reason = "RESUME_NOTIFICATION_AUDIT_UNAVAILABLE"
+                reason = "RUNNING_PEER_NOTIFICATION_AUDIT_FAILED"
+            return ControllerOperationResult(
+                True, reason, self._snapshot_locked()
             )
 
     def request_disengage(self, *, request_id: str) -> ControllerOperationResult:
@@ -787,6 +888,7 @@ class GuardianController:
         return (
             self._state is GuardianState.RUNNING
             and self._storage_healthy
+            and self._resume_notification_ready
             and not self._startup_recovery_required
             and not self._interrupted_shutdown
         )
