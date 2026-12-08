@@ -108,6 +108,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.repository = MemoryRepository()
         self.action_registry = InMemoryActionRuntimeRegistry()
+        self.policy = AllowActionPolicy()
         self.controller = GuardianController(
             repository=self.repository,
             authorization=AllowHumanAuth(),
@@ -117,8 +118,8 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             freeze_coordinator=DeliveredFreeze(),
             resume_coordinator=DeliveredResume(),
             max_queued_actions=4,
+            action_authorization_policy=self.policy,
         )
-        self.policy = AllowActionPolicy()
         self.ledger = ActionCapabilityLedger(
             snapshot_provider=self.controller,
             authorization_policy=self.policy,
