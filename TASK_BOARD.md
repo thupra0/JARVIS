@@ -113,6 +113,8 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 - [ ] Track Guardian-managed workers and child processes.
   - Acceptance: every launched process is tracked; tests verify whether descendants remain contained when parents exit.
 - [ ] Evaluate Windows Job Objects and termination verification.
+  - Research spike: `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md` records documented behaviour, limitations, candidate architecture and a Windows test matrix.
+  - Status: research documented; implementation and target-Windows tests remain open.
   - Acceptance: a Windows test demonstrates normal termination, child cleanup, hung-worker handling and failure reporting; no false DISENGAGED state.
 - [ ] Implement direct Guardian-to-Executor authorization.
   - Acceptance: Executor denies protected actions on FREEZE/DISENGAGING/DISENGAGED, Guardian disconnect/timeout, malformed request or stale authorization; Core approval alone is rejected.
@@ -151,3 +153,4 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 - [x] Record revised emergency-control decisions in DECISIONS.md.
 - [x] Align ARCHITECTURE.md with the revised Guardian invariants.
 - [x] Harden the state model and add initial transition unit tests.
+- [x] Document the initial Windows Job Object process-supervision research spike (design only; no process-control code).
