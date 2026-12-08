@@ -132,6 +132,10 @@ This is a **production-blocking gap**, not something this document assumes away.
 
 The harness plan includes empirical investigation, but a finite test cannot prove undocumented atomicity. If the API contract and test evidence do not support a defensible guarantee, the production design must retain the limitation and must not claim crash-safe containment.
 
+### 4.2 Creator termination inside process creation
+
+The separate case where the creator is terminated while inside `CreateProcessW` is also unresolved by the public contract reviewed so far. It must not be conflated with the deterministic gap after `CreateProcessW` returns. For `PROC_THREAD_ATTRIBUTE_JOB_LIST`, do not assume that a child is either always created-and-assigned or always absent when the creator dies during the call. The harness plan's T07-3 is explicitly record-only: it can collect observations but cannot establish a general guarantee. If the supported Windows API contract and available evidence cannot bound this case sufficiently, the production launch method must be rejected or retain an explicit operational limitation; a finite number of clean trials is not proof.
+
 ## 5. Shutdown protocol contract
 
 This section defines ordering only; it deliberately does not set timeouts or escalation policy.
@@ -203,7 +207,7 @@ No production process supervisor may be approved until all applicable items are 
 
 - [ ] Every process-creation route used by JARVIS is inventoried; unmediated routes are prohibited or separately brought under the contract.
 - [ ] The selected launch method establishes containment before execution for every supported Windows version.
-- [ ] The creator-death window between process creation and containment is resolved by a documented, tested mechanism or explicitly blocks the design.
+- [ ] Both creator-death windows are addressed separately: (a) after process creation returns but before assignment, and (b) while the creator is still inside `CreateProcessW`/JOB_LIST setup. A documented, tested mechanism must cover the supported case or the unresolved window explicitly blocks the design.
 - [ ] The launch gate is serialized with process creation; accepted in-flight requests are reconciled at shutdown.
 - [ ] Job Object configuration disables breakaway and silent breakaway.
 - [ ] Job/process handle ownership, inheritance and close semantics are tested.
