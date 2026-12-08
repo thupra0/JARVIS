@@ -4,6 +4,9 @@ import unittest
 from guardian.capabilities import ActionCapabilityLedger
 from guardian.contracts import (
     ActionRequest,
+    AuthenticatedExecutorConnection,
+    CapabilityConsumeDecision,
+    CapabilityIssueDecision,
     AuditEvent,
     AuthenticatedExecutorConnection,
     AuthorizationDecision,
@@ -200,6 +203,91 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         self.assertIsNone(result)
         self.assertEqual(callback_calls, [])
 
+    def test_controller_exposes_policy_gated_one_use_capabilities(self):
+        policy = AllowActionPolicy()
+        controller = GuardianController(
+            repository=MemoryRepository(),
+            authorization=AllowHumanAuth(),
+            action_registry=NoInFlightActions(),
+            shutdown_evidence=CompleteEvidence(),
+            shutdown_coordinator=AcceptedShutdown(),
+            freeze_coordinator=DeliveredFreeze(),
+            max_queued_actions=4,
+            action_authorization_policy=policy,
+        )
+        self.assertTrue(controller.resume().applied)
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-controller-role",
+            connection_id="executor-controller-connection",
+        )
+        request = ActionRequest(
+            request_id="controller-capability-1",
+            operation_id="files.read",
+            canonical_action_digest="e" * 64,
+        )
+        issued = controller.issue_action_capability(executor=executor, request=request)
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        consumed = controller.consume_action_capability(
+            executor=executor, opaque_token=issued.opaque_token, request=request
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+        replay = controller.consume_action_capability(
+            executor=executor, opaque_token=issued.opaque_token, request=request
+        )
+        self.assertEqual(replay.decision, CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
+
+    def test_controller_freeze_revokes_action_capabilities(self):
+        policy = AllowActionPolicy()
+        controller = GuardianController(
+            repository=MemoryRepository(),
+            authorization=AllowHumanAuth(),
+            action_registry=NoInFlightActions(),
+            shutdown_evidence=CompleteEvidence(),
+            shutdown_coordinator=AcceptedShutdown(),
+            freeze_coordinator=DeliveredFreeze(),
+            max_queued_actions=4,
+            action_authorization_policy=policy,
+        )
+        self.assertTrue(controller.resume().applied)
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-freeze-role",
+            connection_id="executor-freeze-connection",
+        )
+        request = ActionRequest(
+            request_id="controller-freeze-capability",
+            operation_id="files.read",
+            canonical_action_digest="f" * 64,
+        )
+        issued = controller.issue_action_capability(executor=executor, request=request)
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        self.assertTrue(controller.freeze().applied)
+        denied = controller.consume_action_capability(
+            executor=executor, opaque_token=issued.opaque_token, request=request
+        )
+        self.assertEqual(denied.decision, CapabilityConsumeDecision.ACTION_GATE_CLOSED)
+
+    def test_controller_without_action_policy_issues_no_capability(self):
+        controller = GuardianController(
+            repository=MemoryRepository(),
+            authorization=AllowHumanAuth(),
+            action_registry=NoInFlightActions(),
+            shutdown_evidence=CompleteEvidence(),
+            shutdown_coordinator=AcceptedShutdown(),
+            freeze_coordinator=DeliveredFreeze(),
+            max_queued_actions=4,
+        )
+        self.assertTrue(controller.resume().applied)
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-no-policy",
+            connection_id="executor-no-policy-connection",
+        )
+        request = ActionRequest(
+            request_id="no-policy-request",
+            operation_id="files.read",
+            canonical_action_digest="1" * 64,
+        )
+        result = controller.issue_action_capability(executor=executor, request=request)
+        self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
 
 if __name__ == "__main__":
     unittest.main()
