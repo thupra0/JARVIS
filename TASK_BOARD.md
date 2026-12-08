@@ -128,12 +128,14 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 
 ## Remaining Owner Decisions
 
-1. Exact Guardian-owned DISENGAGE confirmation interaction and its pre-shutdown timeout/cancellation behaviour.
-2. Graceful worker shutdown timeout and escalation/retry policy.
-3. Exact FREEZE resume authentication method and failed-attempt lockout policy.
-4. Human-led startup procedure after interrupted DISENGAGING; it must remain fail-closed and must not reverse the original runtime's state.
-5. Approval of any proposed monotonic epoch/lease details if those become part of the implementation contract.
-6. Whether to assign an independent reviewer, and whom/tool to use.
+1. Guardian-owned DISENGAGE confirmation interaction and its pre-shutdown timeout/cancellation behaviour.
+2. Graceful worker shutdown timeout, escalation/retry policy and stalled-shutdown presentation.
+3. Human-led startup procedure after interrupted DISENGAGING; it must remain fail-closed and must not reverse the original runtime's state.
+4. Persistence format, atomic-write strategy and corruption-recovery procedure.
+5. FREEZE resume authentication method and failed-attempt lockout/recovery policy.
+6. Whether to appoint an independent reviewer, and whom/tool to use.
+
+Any proposed monotonic epoch/lease mechanism remains an engineering detail to document and review if introduced; it is not currently a separate owner decision.
 
 
 ## Owner Review Queue — Separate From Engineering Work
