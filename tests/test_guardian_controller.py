@@ -240,6 +240,7 @@ class GuardianControllerTests(unittest.TestCase):
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
             freeze_coordinator=self.freeze_coordinator,
+            resume_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         result = controller.resume()
@@ -258,6 +259,7 @@ class GuardianControllerTests(unittest.TestCase):
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
             freeze_coordinator=self.freeze_coordinator,
+            resume_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.FROZEN)
@@ -294,6 +296,7 @@ class GuardianControllerTests(unittest.TestCase):
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
             freeze_coordinator=self.freeze_coordinator,
+            resume_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.DISENGAGED)
@@ -426,6 +429,7 @@ class GuardianControllerTests(unittest.TestCase):
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
             freeze_coordinator=self.freeze_coordinator,
+            resume_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         controller.resume()
@@ -694,6 +698,7 @@ class GuardianControllerTests(unittest.TestCase):
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=self.shutdown_coordinator,
             freeze_coordinator=self.freeze_coordinator,
+            resume_coordinator=self.freeze_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.FROZEN)
@@ -767,6 +772,7 @@ class GuardianControllerTests(unittest.TestCase):
             shutdown_evidence=self.shutdown_provider,
             shutdown_coordinator=coordinator,
             freeze_coordinator=FakeFreezeCoordinator(),
+            resume_coordinator=FakeFreezeCoordinator(),
             max_queued_actions=2,
         )
         result = controller.retry_shutdown_notification()
