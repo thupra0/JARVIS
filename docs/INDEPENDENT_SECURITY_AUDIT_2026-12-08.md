@@ -273,7 +273,7 @@ This section reconciles the preliminary findings with the subsequent read-only A
 
 | Finding | Reconciled status |
 |---|---|
-| AUD-001 / controller absence | Confirmed implementation absence; critical operational-readiness blocker, not a demonstrated exploit. |
+| AUD-001 / production Guardian enforcement absence | The in-process controller core now exists, but authenticated IPC, production repository/authentication adapters, Executor dispatch and OS enforcement remain absent; critical operational-readiness blocker, not a demonstrated exploit. |
 | AUD-002 / shutdown evidence | Confirmed design gap. A typed evidence model and reconciliation protocol remain prerequisites. |
 | AUD-003 / persistence | Confirmed unresolved requirement and owner decision. Do not implement speculative recovery semantics. |
 | AUD-004 / process launch race | Conditional/platform design blocker. Creator-death windows and Job Object behaviour require the separately approved Windows harness stages; no runtime escape is claimed. |
@@ -284,7 +284,7 @@ This section reconciles the preliminary findings with the subsequent read-only A
 
 ### Antigravity second-pass findings
 
-- **F01, F03 and F07:** remain critical readiness blockers before operational Guardian/IPC use. No controller, durable state machine, authenticated transport or one-use authorization implementation exists.
+- **F01, F03 and F07:** remain critical readiness blockers before operational Guardian/IPC use. An in-process state controller now exists, but no concrete durable repository, authenticated transport, OS-backed role identity or one-use authorization implementation exists.
 - **F02:** downgrade to low-priority integration guidance. Python module-global rebinding is inherent to in-process Python and does not make the current pure policy module exploitable by itself. Future controller encapsulation still matters.
 - **F04:** conditional architectural risk. Same-user processes may have broad access under ordinary desktop tokens, but a sandboxed Chromium/Edge/Firefox renderer is not automatically equivalent to an unsandboxed same-user Executor. Do not claim a renderer can open or tamper with Guardian without establishing its token/integrity level and access rights. Owner threat-scope decision remains open.
 - **F05:** theoretical/conditional platform blocker. The create-suspended/assign window, JOB_LIST creation failure semantics, broker-created process escape and Guardian crash recovery require design analysis and approved Windows experiments. Finite tests cannot prove an API guarantee.
@@ -310,3 +310,37 @@ This section reconciles the preliminary findings with the subsequent read-only A
 ### Remaining readiness verdict
 
 **NOT READY for operational desktop automation, Guardian enforcement, process supervision, or real ERP access.** The work above improves documentation, CI separation and review tooling. It does not implement GuardianController, IPC, durable state, Windows Job Object supervision, Executor path enforcement or browser automation. Owner decisions and separately approved local Windows experiments remain mandatory.
+
+
+## 11. Guardian controller core follow-up — 2026-12-08
+
+The in-process controller implementation partially remediates the original AUD-001/F01 readiness gap. The original finding must now be read as **no production Guardian enforcement boundary exists**, not as "no controller code exists."
+
+Implemented:
+- Single in-process state owner using a lock and monotonically increasing epoch.
+- Startup fail-closed handling for missing/unreadable state, automatic RUNNING/FROZEN restart closure, blocked interrupted DISENGAGING and terminal DISENGAGED.
+- Immediate/idempotent FREEZE, synchronous queued-request cancellation, verifier-gated resume/DISENGAGE and stale-verification race rejection.
+- Bounded metadata-only request intake, with no dequeue/dispatch/execute method.
+- Typed shutdown evidence and a second in-flight-action-registry check immediately before DISENGAGED.
+- Fail-closed disabled assembly when production adapters are absent.
+
+Evidence:
+- `guardian/controller.py`
+- `guardian/contracts.py`
+- `guardian/unavailable.py`
+- `tests/test_guardian_controller.py`
+- `tests/test_guardian_unavailable.py`
+- `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`
+- Hosted run 48122022432 passed 51 tests on Python 3.11, 3.12 and 3.13 (153 executions) on Windows Server 2025. This run preceded the latest disabled-assembly tests; those are subject to a fresh CI run.
+
+Residual blockers:
+- No concrete durable/integrity-protected repository or crash-safe file backend.
+- No Guardian-owned authentication/confirmation UI.
+- No IPC transport, mutual endpoint authentication or OS-backed Core/Executor role identity.
+- No one-use action capability ledger, canonical action validation or Executor dispatch.
+- No actual action lifecycle registry implementation.
+- No in-flight cancellation policy for actions already started.
+- No Windows process creation, Job Object containment, termination coordinator or handle-backed evidence provider.
+- No approved first-install or new-runtime startup flow, and no human-led interrupted-shutdown recovery path.
+
+The built-in `create_disabled_guardian_controller()` deliberately remains FROZEN and non-operational. The controller core is a meaningful implementation milestone, but it does not make JARVIS safe for desktop automation, process supervision or real ERP access.
