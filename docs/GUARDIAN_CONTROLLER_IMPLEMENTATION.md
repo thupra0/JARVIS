@@ -63,13 +63,13 @@ The controller checks the action registry both before and immediately before fin
 
 The test suite now includes controller lifecycle, startup recovery, immediate/idempotent FREEZE, queue bounds, authorization denial, concurrent resume/DISENGAGE races, persistence failure, interrupted shutdown, evidence completeness, stale evidence and finalization races. Tests use in-memory fakes defined in the test module; those fakes are not production adapters.
 
-Hosted Windows CI run 48123111382 passed 59 tests on each of Python 3.11, 3.12 and 3.13 (177 executions) on Windows Server 2025. A hosted CI pass verifies Python behaviour on that runner, not the user's Windows 11 process APIs, Job Objects, DACLs, IPC or desktop integration.
+Hosted Windows CI run 48125217096 passed 81 tests on each of Python 3.11, 3.12 and 3.13 (243 executions) on Windows Server 2025. A hosted CI pass verifies Python behaviour on that runner, not the user's Windows 11 process APIs, Job Objects, DACLs, IPC or desktop integration.
 
 ## Explicitly not implemented
 
 | Component | Current state |
 |---|---|
-| Durable repository | Protocol only; no selected on-disk schema, atomic-write or integrity-protection adapter |
+| Durable repository | `SQLiteGuardianRepository` candidate provides transactional state+audit commits and revision CAS. It is not approved or wired into the default assembly; authenticated integrity, anti-rollback and hardened Windows ACLs are missing |
 | First-install initialization | Not implemented; absent state fails closed |
 | Human authentication / confirmation UI | Typed verifier interface only; no PIN, Windows Hello or UI policy selected |
 | IPC server/client | Not implemented; no transport or Core/Executor role identity selected |
@@ -78,14 +78,14 @@ Hosted Windows CI run 48123111382 passed 59 tests on each of Python 3.11, 3.12 a
 | Action dispatcher | Not implemented; queued requests cannot execute |
 | In-flight cancellation | Not implemented; owner policy remains open |
 | Windows process launcher / Job Objects | Not implemented; harness stages remain individually gated |
-| Shutdown coordinator | Not implemented; no timeout/escalation/termination behaviour selected |
+| Shutdown coordinator | Typed idempotent graceful-stop notification port and retry gate implemented; no real cross-process component coordinator, timeout/escalation or termination implementation |
 | Shutdown evidence provider | Protocol only; no Windows handle-backed verifier |
 | Voice/microphone/UI lifecycle integration | Not implemented |
 | Browser or ERP adapter | Not implemented; real ERP access remains prohibited |
 
 ## Security posture
 
-This code is an in-process reference controller, not a complete Guardian security boundary. The repository, authentication verifier, action registry and shutdown evidence provider must be trusted Guardian-owned implementations. Python module boundaries do not isolate malicious same-user processes. No production action can be executed through this implementation.
+This code is an in-process reference controller, not a complete Guardian security boundary. The repository, authentication verifier, action registry, shutdown coordinator and shutdown evidence provider must be trusted Guardian-owned implementations. The SQLite repository is a reference candidate, not an authenticated production store. Python module boundaries do not isolate malicious same-user processes. No production action can be executed through this implementation.
 
 The correct current verdict remains:
 
