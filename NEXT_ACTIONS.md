@@ -83,3 +83,15 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Owner config: verify GitHub noreply address and use it for future local commits.
 - [ ] Owner decision: whether to coordinate a public-history rewrite; do not rewrite history without explicit approval.
 - [ ] Complete full secret/privacy scan across all reachable history and branches using a suitable scanner; current-tree inventory is not enough.
+
+
+## Follow-up after successful CI
+- [x] Fix checkout SHA fetch failure by fetching branch refs and pinning current actions.
+- [x] Fix unittest discovery with tests/__init__.py.
+- [x] Verify 17 tests pass on Python 3.11, 3.12 and 3.13 on hosted Windows Server 2025.
+- [x] Update audit, security review and traceability matrix with run evidence and limitations.
+- [x] Run bounded current-tree common-secret-pattern scan; no matches (not a complete history scan).
+- [x] Sync owner-approved current inscription text to chatgpt-work without modifying main.
+- [ ] Run the same command on the owner's Windows 11 laptop when locally convenient; this remains separate from hosted CI.
+- [ ] Complete a dedicated full-history secret scan and review any results before remediation.
+- [ ] Resolve branch divergence and branch protection only through the project-approved review/owner gates.
