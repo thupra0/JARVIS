@@ -6,7 +6,7 @@ Phase: Guardian implementation planning — owner-decision gate
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest owner-run Windows verification: the owner reports that the expanded 17-test Guardian transition suite passed. This is owner-supplied evidence; the exact fresh terminal output was not reproduced in this review. It verifies only the pure transition-policy suite on the owner's Windows environment, not a running Guardian controller or Windows process supervision. No Windows Job Object integration test has been run.
+Latest hosted Windows CI verification: run 48043681363 passed all 17 Guardian transition-policy tests on Python 3.11, 3.12 and 3.13 (51 executions total) on GitHub-hosted Windows Server 2025. This verifies only the pure transition-policy suite on the hosted runner, not the owner's laptop, a running GuardianController, IPC, persistence or Windows process supervision. No Job Object integration experiment is approved or recorded as run.
 
 ## Collaboration Rules
 
@@ -81,7 +81,7 @@ The owner may later choose a reviewer or decide not to use one. Google AI Studio
 
 **Security boundary note:** The predicate's Boolean arguments are assertions, not proof. The future GuardianController must independently authenticate/confirm/verify and be the only production caller. No controller or Windows process enforcement is implemented in Milestone 1A.
 
-**Latest test-suite status:** The owner reports that all 17 test methods passed on Windows. This is owner-supplied evidence; the exact fresh terminal output was not reproduced in this review. The earlier captured terminal output in the handoff was 15/15 at `3dc09de`; the 17-test report is newer but has not been independently re-executed here.
+**Latest test-suite status:** Hosted run 48043681363 passed all 17 test methods on Python 3.11, 3.12 and 3.13 on Windows Server 2025. This is CI evidence for the pure policy suite only; it is not evidence of local Windows 11 behaviour or production Guardian enforcement.
 
 ## Milestone 1B — Guardian Controller and Human Authorization
 
@@ -329,7 +329,7 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 ## Gemini review batch handoff
 - [x] Add pinned PowerShell batch builder and three-batch review instructions.
 - [x] Add PowerShell syntax check to Windows CI for tools/ changes.
-- [ ] Confirm syntax check passes in run 48043203542.
+- [x] Confirm syntax check passes in run 48043203542.
 - [ ] Owner runs the script locally; confirm three ZIPs and SHA-256 inventories before upload.
 - [ ] Obtain full Gemini coverage report for all batch files and independently validate findings.
 
@@ -337,10 +337,25 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 ## Gemini batch tooling evidence
 - [x] PowerShell syntax parser passed in run 48043203542 on hosted Windows Server 2025 / PowerShell 7.
 - [x] Python 3.11, 3.12 and 3.13 jobs each passed all 17 Guardian policy tests.
-- [ ] Owner must still run the script on local Windows PowerShell 5.1 and verify downloaded ZIP contents/checksums before Gemini upload.
+- [x] Hosted Windows PowerShell 5.1 run 48043681363 verified the three archive inventories and source-file SHA-256 manifests. The local owner run remains useful to create upload-ready ZIPs on the owner's Desktop.
 
 ## Gemini handoff runtime evidence
 - [x] Hosted Windows PowerShell 5.1 run 48043681363 created and verified all three archives (9/7/6 source files) with SHA-256 manifests.
 - [x] Same run passed all 17 Guardian tests on Python 3.11, 3.12 and 3.13.
 - [ ] Owner runs the script locally to create the ZIPs on Desktop and uploads them to Gemini.
 - [ ] Validate Gemini's coverage report and findings before accepting any proposed change.
+
+
+## Antigravity security-audit remediation queue — 2026-12-08
+
+- [x] Split deterministic Guardian policy tests from network-dependent Gemini review-batch tooling validation.
+- [x] Keep the Gemini snapshot commit pin unchanged because the pinned revision is intentional and documented for reproducible review archives; correct the reported distance separately (10 commits behind the reviewed branch tip at the audit snapshot, not 9).
+- [x] Add ZIP read-back length and SHA-256 verification; encode URL path segments; reject empty downloads.
+- [x] Add decision-ready role-identity alternatives and an Executor path/process-input security specification.
+- [x] Correct CI evidence wording and clarify that the security review is ChatGPT-coordinated, not an independent external audit.
+- [ ] Owner resolves same-user attacker scope and chooses an OS-backed Core/Executor role boundary.
+- [ ] Owner resolves in-flight FREEZE cancellation semantics before enabling actions.
+- [ ] Owner resolves persistence, human authentication/confirmation and interrupted-DISENGAGING recovery before GuardianController implementation.
+- [ ] Review and correct the duplicate T07-5 definition on claude-work with that branch's contributor; no edits made to that branch.
+- [ ] Run each Windows Job Object harness stage only after its separate explicit owner approval.
+- [ ] Complete synthetic-only browser/ERP adapter design and tests; no real ERP access.
