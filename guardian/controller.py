@@ -311,6 +311,103 @@ class GuardianController:
                 request=request,
             )
 
+    def start_authorized_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+    ) -> ControllerOperationResult:
+        """Cross RESERVED -> STARTED while serialized against emergency controls.
+
+        The Executor must call this immediately before beginning its protected
+        side effect. If FREEZE/DISENGAGE wins first, the gate is closed and the
+        side effect must not begin. A STARTED reservation remains visible to
+        shutdown until complete_authorized_action() records trusted completion.
+        """
+        if not isinstance(executor, AuthenticatedExecutorConnection):
+            raise TypeError("executor must be an AuthenticatedExecutorConnection")
+        if not isinstance(request, ActionRequest):
+            raise TypeError("request must be an ActionRequest")
+
+        with self._lock:
+            snapshot = self._snapshot_locked()
+            if not snapshot.action_gate_open:
+                return ControllerOperationResult(
+                    False, "ACTION_GATE_CLOSED", snapshot
+                )
+            if state_epoch != snapshot.epoch:
+                return ControllerOperationResult(
+                    False, "STALE_ACTION_EPOCH", snapshot
+                )
+            if not self._append_event_locked(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                request_id=request.request_id,
+                operation_id=request.operation_id,
+                reason_code="EXECUTOR_REQUESTED_ACTION_START",
+            ):
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
+                )
+
+            decision = self._action_registry.start_authorized_action(
+                executor=executor,
+                request=request,
+                state_epoch=state_epoch,
+                snapshot=snapshot,
+            )
+            if decision is ActionStartDecision.STARTED:
+                return ControllerOperationResult(
+                    True, "ACTION_STARTED", self._snapshot_locked()
+                )
+            return ControllerOperationResult(
+                False, decision.value, self._snapshot_locked()
+            )
+
+    def abort_unstarted_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+    ) -> ControllerOperationResult:
+        """Release a RESERVED action only; STARTED work cannot be aborted here.
+
+        This is safe after FREEZE/DISENGAGE because the registry refuses to
+        remove a reservation whose side-effect start boundary was crossed.
+        """
+        if not isinstance(executor, AuthenticatedExecutorConnection):
+            raise TypeError("executor must be an AuthenticatedExecutorConnection")
+        if not isinstance(request, ActionRequest):
+            raise TypeError("request must be an ActionRequest")
+
+        with self._lock:
+            if self._runtime_id is None:
+                return ControllerOperationResult(
+                    False, "RUNTIME_ID_UNAVAILABLE", self._snapshot_locked()
+                )
+            decision = self._action_registry.abort_unstarted_action(
+                executor=executor,
+                request=request,
+                state_epoch=state_epoch,
+                runtime_id=self._runtime_id,
+            )
+            if decision is not ActionAbortDecision.ABORTED:
+                return ControllerOperationResult(
+                    False, decision.value, self._snapshot_locked()
+                )
+            audited = self._append_event_locked(
+                event_type=AuditEventType.ACTION_ABORTED,
+                request_id=request.request_id,
+                operation_id=request.operation_id,
+                reason_code="RESERVED_ACTION_ABORTED_BEFORE_START",
+            )
+            return ControllerOperationResult(
+                True,
+                "ACTION_ABORTED" if audited else "ACTION_ABORTED_AUDIT_FAILED",
+                self._snapshot_locked(),
+            )
+
     def complete_authorized_action(
         self,
         *,
