@@ -5,7 +5,7 @@ Working branch: chatgpt-work
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
-## P0 — Complete independent static audit
+## P0 — Complete static security review and reconciliation
 - [x] Inspect Guardian state model, transitions and unit tests.
 - [x] Inspect project rules and owner decisions.
 - [x] Inspect Guardian process-supervision contract.
