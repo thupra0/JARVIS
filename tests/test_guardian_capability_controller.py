@@ -399,5 +399,97 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         result = controller.issue_action_capability(executor=executor, request=request)
         self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
 
+    def test_reserved_action_cannot_complete_until_start_boundary(self):
+        self.start_running()
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=self.request
+        )
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        consumed = self.controller.consume_action_capability(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+        premature = self.controller.complete_authorized_action(
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+        )
+        self.assertFalse(premature.applied)
+        self.assertEqual(premature.reason_code, "NOT_STARTED")
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(), frozenset({self.request.request_id})
+        )
+
+        started = self.controller.start_authorized_action(
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+        )
+        self.assertTrue(started.applied)
+        self.assertEqual(started.reason_code, "ACTION_STARTED")
+        completed = self.controller.complete_authorized_action(
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+        )
+        self.assertTrue(completed.applied)
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+
+    def test_freeze_before_action_start_allows_only_unstarted_abort(self):
+        self.start_running()
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=self.request
+        )
+        consumed = self.controller.consume_action_capability(
+            executor=self.executor, opaque_token=issued.opaque_token, request=self.request
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        start = self.controller.start_authorized_action(
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+        )
+        self.assertFalse(start.applied)
+        self.assertEqual(start.reason_code, "ACTION_GATE_CLOSED")
+
+        aborted = self.controller.abort_unstarted_action(
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+        )
+        self.assertTrue(aborted.applied)
+        self.assertEqual(aborted.reason_code, "ACTION_ABORTED")
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+
+    def test_freeze_after_action_start_keeps_it_inflight_until_completion(self):
+        self.start_running()
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=self.request
+        )
+        consumed = self.controller.consume_action_capability(
+            executor=self.executor, opaque_token=issued.opaque_token, request=self.request
+        )
+        started = self.controller.start_authorized_action(
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+        )
+        self.assertTrue(started.applied)
+
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        abort = self.controller.abort_unstarted_action(
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+        )
+        self.assertFalse(abort.applied)
+        self.assertEqual(abort.reason_code, "ALREADY_STARTED")
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(), frozenset({self.request.request_id})
+        )
+
+        self.controller.request_disengage(request_id="disengage-started-action")
+        blocked = self.controller.verify_shutdown()
+        self.assertEqual(blocked.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(blocked.reason_code, "IN_FLIGHT_ACTIONS_REMAIN")
+        completed = self.controller.complete_authorized_action(
+            executor=self.executor, request=self.request, state_epoch=consumed.state_epoch
+        )
+        self.assertTrue(completed.applied)
+        final = self.controller.verify_shutdown()
+        self.assertEqual(final.decision, ShutdownDecision.DISENGAGED)
+
 if __name__ == "__main__":
     unittest.main()
