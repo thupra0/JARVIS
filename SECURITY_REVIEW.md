@@ -220,7 +220,7 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 
 ### Second static red-team pass — evidence-query and crash-observer gaps
 
-- Additional reviewed snapshot: `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` at `412c17a541065e330c1a0c22249469abfc3b3757fcc17fca5cef4c390af69e2b`.
+- Additional reviewed snapshot: `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` at `4bb84ff4de109aa1f2fa91d14a7567d2adf349117082c8e0bb6e6080b9c46d7d`.
 - Static review found that the illustrative `verify_stopped` pseudocode treated an unqueryable Job Object as `active_count=None` and an empty PID list, then allowed those values through the clean predicate. That could turn unavailable evidence into an apparent zero.
   - **Fixed:** PASS now requires the job to remain queryable for that predicate, `ActiveProcesses == 0`, and an explicitly empty PID list. If the job is unqueryable before the required verification sample, the result cannot converge to PASS; it remains INCONCLUSIVE unless another authoritative observation confirms a survivor.
   - Kill-on-close remains a separate case: after the last job handle is closed, the job cannot be queried, so verification uses retained process handles and the documented post-close observer path rather than this predicate.
@@ -240,3 +240,5 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 - T07-3 now specifies transfer of the original child process handle to the driver after `CreateProcessW` returns. If the creator is killed before transfer and the child cannot otherwise be identified and opened once with validated identity, that trial is INCONCLUSIVE.
 
 - Microsoft Learn's DuplicateHandle and process-access documentation was checked for the new driver/runner handle-transfer sketch: PROCESS_DUP_HANDLE is required on the process handle used as the duplication source/target, while the driver-local observation handles request only SYNCHRONIZE and PROCESS_QUERY_LIMITED_INFORMATION. The process-creation guidance confirms selected handle inheritance should use PROC_THREAD_ATTRIBUTE_HANDLE_LIST rather than ambient inheritance. These rights are documented; the multi-process harness protocol still requires implementation testing.
+
+- **Additional least-privilege correction:** the first handle-transfer sketch would have given the runner `PROCESS_DUP_HANDLE` access to the driver process. Microsoft's process-rights documentation warns that this right can be used to duplicate the target process's pseudo-handle and obtain broader access. The plan now reverses the operation: the driver uses its own retained runner process handle as the source in `DuplicateHandle`, and `GetCurrentProcess()` as the target, so the runner never receives a handle granting `PROCESS_DUP_HANDLE` access to the driver. Source handles remain open until the driver acknowledges duplication. This is a safer design sketch; it still requires implementation testing.
