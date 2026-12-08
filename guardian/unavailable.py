@@ -1,0 +1,84 @@
+"""Explicit fail-closed adapters for an unconfigured Guardian installation.
+
+This module makes the safe default executable: with no approved persistence,
+authentication, IPC/action registry or process verifier, the Guardian remains
+FROZEN and cannot authorize work. It is a disabled shell, not a production
+runtime configuration.
+"""
+
+from __future__ import annotations
+
+from guardian.contracts import (
+    AuditEvent,
+    AuthorizationDecision,
+    GuardianSnapshot,
+    PersistedGuardianState,
+    ShutdownEvidence,
+)
+from guardian.controller import GuardianController
+
+
+class UnavailableGuardianRepository:
+    """No storage configured. Missing state must never default to RUNNING."""
+
+    def load_state(self) -> PersistedGuardianState | None:
+        return None
+
+    def commit(
+        self,
+        *,
+        expected_revision: int,
+        new_state: PersistedGuardianState,
+        event: AuditEvent,
+    ) -> PersistedGuardianState:
+        raise OSError("Guardian durable repository is not configured")
+
+
+class DenyAllHumanAuthorizationVerifier:
+    """No human-authentication/confirmation UI is configured."""
+
+    def verify_resume(
+        self, snapshot: GuardianSnapshot, *, recovery_required: bool
+    ) -> AuthorizationDecision:
+        return AuthorizationDecision.DENIED
+
+    def confirm_disengage(
+        self, snapshot: GuardianSnapshot, *, request_id: str
+    ) -> AuthorizationDecision:
+        return AuthorizationDecision.DENIED
+
+
+class UnavailableActionRuntimeRegistry:
+    """No authenticated Executor action registry is configured."""
+
+    def in_flight_action_ids(self) -> frozenset[str]:
+        raise OSError("Guardian action runtime registry is not configured")
+
+
+class UnavailableShutdownEvidenceProvider:
+    """No Windows process/resource evidence provider is configured."""
+
+    def collect_evidence(
+        self,
+        snapshot: GuardianSnapshot,
+        *,
+        in_flight_action_ids: frozenset[str],
+    ) -> ShutdownEvidence:
+        raise OSError("Guardian shutdown evidence provider is not configured")
+
+
+def create_disabled_guardian_controller() -> GuardianController:
+    """Create a safe, non-operational Guardian shell.
+
+    The returned controller is FROZEN, has no persistent state, has a zero-size
+    action queue, rejects resume/DISENGAGE authorization, and cannot verify
+    shutdown. Replace these adapters only with individually reviewed
+    production implementations.
+    """
+    return GuardianController(
+        repository=UnavailableGuardianRepository(),
+        authorization=DenyAllHumanAuthorizationVerifier(),
+        action_registry=UnavailableActionRuntimeRegistry(),
+        shutdown_evidence=UnavailableShutdownEvidenceProvider(),
+        max_queued_actions=0,
+    )
