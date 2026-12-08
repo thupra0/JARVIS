@@ -252,3 +252,31 @@ This review does not change the broader operational-readiness verdict: JARVIS is
 - `TASK_BOARD.md` now links to that brief rather than duplicating the full decision list. No decision was made on the owner's behalf; no harness stage or process experiment was authorized by this documentation work.
 
 - Updated `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md` to link the production acceptance contract and distinguish the two creator-death windows. This is a cross-document consistency change only; no API guarantee or implementation status was upgraded.
+
+## Post-approval static consistency review — harness plan — 2026-12-08
+
+- Reviewed the current `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` content snapshot (blob `5ff126e4b939170fc47ef4baacc907a775125276b1fc9105cb83bf3026dcd1a3`).
+- Scope: documentation-only consistency review after the owner approved the four harness setup defaults. No code was run, no Windows machine or SDK header was inspected, and no process was created, assigned, or terminated.
+
+### Owner approvals now recorded
+
+The owner approved:
+1. Harness folder: `spikes/windows_job_object/`.
+2. Raw run results outside Git under `%LOCALAPPDATA%\JarvisJobHarness\<run-id>\`; only a reviewed summary may be committed.
+3. Base Python as the default dummy-worker interpreter, retaining the venv comparison.
+4. Windows 11 as the initial target; no broader support claim without testing each claimed version.
+
+These approvals are recorded in `DECISIONS.md`, `OWNER_REVIEW.md` and `TASK_BOARD.md` on `chatgpt-work`. They do not approve optional/race tests, Stage 0, harness implementation, or any process experiment. The owner has not appointed an ongoing independent reviewer.
+
+### Findings requiring reconciliation in the Claude plan
+
+1. **Stale owner-approval gate and decision table.** Section 12 §575 still says the owner must first approve folder, results location, interpreter and Windows version scope. Section 15 O1–O3 and O6 still present those same choices as unresolved. Those statements are now stale relative to the owner-approved decisions recorded on `chatgpt-work`. The plan should mark O1–O3 and O6 resolved and retain the per-stage execution gates. This review does not modify the `claude-work` branch.
+2. **Duplicate T07-5 test ID with conflicting definitions.** Section 11 contains two separate T07-5 rows: one describes a runner killed during cleanup with an external driver retaining duplicated worker handles; the other describes a launcher/controller subprocess killed during its own cleanup `finally` path. Section 13.2 and Stage 7 refer to T07-5 without resolving which definition is canonical. This makes test selection, approval and result reporting ambiguous. Assign distinct IDs or consolidate the intended scenario, then update all cross-references and stage lists.
+3. **Stage 0 remains unapproved.** The owner approved the setup defaults only. The plan correctly requires separate local-machine approval for Stage 0 and separate approval for all later process-related stages. Keep those gates intact.
+
+### Disposition
+
+- The four approved setup defaults are recorded on `chatgpt-work`.
+- The Claude plan remains a planning document only. Its stale decision text and duplicate T07-5 identifier need reconciliation before implementation planning is considered internally consistent.
+- No optional/race test, implementation stage, or Windows process experiment is approved by this review.
+- Operational-readiness verdict is unchanged: JARVIS is not ready for operational desktop automation.
