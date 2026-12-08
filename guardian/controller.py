@@ -98,8 +98,8 @@ class GuardianController:
         max_queued_actions: int,
         action_authorization_policy: ActionAuthorizationPolicy | None = None,
     ) -> None:
-        if type(max_queued_actions) is not int or max_queued_actions < 0:
-            raise ValueError("max_queued_actions must be a non-negative integer")
+        if type(max_queued_actions) is not int or not 0 <= max_queued_actions <= 4096:
+            raise ValueError("max_queued_actions must be between 0 and 4096")
 
         self._lock = threading.RLock()
         self._repository = repository
