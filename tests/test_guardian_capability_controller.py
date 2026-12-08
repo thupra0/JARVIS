@@ -163,6 +163,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             executor=self.executor,
             request=self.request,
             state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
         )
         self.assertTrue(completed.applied)
         self.assertEqual(completed.reason_code, "ACTION_COMPLETED")
@@ -321,6 +322,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             executor=self.executor,
             request=self.request,
             state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
         )
         self.assertTrue(completed.applied)
         self.assertEqual(completed.reason_code, "ACTION_COMPLETED")
@@ -354,6 +356,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             executor=self.executor,
             request=self.request,
             state_epoch=consumed.state_epoch,
+            runtime_id=consumed.runtime_id,
         )
         self.assertTrue(completed.applied)
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
