@@ -84,3 +84,13 @@ Update these records after every major project change, review result, approval, 
 - GitHub reports all four branches unprotected. No settings changed; owner approval required before changing protection.
 - Public commit metadata contains a personal author email. Future local commits should use the verified GitHub noreply address; no history rewrite performed.
 - No third-party dependency manifest was added because the current suite uses Python standard library only.
+
+
+## CI validation and current-tree scan — 2026-12-08
+- GitHub Actions run 48040597030 succeeded on commit 9e57c34a9bbff08b6e4fbe9212c30336f2cb4dee1396b620062a985cd98b7b4d.
+- Windows Server 2025: Python 3.11, 3.12 and 3.13 each passed all 17 Guardian transition-policy tests (51 executions total).
+- Fixed two observed CI issues: fetch branch refs rather than the event SHA; add tests/__init__.py for unittest discovery.
+- Actions are pinned to immutable commits for checkout v7.0.1 and setup-python v7.1.0.
+- A bounded regex scan of 24 current tracked text files found no selected common key/token/credential patterns. This is not a complete secret or history scan.
+- Current CI does not test the owner's Windows 11 machine, GuardianController, authentication, IPC, persistence, concurrency, process containment or ERP/browser integration.
+- Synced the owner-approved current PROJECT_INSCRIPTION.md content from main into chatgpt-work. No main changes, merge, rebase or broad branch sync occurred.
