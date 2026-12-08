@@ -1,0 +1,220 @@
+# JARVIS — Guardian IPC Threat Model
+
+- Status: **design draft only**
+- Branch: `chatgpt-work`
+- Date: 2026-12-08
+- Authority: `DECISIONS.md` and `PROJECT_RULES.md` remain authoritative.
+- Implementation status: no Guardian IPC server, client, authorization lease, or controller exists in the reviewed tree.
+
+## 1. Purpose
+
+Define the security properties required for communication between Guardian, Core and Executor before selecting a Windows IPC transport or writing production code.
+
+The central rule is simple: **Core may request an action, but only Guardian may authorize it; Executor may perform only the exact action Guardian authorized.** A model response, UI event, worker message, Boolean flag or cached approval is never authority.
+
+This document deliberately does not select named pipes, local sockets, RPC, a service model, or a cryptographic token format. Those choices need a technology-specific design and review.
+
+## 2. Scope and non-goals
+
+In scope:
+- Guardian state and authorization authority.
+- Core-to-Guardian action requests.
+- Guardian-to-Executor authorization.
+- Client authentication, message integrity, replay resistance and freshness.
+- FREEZE/DISENGAGE races with queued and in-flight actions.
+- Windows local-process trust boundaries and test requirements.
+
+Out of scope:
+- User-interface design for authentication or confirmation.
+- The exact DISENGAGE timeout/escalation policy.
+- Process launch/Job Object implementation.
+- Browser/ERP action semantics.
+- Protection against a fully privileged local administrator, kernel compromise, or arbitrary code already executing inside Guardian.
+- A claim that Windows process separation alone isolates hostile software running as the same user.
+
+## 3. Actors and trust
+
+| Actor | Trust | Permitted authority |
+|---|---|---|
+| Human owner | Final policy authority | Approves project policy and explicitly confirms DISENGAGE through Guardian |
+| Guardian process | Local policy authority | Authenticates requests, owns state, evaluates policy, issues and revokes one-action authorization |
+| Core process | Untrusted requester | Sends bounded requests; cannot grant itself permissions or authorize Executor |
+| Executor process | Constrained action worker | Performs the exact action covered by a fresh Guardian authorization |
+| Worker/child process | Untrusted | Executes one bounded task; cannot authorize launches or descendants |
+| Browser/page/document/model output | Untrusted data | Supplies content only; never grants authority |
+| Other same-user process | Potentially hostile | Must not be trusted merely because it runs under the same Windows account |
+| Administrator/kernel | Out of scope for this user-mode design | Can potentially inspect, alter, or terminate local processes |
+
+Separate processes reduce accidental coupling but are not automatically a security boundary against malicious code running with the same user token. The implementation must state its attacker model and must not claim resistance to local administrator or same-user process compromise unless an OS-enforced mechanism actually provides it.
+
+## 4. Assets to protect
+
+1. Guardian's live emergency state and monotonically increasing state epoch.
+2. Human authentication and DISENGAGE confirmation results.
+3. Authorization decisions and any one-time action capability.
+4. Executor's ability to launch applications, read/write files, control UI, or run commands.
+5. Guardian's process registry, launch gate and retained process handles.
+6. Secrets, credentials, cookies, tokens and private user data.
+7. Integrity and availability of the emergency controls and audit trail.
+
+## 5. Security objectives
+
+- **Authority separation:** Guardian is the only authorization authority.
+- **Action binding:** approval covers one exact action, target and parameter set, not a broad session.
+- **Freshness:** authorization is short-lived, one-use, and bound to the current Guardian state epoch.
+- **Replay resistance:** a captured request or authorization cannot be reused.
+- **Fail-closed operation:** Guardian unavailability, malformed messages, stale epochs, authentication failure or ambiguous state deny protected actions.
+- **Emergency priority:** FREEZE immediately prevents new authorizations and invalidates outstanding unused authorizations; in-flight work is cancelled or contained according to the approved action contract.
+- **Least privilege:** IPC clients receive no more access than their role requires.
+- **Bounded parsing:** message size, nesting, request rate, queue length and execution duration have explicit limits.
+- **Auditability:** logs record decisions and identifiers, never passwords, tokens, cookies, private keys or raw authentication material.
+
+## 6. Transport-neutral protocol requirements
+
+### 6.1 Endpoint creation and discovery
+
+- Guardian creates and owns the endpoint; clients must not be able to pre-create or replace it.
+- Endpoint names must be unpredictable or otherwise protected against squatting, and must be scoped to the intended local logon/session.
+- Remote clients must be rejected. A local-only design must not silently accept network clients.
+- Endpoint ACLs must grant access only to the intended principal(s) and minimum required rights.
+- Guardian must verify the connecting client's effective Windows security token, including user SID and logon/session context. A process ID or executable path alone is not authentication.
+- The implementation must consider stale endpoints, duplicate Guardian instances, startup races, inherited handles, and endpoint replacement.
+- Do not expose the endpoint name, client identity or authorization state as a secret-bearing value in logs.
+
+### 6.2 Client authentication
+
+- Guardian authenticates each client connection using OS-backed identity and a documented trust policy.
+- If the design uses impersonation, Guardian must revert impersonation on every success and failure path and must not accidentally perform privileged work under a client token.
+- Client process identity may be corroborating evidence only. PID reuse, process replacement and same-user access must be considered.
+- Authentication must not depend on a path string supplied by the client.
+- The protocol must distinguish Core from Executor and reject role confusion.
+- Unknown, unexpected, stale or duplicate clients are denied and logged without exposing secret material.
+
+### 6.3 Message framing and parsing
+
+- Use a versioned, length-delimited message format with strict schema validation.
+- Reject unknown protocol versions, duplicate fields, invalid encodings, excessive lengths, excessive nesting, invalid enum values and trailing ambiguous data.
+- Bound each message, connection, outstanding request count and queue.
+- Treat every field as untrusted, including operation name, path, URL, command arguments, working directory, environment and document metadata.
+- Never accept raw shell text, arbitrary Python, arbitrary PowerShell, arbitrary browser JavaScript or unrestricted UI input as an authorization request.
+- Do not log full request payloads by default; redact sensitive values and record a stable request ID plus safe metadata.
+
+### 6.4 Request and authorization binding
+
+A future request should identify, at minimum:
+- protocol version;
+- unique request ID;
+- requesting client role and authenticated connection identity;
+- current Guardian state epoch observed by the client (advisory only);
+- narrow operation identifier;
+- exact target and canonicalized parameters;
+- bounded resource/time limits;
+- digest of the complete canonical action specification.
+
+Guardian independently validates and authorizes the request. It does not trust the client's claimed state, role, human approval, or verification result.
+
+An authorization delivered to Executor must be bound to:
+- the exact Executor identity/connection;
+- one request ID;
+- one operation identifier;
+- the exact target and canonical parameter digest;
+- the current Guardian state epoch;
+- a short expiry;
+- a one-time sequence/nonce.
+
+Guardian maintains the authoritative record of issued and consumed authorizations. Executor cannot mint, broaden, renew, or transfer an authorization. A request to change any argument creates a new request and requires a new Guardian decision.
+
+The precise wire format and cryptographic construction are open design choices. Do not invent a shared secret and distribute it to Core as a shortcut.
+
+### 6.5 Replay and freshness
+
+- Use cryptographically unpredictable per-connection challenges/nonces where the chosen protocol requires them.
+- Enforce monotonic request sequencing or an equivalent replay-resistant mechanism.
+- Authorizations are single-use and expire quickly.
+- Duplicate request IDs with changed payloads are rejected.
+- A previously consumed authorization is rejected even if its signature/MAC remains valid.
+- A new Guardian runtime must not accept authorizations issued by an earlier runtime.
+- State-epoch changes invalidate all outstanding authorizations that are no longer valid under the new state.
+
+### 6.6 FREEZE and DISENGAGE races
+
+- Guardian serializes state transitions and authorization issuance through one controller-owned synchronization boundary.
+- FREEZE must close the protected-action gate immediately. A request racing with FREEZE must have one deterministic ordering: either it was authorized before the freeze boundary and is handled by the approved in-flight cancellation contract, or it is denied.
+- No client-side cached state may keep an action authorized after FREEZE.
+- DISENGAGE confirmation must be established through Guardian-controlled human interaction; Core cannot send `disengage_confirmed=true` as proof.
+- Entering DISENGAGING closes the launch/action gate and invalidates all outstanding unused authorizations.
+- DISENGAGING remains irreversible for the current runtime.
+- Guardian disconnect or protocol failure causes Executor to stop accepting new protected work and enter its fail-closed behaviour.
+
+## 7. Windows-specific controls to evaluate
+
+The transport-specific design must evaluate the following rather than assume them:
+
+- Endpoint ACL/DACL construction and inheritance.
+- Local-only endpoint settings and rejection of remote clients.
+- Token inspection: user SID, logon SID, session ID, integrity level and relevant privileges.
+- Client impersonation/reversion semantics and error handling.
+- Client PID lookup only as supplementary evidence; verify process creation identity if used.
+- Endpoint squatting, stale server instances and duplicate Guardian prevention.
+- Handle inheritance and accidental disclosure of privileged handles.
+- Whether same-user malware can open, inject into, debug, or terminate Guardian under the selected process token and default DACL.
+- Whether the design needs a stronger OS identity boundary than three same-user desktop processes can provide.
+
+A named pipe may be a candidate, but choosing it does not by itself solve same-user impersonation, process injection, replay, authorization binding or availability. A local socket or RPC alternative has its own ACL and identity requirements. Compare transports against the same threat model before selecting one.
+
+## 8. Threat and abuse-case matrix
+
+| Threat | Required defence | Minimum test |
+|---|---|---|
+| Core sends a forged approval Boolean | Ignore caller-supplied proof; Guardian verifies human authorization itself | Forged `human_authorized` and `disengage_confirmed` fields are rejected |
+| Core impersonates Executor | Authenticate role and bind authorization to Executor connection | Cross-role request and response substitution denied |
+| Unknown same-user process connects | Explicit token/role policy; no trust by username alone | Unapproved client token denied |
+| Pipe/endpoint squatting | Guardian-owned endpoint and secure creation/ACL | Pre-created endpoint cannot impersonate Guardian |
+| Remote connection attempt | Local-only endpoint configuration | Remote client rejected |
+| Replay of old authorization | Single-use nonce/sequence, expiry and runtime epoch | Replayed and already-consumed capability denied |
+| Modified target/arguments | Canonical action digest binding | One-byte/field mutation invalidates authorization |
+| Stale approval after FREEZE | State epoch and revocation | Outstanding lease rejected after FREEZE |
+| Concurrent action/FREEZE race | Serialized controller decision | Deterministic race tests prove no post-boundary authorization |
+| Guardian disconnect | Fail-closed Executor behaviour | Kill/disconnect Guardian; new protected actions denied |
+| Message/parser abuse | Strict framing and bounded inputs | Fuzz malformed, oversized, nested and truncated messages |
+| Queue flooding | Per-client limits and bounded queues | Flood test preserves emergency-control responsiveness |
+| Duplicate Guardian instances | Single-instance/endpoint ownership protocol | Concurrent startup test allows only one authority |
+| Log leakage | Structured redacted audit records | Inject secrets into requests and verify logs contain none |
+| Same-user process compromise | Explicitly bounded attacker model; stronger OS boundary if required | Demonstrate what same-user process can read/open; do not overclaim isolation |
+
+## 9. Required verification before implementation approval
+
+- [ ] Select and document the attacker model, including whether hostile same-user processes are in scope.
+- [ ] Compare at least two plausible Windows IPC transports against the same requirements.
+- [ ] Define endpoint ACLs, client identity checks and role separation.
+- [ ] Define the canonical action schema and parameter normalization rules.
+- [ ] Define a reviewed authorization capability format, one-time consumption and runtime epoch semantics.
+- [ ] Specify concurrency ordering for action authorization versus FREEZE/DISENGAGE.
+- [ ] Specify Guardian crash, restart, duplicate-instance and stale-endpoint handling.
+- [ ] Specify bounded queue, message, timeout and denial-of-service behaviour.
+- [ ] Define safe audit events and secret redaction.
+- [ ] Add adversarial tests from §8 and independent review before production implementation.
+- [ ] Confirm that the chosen Windows process security boundary matches the claimed attacker model.
+
+## 10. Open decisions
+
+These are technical design choices, not owner-approved facts:
+1. IPC transport and endpoint type.
+2. Whether Guardian runs as an ordinary user process, elevated process, or another supported Windows model.
+3. The exact attacker scope for malicious software running under the same user account.
+4. Client identity and role-binding method.
+5. Authorization capability format and key custody.
+6. Canonical action schema, parameter digest and expiry bounds.
+7. Request-rate, message-size and queue limits.
+8. Guardian restart and duplicate-instance policy.
+9. How a human authenticates to resume from FROZEN and confirms DISENGAGE.
+
+Do not silently choose any of these in implementation. Record owner policy decisions in `DECISIONS.md`; record technical alternatives and evidence in this document.
+
+## 11. Relationship to project contracts
+
+- `DECISIONS.md` controls owner-approved emergency semantics.
+- `ARCHITECTURE.md` defines the three-process model and broad authority.
+- `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` defines process launch/termination evidence.
+- `docs/REQUIREMENTS_TRACEABILITY.md` maps requirements to implementation and tests.
+- This document defines IPC security requirements only. It does not implement or authorize a controller, endpoint, transport, process launch or local-machine experiment.
