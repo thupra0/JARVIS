@@ -110,3 +110,8 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 ## CI workflow follow-up
 - [x] Restrict automatic CI to Guardian source, tests and workflow changes; preserve manual dispatch.
 - [ ] Verify the path-filtered workflow definition in its hosted run.
+
+
+## Review process
+- [x] Add safety-focused PR template with test evidence, owner gates and rollback checklist.
+- [ ] Use the template on future implementation PRs; require independent review for security-boundary changes.
