@@ -107,3 +107,8 @@ Update these records after every major project change, review result, approval, 
 - CI now runs only for changes under `guardian/`, `tests/`, or the workflow itself, for PRs to main with those paths, and by manual dispatch.
 - This prevents documentation-only commits from starting/cancelling unnecessary test runs.
 - The path-filter change is awaiting hosted validation; the prior three-version matrix succeeded (17 tests each on Python 3.11, 3.12 and 3.13).
+
+
+## Contribution review guardrail
+- Added `.github/pull_request_template.md` requiring exact source/branch scope, actual test evidence, security impact, residual risks, owner gates and rollback notes.
+- This is a process aid only; it does not replace independent review or owner approval.
