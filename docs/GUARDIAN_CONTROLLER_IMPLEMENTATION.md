@@ -135,3 +135,14 @@ Latest hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/4
 - Notification delivery does not claim that an in-flight user side effect was cancelled, rolled back or terminated. OWNER_REVIEW.md §F6 still gates operation-specific cancellation behaviour.
 - The disabled assembly has no authenticated cross-process notifier and deliberately reports notification unavailable.
 - Hosted run 48126744008 passed 92 tests on each Python version 3.11, 3.12 and 3.13 (276 executions total).
+
+
+## In-flight action reservation and one-use capability integration — 2026-12-08
+
+- Added `guardian/runtime.py` with a bounded action lifecycle registry. An action reservation is visible to shutdown verification until the trusted adapter completes it.
+- Added `guardian/capabilities.py` with short-lived opaque bearer grants. A grant is bound to the Executor principal/connection assertion, request ID, operation ID, canonical action digest, runtime/state epoch and expiry; it is consumed once.
+- Capability consumption reserves the action in the runtime registry before the caller may begin the protected side effect. Replays, altered parameters, wrong connection identity, stale epoch, expired grants and capacity exhaustion are denied.
+- The ledger uses the controller's `run_if_current` synchronization boundary so FREEZE/DISENGAGE cannot win between state validation and one-use grant consumption/reservation.
+- The controller exposes issue, consume and completion methods. Completion is only accepted for the exact reservation identity/request/epoch; shutdown stays incomplete while reservations remain.
+- The trusted IPC adapter and OS-backed identity proof are **not implemented**. `AuthenticatedExecutorConnection` is a data contract and is not self-authenticating. The canonical action digest is supplied by a future validated canonicalizer; this ledger does not validate paths/commands itself.
+- Hosted run 48132271749 passed 134 tests per Python 3.11, 3.12 and 3.13 (402 executions) on Windows Server 2025. Authentication, IPC, process and OS evidence are fake/test adapters.
