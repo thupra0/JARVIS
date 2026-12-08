@@ -308,6 +308,19 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
 
+        stale_completion = self.controller.complete_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+            runtime_id="previous-guardian-runtime",
+        )
+        self.assertFalse(stale_completion.applied)
+        self.assertEqual(stale_completion.reason_code, "ACTION_COMPLETION_WRONG_RUNTIME")
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({self.request.request_id}),
+        )
+
         started = self.controller.request_disengage(request_id="action-inflight-disengage")
         self.assertTrue(started.applied)
         blocked = self.controller.verify_shutdown()
