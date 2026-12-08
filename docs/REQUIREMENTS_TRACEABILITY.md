@@ -66,3 +66,8 @@ No row marked designed-only or not-implemented may be represented as production-
 ## IPC design update — 2026-12-08
 
 Added `docs/GUARDIAN_IPC_THREAT_MODEL.md` as a transport-neutral design draft. It defines Guardian authority, Core/Executor roles, action-bound one-time authorization, freshness/replay requirements, FREEZE/DISENGAGE race handling, Windows identity caveats, abuse cases and required tests. No IPC transport was selected and no server/client/controller code was implemented.
+
+
+## Workflow efficiency update
+
+The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the workflow file itself, plus manual dispatch. Documentation-only commits no longer start/cancel redundant policy-test runs. Pull requests to `main` use the same path filter.
