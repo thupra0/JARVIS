@@ -156,3 +156,14 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 - [x] Align ARCHITECTURE.md with the revised Guardian invariants.
 - [x] Harden the state model and add initial transition unit tests.
 - [x] Document the initial Windows Job Object process-supervision research spike (design only; no process-control code).
+
+
+## Claude handoff — Windows Job Object harness plan
+
+- [x] Claude produced `docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` on `claude-work`, commit `1dbdb2c9c7a8e69fb46ba38ff7c5b54517dfbc69536bdc4af5685c3ffd73abca`.
+- [x] ChatGPT performed an initial read-only review and recorded findings in `SECURITY_REVIEW.md` (commit `a87c4153`).
+- [ ] Claude revises the plan for the verifier-sweep omission, same-handle cleanup identity/TOCTOU requirement, and the `SuspendThread` probe side effect.
+- [ ] Verify Job List constants/access rights/SDK declarations against primary Microsoft documentation and Windows SDK headers.
+- [ ] Owner reviews the revised plan and explicitly approves any implementation stage. No harness code or Windows process tests are authorized by this handoff alone.
+
+The plan is documentation only. Claude reports that nothing was executed and no Windows access was available. User reports the expanded 17-test Guardian unit suite passed locally; this is owner-supplied evidence. No new Windows Job Object integration test has been run.
