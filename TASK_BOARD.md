@@ -205,3 +205,21 @@ The plan remains documentation only. Gemini's review and ChatGPT's revisions did
 - Static review of `claude-work:docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md` (blob `5ff126e4b939170fc47ef4baacc907a775125276b1fc9105cb83bf3026dcd1a3`) found two documentation issues to reconcile before implementation: the plan still lists A1–A4 as unresolved, and §11 contains two conflicting test definitions with the same ID T07-5.
 - This review did not edit `claude-work`. The plan remains documentation only.
 - Stage 0, all later execution stages, and optional/race tests remain unapproved. No local Windows inspection or process experiment has been authorized.
+
+## Continuity maintenance — mandatory operating practice
+
+The owner instructed ChatGPT to proactively maintain durable project continuity records and update them after every major project change. These records are part of the project workflow, not optional session notes.
+
+- Current snapshot and workstream status: [PROJECT_STATUS.md](PROJECT_STATUS.md)
+- Chronological major-change log: [SESSION_LOG.md](SESSION_LOG.md)
+- Prioritized next actions and approval gates: [NEXT_ACTIONS.md](NEXT_ACTIONS.md)
+- Owner-approved decisions remain authoritative in [DECISIONS.md](DECISIONS.md).
+
+After every major architecture/design change, implementation, test result, security review, external review, owner decision, approval, blocker, or merge:
+1. Update PROJECT_STATUS.md.
+2. Append a dated entry to SESSION_LOG.md with branch/commit and evidence level.
+3. Update NEXT_ACTIONS.md and TASK_BOARD.md to reflect completed work, new blockers and dependencies.
+4. Keep DECISIONS.md limited to actual owner-approved decisions; record proposals separately.
+5. Verify the resulting branch state and links.
+
+This continuity work does not authorize implementation of gated features, local-machine experiments, changes to other contributors' branches, or merging to main.
