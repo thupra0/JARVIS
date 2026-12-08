@@ -436,7 +436,8 @@ Hosted Windows Server 2025 run 48126744008 passed 92 tests on each of Python 3.1
 - **IPC and roles:** no transport, server/client, OS-backed Core/Executor role identity or mutual endpoint authentication exists.
 - **Action authorization:** no canonicalizer, one-use capability ledger, replay store or Executor dispatch exists. The bounded queue is metadata-only and intentionally has no dequeue/execute method.
 - **In-flight FREEZE handling:** the authorization gate closes immediately and queued work is cleared; operation-specific cancellation of already-started work remains an owner decision.
-- **Process supervision:** the controller now has a typed graceful-stop notification port and retry gate, but no real cross-process coordinator, Windows process launcher, Job Object supervisor, retained-handle registry or live shutdown evidence provider exists. Every harness stage remains separately gated.
+- **Component emergency notifications:** the controller now has typed FREEZE and graceful-DISENGAGE coordinator ports with retry gates. No authenticated cross-process receiver or real Core/Executor component coordinator exists.
+- **Process supervision:** no Windows process launcher, Job Object supervisor, retained-handle registry or live shutdown-evidence provider exists. Every harness stage remains separately gated.
 - **Startup after DISENGAGING/DISENGAGED:** interrupted DISENGAGING remains blocked. Manual new-runtime initialization/recovery is not implemented.
 
 **Verdict:** the Guardian controller *core* has moved from design-only to implemented/unit-tested. The Guardian *system* remains not ready for operational desktop automation, process supervision or real ERP access.
