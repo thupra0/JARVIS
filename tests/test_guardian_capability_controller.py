@@ -158,14 +158,14 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             self.action_registry.in_flight_action_ids(),
             frozenset({self.request.request_id}),
         )
-        self.assertEqual(
-            self.action_registry.complete_authorized_action(
-                executor=self.executor,
-                request=self.request,
-                state_epoch=consumed.state_epoch,
-            ),
-            ActionCompletionDecision.COMPLETED,
+        completed = self.controller.complete_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
         )
+        self.assertTrue(completed.applied)
+        self.assertEqual(completed.reason_code, "ACTION_COMPLETED")
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
         replay = self.ledger.consume(
             executor=self.executor,
             opaque_token=issued.opaque_token,
