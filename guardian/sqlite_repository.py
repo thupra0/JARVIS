@@ -65,12 +65,19 @@ class SQLiteGuardianRepository(GuardianRepository):
             timeout=self._busy_timeout_ms / 1000,
             isolation_level=None,
         )
-        connection.row_factory = sqlite3.Row
-        connection.execute(f"PRAGMA busy_timeout = {self._busy_timeout_ms}")
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA synchronous = FULL")
-        connection.execute("PRAGMA trusted_schema = OFF")
-        return connection
+        try:
+            connection.row_factory = sqlite3.Row
+            connection.execute(f"PRAGMA busy_timeout = {self._busy_timeout_ms}")
+            connection.execute("PRAGMA foreign_keys = ON")
+            connection.execute("PRAGMA synchronous = FULL")
+            connection.execute("PRAGMA trusted_schema = OFF")
+            return connection
+        except Exception:
+            # A pragma can fail before _connect() returns to its caller.
+            # Close here so a malformed database cannot retain a Windows
+            # file handle through an exception traceback.
+            connection.close()
+            raise
 
     def _create_schema(self) -> None:
         connection = self._connect()
@@ -297,10 +304,13 @@ class SQLiteGuardianRepository(GuardianRepository):
                 state_changed = current_state is not new_state.state
                 if state_changed and new_state.epoch != current_epoch + 1:
                     raise ValueError("state transition must advance epoch exactly once")
-                if not state_changed and new_state.epoch != current_epoch:
-                    raise ValueError("audit-only commit cannot change the state epoch")
-                if new_state.epoch < current_epoch:
-                    raise ValueError("state epoch rollback is forbidden")
+                if not state_changed and new_state.epoch not in (
+                    current_epoch,
+                    current_epoch + 1,
+                ):
+                    raise ValueError("same-state commit may keep or advance epoch by one")
+                if new_state.epoch < current_epoch or new_state.epoch > current_epoch + 1:
+                    raise ValueError("state epoch rollback or jump is forbidden")
 
                 connection.execute(
                     """
