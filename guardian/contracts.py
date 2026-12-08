@@ -288,8 +288,49 @@ class HumanAuthorizationVerifier(Protocol):
         ...
 
 
+class ActionReservationDecision(Enum):
+    RESERVED = "RESERVED"
+    DUPLICATE_REQUEST = "DUPLICATE_REQUEST"
+    CAPACITY_EXCEEDED = "CAPACITY_EXCEEDED"
+    ACTION_GATE_CLOSED = "ACTION_GATE_CLOSED"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+class ActionCompletionDecision(Enum):
+    COMPLETED = "COMPLETED"
+    NOT_FOUND = "NOT_FOUND"
+    IDENTITY_MISMATCH = "IDENTITY_MISMATCH"
+    ACTION_MISMATCH = "ACTION_MISMATCH"
+
+
 class ActionRuntimeRegistry(Protocol):
-    """Guardian-owned registry, not worker-supplied status or a PID snapshot."""
+    """Guardian-owned, bounded registry of authorized in-flight actions.
+
+    reserve_authorized_action() is called inside Guardian's run_if_current()
+    linearization boundary, before a capability is consumed or a protected
+    operation may begin. The reservation therefore exists before FREEZE or
+    DISENGAGE can win the state lock. Completion is only for a trusted local
+    Executor adapter after the operation has actually reached a terminal state.
+    Worker-reported markers, PID-only rediscovery and Core claims are not proof.
+    """
+
+    def reserve_authorized_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        snapshot: GuardianSnapshot,
+    ) -> ActionReservationDecision:
+        ...
+
+    def complete_authorized_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+    ) -> ActionCompletionDecision:
+        ...
 
     def in_flight_action_ids(self) -> FrozenSet[str]:
         ...
@@ -366,6 +407,7 @@ class CapabilityConsumeDecision(Enum):
     ACTION_MISMATCH = "ACTION_MISMATCH"
     ACTION_GATE_CLOSED = "ACTION_GATE_CLOSED"
     STALE_STATE = "STALE_STATE"
+    RESERVATION_REJECTED = "RESERVATION_REJECTED"
 
 
 @dataclass(frozen=True, slots=True)
