@@ -115,8 +115,19 @@ class ActionCapabilityLedger:
 
     @property
     def active_count(self) -> int:
+        # Observe count only while the same Guardian snapshot is still current.
+        for _ in range(3):
+            snapshot = self._safe_snapshot()
+            accepted, result = self._snapshot_provider.run_if_current(
+                snapshot, lambda current: self._active_count_locked(current)
+            )
+            if accepted:
+                return int(result)
+        return 0
+
+    def _active_count_locked(self, snapshot: GuardianSnapshot) -> int:
         with self._lock:
-            self._sync_epoch_locked(self._safe_snapshot())
+            self._sync_epoch_locked(snapshot)
             self._purge_expired_locked(self._clock())
             return len(self._active)
 
@@ -138,14 +149,9 @@ class ActionCapabilityLedger:
             if not self._snapshot_allows_actions(snapshot):
                 return CapabilityIssueResult(CapabilityIssueDecision.ACTION_GATE_CLOSED)
             self._purge_expired_locked(self._clock())
-            if request.request_id in self._used_request_ids or any(
-                grant.request_id == request.request_id for grant in self._active.values()
-            ):
-                return CapabilityIssueResult(CapabilityIssueDecision.DUPLICATE_REQUEST)
-            if len(self._active) >= self._max_active:
-                return CapabilityIssueResult(CapabilityIssueDecision.CAPACITY_EXCEEDED)
-            if len(self._used_request_ids) >= self._max_seen_requests:
-                return CapabilityIssueResult(CapabilityIssueDecision.CAPACITY_EXCEEDED)
+            precheck = self._precheck_issue_locked(request)
+            if precheck is not None:
+                return CapabilityIssueResult(precheck)
 
         try:
             decision = self._authorization_policy.authorize_action(
@@ -155,12 +161,6 @@ class ActionCapabilityLedger:
             decision = AuthorizationDecision.DENIED
         if decision is not AuthorizationDecision.APPROVED:
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
-
-        # Re-read the live state after policy evaluation. An approval that
-        # raced with FREEZE/DISENGAGE or any epoch/queue change is discarded.
-        current = self._safe_snapshot()
-        if current != snapshot or not self._snapshot_allows_actions(current):
-            return CapabilityIssueResult(CapabilityIssueDecision.STALE_STATE)
 
         token = self._token_factory()
         if not isinstance(token, str) or len(token) < 32:
@@ -173,32 +173,38 @@ class ActionCapabilityLedger:
             action_digest=request.canonical_action_digest,
             executor_principal_id=executor.principal_id,
             executor_connection_id=executor.connection_id,
-            state_epoch=current.epoch,
+            state_epoch=snapshot.epoch,
             expires_at=now + self._ttl,
         )
 
-        with self._lock:
-            latest = self._safe_snapshot()
-            self._sync_epoch_locked(latest)
-            if latest != current or not self._snapshot_allows_actions(latest):
-                return CapabilityIssueResult(CapabilityIssueDecision.STALE_STATE)
-            self._purge_expired_locked(self._clock())
-            if request.request_id in self._used_request_ids or any(
-                item.request_id == request.request_id for item in self._active.values()
-            ):
-                return CapabilityIssueResult(CapabilityIssueDecision.DUPLICATE_REQUEST)
-            if len(self._active) >= self._max_active:
-                return CapabilityIssueResult(CapabilityIssueDecision.CAPACITY_EXCEEDED)
-            if len(self._used_request_ids) >= self._max_seen_requests:
-                return CapabilityIssueResult(CapabilityIssueDecision.CAPACITY_EXCEEDED)
-            if token_hash in self._active:
-                return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
-            self._active[token_hash] = grant
-            return CapabilityIssueResult(
-                CapabilityIssueDecision.ISSUED,
-                opaque_token=token,
-                expires_at_monotonic=grant.expires_at,
-            )
+        def insert_if_current(current: GuardianSnapshot) -> CapabilityIssueResult:
+            with self._lock:
+                self._sync_epoch_locked(current)
+                if not self._snapshot_allows_actions(current):
+                    return CapabilityIssueResult(CapabilityIssueDecision.ACTION_GATE_CLOSED)
+                self._purge_expired_locked(self._clock())
+                precheck = self._precheck_issue_locked(request)
+                if precheck is not None:
+                    return CapabilityIssueResult(precheck)
+                if token_hash in self._active:
+                    return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
+                self._active[token_hash] = grant
+                return CapabilityIssueResult(
+                    CapabilityIssueDecision.ISSUED,
+                    opaque_token=token,
+                    expires_at_monotonic=grant.expires_at,
+                )
+
+        # Atomic state validation and ledger insertion are serialized against
+        # FREEZE/DISENGAGE by the controller's state lock. Lock order is always
+        # controller-state lock then ledger lock; no ledger lock calls back into
+        # the state provider.
+        accepted, result = self._snapshot_provider.run_if_current(
+            snapshot, insert_if_current
+        )
+        if not accepted:
+            return CapabilityIssueResult(CapabilityIssueDecision.STALE_STATE)
+        return result
 
     def consume(
         self,
@@ -216,68 +222,92 @@ class ActionCapabilityLedger:
             return CapabilityConsumeResult(CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
 
         snapshot = self._safe_snapshot()
-        with self._lock:
-            self._sync_epoch_locked(snapshot)
-            if not self._snapshot_allows_actions(snapshot):
-                return CapabilityConsumeResult(CapabilityConsumeDecision.ACTION_GATE_CLOSED)
+        token_hash = hashlib.sha256(opaque_token.encode("utf-8")).hexdigest()
 
-            token_hash = hashlib.sha256(opaque_token.encode("utf-8")).hexdigest()
-            grant = self._active.get(token_hash)
-            if grant is None:
-                return CapabilityConsumeResult(CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
+        def consume_if_current(current: GuardianSnapshot) -> CapabilityConsumeResult:
+            with self._lock:
+                self._sync_epoch_locked(current)
+                if not self._snapshot_allows_actions(current):
+                    return CapabilityConsumeResult(CapabilityConsumeDecision.ACTION_GATE_CLOSED)
+                grant = self._active.get(token_hash)
+                if grant is None:
+                    return CapabilityConsumeResult(
+                        CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
+                    )
 
-            now = self._clock()
-            if now >= grant.expires_at:
+                now = self._clock()
+                if now >= grant.expires_at:
+                    del self._active[token_hash]
+                    return CapabilityConsumeResult(
+                        CapabilityConsumeDecision.EXPIRED,
+                        request_id=grant.request_id,
+                        operation_id=grant.operation_id,
+                        state_epoch=grant.state_epoch,
+                    )
+
+                if (
+                    grant.executor_principal_id != executor.principal_id
+                    or grant.executor_connection_id != executor.connection_id
+                ):
+                    return CapabilityConsumeResult(
+                        CapabilityConsumeDecision.IDENTITY_MISMATCH
+                    )
+
+                same_action = (
+                    grant.request_id == request.request_id
+                    and grant.operation_id == request.operation_id
+                    and hmac.compare_digest(
+                        grant.action_digest, request.canonical_action_digest
+                    )
+                )
+                if not same_action:
+                    return CapabilityConsumeResult(
+                        CapabilityConsumeDecision.ACTION_MISMATCH
+                    )
+
+                # One-use consumption happens atomically before the caller
+                # starts the protected side effect. A later FREEZE treats this
+                # as in-flight work; operation-specific cancellation remains
+                # a separate, unresolved policy contract.
                 del self._active[token_hash]
+                self._used_request_ids.add(grant.request_id)
                 return CapabilityConsumeResult(
-                    CapabilityConsumeDecision.EXPIRED,
+                    CapabilityConsumeDecision.CONSUMED,
                     request_id=grant.request_id,
                     operation_id=grant.operation_id,
+                    action_digest=grant.action_digest,
                     state_epoch=grant.state_epoch,
                 )
 
-            if (
-                grant.executor_principal_id != executor.principal_id
-                or grant.executor_connection_id != executor.connection_id
-            ):
-                return CapabilityConsumeResult(CapabilityConsumeDecision.IDENTITY_MISMATCH)
-
-            same_action = (
-                grant.request_id == request.request_id
-                and grant.operation_id == request.operation_id
-                and hmac.compare_digest(
-                    grant.action_digest, request.canonical_action_digest
-                )
-            )
-            if not same_action:
-                return CapabilityConsumeResult(CapabilityConsumeDecision.ACTION_MISMATCH)
-
-            # One-use consumption happens atomically before the caller performs
-            # the protected side effect. A duplicate token cannot execute twice.
-            del self._active[token_hash]
-            self._used_request_ids.add(grant.request_id)
-            return CapabilityConsumeResult(
-                CapabilityConsumeDecision.CONSUMED,
-                request_id=grant.request_id,
-                operation_id=grant.operation_id,
-                action_digest=grant.action_digest,
-                state_epoch=grant.state_epoch,
-            )
+        accepted, result = self._snapshot_provider.run_if_current(
+            snapshot, consume_if_current
+        )
+        if not accepted:
+            return CapabilityConsumeResult(CapabilityConsumeDecision.STALE_STATE)
+        return result
 
     def revoke_all(self) -> None:
         """Explicitly revoke all current grants after an emergency/state change."""
         with self._lock:
             self._active.clear()
             self._used_request_ids.clear()
-            snapshot = self._safe_snapshot()
-            self._sync_epoch_locked(snapshot)
+
+    def _precheck_issue_locked(self, request: ActionRequest):
+        if request.request_id in self._used_request_ids or any(
+            grant.request_id == request.request_id for grant in self._active.values()
+        ):
+            return CapabilityIssueDecision.DUPLICATE_REQUEST
+        if len(self._active) >= self._max_active:
+            return CapabilityIssueDecision.CAPACITY_EXCEEDED
+        if len(self._used_request_ids) >= self._max_seen_requests:
+            return CapabilityIssueDecision.CAPACITY_EXCEEDED
+        return None
 
     def _safe_snapshot(self) -> GuardianSnapshot:
         snapshot = self._snapshot_provider.snapshot()
         if not isinstance(snapshot, GuardianSnapshot):
             raise TypeError("snapshot provider returned an invalid GuardianSnapshot")
         return snapshot
-
     @staticmethod
     def _snapshot_allows_actions(snapshot: GuardianSnapshot) -> bool:
         return (
