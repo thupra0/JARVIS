@@ -353,3 +353,21 @@ These approvals are recorded in `DECISIONS.md`, `OWNER_REVIEW.md` and `TASK_BOAR
 ### Disposition
 
 **Pure transition-policy foundation remains acceptable within its narrow scope; production authorization and lifecycle enforcement remain unimplemented.** Do not expand the meaning of the test pass. The next implementation requires the unresolved owner decisions and a separately reviewed controller/process boundary.
+
+
+## Repository configuration and privacy follow-up — 2026-12-08
+
+A recursive current-tree inventory and GitHub repository metadata review found two repository-level risks:
+
+1. **Branch protection is disabled on all four branches** (`main`, `chatgpt-work`, `claude-work`, `gemini-work`) in the metadata observed on 2026-12-08. This is a governance risk, not proof of compromise. No protection settings were changed because project governance reserves such settings changes for explicit owner approval. Recommended future configuration: protect `main` against direct pushes and force pushes, require a reviewed PR, and require the stable Guardian policy CI check once its initial runs pass.
+2. **Public commit metadata exposes a personal author email.** Future local commits should use the correct GitHub noreply address after the owner checks account settings. Existing history should not be rewritten without a coordinated owner-approved migration because it changes commit IDs and affects collaborators' clones. No history rewrite was performed.
+
+### Repository baseline remediation
+
+- Added a Windows GitHub Actions workflow for the pure Guardian transition-policy tests on Python 3.11, 3.12 and 3.13.
+- Added `docs/REQUIREMENTS_TRACEABILITY.md` to distinguish unit-tested policy from designed-only and unimplemented system requirements.
+- Expanded README with the test command and current implementation/safety boundaries.
+- The first hosted workflow run was still pending/in progress at the time of review; no passing CI result is claimed yet.
+- Current tracked source tree contained no dependency manifest or packaging metadata. The existing test suite uses only the standard library, so no third-party dependency file was added.
+
+The full supplemental evidence and limitations are in `docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md`. This was not a full secret scan of all historical Git objects. No branch settings, visibility settings, commit history, or other branches were changed.
