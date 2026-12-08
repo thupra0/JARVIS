@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from guardian.contracts import (
     ActionRequest,
     ActionAuthorizationPolicy,
+    ActionCompletionDecision,
     AuthenticatedExecutorConnection,
     CapabilityConsumeDecision,
     CapabilityConsumeResult,
@@ -251,6 +252,23 @@ class GuardianController:
         """
         if self._capability_ledger is None:
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
+        if not isinstance(executor, AuthenticatedExecutorConnection):
+            raise TypeError("executor must be an authenticated connection identity")
+        if not isinstance(request, ActionRequest):
+            raise TypeError("request must be an ActionRequest")
+        # Record the authorization attempt before handing a grant to the
+        # transport. A stale state after this point is a denied attempt, not
+        # an unlogged authorization.
+        with self._lock:
+            if not self._action_gate_open_locked():
+                return CapabilityIssueResult(CapabilityIssueDecision.ACTION_GATE_CLOSED)
+            if not self._append_event_locked(
+                event_type=AuditEventType.ACTION_AUTHORIZATION_REQUESTED,
+                request_id=request.request_id,
+                operation_id=request.operation_id,
+                reason_code="EXECUTOR_CAPABILITY_REQUESTED",
+            ):
+                return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
         return self._capability_ledger.issue(executor=executor, request=request)
 
     def consume_action_capability(
@@ -265,11 +283,84 @@ class GuardianController:
             return CapabilityConsumeResult(
                 CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
             )
-        return self._capability_ledger.consume(
-            executor=executor,
-            opaque_token=opaque_token,
-            request=request,
-        )
+        if not isinstance(executor, AuthenticatedExecutorConnection):
+            raise TypeError("executor must be an authenticated connection identity")
+        if not isinstance(request, ActionRequest):
+            raise TypeError("request must be an ActionRequest")
+        # Hold the controller state lock across audit + one-use consumption +
+        # in-flight reservation. This is the single linearization boundary:
+        # FREEZE/DISENGAGE either wins first or sees the reservation already
+        # recorded when it closes the gate.
+        with self._lock:
+            if not self._action_gate_open_locked():
+                return CapabilityConsumeResult(
+                    CapabilityConsumeDecision.ACTION_GATE_CLOSED
+                )
+            if not self._append_event_locked(
+                event_type=AuditEventType.ACTION_AUTHORIZATION_REQUESTED,
+                request_id=request.request_id,
+                operation_id=request.operation_id,
+                reason_code="EXECUTOR_CAPABILITY_CONSUMPTION_REQUESTED",
+            ):
+                return CapabilityConsumeResult(
+                    CapabilityConsumeDecision.ACTION_GATE_CLOSED
+                )
+            return self._capability_ledger.consume(
+                executor=executor,
+                opaque_token=opaque_token,
+                request=request,
+            )
+
+    def complete_authorized_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+    ) -> ControllerOperationResult:
+        """Close a reservation after a trusted adapter verifies the operation stopped.
+
+        This reports a lifecycle fact only. It does not kill a process, infer
+        completion from a worker marker, or implement operation cancellation.
+        The Executor must call it only after its own operation-specific stop
+        condition is satisfied. The consumed capability's original epoch is
+        supplied so a completion after FREEZE is still attributable correctly.
+        """
+        if not isinstance(executor, AuthenticatedExecutorConnection):
+            raise TypeError("executor must be an authenticated connection identity")
+        if not isinstance(request, ActionRequest):
+            raise TypeError("request must be an ActionRequest")
+        if type(state_epoch) is not int or state_epoch < 0:
+            raise ValueError("state_epoch must be a non-negative integer")
+
+        with self._lock:
+            try:
+                decision = self._action_registry.complete_authorized_action(
+                    executor=executor,
+                    request=request,
+                    state_epoch=state_epoch,
+                )
+            except Exception:
+                decision = ActionCompletionDecision.NOT_FOUND
+
+            if decision is not ActionCompletionDecision.COMPLETED:
+                return ControllerOperationResult(
+                    False,
+                    f"ACTION_COMPLETION_{decision.value}",
+                    self._snapshot_locked(),
+                )
+
+            audited = self._append_event_locked(
+                event_type=AuditEventType.ACTION_COMPLETED,
+                request_id=request.request_id,
+                operation_id=request.operation_id,
+                reason_code="TRUSTED_EXECUTOR_REPORTED_TERMINAL_OPERATION",
+            )
+            return ControllerOperationResult(
+                True,
+                "ACTION_COMPLETED" if audited else "ACTION_COMPLETED_AUDIT_FAILED",
+                self._snapshot_locked(),
+            )
 
     def _revoke_action_capabilities_locked(self) -> None:
         if self._capability_ledger is not None:
