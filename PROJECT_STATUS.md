@@ -74,3 +74,13 @@ Update these records after every major project change, review result, approval, 
 - The handle-ownership wording is consistent: retain the original process handle through verification; do not close it early.
 - The plan correctly treats incomplete process/descendant evidence as INCONCLUSIVE and preserves owner gates.
 - No edits were made to claude-work; no Windows experiment was run. The T07-5 correction must be made on the plan-owning branch only with the owner's existing branch-scope constraints respected.
+
+
+## Repository quality baseline — 2026-12-08
+- Added Windows GitHub Actions workflow `.github/workflows/guardian-policy-tests.yml` for Python 3.11, 3.12 and 3.13.
+- Added `docs/REQUIREMENTS_TRACEABILITY.md` to map requirements to implementation and test evidence.
+- README now documents the test command and explicitly states that the current Guardian module is a pure policy model, not production enforcement.
+- The latest hosted CI run was pending/in progress when last checked; no green result claimed yet.
+- GitHub reports all four branches unprotected. No settings changed; owner approval required before changing protection.
+- Public commit metadata contains a personal author email. Future local commits should use the verified GitHub noreply address; no history rewrite performed.
+- No third-party dependency manifest was added because the current suite uses Python standard library only.
