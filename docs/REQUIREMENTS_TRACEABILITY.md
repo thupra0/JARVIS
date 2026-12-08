@@ -14,7 +14,7 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | ID | Requirement / invariant | Current implementation | Existing evidence | Status / gap |
 |---|---|---|---|---|
 | G-01 | Explicit finite Guardian state set | `guardian/state.py` | Enum-value and graph-coverage tests | Implemented + unit-tested |
-| G-02 | RUNNING → FROZEN is immediate | `guardian/transitions.py` | Immediate-freeze and exhaustive policy tests | Implemented + unit-tested as pure policy |
+| G-02 | RUNNING → FROZEN is immediate | `GuardianController.freeze()` closes the local gate before I/O, clears its queue, then invokes an idempotent `FreezeCoordinator` notification | Immediate local gate, queue cancellation, notifier failure/retry and in-flight non-cancellation tests | In-process policy/notification handoff implemented + unit-tested; no authenticated cross-process notifier exists |
 | G-03 | FROZEN → RUNNING requires human authorization | Pure transition predicate accepts `human_authorized` | Resume-guard and exhaustive matrix tests | Policy implemented; human authentication not implemented |
 | G-04 | RUNNING/FROZEN → DISENGAGING requires deliberate confirmation | Controller obtains typed approval from Guardian-owned verifier, checks challenge freshness and routes the transition through the policy graph | Denial, exception, stale-confirmation and state-race tests | In-process enforcement implemented; no production human-confirmation UI or authenticator |
 | G-05 | DISENGAGING cannot recover in the same runtime; DISENGAGED is terminal | Transition graph | Irreversibility and terminal-state tests | Implemented + unit-tested as pure policy |
@@ -25,11 +25,12 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | G-10 | Shutdown accounts for all accepted launches and tracked descendants | Controller requires a trusted registry and typed shutdown evidence including launch reconciliation and complete creation coverage | Evidence completeness, stale evidence and final recheck race tests | Evidence gate implemented + unit-tested; actual launch registry, Windows supervisor and descendant proof are not implemented |
 | G-11 | Executor receives fresh Guardian authorization for protected actions | Architecture and browser contract | No IPC/Executor implementation or authorization tests | Not implemented |
 | G-12 | Guardian/Core/Executor IPC authenticates roles, binds one-use authorization to exact action, rejects replay and fails closed | New `docs/GUARDIAN_IPC_THREAT_MODEL.md` | Static design requirements and abuse-case matrix; no transport/controller code | Designed only; transport and identity decisions remain open |
-| G-13 | FREEZE/DISENGAGE close action gate and cancel queued work | Controller closes its gate, clears its bounded queue, and requests a nonblocking graceful-stop notification after DISENGAGE | Idempotent FREEZE, queue cancellation, coordinator failure/retry and evidence-gate tests | In-process lifecycle implemented + unit-tested; no real cross-process notifier or in-flight cancellation implementation |
+| G-13 | FREEZE/DISENGAGE close action gate and cancel queued work | Controller closes its gate, clears its bounded queue, and calls typed Freeze/Shutdown coordinator ports | Idempotent FREEZE, queue cancellation, freeze/shutdown notifier failure/retry, and evidence-gate tests | In-process lifecycle implemented + unit-tested; no real cross-process notifier or in-flight cancellation implementation |
 | G-14 | State changes and security events are committed atomically | `GuardianRepository` protocol plus `SQLiteGuardianRepository` candidate use revision CAS and one state+audit transaction | Fake-repository failure tests and SQLite commit/CAS/controller integration tests | SQLite candidate implemented + unit-tested; authenticated integrity/anti-rollback and Windows ACLs remain open |
 | G-15 | Guardian startup never restores active state automatically | Controller startup forces persisted RUNNING/FROZEN into FROZEN with epoch increment; SQLite candidate offers explicit FROZEN first-install only | Startup recovery and SQLite explicit-initialization tests | Controller logic implemented; first-install/recovery workflow and storage authenticity remain owner/security gates |
 | G-16 | DISENGAGE sends a graceful component-stop request before shutdown verification | Typed `ShutdownCoordinator` port; verification gate requires accepted notification; retry requires idempotency | Coordinator accepted/unavailable/exception/retry and interrupted-restart tests | In-process handoff implemented + unit-tested; no actual IPC/component coordinator exists |
 | G-17 | SQLite storage uses CAS, schema checks and atomic state+audit commits | `guardian/sqlite_repository.py` | SQLite stale revision, epoch, event match, schema and controller integration tests | Reference candidate implemented + tested; not production-authenticated or ACL-hardened |
+| G-18 | FREEZE notifies Core/Executor of the closed action gate without claiming in-flight rollback | Typed `FreezeCoordinator` port; nonblocking/idempotent notification; explicit retry | Delivery, failure, retry, startup-FROZEN and in-flight-preservation tests | In-process handoff implemented + unit-tested; no actual authenticated IPC delivery or Core/Executor receiver exists |
 | B-01 | Browser navigation is constrained to approved HTTPS origins and redirects | Browser/ERP contract | Static design and abuse-case list | Designed only |
 | B-02 | Page/document content is untrusted and cannot authorize actions | Browser/ERP contract | Static design; no browser adapter | Designed only |
 | B-03 | Initial ERP workflow is passive/read-only and synthetic/offline | Browser/ERP contract | Explicit scope statement; no ERP adapter | Design boundary only; no integration |
@@ -43,7 +44,7 @@ The tests exercise the finite policy graph, in-process controller, SQLite reposi
 
 ## CI boundary
 
-`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48125217096 passed 81 tests per version (243 executions). This is still a regression suite, not a Guardian security certification or local Windows 11 integration test. The first workflow run must complete before CI can be called verified.
+`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48126744008 passed 92 tests per version (276 executions). This is still a regression suite, not a Guardian security certification or local Windows 11 integration test. The first workflow run must complete before CI can be called verified.
 
 ## Exit criteria before production Guardian work
 
@@ -104,3 +105,11 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 - Added SQLite repository and real controller/repository integration tests. No automatic first-install state is created by repository construction.
 - SQLite is a reference candidate, not a production-selected repository: cryptographic integrity, anti-rollback, DPAPI/key custody, hardened Windows ACLs, backup and startup recovery remain open.
 - Hosted run [48125217096](https://github.com/thupra0/JARVIS/actions/runs/48125217096): 81 tests passed on Python 3.11, 3.12 and 3.13 (243 executions total) on Windows Server 2025.
+
+## FREEZE coordinator follow-up — 2026-12-08
+
+- Added `FreezeCoordinator` and `FreezeNotificationDecision` contracts. Controller closes its local gate and clears local queued requests first, then sends a nonblocking/idempotent notification tied to runtime ID and state epoch.
+- The notifier contract requires peer components to close their own action gates and discard their queued work while keeping conversation/microphone service available.
+- Notification delivery is not proof that an in-flight side effect was cancelled or rolled back. OWNER_REVIEW.md §F6 remains open for operation-specific semantics.
+- Failed notification leaves Guardian FROZEN; the same epoch can be retried. The disabled assembly deliberately has no working notification channel.
+- Hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/48126744008) passed 92 tests on Python 3.11, 3.12 and 3.13 (276 executions).
