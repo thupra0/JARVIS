@@ -255,3 +255,18 @@ This continuity work does not authorize implementation of gated features, local-
 - [ ] Build the invariant-to-implementation-to-test evidence matrix.
 
 No edits to claude-work were made. No Windows process experiment or harness execution was performed.
+
+
+## Repository quality baseline — 2026-12-08
+- [x] Enumerate current chatgpt-work tracked tree; no previous CI workflow or dependency/package manifest found.
+- [x] Add `.github/workflows/guardian-policy-tests.yml` for Windows/Python 3.11, 3.12 and 3.13.
+- [x] Add `docs/REQUIREMENTS_TRACEABILITY.md` with requirement-to-implementation-to-test evidence.
+- [x] Update README with the standard-library test command and readiness boundaries.
+- [x] Add audit findings for all four branches being unprotected and public commit metadata exposing a personal author email.
+- [ ] Verify the latest hosted Actions run and all matrix jobs; fix any observed failures.
+- [ ] Owner approval required before changing branch protection or repository settings.
+- [ ] Owner to verify GitHub noreply identity for future local commits.
+- [ ] Any history rewrite requires explicit owner approval and a coordinated collaborator migration.
+- [ ] Complete full secret scan of all reachable branches and Git history.
+
+The new CI workflow is a narrow pure-policy regression check, not a Guardian system-security certification. No tests are considered passed until the hosted run reports success.
