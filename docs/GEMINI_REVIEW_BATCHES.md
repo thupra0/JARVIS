@@ -25,7 +25,7 @@ The script creates a new timestamped folder under:
 
 `%USERPROFILE%\Desktop\JARVIS-Gemini-Review-Batches\run-<timestamp>\`
 
-It downloads public files from pinned GitHub commits, computes SHA-256 hashes, creates three ZIPs, and verifies each archive's file inventory. It does not access credentials, change the local Git repository, delete files, or overwrite the original ZIP. It has **not** been executed by ChatGPT; the user must run it on Windows.
+It downloads public files from pinned GitHub commits, computes SHA-256 hashes and source lengths, creates three ZIPs, and verifies each archive's inventory, entry lengths and SHA-256 read-back against the downloaded source bytes. It does not access credentials, change the local Git repository, delete files, or overwrite the original ZIP. It has **not** been executed by ChatGPT; the user must run it on Windows.
 
 ## Archive contents
 
@@ -95,3 +95,8 @@ The PowerShell batch builder is designed for Windows PowerShell 5.1. GitHub Acti
 - All three archives were downloaded, SHA-256 checksummed and inventory-verified: 9 governance files, 7 Guardian/supervision files, and 6 browser/IPC/audit files.
 - The same run passed 17 Guardian policy tests on Python 3.11, 3.12 and 3.13.
 - This validates the script on hosted Windows PowerShell 5.1, but the archives were created in the temporary CI runner and are not on the owner's Desktop. Run the script locally to create the upload-ready ZIPs.
+
+
+## Integrity-check scope clarification
+
+The ZIP read-back check proves that each archive entry has the same byte length and SHA-256 digest as the corresponding file downloaded during that run. It detects truncation or archive corruption between download and packaging. It does **not** independently authenticate the downloaded bytes against a separately pinned per-file digest; the source revision is pinned by immutable Git commit SHA and retrieved over HTTPS. Do not describe the post-download digest as an independent upstream authenticity check.
