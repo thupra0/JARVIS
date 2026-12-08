@@ -25,7 +25,7 @@ Therefore the current recommendation is to prototype Job Objects as a **process-
 
 ### 1. Process-tree membership
 
-Microsoft documents that after a process is associated with a job, child processes it creates through `CreateProcess` are associated with that job by default. The documented exceptions include `JOB_OBJECT_LIMIT_BREAKAWAY_OK` combined with `CREATE_BREAKAWAY_FROM_JOB`, and `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK`. Microsoft separately notes that children created through `Win32_Process.Create` are not associated by default.
+Microsoft documents that after a process is associated with a job, child processes it creates through `CreateProcess` are associated with that job by default. The documented exceptions include `JOB_OBJECT_LIMIT_BREAKAWAY_OK` combined with `CREATE_BREAKAWAY_FROM_JOB`, and `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK`. The exact behavioural result of a requested breakaway must be judged from the observed process and membership state; do not infer that `CreateProcess` necessarily fails when breakaway is unavailable. The plan records the affected parent/child chain rather than assuming the ambiguous wording describes only one process. Microsoft separately notes that children created through `Win32_Process.Create` are not associated by default.
 
 Implication for JARVIS: keep breakaway disabled for the JARVIS worker job, reject/avoid breakaway creation flags, and avoid indirect process-launch mechanisms that are not covered by normal Job Object inheritance. If an allowed feature needs an out-of-process broker, service, scheduled task, WMI or another launch mechanism, that process must be handled as a separate explicitly supervised capability rather than assumed to be in the job.
 
@@ -84,7 +84,7 @@ These tests must be implemented with benign, short-lived test workers only. Do n
 | Direct child inheritance | Launch a test worker in the job; have it create a benign child with ordinary process creation | Both processes appear in the job's accounting/process list |
 | Grandchild inheritance | Worker creates child; child creates grandchild | All descendants remain in the job without breakaway |
 | Parent exits first | Parent exits while its child remains alive | Child remains tracked/in the job and is terminated during job shutdown |
-| Explicit breakaway denied | Attempt a child launch with breakaway requested | Launch is rejected or child creation fails; no process silently runs outside supervision |
+| Explicit breakaway attempt | Attempt a child launch with breakaway requested | Record the CreateProcess outcome; if a child is created, verify its actual job membership and track it. Do not assume CreateProcess must fail. Any confirmed process outside supervision is an escape anomaly |
 | Silent breakaway absent | Verify job limits do not contain either breakaway flag | Configuration check fails the test if either flag is set |
 | Group termination | Create several benign workers and call `TerminateJobObject` | Every known associated worker exits; errors are captured |
 | Kill-on-last-handle-close | In an isolated test, close the final job handle | Assigned test processes terminate; no unrelated process is affected |
