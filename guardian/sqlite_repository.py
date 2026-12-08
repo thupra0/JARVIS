@@ -78,10 +78,23 @@ class SQLiteGuardianRepository(GuardianRepository):
             connection.execute("PRAGMA journal_mode = DELETE")
             application_id = connection.execute("PRAGMA application_id").fetchone()[0]
             user_version = connection.execute("PRAGMA user_version").fetchone()[0]
+            existing_tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' "
+                    "AND name NOT LIKE 'sqlite_%'"
+                ).fetchall()
+            }
             if application_id not in (0, _APPLICATION_ID):
                 raise ValueError("database belongs to another application")
             if user_version not in (0, _SCHEMA_VERSION):
                 raise ValueError("unsupported Guardian repository schema version")
+            if application_id == 0 and (user_version != 0 or existing_tables):
+                raise ValueError("refusing to adopt a non-empty unrelated SQLite database")
+            if application_id == _APPLICATION_ID:
+                required_tables = {"guardian_state", "guardian_audit"}
+                if user_version != _SCHEMA_VERSION or not required_tables.issubset(existing_tables):
+                    raise ValueError("Guardian SQLite repository schema is incomplete or corrupt")
 
             connection.execute("BEGIN IMMEDIATE")
             try:
