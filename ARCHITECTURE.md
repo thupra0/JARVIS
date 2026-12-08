@@ -28,15 +28,17 @@ Guardian responsibilities:
 
 **FREEZE**
 - Immediate, one-step activation; no pre-activation confirmation.
-- Stop automation, cancel queued work and block new computer actions.
-- Keep conversation and microphone available.
+- Close Guardian's action gate immediately, cancel local queued work and block new computer actions.
+- Notify Core/Executor through the `FreezeCoordinator` port so their action-acceptance gates close and their queued work is discarded; notification acceptance is not proof that an in-flight action was cancelled.
+- Do not claim that already-started side effects were rolled back or terminated. Their operation-specific cancellation/containment policy remains open in `OWNER_REVIEW.md` §F6.
+- Keep conversation and microphone available; the freeze signal must not shut down the conversational Core path.
 - Resume only after explicit human authorization verified by Guardian.
 
 **DISENGAGE**
 - Requires deliberate human confirmation through a Guardian-controlled path before shutdown begins.
 - Once confirmed, Guardian enters DISENGAGING and blocks new actions.
 - DISENGAGING is irreversible for the current runtime; no recovery to RUNNING or FROZEN.
-- Guardian stops AI sessions, microphone/voice activation, workers and tracked child processes.
+- Guardian requests cooperative component shutdown through the `ShutdownCoordinator` port. The port does not itself terminate processes, select timeouts/escalation, or decide in-flight action rollback.
 - Guardian verifies termination and required resource release before declaring DISENGAGED.
 - If shutdown cannot be verified, remain DISENGAGING (possibly surfaced as stalled), log the failure and never claim successful disengagement.
 
@@ -50,7 +52,7 @@ The serialized in-process controller core now exists in `guardian/controller.py`
 
 The `guardian/transitions.py` module remains a pure policy predicate. Its Boolean guard arguments represent facts that the controller must independently establish. They are not credentials, tokens or proof by themselves. Production callers must not treat the predicate as an authentication or process-verification boundary.
 
-The controller's repository, human authorization verifier, action-runtime registry and shutdown-evidence provider are dependency interfaces. The repository must atomically compare-and-swap state and append the corresponding audit event. No production adapter has been selected or implemented. The controller therefore fails closed when persisted state is missing/unreadable or storage is unhealthy. A previous RUNNING/FROZEN record is loaded into FROZEN with an incremented epoch; a persisted DISENGAGING record remains blocked after restart; DISENGAGED remains terminal.
+The controller's repository, human authorization verifier, action-runtime registry, `FreezeCoordinator`, `ShutdownCoordinator` and shutdown-evidence provider are typed dependency interfaces. The controller has explicit immediate FREEZE notification and graceful DISENGAGE notification handoffs, but no real IPC/component notifier exists. A SQLite reference repository implements transactional state-plus-audit compare-and-swap and explicit FROZEN initialization; it is not selected or wired into the default assembly because authenticated integrity, anti-rollback and Windows ACL protection remain unresolved. The controller therefore fails closed when persisted state is missing/unreadable or storage is unhealthy. A previous RUNNING/FROZEN record is loaded into FROZEN with an incremented epoch; a persisted DISENGAGING record remains blocked after restart; DISENGAGED remains terminal.
 
 The controller supports bounded metadata-only action intake, but does not expose dequeue, dispatch or execution. It cannot authorize an Executor until a reviewed IPC/role-identity boundary and canonical action authorization protocol exist.
 
@@ -62,7 +64,7 @@ The controller supports bounded metadata-only action intake, but does not expose
 - Missing, corrupt or ambiguous state leaves the action gate closed and the controller unavailable.
 - A SQLite reference repository now exists in `guardian/sqlite_repository.py` with transactional state-plus-audit commits and explicit FROZEN initialization. It is not selected or wired into the default assembly because it lacks authenticated integrity, anti-rollback, hardened Windows ACLs and an approved first-install/recovery workflow. See `docs/GUARDIAN_STORAGE_DESIGN.md`.
 - The final storage format, integrity/key mechanism, file ACLs, first-install initialization, backup/restore and human-led interrupted-shutdown recovery procedure remain open owner/design decisions.
-- The controller's interface and startup rules are unit-tested, but do not certify any concrete filesystem storage adapter or crash/power-loss behaviour.
+- The controller and SQLite candidate are unit-tested, but hosted tests do not certify DPAPI/key integrity, Windows ACLs, anti-rollback, crash/power-loss behaviour on the owner's laptop, or the final production storage design.
 
 ## 3. Core Process
 
