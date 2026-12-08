@@ -299,6 +299,8 @@ Notes:
 - The hung-worker case (`sleeper` that ignores everything) is covered by T04-1, because job termination cannot be handled or postponed by the process **[D]**.
 - The exit code produced by kill-on-close is recorded but not asserted; I do not know whether it matches the `TerminateJobObject` code **[V]**.
 
+**T04-6 — assignment versus job termination (new; owner approval required).** Use a single suspended dummy and a job whose handle is held by the test controller. Coordinate two controller threads so one attempts `AssignProcessToJobObject` while the other calls `TerminateJobObject`. Capture both API return values and `GetLastError` immediately, retain the original process handle, and query membership only while the relevant handles remain valid. The child is never resumed unless assignment succeeded and membership is independently confirmed. If the job is already terminating, assignment may fail; do not assume which operation wins without observing it. Reap the child through the original process handle if it remains alive, otherwise record the signalled state. Any ambiguous ordering, inaccessible identity, or incomplete wait is INCONCLUSIVE. This test characterizes an API race; it does not define Guardian shutdown policy.
+
 ## 7. Testing assignment failure safely
 
 The goal is to prove that **a child whose assignment fails is never resumed, is cleaned up, and leaves no handle or process behind.** Every injection below is deterministic and uses only harness-made dummies.
