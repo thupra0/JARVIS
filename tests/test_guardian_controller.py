@@ -11,6 +11,7 @@ from guardian.contracts import (
     QueueDecision,
     ShutdownDecision,
     ShutdownEvidence,
+    ShutdownStartDecision,
 )
 from guardian.controller import GuardianController
 from guardian.state import GuardianState
@@ -91,6 +92,20 @@ class FakeActionRegistry:
         return self.in_flight
 
 
+class FakeShutdownCoordinator:
+    def __init__(self):
+        self.decision = ShutdownStartDecision.REQUESTED
+        self.fail = False
+        self.calls = 0
+        self.requests = []
+
+    def begin_graceful_shutdown(self, snapshot, *, request_id):
+        self.calls += 1
+        self.requests.append((snapshot, request_id))
+        if self.fail:
+            raise OSError("simulated shutdown coordinator failure")
+        return self.decision
+
 class FakeShutdownEvidenceProvider:
     def __init__(self, evidence=None):
         self.evidence = evidence
@@ -139,11 +154,13 @@ class GuardianControllerTests(unittest.TestCase):
         self.authorization = FakeAuthorization()
         self.action_registry = FakeActionRegistry()
         self.shutdown_provider = FakeShutdownEvidenceProvider()
+        self.shutdown_coordinator = FakeShutdownCoordinator()
         self.controller = GuardianController(
             repository=self.repository,
             authorization=self.authorization,
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=self.shutdown_coordinator,
             max_queued_actions=2,
         )
 
@@ -186,6 +203,7 @@ class GuardianControllerTests(unittest.TestCase):
             authorization=self.authorization,
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=self.shutdown_coordinator,
             max_queued_actions=2,
         )
         result = controller.resume()
@@ -202,6 +220,7 @@ class GuardianControllerTests(unittest.TestCase):
             authorization=self.authorization,
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=self.shutdown_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.FROZEN)
@@ -216,6 +235,7 @@ class GuardianControllerTests(unittest.TestCase):
             authorization=self.authorization,
             action_registry=self.action_registry,
             shutdown_evidence=provider,
+            shutdown_coordinator=FakeShutdownCoordinator(),
             max_queued_actions=2,
         )
         result = controller.verify_shutdown()
@@ -233,6 +253,7 @@ class GuardianControllerTests(unittest.TestCase):
             authorization=self.authorization,
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=self.shutdown_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.DISENGAGED)
@@ -359,6 +380,7 @@ class GuardianControllerTests(unittest.TestCase):
             authorization=auth,
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=self.shutdown_coordinator,
             max_queued_actions=2,
         )
         controller.resume()
@@ -603,6 +625,7 @@ class GuardianControllerTests(unittest.TestCase):
             authorization=self.authorization,
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=self.shutdown_coordinator,
             max_queued_actions=0,
         )
         self.assertTrue(controller.resume().applied)
@@ -622,6 +645,7 @@ class GuardianControllerTests(unittest.TestCase):
             authorization=self.authorization,
             action_registry=self.action_registry,
             shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=self.shutdown_coordinator,
             max_queued_actions=2,
         )
         self.assertEqual(controller.state, GuardianState.FROZEN)
@@ -637,5 +661,68 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
         self.assertFalse(self.controller.action_gate_open)
 
+
+    def test_disengage_requests_graceful_shutdown_after_gate_closes(self):
+        self.start_running()
+        result = self.controller.request_disengage(request_id="shutdown-coordinator-1")
+        self.assertTrue(result.applied)
+        self.assertEqual(result.reason_code, "DISENGAGING_SHUTDOWN_REQUESTED")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+        self.assertEqual(self.shutdown_coordinator.calls, 1)
+        snapshot, request_id = self.shutdown_coordinator.requests[0]
+        self.assertEqual(snapshot.state, GuardianState.DISENGAGING)
+        self.assertFalse(snapshot.action_gate_open)
+        self.assertEqual(request_id, "shutdown-coordinator-1")
+
+    def test_shutdown_verification_waits_for_coordinator_acceptance(self):
+        self.start_running()
+        self.shutdown_coordinator.decision = ShutdownStartDecision.UNAVAILABLE
+        started = self.controller.request_disengage(request_id="shutdown-coordinator-offline")
+        self.assertTrue(started.applied)
+        self.assertEqual(started.reason_code, "DISENGAGING_COORDINATOR_UNAVAILABLE")
+        blocked = self.controller.verify_shutdown()
+        self.assertEqual(blocked.decision, ShutdownDecision.UNAVAILABLE)
+        self.assertEqual(blocked.reason_code, "SHUTDOWN_COORDINATOR_NOT_ACCEPTED")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+    def test_shutdown_notification_can_be_retried_idempotently(self):
+        self.start_running()
+        self.shutdown_coordinator.decision = ShutdownStartDecision.UNAVAILABLE
+        self.controller.request_disengage(request_id="shutdown-retry")
+        self.shutdown_coordinator.decision = ShutdownStartDecision.REQUESTED
+        retried = self.controller.retry_shutdown_notification()
+        self.assertTrue(retried.applied)
+        self.assertEqual(retried.reason_code, "DISENGAGING_SHUTDOWN_REQUESTED")
+        self.assertEqual(self.shutdown_coordinator.calls, 2)
+        epoch = self.controller.snapshot().epoch
+        self.shutdown_provider.evidence = make_evidence(epoch)
+        final = self.controller.verify_shutdown()
+        self.assertEqual(final.decision, ShutdownDecision.DISENGAGED)
+
+    def test_shutdown_coordinator_exception_fails_closed(self):
+        self.start_running()
+        self.shutdown_coordinator.fail = True
+        result = self.controller.request_disengage(request_id="shutdown-coordinator-error")
+        self.assertTrue(result.applied)
+        self.assertEqual(result.reason_code, "DISENGAGING_COORDINATOR_UNAVAILABLE")
+        blocked = self.controller.verify_shutdown()
+        self.assertEqual(blocked.reason_code, "SHUTDOWN_COORDINATOR_NOT_ACCEPTED")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+    def test_interrupted_shutdown_cannot_retry_old_coordinator_request(self):
+        repository = MemoryRepository(make_record(GuardianState.DISENGAGING, epoch=21))
+        coordinator = FakeShutdownCoordinator()
+        controller = GuardianController(
+            repository=repository,
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=coordinator,
+            max_queued_actions=2,
+        )
+        result = controller.retry_shutdown_notification()
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "INTERRUPTED_SHUTDOWN_NOTIFICATION_CANNOT_BE_REPLAYED")
+        self.assertEqual(coordinator.calls, 0)
 if __name__ == "__main__":
     unittest.main()
