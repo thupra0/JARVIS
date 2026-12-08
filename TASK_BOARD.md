@@ -6,7 +6,7 @@ Phase: Guardian in-process controller, action lifecycle and peer-gate handoff im
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest hosted Guardian CI run 48133375570 passed 136 tests on each of Python 3.11, 3.12 and 3.13 (408 executions total) on Windows Server 2025. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
+Latest hosted Guardian CI run 48133926962 passed 136 tests on each of Python 3.11, 3.12 and 3.13 (408 executions total) on Windows Server 2025. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
 
 ## Collaboration Rules
 
@@ -430,3 +430,11 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Implement a production action canonicalizer and real Executor adapter; no action dispatcher currently exists.
 - [ ] Decide authenticated storage integrity, anti-rollback, Windows DACLs and key custody before selecting/wiring a persistent repository into the default assembly.
 - [ ] Complete real Windows process launch/Job Object supervision only after separately approved harness stages and creator-death blockers are addressed.
+
+
+### Final Guardian lifecycle verification — 2026-12-08
+
+- [x] Enforce the hard queue-capacity maximum of 4,096 and reject bool-as-int values.
+- [x] Require the original runtime ID to complete an in-flight action; reject stale-runtime completion without clearing the reservation.
+- [x] Verify the full 136-test suite on Python 3.11, 3.12 and 3.13 in hosted run 48133926962 (408 executions).
+- [ ] Keep all operational use disabled until authenticated IPC/OS role identity, production authentication, authenticated persistence integrity, action canonicalization/dispatch and Windows process evidence are implemented and reviewed.
