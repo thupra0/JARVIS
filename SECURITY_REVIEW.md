@@ -155,3 +155,48 @@ The existing operational-readiness verdict is unchanged: JARVIS is not ready for
 - Stage 0–1 can be considered for owner approval only after the revised plan is reviewed. Stages that create jobs, assign processes, inject failures, or terminate processes require a separate explicit owner go-ahead and a clearly bounded Windows run.
 - No shutdown timeout, escalation, persistence, authentication, interrupted-startup or Guardian architecture decision is made by this review.
 - This remains an internal design review, not an independent audit, not a Windows test, and not operational-readiness approval.
+
+
+## Independent Gemini red-team review — Windows Job Object plan — 2026-12-08
+
+### Review provenance and limits
+
+- Review target: the owner-supplied Windows Job Object test-harness plan revision f78b2e8 on claude-work.
+- Gemini's verdict: **APPROVE WITH CONDITIONS**.
+- Gemini did not execute harness code, modify repository files, or run Windows experiments. This is an independent document review supplied by the owner, not a formal security audit, API certification, or evidence of runtime behaviour.
+- The reviewed bundle contained duplicate plan/task-board exports. The authoritative source selection for this update is the plan on claude-work and this security review/task board on chatgpt-work; duplicate exported copies are not separate evidence.
+
+### Findings accepted and disposition
+
+1. **Termination verification can miss descendants.** Toolhelp snapshots are point-in-time observations. A dead-parent sweep can miss a just-created child, descendants of a still-live parent, or candidates whose ancestry cannot be established. Two stable samples do not prove the launch gate is closed/drained or that no future child can appear.
+   - **Disposition:** plan revised. Snapshot/sweep is explicitly a discovery aid, not exhaustive proof. Missing creation/parent-lifetime evidence or incomplete enumeration yields INCONCLUSIVE. Confirmed survivors yield FAIL. Two samples are described only as a stability check.
+   - **Residual:** a harness implementation still needs a defensible, bounded process-creation accounting strategy. If it cannot establish descendant completeness, it must not claim PASS.
+
+2. **Cleanup identity and journal trust.** Journal fields are untrusted and may be stale, malformed, incomplete or conflicting. PID/path normalization can be ambiguous. A PID-only relookup after validation creates a PID-reuse/TOCTOU risk.
+   - **Disposition:** plan revised to require a strict versioned journal schema, retained parent handles, same-handle identity verification and termination, explicit refusal on ambiguous path/parent/identity data, and per-candidate interactive confirmation. No global --yes or non-interactive destructive cleanup.
+   - **Residual:** the exact Windows path canonicalization strategy and implementation tests remain unimplemented. Per-candidate confirmation is an operator-safety control, not a kernel security boundary against hostile same-user processes.
+
+3. **JOB_LIST and creator-death uncertainties.** Microsoft Learn does not state a minimum JOB_LIST handle access mask or fully define multi-job rollback. Creator death inside CreateProcessW remains undocumented in the cited public contract.
+   - **Disposition:** plan preserves these as unknowns. T05-5 is exploratory/record-only and ambiguous outcomes are INCONCLUSIVE. T07-3 is record-only and no longer relies on a named job object; if safe unnamed-handle transfer cannot be implemented, skip it.
+   - **Residual:** local SDK header validation (T00-3), actual Windows tests, and any future API-contract research remain outstanding. No undocumented access mask or atomicity guarantee is assumed.
+
+4. **Creation-to-assignment window.** With suspended creation, a process can exist before it is assigned. Creator death in that gap can leave an uncontained suspended process.
+   - **Disposition:** plan keeps the child suspended until membership is verified, retains original handles, and requires cleanup/reaping. The spike document now clarifies that assignment failure may itself terminate a child for documented limit conditions; the harness must check the original handle rather than assume the child remains live.
+
+5. **Additional context and test coverage.**
+   - **Disposition:** added T00-4 (ambient parent-job detection), T04-6 (assignment versus job termination), T05-8 (stale/mismatched cleanup identity refusal), and T07-5 (runner killed during cleanup). Ordinary tests now use a sufficiently high process cap; the tight cap is isolated to T05-4.
+   - T07-1 no longer passes on stable-zero samples alone. Confirmed survivor = FAIL; incomplete process accounting = INCONCLUSIVE.
+   - T07-3 remains empirical record-only; a clean sample cannot establish a guarantee.
+
+### Revised documents
+
+- claude-work: docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md — Gemini conditions incorporated in two follow-up commits after the reviewed revision.
+- chatgpt-work: docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md — assignment-failure and process-snapshot limitations clarified.
+- chatgpt-work: SECURITY_REVIEW.md — this review record.
+- chatgpt-work: TASK_BOARD.md — task status and remaining gates updated separately.
+
+### Current verdict
+
+**Planning document improved; implementation remains BLOCKED.** No harness code has been written or executed, no Windows Job Object integration tests have run, and no Guardian process-supervision guarantee is established. Before implementation, the revised plan still needs a fresh read-through/red-team pass, the owner must resolve the harness-specific choices, and the actual Windows environment must complete Stage 0 before any process-creation/termination stage is considered. Stages that create jobs, assign or terminate processes, inject failures, or kill a runner require explicit owner approval and bounded test instructions.
+
+This review does not change the broader operational-readiness verdict: JARVIS is not ready for operational desktop automation. The 17-test Guardian transition suite is pure policy testing and does not validate Windows process containment.
