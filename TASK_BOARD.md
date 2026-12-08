@@ -6,7 +6,7 @@ Phase: Guardian implementation planning — owner-decision gate
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest owner-run Windows verification: all 13 tests passed after pulling commit 201e95c (owner supplied terminal output on 2026-12-08). The review did not execute the suite independently.
+Latest owner-run Windows verification: all 13 tests passed after pulling commit 201e95c (owner supplied terminal output on 2026-12-08). An exhaustive guard-combination regression test has since been added; re-run the suite on Windows before treating that additional coverage as verified. The review did not execute the suite independently.
 
 ## Collaboration Rules
 
@@ -147,7 +147,7 @@ Dependencies: state controller, persistence contract and Windows-specific spike 
 - [x] Create PROJECT_RULES.md.
 - [x] Create initial Guardian state enum and transition predicate.
 - [x] Complete Claude's initial Guardian engineering proposal.
-- [x] Complete initial independent DISENGAGE security review.
+- [x] Complete initial internal DISENGAGE security review (not an independent audit).
 - [x] Record revised emergency-control decisions in DECISIONS.md.
 - [x] Align ARCHITECTURE.md with the revised Guardian invariants.
 - [x] Harden the state model and add initial transition unit tests.
