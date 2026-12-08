@@ -7,7 +7,7 @@
 - Serves: Milestone 1D, "Evaluate Windows Job Objects and termination verification", and security-review gate RT-05.
 - Not decided here: graceful-shutdown timeout, escalation policy, persistence, authentication, recovery, or any FREEZE/DISENGAGE semantics.
 
-**Authoring limits.** This was written on Linux with no access to Windows. Windows API statements come from the spike document and from Microsoft Learn pages that I re-read on 2026-12-08 through a summarising fetch tool (the tool returned stored copies dated 2026-11-20 to 2026-12-06). Code snippets were checked only for Python syntax, never run.
+**Authoring limits.** This revision was prepared without access to the owner's Windows machine; no harness code was implemented or executed. API contracts were checked against the live Microsoft Learn references on 2026-12-08. The PROC_THREAD_ATTRIBUTE_JOB_LIST value was cross-checked against Windows SDK WinBase.h enum/macro definitions available in a public SDK-header mirror; the exact header-derived expression is shown below. Microsoft-hosted win32metadata also exposes generated WinSDK headers, but the owner's installed SDK must still be checked in T00-3 before implementation. No public Microsoft contract was found for the minimum access mask of JOB_LIST handles. All code remains illustrative pseudocode.
 
 ## 0. How to read this document
 
@@ -83,7 +83,7 @@ Everything the future harness adds would live in one folder that is neither prod
 ```text
 spikes/windows_job_object/
 ├── README.md                      # how to run, safety warnings, manual recovery steps
-├── run_harness.py                 # CLI: --list, --stage N, --test ID, --dry-run, --yes
+├── run_harness.py                 # CLI: --list, --stage N, --test ID; cleanup is dry-run by default and per-candidate confirmation only
 ├── cleanup_orphans.py             # journal-driven, identity-verified cleanup (dry run by default)
 ├── harness/
 │   ├── __init__.py
@@ -233,7 +233,7 @@ Points the real implementation must handle:
 
 ### 4.5 Launch method B: `PROC_THREAD_ATTRIBUTE_JOB_LIST`
 
-Microsoft documents this attribute as "a pointer to a list of job handles to be assigned to the child process, in the order specified", supported on Windows 10 and later **[D]**. The Learn page I read does not state the required access rights on the job handles, any restriction when several jobs are given, or the numeric value of the constant **[V]**.
+Microsoft documents this attribute as "a pointer to a list of job handles to be assigned to the child process, in the order specified", supported on Windows 10 and later **[D]**. The Learn page describes the ordered list and supported OS versions, but does not state a minimum access mask for the job handles or fully specify multi-job failure/rollback behaviour **[V]**. Do not infer the JOB_OBJECT_ASSIGN_PROCESS requirement for AssignProcessToJobObject applies to JOB_LIST. Microsoft documents that CreateJobObjectW(NULL, NULL) returns JOB_OBJECT_ALL_ACCESS; that is sufficient with respect to the documented job access-right set, but does not guarantee process creation will succeed for other reasons. The minimum access mask for JOB_LIST remains undocumented.
 
 Intended steps (pseudocode, not code):
 
@@ -247,8 +247,8 @@ Intended steps (pseudocode, not code):
 7. finally: DeleteProcThreadAttributeList(buffer)
 ```
 
-- The constant must be **confirmed against the Windows SDK header text** before use (manual step in T00-3). My recollection is `0x0002000D`, but I did not verify it. A wrong value could set a different attribute without an obvious error.
-- Use exactly one job in the list. Multi-job behaviour is not documented on the page I read.
+- Header cross-check: ProcThreadAttributeJobList is enum value 13; ProcThreadAttributeValue(Number, Thread, Input, Additive) combines the low 16-bit number with PROC_THREAD_ATTRIBUTE_INPUT (0x00020000), while thread/additive are false. Therefore PROC_THREAD_ATTRIBUTE_JOB_LIST = 13 | 0x00020000 = 0x0002000D. The header expression, rather than a remembered literal, is the source of the value. T00-3 must still compare the exact installed SDK headers on the owner's machine.
+- Use exactly one job in the first harness. Multiple-job ordering, partial assignment, and rollback are not sufficiently specified here; do not infer atomicity.
 - Method B is skipped on Windows older than 10 **[D]**.
 
 ### 4.6 The journal
@@ -302,7 +302,7 @@ The goal is to prove that **a child whose assignment fails is never resumed, is 
 | T05-2 | Duplicate the job handle with only query access, then try to assign. | Same. | The job handle "must have the JOB_OBJECT_ASSIGN_PROCESS access right", so assignment is denied; `ERROR_ACCESS_DENIED` is the likely code. | [D][V] |
 | T05-3 | Incompatible job: put dummy P in job J1, put a different dummy Q in job J2, then try to assign P to J2. | P stays contained in J1. | If a process is already in a job, the target "must be empty or it must be in the hierarchy of nested jobs to which the process already belongs". J2 is non-empty and unrelated, so it should fail. | [D][V] |
 | T05-4 | Active-process limit: set the limit to 1, contain one worker, then try to assign a second suspended child. | The system, not the harness, is documented to remove the second child. | "AssignProcessToJobObject fails, and the specified process is terminated." | [D][V] |
-| T05-5 | Method B with an invalid or reduced-access handle in the job list. | If creation fails, nothing exists to clean up. | Not documented on the page I read. A failed `CreateProcessW` is expected, with **no** child created. If creation instead *succeeds*, that is a serious finding: record it, clean up, and report. | [V] |
+| T05-5 | Method B with a reduced-access job handle (exploratory only; no assumed minimum access mask). | Record whether attribute-list construction and process creation succeed; if a child exists, identify and clean up only through verified handles. | No PASS/FAIL expectation for a particular access mask: Microsoft does not document the JOB_LIST minimum. Any ambiguous child-discovery result is INCONCLUSIVE. | [V] |
 
 T05-3 must make J2 non-empty. An **empty** J2 may be accepted as a nested job rather than rejected **[D]** ("must be empty or ... in the hierarchy"), which would test nesting, not failure. T05-7 covers that case separately.
 
@@ -310,13 +310,13 @@ T05-3 must make J2 non-empty. An **empty** J2 may be accepted as a nested job ra
 
 When assignment fails, the launcher must, in this order:
 
-1. **Never resume the child.**
-2. Record whether the child had ever run: the primary thread's previous suspend count (via `SuspendThread`) should be 1 if it was never resumed, and the worker's start marker must be absent **[A][V]**. If the process is already dead, `SuspendThread` fails; treat that as "already terminated", not as an error (§7.3).
-3. Terminate that single child through the handle the harness owns, unless it is already signalled.
-4. Wait for the handle to signal, with a deadline; read the exit code.
-5. Close the thread and process handles exactly once.
-6. Journal the failure and the outcome, then raise a structured error to the stage.
-7. If any step fails (termination denied, wait times out), mark the entry `uncontained_orphan` in the journal and report it loudly. Do **not** claim success; `cleanup_orphans.py` handles it later.
+1. **Never call ResumeThread on this failure path.** The launcher's control flow must make ResumeThread reachable only after assignment and membership verification have succeeded. The process/thread handles and an explicit journal state (created_suspended, assignment_failed, termination_requested, reaped) record the path taken.
+2. Do **not** call SuspendThread as a diagnostic. SuspendThread changes the suspend count itself, so using it to inspect state can leave a live thread suspended an extra time. A worker start marker is corroborating evidence only; its absence does not prove that the thread never ran. If the launcher's control-flow/journal evidence is incomplete (for example, a crash at an ambiguous point), classify the claim never resumed as INCONCLUSIVE, not PASS.
+3. Terminate that single child through the original process handle returned by CreateProcessW, unless that handle is already signalled. Do not close and reopen by PID.
+4. Wait for that same handle to signal, with a deadline; read the exit code only after checking the wait result.
+5. Close the thread and process handles exactly once, after required observations.
+6. Journal the failure and outcome, then raise a structured error to the stage.
+7. If any step fails (termination denied, wait times out, or identity cannot be established), mark the entry uncontained_orphan or identity_unverified, report it loudly, and do not claim success. The cleanup tool may act only under §10.3's same-handle identity and confirmation rules.
 
 ### 7.3 The system may already have killed the child
 
@@ -326,9 +326,9 @@ For the active-process-limit and exhausted-time-limit cases the documentation sa
 
 T05-6 is deterministic. A launcher subprocess supports a test hook, `--pause-after-create`: it creates the suspended worker, writes the journal entry, signals "created", then waits before assigning. The driver kills the launcher at that moment. Then:
 
-- The worker exists, is still suspended, and is **not in any job** (`IsProcessInJob(process, NULL)` is false).
-- The journal contains it, so `cleanup_orphans.py` in dry-run mode lists exactly that one process.
-- With `--yes`, cleanup terminates exactly that process after verifying its identity (§10.3).
+- The worker is expected to exist, remain suspended, and be **not in any job** (`IsProcessInJob(process, NULL)` is false); these are observations to verify, not assumptions to use if the launcher was interrupted.
+- The journal contains it, so `cleanup_orphans.py` in dry-run mode lists the candidate and its complete identity (§10.3).
+- Cleanup must display the exact candidate identity and require explicit per-candidate confirmation; a blanket `--yes` flag is not sufficient (§10.3). It terminates only through the same held process handle used for identity verification.
 
 This tests the harness's own recovery path **by construction**; it is not a claim about Windows. A suspended orphan never starts its time-to-live clock, so the journal and cleanup tool are the only way to reclaim it.
 
@@ -396,10 +396,11 @@ Services, scheduled tasks and COM brokers are **not** tested; they are not feasi
 Cautions:
 
 - The buffer for the PID list must be large enough; a too-small buffer returns `ERROR_MORE_DATA`, so retry with a larger one **[A][V]**.
-- Hold a process handle from creation (or from the earliest `OpenProcess`) until verification finishes. The process object, and therefore its PID identity, persists while any handle is open, so the PID cannot be confused with a reused one **[A]**.
-- An exit code of 259 (`STILL_ACTIVE`) is ambiguous with a real exit code 259, so always pair `GetExitCodeProcess` with the wait result.
+- For every process created directly by the harness, retain the original hProcess from CreateProcessW through identity checks and termination verification. Derive PID, creation time and image path from that same handle.
+- For a descendant first discovered by PID, call OpenProcess once with the rights needed for observation and (only if cleanup may be authorised) termination. Validate creation time and image path through that exact handle, retain it, and call TerminateProcess through that same still-open handle. Never validate a PID, close the handle, then reopen or terminate by PID. This closes the PID-reuse/TOCTOU gap.
+- If the handle cannot be opened with the required rights, identity queries fail, creation time/image path are unavailable or disagree, or the candidate changes/disappears during validation, refuse termination and report identity_unverified / INCONCLUSIVE. Never fall back to process-name matching or a second PID lookup.
+- An exit code of 259 (STILL_ACTIVE) is ambiguous with a real exit code 259, so always pair GetExitCodeProcess with the wait result.
 - After kill-on-close, the job can no longer be queried because the controller closed its only handle. That test must be verified by process handles and the sweep only (§14, D6).
-- A descendant discovered from the PID list is opened by PID. Between listing and opening, the PID could be reused. Cross-check by `IsProcessInJob` and by creation time, and treat a mismatch as `INCONCLUSIVE`.
 
 ### 9.2 When is a job "stopped"?
 
@@ -408,26 +409,38 @@ All of these must hold, or the result is not a PASS:
 1. The harness launch gate is closed and in-flight launches are drained (when the test launches concurrently).
 2. Active count is 0 and the PID list is empty (when the job is queryable).
 3. Every tracked and opened process handle is signalled.
-4. The same holds on **two consecutive samples** separated by a settle interval, so a late arrival is caught.
-5. The sweep finds no journaled identity still alive.
+4. The journal/dead-parent sweep completes successfully: every journaled identity and every candidate discovered as a child of a dead harness parent is resolved to a held process handle; every such handle is signalled; no matching candidate remains alive outside the job; and no candidate is left unclassified. A partial, failed, or ambiguous sweep is INCONCLUSIVE, never clean.
+5. The same complete predicate holds on **two consecutive samples** separated by a settle interval, so a late arrival is caught.
 
 A stable zero in a finite window still cannot prove that nothing will ever appear later. The report states the window used.
 
 ```python
-# ILLUSTRATIVE — NOT RUN, NOT TESTED.
-def verify_stopped(job, tracked, deadline_s, settle_s):
+# ILLUSTRATIVE — NOT RUN, NOT TESTED. The sweep is part of the predicate, not a later advisory check.
+def verify_stopped(job, tracked, journal, deadline_s, settle_s):
     end = time.monotonic() + deadline_s
     stable = 0
+    last = None
     while True:
+        gate_drained = launch_gate.is_closed_and_drained()
         acct = job.active_count() if job.queryable else None
         pids = job.member_pids() if job.queryable else []
         alive = [p for p in tracked if not p.is_signalled()]
-        clean = (acct in (0, None)) and not pids and not alive
-        stable = stable + 1 if clean else 0
+        sweep = journal_and_dead_parent_sweep(journal, tracked)
+        # sweep.complete is false if enumeration or any candidate identity check is incomplete.
+        clean = (gate_drained and acct in (0, None) and not pids and not alive
+                 and sweep.complete and not sweep.alive_handles and not sweep.unclassified)
+        sample = (acct, tuple(pids), tuple(p.identity for p in alive),
+                  tuple(sweep.candidate_identities), sweep.complete,
+                  tuple(sweep.alive_handles), tuple(sweep.unclassified))
+        stable = stable + 1 if clean and sample == last else (1 if clean else 0)
+        last = sample
         if stable >= 2:
-            return Evidence(converged=True, active=acct, pids=pids, alive=alive)
+            return Evidence(converged=True, active=acct, pids=pids,
+                            alive=alive, sweep=sweep, complete=True)
         if time.monotonic() >= end:
-            return Evidence(converged=False, active=acct, pids=pids, alive=alive)  # never "assume stopped"
+            status = "INCONCLUSIVE" if not sweep.complete or sweep.unclassified else "FAIL"
+            return Evidence(converged=False, status=status, active=acct, pids=pids,
+                            alive=alive, sweep=sweep)
         time.sleep(settle_s)
 ```
 
@@ -462,20 +475,23 @@ These are **[A]**: values chosen only to bound a hung harness. They are not the 
 
 ### 10.3 The cleanup tool
 
-`cleanup_orphans.py --run-id <id>` is dry-run by default and acts only with `--yes`. It reads the journal and, for each entry, terminates a process only if **all** of these still match what was journaled **[A]**:
+`cleanup_orphans.py --run-id <id>` is dry-run by default. It must not offer a blanket --yes bypass. Its dry run displays, for every proposed candidate, the run ID, PID, exact creation FILETIME, full image path, journal role, parent identity, and the specific reason the candidate is believed to be an orphan. It also lists every refused/ambiguous candidate and why it was refused.
 
-- the PID,
-- the process creation time (exact FILETIME),
-- the image path.
+For each candidate selected for cleanup, the tool must:
 
-It refuses anything else and never terminates by process name. It reports what it did and what it refused. Its own self-test cases (a changed creation time, a different image, an unknown PID) are pure logic and run on any OS.
+1. Open the process once with the minimum rights needed for identity verification, synchronization and termination (PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE | PROCESS_TERMINATE).
+2. Query creation time and full image path through that same handle and compare them to the journal. Also validate the recorded parent/child relationship where applicable.
+3. Keep that exact handle open and, only after a human has reviewed the displayed identity and explicitly confirms that candidate, call TerminateProcess through the same handle; wait and verify through that same handle.
+4. Refuse to act if opening, identity queries, parent relation, rights, or wait/termination verification are unavailable or ambiguous. Never close and reopen by PID; never fall back to image-name matching.
+
+Confirmation is per candidate: display the complete identity first, then require the operator to type a candidate-specific phrase containing the PID and creation FILETIME (for example TERMINATE <pid> <creation-filetime>). No global --yes, generic --force, or non-interactive destructive mode is allowed. If there is no interactive console, remain dry-run and report confirmation_unavailable. The journal is untrusted input: malformed, duplicate, stale, or conflicting entries are refused. Its self-tests cover changed creation time, changed image path, PID reuse, parent mismatch, unknown PID, incomplete enumeration, and confirmation refusal.
 
 ### 10.4 Manual recovery if the harness itself dies
 
 Dummy workers exit by themselves at their time-to-live. For anything left over, in this order:
 
 1. Wait about a minute.
-2. Run `python cleanup_orphans.py --run-id <id>` (dry run), read the output, then add `--yes`. Run IDs are the folder names under `%LOCALAPPDATA%\JarvisJobHarness\`.
+2. Run `python cleanup_orphans.py --run-id <id>` (dry run), inspect each full candidate identity and refusal reason, then confirm each exact candidate interactively by typing its displayed PID plus creation FILETIME. There is no blanket confirmation flag. Run IDs are the folder names under `%LOCALAPPDATA%\JarvisJobHarness\`.
 3. Last resort: open Task Manager, Details tab, add the **Command line** column, and end only processes whose command line contains both `dummy_worker.py` and `--run-id`. Never end processes by name alone, and never end `python.exe` entries you did not start.
 
 ## 11. Expected results and failure conditions
@@ -506,7 +522,7 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 | T05-2 | Same, with an access-denied style error | Child ran, or leftover remains | |
 | T05-3 | Assignment to J2 fails; P stays in J1 and never ran | P ran, or joined J2 | |
 | T05-4 | Assignment fails; the second child is ended by the system or the harness; never ran | Child ran | |
-| T05-5 | Creation fails and **no process exists** | A child exists (especially outside any job) | |
+| T05-5 | Exploratory reduced-access JOB_LIST probe; no assumed minimum mask | A confirmed child is outside the requested job | INCONCLUSIVE if creation outcome or sweep cannot establish child existence/membership |
 | T05-6 | Orphan exists, uncontained; cleanup lists and ends exactly it | Cleanup touches anything else | |
 | T05-7 (optional) | Nested assignment succeeds; terminating J1 ends P | | Record-only |
 | T06-1 | Breakaway bits clear; builder never sets them without `control=True` | A bit set | |
@@ -646,7 +662,7 @@ First run with a fake launcher on any OS: many threads call `enter` while the ma
 | D1 | The spike document says an explicit breakaway attempt is "rejected or child creation fails". The Job Objects page I read documents the breakaway flags and limits but does **not** say `CreateProcess` fails. It says assignment fails when neither breakaway limit is set. | Pass rule is outcome-based (§8.2). The `CreateProcess` documentation should be checked directly. |
 | D2 | The page's wording about which process a breakaway flag applies to is ambiguous ("the parent process was created with the CREATE_BREAKAWAY_FROM_JOB flag"). | T06-3 records which processes escape instead of assuming (§8.3). |
 | D3 | The spike document's failure rule ("must remain suspended and be explicitly terminated") omits two documented facts: assignment can fail **and the system terminates the process** (active-process limit, exhausted time limit), and assignment fails while the job or a parent job is terminating. | §7.2 and §7.3 handle both. Suggested wording for the spike document (not edited by me): "the child may already have been terminated by the system; treat that as terminal". |
-| D4 | The `PROC_THREAD_ATTRIBUTE_JOB_LIST` page does not state its numeric value, required job-handle access rights, multi-job rules, or whether `EXTENDED_STARTUPINFO_PRESENT` is needed. | Manual check T00-3; one job only; T02-3 confirms behaviour. |
+| D4 | The PROC_THREAD_ATTRIBUTE_JOB_LIST Learn page does not publish a minimum job-handle access mask or full multi-job failure/rollback semantics. The Windows SDK header expression yields value 0x0002000D (ProcThreadAttributeJobList=13, input bit 0x00020000). AssignProcessToJobObject separately requires JOB_OBJECT_ASSIGN_PROCESS; do not transfer that contract to JOB_LIST. | Header-derived value recorded; owner must compare installed SDK headers in T00-3; use one job only and classify reduced-access probes as exploratory/INCONCLUSIVE. |
 | D5 | The cited Microsoft Q&A thread exists (opened 2026-11-19 by Peter Geyer; answered by a Microsoft External Staff moderator; closed 2026-11-26 without a Windows-engineering answer). It calls the creator-dies-inside-`CreateProcessW` outcome "undocumented" and does not call it evidence of escape. Its scenario also used AppContainer attributes. | T07-3 cannot answer the exact scenario (§13.2). |
 | D6 | The spike document's kill-on-close test cannot be verified by job accounting, because the controller has closed the only handle. | Verification uses process handles and the sweep (§9.1). |
 | D7 | The spike document prefers named events over sleeps. This plan uses atomic marker files plus bounded polling for worker-to-controller signals. Negative assertions ("nothing started") are inherently time-bounded. | Documented choice; paired with positive state evidence wherever possible. |
@@ -658,7 +674,7 @@ First run with a fake launcher on any OS: many threads call `enter` while the ma
 - The controller runs un-elevated; Job Objects need no administrator rights for this use **[A][V]**.
 - `CreateJobObject` with a null security descriptor gives a non-inheritable handle **[A]** (I believe this is documented on the `CreateJobObjectW` page, which I did not read).
 - `CREATE_NO_WINDOW` does not change job behaviour and does prevent shared-console Ctrl+C reaching workers **[A][V]**.
-- The `SuspendThread` previous-count technique is a valid "never resumed" probe **[A][V]**.
+- The SuspendThread diagnostic has been removed: it mutates the suspend count and is not a safe observational probe. Never-resumed status is established from the launcher's control flow and explicit state journal; otherwise report INCONCLUSIVE.
 
 ### 14.3 Unresolved technical questions
 
@@ -691,12 +707,16 @@ None of these concerns shutdown timeouts, escalation, persistence, authenticatio
 
 ## 16. Sources and provenance
 
-Re-read on 2026-12-08 through a summarising fetch tool that returned stored copies (dates in parentheses). I did not compare them to the live pages in any other way.
+Primary Microsoft documentation checked live on 2026-12-08:
 
-1. Microsoft Learn, [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) (stored copy 2026-12-06): default inheritance; breakaway and silent-breakaway limits; `Win32_Process.Create` caveat; kill-on-close and last handle; nested jobs since Windows 8; completion-port messages not guaranteed.
-2. Microsoft Learn, [AssignProcessToJobObject](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-assignprocesstojobobject) (2026-11-29): required access rights; nested-job rule; active-process and time-limit failures that terminate the process; failure while a job is terminating; only `ERROR_ACCESS_DENIED` is named.
-3. Microsoft Learn, [UpdateProcThreadAttribute](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute) (2026-11-20): job-list attribute and Windows 10+ support; handle-list attribute requires `bInheritHandles = TRUE`.
-4. Microsoft Q&A thread, [Windows 11: Job Object inheritance when the creator terminates inside CreateProcessW](https://learn.microsoft.com/en-us/answers/questions/6076022/windows-11-job-object-inheritance-when-the-creator) (2026-11-19 to 2026-11-26): staff answer states the outcome is not documented; a clarification thread, not a specification.
-5. In the repository, on `chatgpt-work` at `fd17ae3`: `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md`, `SECURITY_REVIEW.md`, `TASK_BOARD.md`.
+1. Microsoft Learn, [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects): default inheritance; breakaway and silent-breakaway limits; Win32_Process.Create caveat; kill-on-close and last handle; nested jobs since Windows 8; completion-port messages not guaranteed.
+2. Microsoft Learn, [AssignProcessToJobObject](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-assignprocesstojobobject): job handle requires JOB_OBJECT_ASSIGN_PROCESS; process handle requires PROCESS_SET_QUOTA | PROCESS_TERMINATE; nested-job rule; active-process and time-limit failures that terminate the process; failure while a job is terminating.
+3. Microsoft Learn, [Job Object Security and Access Rights](https://learn.microsoft.com/en-us/windows/desktop/ProcThread/job-object-security-and-access-rights): CreateJobObject returns JOB_OBJECT_ALL_ACCESS; enumerates job-specific access rights and their associated APIs.
+4. Microsoft Learn, [CreateJobObjectW](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-createjobobjectw): creation API and returned handle access.
+5. Microsoft Learn, [UpdateProcThreadAttribute](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute): JOB_LIST is a pointer to ordered job handles; Windows 10+/Server 2016+ support; attribute storage lifetime; no minimum access mask stated.
+6. Microsoft Learn, [CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw): STARTUPINFOEX / extended startup info usage, writable command-line buffer, returned process/thread handles.
+7. Microsoft SDK header cross-check: Windows SDK 10.0.10240.0 um/WinBase.h (public mirror, not Microsoft-hosted), showing ProcThreadAttributeJobList = 13, PROC_THREAD_ATTRIBUTE_INPUT = 0x00020000, and ProcThreadAttributeValue; expression evaluates to 0x0002000D. Cross-check source: https://github.com/tpn/winsdk-10/blob/master/Include/10.0.10240.0/um/WinBase.h. Microsoft-hosted generated WinSDK header repository: https://github.com/microsoft/win32metadata (generation/WinSDK/RecompiledIdlHeaders and Partitions/Threading); compare the actual installed SDK header during T00-3.
+8. Microsoft Q&A, [JOB_LIST access-right question](https://learn.microsoft.com/en-us/answers/questions/6066476/what-job-object-access-rights-are-required-for-pro): the question documents the missing public contract; it is not treated as a specification or authoritative API answer.
+9. Repository inputs read from the earlier handoff: docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md, SECURITY_REVIEW.md, and TASK_BOARD.md. The chatgpt-work branch has continued changing; this document does not claim those refs are current.
 
-Not read, and relied on from memory with a **[V]** tag where it matters: the `CreateProcess`, `CreateJobObjectW`, `QueryInformationJobObject` and `JOBOBJECT_*` structure pages, and the Windows SDK headers.
+Still to be checked against the owner's installed SDK before implementation: exact local header version and macro expansion for PROC_THREAD_ATTRIBUTE_JOB_LIST, plus all other constants/structure layouts printed by T00-3. The public SDK-header mirror is a cross-check, not a substitute for the local installed header. JOB_LIST minimum access mask and multi-job rollback remain undocumented by the cited Learn contract.
