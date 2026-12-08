@@ -256,7 +256,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         controller = GuardianController(
             repository=MemoryRepository(),
             authorization=AllowHumanAuth(),
-            action_registry=NoInFlightActions(),
+            action_registry=InMemoryActionRuntimeRegistry(),
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
@@ -285,7 +285,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         controller = GuardianController(
             repository=MemoryRepository(),
             authorization=AllowHumanAuth(),
-            action_registry=NoInFlightActions(),
+            action_registry=InMemoryActionRuntimeRegistry(),
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
