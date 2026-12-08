@@ -405,11 +405,11 @@ Cautions:
 
 ### 9.2 When is a job "stopped"?
 
+For a child-of-dead-parent candidate, the parent PID alone is never sufficient. Match the candidate's creation time to the recorded parent lifetime and validate the candidate's own creation time and image path through its single held process handle. If the parent's creation/exit interval cannot be established from the retained parent handle or a durable controller observation, the candidate is unclassified and the complete sweep cannot pass.
+
 All of these must hold, or the result is not a PASS:
 
 1. The harness launch gate is closed and in-flight launches are drained (when the test launches concurrently).
-
-For a child-of-dead-parent candidate, the parent PID alone is never sufficient. Match the candidate's creation time to the recorded parent lifetime and validate the candidate's own creation time and image path through its single held process handle. If the parent's creation/exit interval cannot be established from the retained parent handle or a durable controller observation, the candidate is unclassified and the complete sweep cannot pass.
 2. Active count is 0 and the PID list is empty (when the job is queryable).
 3. Every tracked and opened process handle is signalled.
 4. The journal/dead-parent sweep completes successfully: every journaled identity and every candidate discovered as a child of a dead harness parent is resolved to a held process handle; every such handle is signalled; no matching candidate remains alive, whether inside or outside the job; and no candidate is left unclassified. A partial, failed, or ambiguous sweep is INCONCLUSIVE, never clean.
