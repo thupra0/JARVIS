@@ -1,0 +1,205 @@
+import threading
+import unittest
+
+from guardian.capabilities import ActionCapabilityLedger
+from guardian.contracts import (
+    ActionRequest,
+    AuditEvent,
+    AuthenticatedExecutorConnection,
+    AuthorizationDecision,
+    FreezeNotificationDecision,
+    GuardianSnapshot,
+    PersistedGuardianState,
+    ShutdownEvidence,
+    ShutdownStartDecision,
+)
+from guardian.controller import GuardianController
+from guardian.state import GuardianState
+
+
+class MemoryRepository:
+    def __init__(self):
+        self.record = PersistedGuardianState(
+            state=GuardianState.RUNNING,
+            epoch=3,
+            revision=5,
+            runtime_id="runtime-cap-integration",
+        )
+        self.events = []
+
+    def load_state(self):
+        return self.record
+
+    def commit(self, *, expected_revision, new_state, event):
+        if self.record.revision != expected_revision:
+            raise RuntimeError("revision conflict")
+        if new_state.revision != expected_revision + 1:
+            raise ValueError("invalid revision")
+        self.record = new_state
+        self.events.append(event)
+        return new_state
+
+
+class AllowHumanAuth:
+    def verify_resume(self, snapshot, *, recovery_required):
+        return AuthorizationDecision.APPROVED
+
+    def confirm_disengage(self, snapshot, *, request_id):
+        return AuthorizationDecision.APPROVED
+
+
+class NoInFlightActions:
+    def in_flight_action_ids(self):
+        return frozenset()
+
+
+class CompleteEvidence:
+    def collect_evidence(self, snapshot, *, in_flight_action_ids):
+        return ShutdownEvidence(
+            captured_epoch=snapshot.epoch,
+            expected_processes=frozenset(),
+            terminated_processes=frozenset(),
+            unresolved_processes=frozenset(),
+            required_resources=frozenset(),
+            released_resources=frozenset(),
+            unresolved_launch_ids=frozenset(),
+            unresolved_action_ids=frozenset(),
+            launch_gate_closed=True,
+            accepted_launches_reconciled=True,
+            process_creation_coverage_complete=True,
+        )
+
+
+class AcceptedShutdown:
+    def begin_graceful_shutdown(self, snapshot, *, request_id):
+        return ShutdownStartDecision.REQUESTED
+
+
+class DeliveredFreeze:
+    def notify_frozen(self, snapshot):
+        return FreezeNotificationDecision.DELIVERED
+
+
+class AllowActionPolicy:
+    def __init__(self):
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.block = False
+
+    def authorize_action(self, snapshot, executor, request):
+        if self.block:
+            self.entered.set()
+            if not self.release.wait(timeout=3):
+                return AuthorizationDecision.DENIED
+        return AuthorizationDecision.APPROVED
+
+
+class GuardianCapabilityIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.repository = MemoryRepository()
+        self.controller = GuardianController(
+            repository=self.repository,
+            authorization=AllowHumanAuth(),
+            action_registry=NoInFlightActions(),
+            shutdown_evidence=CompleteEvidence(),
+            shutdown_coordinator=AcceptedShutdown(),
+            freeze_coordinator=DeliveredFreeze(),
+            max_queued_actions=4,
+        )
+        self.policy = AllowActionPolicy()
+        self.ledger = ActionCapabilityLedger(
+            snapshot_provider=self.controller,
+            authorization_policy=self.policy,
+            max_active=4,
+            ttl_seconds=5,
+        )
+        self.executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="executor-connection-1",
+        )
+        self.request = ActionRequest(
+            request_id="capability-integration-1",
+            operation_id="files.read",
+            canonical_action_digest="d" * 64,
+        )
+
+    def start_running(self):
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        resumed = self.controller.resume()
+        self.assertTrue(resumed.applied, resumed.reason_code)
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+
+    def test_real_controller_snapshot_provider_issue_and_consume(self):
+        self.start_running()
+        issued = self.ledger.issue(executor=self.executor, request=self.request)
+        self.assertIsNotNone(issued.opaque_token)
+        self.assertEqual(issued.decision.value, "ISSUED")
+
+        consumed = self.ledger.consume(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(consumed.decision.value, "CONSUMED")
+        replay = self.ledger.consume(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(replay.decision.value, "UNKNOWN_OR_REPLAYED")
+
+    def test_real_freeze_invalidates_existing_capability_immediately(self):
+        self.start_running()
+        issued = self.ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(issued.decision.value, "ISSUED")
+
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+
+        result = self.ledger.consume(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(result.decision.value, "ACTION_GATE_CLOSED")
+        self.assertEqual(self.ledger.active_count, 0)
+
+    def test_freeze_winning_during_policy_check_prevents_capability_issuance(self):
+        self.start_running()
+        self.policy.block = True
+        results = []
+        thread = threading.Thread(
+            target=lambda: results.append(
+                self.ledger.issue(executor=self.executor, request=self.request)
+            )
+        )
+        thread.start()
+        self.assertTrue(self.policy.entered.wait(timeout=2))
+
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        self.policy.release.set()
+        thread.join(timeout=3)
+
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].decision.value, "STALE_STATE")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertEqual(self.ledger.active_count, 0)
+
+    def test_controller_state_lock_rejects_stale_snapshot_callback(self):
+        self.start_running()
+        old = self.controller.snapshot()
+        self.controller.freeze()
+        callback_calls = []
+        accepted, result = self.controller.run_if_current(
+            old, lambda current: callback_calls.append(current)
+        )
+        self.assertFalse(accepted)
+        self.assertIsNone(result)
+        self.assertEqual(callback_calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
