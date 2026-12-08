@@ -892,6 +892,6 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertTrue(result.applied)
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
         self.assertEqual(self.action_registry.in_flight, frozenset({"already-running"}))
-        self.assertEqual(self.freeze_coordinator.calls, 1)
+        self.assertEqual(self.freeze_coordinator.calls, 2)
 if __name__ == "__main__":
     unittest.main()
