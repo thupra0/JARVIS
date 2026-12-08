@@ -354,12 +354,24 @@ class GuardianController:
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
                 )
 
-            decision = self._action_registry.start_authorized_action(
-                executor=executor,
-                request=request,
-                state_epoch=state_epoch,
-                snapshot=snapshot,
-            )
+            try:
+                decision = self._action_registry.start_authorized_action(
+                    executor=executor,
+                    request=request,
+                    state_epoch=state_epoch,
+                    snapshot=snapshot,
+                )
+            except Exception:
+                # A failed start authorization must not be translated into
+                # permission to execute. The reservation remains visible for
+                # a later safe abort or shutdown reconciliation.
+                return ControllerOperationResult(
+                    False, "ACTION_START_UNAVAILABLE", self._snapshot_locked()
+                )
+            if not isinstance(decision, ActionStartDecision):
+                return ControllerOperationResult(
+                    False, "ACTION_START_UNAVAILABLE", self._snapshot_locked()
+                )
             if decision is ActionStartDecision.STARTED:
                 return ControllerOperationResult(
                     True, "ACTION_STARTED", self._snapshot_locked()
