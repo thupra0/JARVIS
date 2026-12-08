@@ -371,3 +371,38 @@ class SQLiteGuardianRepository(GuardianRepository):
             return tuple(events)
         finally:
             connection.close()
+
+
+    def unresolved_action_ids(self) -> frozenset[str]:
+        """Return action starts without a durable completion or pre-start abort.
+
+        This deliberately treats a process crash after ACTION_START_REQUESTED
+        but before ACTION_COMPLETED/ACTION_ABORTED as unresolved. That includes
+        the narrow ambiguity before the runtime marks STARTED. Recovery is
+        fail-closed; this method never infers that an operation did not run.
+        """
+        connection = self._connect()
+        try:
+            self._quick_check(connection)
+            rows = connection.execute(
+                """
+                SELECT event_type, request_id
+                FROM guardian_audit
+                WHERE request_id IS NOT NULL
+                ORDER BY sequence ASC
+                """
+            ).fetchall()
+            unresolved: set[str] = set()
+            for row in rows:
+                event_type = row["event_type"]
+                request_id = row["request_id"]
+                if event_type == AuditEventType.ACTION_START_REQUESTED.value:
+                    unresolved.add(request_id)
+                elif event_type in (
+                    AuditEventType.ACTION_COMPLETED.value,
+                    AuditEventType.ACTION_ABORTED.value,
+                ):
+                    unresolved.discard(request_id)
+            return frozenset(unresolved)
+        finally:
+            connection.close()
