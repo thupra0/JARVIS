@@ -16,7 +16,7 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | G-01 | Explicit finite Guardian state set | `guardian/state.py` | Enum-value and graph-coverage tests | Implemented + unit-tested |
 | G-02 | RUNNING → FROZEN is immediate | `guardian/transitions.py` | Immediate-freeze and exhaustive policy tests | Implemented + unit-tested as pure policy |
 | G-03 | FROZEN → RUNNING requires human authorization | Pure transition predicate accepts `human_authorized` | Resume-guard and exhaustive matrix tests | Policy implemented; human authentication not implemented |
-| G-04 | RUNNING/FROZEN → DISENGAGING requires deliberate confirmation | Pure predicate accepts `disengage_confirmed` | Confirmation-guard and exhaustive matrix tests | Policy implemented; Guardian-controlled confirmation not implemented |
+| G-04 | RUNNING/FROZEN → DISENGAGING requires deliberate confirmation | Controller obtains typed approval from Guardian-owned verifier, checks challenge freshness and routes the transition through the policy graph | Denial, exception, stale-confirmation and state-race tests | In-process enforcement implemented; no production human-confirmation UI or authenticator |
 | G-05 | DISENGAGING cannot recover in the same runtime; DISENGAGED is terminal | Transition graph | Irreversibility and terminal-state tests | Implemented + unit-tested as pure policy |
 | G-06 | DISENGAGED requires independently verified shutdown | Controller requires typed `ShutdownEvidence` from a configured verifier and validates epoch, process identities, launch reconciliation, resource releases and unresolved work | Controller tests reject stale, incomplete, malformed and racing evidence | Controller enforcement implemented + unit-tested; trusted Windows evidence provider is not implemented |
 | G-07 | One Guardian state owner serializes concurrent transitions | `guardian/controller.py` uses one lock, epoch checks and compare-and-swap repository commits | Controller lifecycle and stale-verification race tests | In-process controller implemented + unit-tested; no cross-process/IPC serialization adapter |
@@ -25,9 +25,11 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 | G-10 | Shutdown accounts for all accepted launches and tracked descendants | Controller requires a trusted registry and typed shutdown evidence including launch reconciliation and complete creation coverage | Evidence completeness, stale evidence and final recheck race tests | Evidence gate implemented + unit-tested; actual launch registry, Windows supervisor and descendant proof are not implemented |
 | G-11 | Executor receives fresh Guardian authorization for protected actions | Architecture and browser contract | No IPC/Executor implementation or authorization tests | Not implemented |
 | G-12 | Guardian/Core/Executor IPC authenticates roles, binds one-use authorization to exact action, rejects replay and fails closed | New `docs/GUARDIAN_IPC_THREAT_MODEL.md` | Static design requirements and abuse-case matrix; no transport/controller code | Designed only; transport and identity decisions remain open |
-| G-13 | FREEZE/DISENGAGE close action gate and cancel queued work | `GuardianController.freeze()`, `request_disengage()`, bounded metadata-only queue | Idempotent FREEZE, queue cancellation, queue bound and persistence failure tests | Controller policy implemented + unit-tested; in-flight cancellation and Executor dispatch remain owner/platform gates |
-| G-14 | State changes and security events are committed atomically | `GuardianRepository` protocol requires CAS state commit plus audit append in one transaction | Fake-repository commit failure and ordering tests | Contract enforced by controller; no production durable repository adapter |
-| G-15 | Guardian startup never restores active state automatically | Controller startup logic forces active persisted state into FROZEN with epoch increment; terminal/interrupted states remain blocked | Startup recovery tests | Controller logic implemented + unit-tested; authentication provider and persistent adapter not implemented |
+| G-13 | FREEZE/DISENGAGE close action gate and cancel queued work | Controller closes its gate, clears its bounded queue, and requests a nonblocking graceful-stop notification after DISENGAGE | Idempotent FREEZE, queue cancellation, coordinator failure/retry and evidence-gate tests | In-process lifecycle implemented + unit-tested; no real cross-process notifier or in-flight cancellation implementation |
+| G-14 | State changes and security events are committed atomically | `GuardianRepository` protocol plus `SQLiteGuardianRepository` candidate use revision CAS and one state+audit transaction | Fake-repository failure tests and SQLite commit/CAS/controller integration tests | SQLite candidate implemented + unit-tested; authenticated integrity/anti-rollback and Windows ACLs remain open |
+| G-15 | Guardian startup never restores active state automatically | Controller startup forces persisted RUNNING/FROZEN into FROZEN with epoch increment; SQLite candidate offers explicit FROZEN first-install only | Startup recovery and SQLite explicit-initialization tests | Controller logic implemented; first-install/recovery workflow and storage authenticity remain owner/security gates |
+| G-16 | DISENGAGE sends a graceful component-stop request before shutdown verification | Typed `ShutdownCoordinator` port; verification gate requires accepted notification; retry requires idempotency | Coordinator accepted/unavailable/exception/retry and interrupted-restart tests | In-process handoff implemented + unit-tested; no actual IPC/component coordinator exists |
+| G-17 | SQLite storage uses CAS, schema checks and atomic state+audit commits | `guardian/sqlite_repository.py` | SQLite stale revision, epoch, event match, schema and controller integration tests | Reference candidate implemented + tested; not production-authenticated or ACL-hardened |
 | B-01 | Browser navigation is constrained to approved HTTPS origins and redirects | Browser/ERP contract | Static design and abuse-case list | Designed only |
 | B-02 | Page/document content is untrusted and cannot authorize actions | Browser/ERP contract | Static design; no browser adapter | Designed only |
 | B-03 | Initial ERP workflow is passive/read-only and synthetic/offline | Browser/ERP contract | Explicit scope statement; no ERP adapter | Design boundary only; no integration |
@@ -37,17 +39,17 @@ This matrix prevents a design statement, a unit test, or a successful CI run fro
 
 ## Test coverage boundary
 
-The tests exercise the finite policy graph and the new in-process controller: serialized state transitions, startup fail-closed behaviour, queue bounds, denied/accepted authorization-port decisions, stale authorization races, persistence failures, interrupted shutdown, typed evidence completeness and finalization races. Test adapters are fakes. They do **not** verify a real human-authentication UI, IPC identity, a concrete durable repository, Windows process handles, Job Objects, descendant containment, browser actions or ERP privacy.
+The tests exercise the finite policy graph, in-process controller, SQLite repository candidate and controller/repository integration: serialized transitions, fail-closed startup, queue bounds, stale verifier races, coordinator notification/retry, state/audit atomicity, revision CAS, audit ordering, schema/corruption checks and typed shutdown-evidence gates. Fake adapters remain in use for human authentication, component notification, action registry and process evidence. Tests do **not** verify a real human-authentication UI, IPC identity, database HMAC/DPAPI integrity, Windows ACLs, power-loss behaviour on the owner's laptop, process handles, Job Objects, descendant containment, browser actions or ERP privacy.
 
 ## CI boundary
 
-`.github/workflows/guardian-policy-tests.yml` runs the pure transition-policy unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. This is a narrow regression check, not a Guardian security certification. The first workflow run must complete before CI can be called verified.
+`.github/workflows/guardian-policy-tests.yml` runs the policy, controller, SQLite repository and controller/repository integration unit tests on GitHub-hosted Windows runners for Python 3.11, 3.12 and 3.13. Run 48125217096 passed 81 tests per version (243 executions). This is still a regression suite, not a Guardian security certification or local Windows 11 integration test. The first workflow run must complete before CI can be called verified.
 
 ## Exit criteria before production Guardian work
 
 1. Owner decisions in `DECISIONS.md` and `OWNER_REVIEW.md` resolved where required.
 2. Guardian in-process controller core exists; authenticated IPC and OS-backed role identity remain to be implemented and reviewed.
-3. A concrete durable repository and interrupted-startup protocol are specified, implemented and tested.
+3. A production-accepted durable repository includes authenticated integrity, anti-rollback, hardened Windows ACLs and a tested interrupted-startup protocol. The current SQLite implementation is only a transactional reference candidate.
 4. Typed shutdown evidence and launch-gate reconciliation are connected to a real trusted supervisor.
 5. Windows containment protocol independently reviewed.
 6. Each invariant mapped to a concrete implementation and adversarial test.
@@ -93,3 +95,12 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 - Added `tests/test_guardian_controller.py` covering lifecycle, concurrency/stale-verifier races, repository failures, queue cancellation, interrupted shutdown, evidence completeness and finalization races.
 - Hosted run [48123111382](https://github.com/thupra0/JARVIS/actions/runs/48123111382): 59 tests passed on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (153 executions).
 - The controller has no concrete persistence, human-authentication, IPC, Executor dispatch, Windows process-supervision or shutdown-evidence adapters. No protected desktop action can be executed through this code.
+
+## Guardian graceful shutdown and SQLite candidate update — 2026-12-08
+
+- Added `ShutdownCoordinator` and a typed notification result. The controller requests graceful component stop only after entering DISENGAGING and closes verification until notification is accepted.
+- Coordinator failure leaves the controller DISENGAGING and allows an idempotent retry. Acceptance is not process-termination evidence.
+- Added `guardian/sqlite_repository.py`: explicit FROZEN initialization, SQLite schema/application checks, `BEGIN IMMEDIATE`, revision CAS, epoch fencing, atomic state-plus-audit commit, quick-check and bounded audit reads.
+- Added SQLite repository and real controller/repository integration tests. No automatic first-install state is created by repository construction.
+- SQLite is a reference candidate, not a production-selected repository: cryptographic integrity, anti-rollback, DPAPI/key custody, hardened Windows ACLs, backup and startup recovery remain open.
+- Hosted run [48125217096](https://github.com/thupra0/JARVIS/actions/runs/48125217096): 81 tests passed on Python 3.11, 3.12 and 3.13 (243 executions total) on Windows Server 2025.
