@@ -48,6 +48,11 @@ class FreezeNotificationDecision(Enum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class ResumeNotificationDecision(Enum):
+    DELIVERED = "DELIVERED"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
 class AuditEventType(Enum):
     STARTUP_FAIL_CLOSED = "STARTUP_FAIL_CLOSED"
     STARTUP_STATE_UNAVAILABLE = "STARTUP_STATE_UNAVAILABLE"
@@ -58,6 +63,8 @@ class AuditEventType(Enum):
     FREEZE_COORDINATOR_FAILED = "FREEZE_COORDINATOR_FAILED"
     RESUME_DENIED = "RESUME_DENIED"
     RESUME_AUTHORIZED = "RESUME_AUTHORIZED"
+    RESUME_COORDINATOR_DELIVERED = "RESUME_COORDINATOR_DELIVERED"
+    RESUME_COORDINATOR_FAILED = "RESUME_COORDINATOR_FAILED"
     DISENGAGE_CONFIRMATION_DENIED = "DISENGAGE_CONFIRMATION_DENIED"
     DISENGAGE_STARTED = "DISENGAGE_STARTED"
     SHUTDOWN_COORDINATOR_ACCEPTED = "SHUTDOWN_COORDINATOR_ACCEPTED"
@@ -389,6 +396,23 @@ class FreezeCoordinator(Protocol):
         snapshot: GuardianSnapshot,
     ) -> FreezeNotificationDecision:
         ...
+
+class ResumeCoordinator(Protocol):
+    """Guardian-owned notification that an authenticated resume was approved.
+
+    notify_resumed() must be nonblocking and idempotent for (runtime_id, epoch).
+    DELIVERED means the peer gate handoff was accepted. Guardian keeps its own
+    action gate closed until the acknowledgement is received. This notification
+    alone never authorizes an operation: every action still needs a fresh,
+    exact, one-use Guardian capability. This is a port contract, not IPC.
+    """
+
+    def notify_resumed(
+        self,
+        snapshot: GuardianSnapshot,
+    ) -> ResumeNotificationDecision:
+        ...
+
 
 class CapabilityIssueDecision(Enum):
     ISSUED = "ISSUED"
