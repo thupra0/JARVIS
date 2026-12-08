@@ -2,11 +2,11 @@
 
 ## Project Status
 
-Phase: Guardian implementation planning — owner-decision gate  
+Phase: Guardian in-process controller core implemented; production adapters remain gated  
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest hosted Windows CI verification: run 48043681363 passed all 17 Guardian transition-policy tests on Python 3.11, 3.12 and 3.13 (51 executions total) on GitHub-hosted Windows Server 2025. This verifies only the pure transition-policy suite on the hosted runner, not the owner's laptop, a running GuardianController, IPC, persistence or Windows process supervision. No Job Object integration experiment is approved or recorded as run.
+Hosted Guardian CI run 48122022432 passed 51 tests on each of Python 3.11, 3.12 and 3.13 (153 executions) on Windows Server 2025. The later disabled-default assembly tests are in the current expanded suite and their CI run is pending. Hosted CI does not verify the owner's Windows 11 environment, real authentication, durable storage, IPC, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
 
 ## Collaboration Rules
 
@@ -79,35 +79,46 @@ The owner may later choose a reviewer or decide not to use one. Google AI Studio
   - Acceptance: regression tests cover transition-table completeness/type integrity and malformed guard values on disallowed edges.
   - Evidence: hosted run 48116070541 passed all 17 tests on Python 3.11, 3.12 and 3.13 on Windows Server 2025. This is hosted CI evidence, not a fresh run on the owner's Windows 11 laptop.
 
-**Security boundary note:** The predicate's Boolean arguments are assertions, not proof. The future GuardianController must independently authenticate/confirm/verify and be the only production caller. No controller or Windows process enforcement is implemented in Milestone 1A.
+**Security boundary note:** The predicate's Boolean arguments are assertions, not proof. The new in-process GuardianController calls the transition predicate only after its injected Guardian-owned authorization/evidence verifiers return typed decisions. Those verifier adapters and Windows process enforcement are not implemented.
 
-**Latest test-suite status:** Hosted run 48043681363 passed all 17 test methods on Python 3.11, 3.12 and 3.13 on Windows Server 2025. This is CI evidence for the pure policy suite only; it is not evidence of local Windows 11 behaviour or production Guardian enforcement.
+**Latest controller-core test evidence:** Hosted run 48122022432 passed 51 test methods on Python 3.11, 3.12 and 3.13 on Windows Server 2025 (153 executions). The suite uses in-memory fake repository/authentication/evidence adapters. It verifies controller logic, not production integrations or local Windows 11 behaviour. The default disabled-assembly tests have since expanded the suite and await a fresh green run.
 
-## Milestone 1B — Guardian Controller and Human Authorization
+## Milestone 1B — Guardian Controller Core and Human Authorization
 
-**Status:** Implementation is intentionally on hold until the owner resolves the required design decisions. Do not invent confirmation, authentication, timeout or interrupted-startup behaviour.
+**Status:** The in-process controller core is implemented and hosted-tested. Production human-authentication/confirmation UI and adapters remain blocked by OWNER_REVIEW.md §B and §F5. The code fails closed when these adapters or durable state are absent.
 
-Dependencies: Milestone 1A; defined confirmation and authentication flows; an approved fail-closed approach for interrupted startup.
+Dependencies: Milestone 1A; a concrete durable repository; approved human authentication/confirmation UX; interrupted-startup recovery policy.
 
-- [ ] Implement a single GuardianController that owns state and serializes transitions.
-  - Acceptance: concurrent FREEZE/DISENGAGE/resume requests cannot produce an invalid state or bypass a guard.
-- [ ] Implement Guardian-owned DISENGAGE confirmation.
-  - Acceptance: Core/AI cannot synthesize confirmation; empty, malformed, stale, timed-out and accidental buffered input are rejected; no state change occurs before valid confirmation.
-- [ ] Implement FREEZE resume authentication.
-  - Acceptance: Guardian verifies the human before allowing FROZEN-to-RUNNING; failures are rate-limited and logged without exposing secrets.
-- [ ] Ensure emergency triggers do not depend on Core health.
-  - Acceptance: FREEZE can be activated while Core is stopped or unresponsive.
+- [x] Implement the serialized in-process GuardianController.
+  - Evidence: `guardian/controller.py`; one lock owns transitions, state epoch and action-gate status.
+  - Tests: concurrent stale-resume/DISENGAGE and stale-verification races.
+- [x] Implement immediate, idempotent FREEZE in the controller core.
+  - Evidence: action gate closes before persistence; queued metadata-only requests are cleared; storage failure cannot reopen the gate.
+- [x] Implement verifier-gated resume and DISENGAGE transitions.
+  - Evidence: controller calls Guardian-owned verifier ports; caller booleans are not accepted; stale approval snapshots are rejected.
+- [x] Implement bounded metadata-only action intake.
+  - Evidence: queue capacity is explicit; no dequeue/dispatch API exists; a queue request is not an authorization.
+- [x] Implement typed shutdown-evidence validation.
+  - Evidence: current-epoch check, retained process identity set equality, launch reconciliation, complete creation coverage, resource-release equality and no unresolved work.
+- [x] Implement a safe disabled default assembly.
+  - Evidence: `guardian/unavailable.py` starts FROZEN with no state repository, zero queue capacity, deny-all human authorization and unavailable process evidence.
+- [ ] Implement Guardian-owned DISENGAGE confirmation UI and FREEZE resume authentication.
+  - Acceptance: Core/AI cannot synthesize confirmation; failed/stale/ambiguous authentication is denied and logged without leaking secrets.
+- [ ] Integrate an emergency UI path that remains available when Core is stopped.
+  - Acceptance: FREEZE can be activated without Core health.
 
-## Milestone 1C — Persistence and Audit
+## Milestone 1C — Durable Repository, Audit and Startup Recovery
 
-Dependencies: GuardianController design and startup/recovery decision.
+**Status:** Controller contract and fail-closed startup logic are implemented; no production repository adapter or first-install/recovery workflow exists. See `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md`.
 
-- [ ] Add crash-safe state persistence.
-  - Acceptance: interrupted/torn writes never cause startup in RUNNING; missing/corrupt/ambiguous state fails closed.
-- [ ] Add local secret-redacted audit logging.
-  - Acceptance: request, confirmation result, transitions, shutdown progress, failures and completion are distinguishable; no secrets appear in logs.
-- [ ] Define startup after DISENGAGED and interrupted DISENGAGING.
-  - Acceptance: manual startup and required authentication are enforced; incomplete shutdown is never silently treated as completed or automatically reset to RUNNING.
+- [x] Define repository protocol requiring atomic compare-and-swap state + audit-event commit.
+- [x] Fail closed on missing/unreadable state; force persisted RUNNING/FROZEN to FROZEN on process restart.
+- [x] Keep interrupted DISENGAGING blocked; never auto-finalize it from stale persisted state.
+- [ ] Select and implement a durable, integrity-protected repository and local audit storage.
+  - Acceptance: torn, reordered, stale, corrupt or tampered records fail closed; state update and audit event commit atomically.
+- [ ] Define first-install initialization and a new runtime after DISENGAGED.
+- [ ] Define human-led startup after interrupted DISENGAGING.
+  - Acceptance: incomplete shutdown is never silently treated as complete or automatically reset to RUNNING.
 
 ## Milestone 1D — Process Supervision and Executor Gate
 
@@ -360,3 +371,15 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Review and correct the duplicate T07-5 definition on claude-work with that branch's contributor; no edits made to that branch.
 - [ ] Run each Windows Job Object harness stage only after its separate explicit owner approval.
 - [ ] Complete synthetic-only browser/ERP adapter design and tests; no real ERP access.
+
+
+## Guardian controller core implementation — 2026-12-08
+
+- [x] Add typed controller, repository, verifier, action registry and shutdown evidence contracts.
+- [x] Add fail-closed startup and recovery markers.
+- [x] Add a bounded in-memory metadata queue; no action dispatch is exposed.
+- [x] Add shutdown evidence verification and final state recheck.
+- [x] Add fake-adapter unit tests for races, persistence failure, evidence failure and disabled default assembly.
+- [x] Verify controller core run 48122022432: 51 tests per Python version (3.11/3.12/3.13).
+- [ ] Verify the expanded 58-test suite after safe disabled assembly tests; current run is pending.
+- [ ] Implement production repository, authentication UI, IPC, action-capability and Windows process-supervision adapters only after their owner/security gates.
