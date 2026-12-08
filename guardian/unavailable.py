@@ -73,6 +73,7 @@ class UnavailableActionRuntimeRegistry:
         executor: AuthenticatedExecutorConnection,
         request: ActionRequest,
         state_epoch: int,
+        runtime_id: str,
     ) -> ActionCompletionDecision:
         return ActionCompletionDecision.NOT_FOUND
 
