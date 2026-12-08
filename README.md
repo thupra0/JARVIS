@@ -18,6 +18,7 @@ See:
 - [Guardian controller implementation record](docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md)
 - [Guardian storage design and SQLite candidate](docs/GUARDIAN_STORAGE_DESIGN.md)
 - [Executor input/path security boundary](docs/EXECUTOR_INPUT_BOUNDARY.md)
+- [Executor input/path security boundary](docs/EXECUTOR_INPUT_BOUNDARY.md)
 - [Core/Executor role identity options](docs/IPC_ROLE_IDENTITY_OPTIONS.md)
 
 ## Run the current unit tests
@@ -37,7 +38,7 @@ GitHub Actions runs the policy and controller unit tests on Windows for Python 3
 - All AI changes must follow [PROJECT_RULES.md](PROJECT_RULES.md).
 - Work on assigned branches; do not merge to `main` without the owner's explicit approval.
 - Never treat the transition predicate's Boolean guards as authentication or proof.
-- The controller's typed ports are contracts; do not treat fake test adapters as production authentication, persistence or process evidence.
+- The controller's typed ports are contracts; do not treat fake test adapters as production authentication, persistence, component notification or process evidence. FREEZE and DISENGAGE have coordinator interfaces, but no real IPC delivery adapter exists.
 - Windows Job Object experiments remain separately gated by explicit owner approval for each stage.
 - Real school ERP access and credentials are not authorized by the current design.
 - Distinguish implemented code, documented design, owner-reported test results and independently verified results.
