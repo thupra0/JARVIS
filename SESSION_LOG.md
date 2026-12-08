@@ -127,3 +127,9 @@ Append an entry for every major architecture/design change, owner decision, revi
 - GitHub Actions run 48043203542 parsed `tools/Create-JARVIS-Gemini-Review-Batches.ps1` successfully using PowerShell 7 on Windows Server 2025.
 - The same run passed all 17 Guardian policy tests on Python 3.11, 3.12 and 3.13.
 - This did not execute the script or verify its downloads/ZIP creation on Windows PowerShell 5.1. Owner-local execution remains required.
+
+## 2026-12-08 — Gemini batch builder runtime smoke test
+- Run 48043681363 executed `tools/Create-JARVIS-Gemini-Review-Batches.ps1` via `powershell.exe` (Windows PowerShell 5.1) on a GitHub-hosted Windows Server 2025 runner.
+- It downloaded pinned sources, created three archives, generated SHA-256 manifests and verified inventory: 9 governance files, 7 Guardian/supervision files, 6 browser/IPC/audit files.
+- The same run passed 17 Guardian tests on Python 3.11, 3.12 and 3.13.
+- This validates the script on hosted PS 5.1; it did not place archives on the owner's local machine. Local execution remains needed to create the files for Gemini upload.

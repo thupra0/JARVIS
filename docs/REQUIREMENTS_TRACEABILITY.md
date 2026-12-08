@@ -78,3 +78,6 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 - Hosted run: [48041670986](https://github.com/thupra0/JARVIS/actions/runs/48041670986).
 - Result: all three Windows Server 2025 jobs succeeded; Python 3.11, 3.12 and 3.13 each ran the 17-test suite successfully.
 - The workflow's branch-ref checkout, immutable action pins and path filters are now verified.
+
+
+| T-02 | Reproducible Gemini review handoff archives | `tools/Create-JARVIS-Gemini-Review-Batches.ps1` | Run 48043681363 executed under Windows PowerShell 5.1; three ZIPs created, SHA-256 manifests and inventories verified (9/7/6 source files) | Verified on hosted Windows Server 2025; local Desktop copies still require owner execution |

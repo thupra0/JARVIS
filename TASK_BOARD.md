@@ -338,3 +338,9 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] PowerShell syntax parser passed in run 48043203542 on hosted Windows Server 2025 / PowerShell 7.
 - [x] Python 3.11, 3.12 and 3.13 jobs each passed all 17 Guardian policy tests.
 - [ ] Owner must still run the script on local Windows PowerShell 5.1 and verify downloaded ZIP contents/checksums before Gemini upload.
+
+## Gemini handoff runtime evidence
+- [x] Hosted Windows PowerShell 5.1 run 48043681363 created and verified all three archives (9/7/6 source files) with SHA-256 manifests.
+- [x] Same run passed all 17 Guardian tests on Python 3.11, 3.12 and 3.13.
+- [ ] Owner runs the script locally to create the ZIPs on Desktop and uploads them to Gemini.
+- [ ] Validate Gemini's coverage report and findings before accepting any proposed change.

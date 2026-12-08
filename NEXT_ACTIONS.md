@@ -148,3 +148,9 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Verify PowerShell script syntax in hosted Windows CI (PowerShell 7), run 48043203542.
 - [x] Verify Guardian tests still pass on Python 3.11–3.13 in the same run.
 - [ ] Run script locally in Windows PowerShell 5.1 and verify the three archive inventories and SHA-256 manifests.
+
+## Gemini handoff completion
+- [x] Validate PowerShell syntax and execute the batch builder in hosted Windows PowerShell 5.1 (run 48043681363).
+- [x] Verify three ZIPs and SHA-256/inventory checks: 9, 7 and 6 source files.
+- [ ] Owner runs the validated script locally to create Desktop archives and uploads them to Gemini.
+- [ ] Receive and independently validate Gemini's full three-batch report.

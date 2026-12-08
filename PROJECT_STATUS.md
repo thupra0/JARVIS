@@ -142,3 +142,9 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - The PowerShell parser step passed in run 48043203542 (Windows Server 2025 / PowerShell 7).
 - The three Python matrix jobs also passed 17 tests each.
 - The script itself has not been executed on the owner's Windows PowerShell 5.1 environment. Local archive creation and ZIP inventory verification remain pending.
+
+## Gemini handoff script verification
+- GitHub Actions run 48043681363 executed the script using Windows PowerShell 5.1 on a hosted Windows Server 2025 runner.
+- It downloaded the pinned source files, created three ZIPs, checked SHA-256 manifests and verified archive inventories (9, 7 and 6 source files).
+- The same run passed 17 policy tests on Python 3.11, 3.12 and 3.13.
+- The smoke-test ZIPs lived only in the ephemeral runner. The owner still runs the script locally to create Desktop copies for Gemini upload.

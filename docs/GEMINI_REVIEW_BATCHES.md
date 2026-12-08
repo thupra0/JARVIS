@@ -89,3 +89,9 @@ The PowerShell batch builder is designed for Windows PowerShell 5.1. GitHub Acti
 - PowerShell parser validation passed in GitHub Actions run [48043203542](https://github.com/thupra0/JARVIS/actions/runs/48043203542) using PowerShell 7 on Windows Server 2025.
 - The same run passed all 17 Guardian policy tests on Python 3.11, 3.12 and 3.13.
 - This is syntax validation only. The script has not been executed; Windows PowerShell 5.1 download, checksum and ZIP inventory behaviour still requires the owner to run it locally.
+
+## Hosted Windows PowerShell 5.1 smoke-test result
+- Run [48043681363](https://github.com/thupra0/JARVIS/actions/runs/48043681363) executed the batch builder through `powershell.exe` (Windows PowerShell 5.1) on a GitHub-hosted Windows Server 2025 runner.
+- All three archives were downloaded, SHA-256 checksummed and inventory-verified: 9 governance files, 7 Guardian/supervision files, and 6 browser/IPC/audit files.
+- The same run passed 17 Guardian policy tests on Python 3.11, 3.12 and 3.13.
+- This validates the script on hosted Windows PowerShell 5.1, but the archives were created in the temporary CI runner and are not on the owner's Desktop. Run the script locally to create the upload-ready ZIPs.
