@@ -2,7 +2,7 @@
 
 - Branch: `chatgpt-work`
 - Prepared: 2026-12-08
-- Status: **Waiting for owner decisions**
+- Status: **Partially approved; remaining owner decisions and execution gates remain open**
 - This file contains choices for the human owner only. No choice below has been made on the owner's behalf.
 - Engineering documentation and static review may continue without these decisions. Harness implementation, process experiments and GuardianController implementation remain gated as described below.
 
@@ -16,7 +16,7 @@
 - Keeps it outside `tests/`, so ordinary `python -m unittest discover -s tests` does not run Windows process experiments automatically.
 - Makes it easier to delete/archive the spike without affecting production modules.
 
-**Owner choice:** accept this folder or specify another location.
+**Owner decision (2026-12-08): APPROVED.** Use `spikes/windows_job_object/`.
 
 ### A2. Test-result storage
 
@@ -25,7 +25,7 @@
 - Avoids committing PIDs, local paths, machine build details and transient logs.
 - The harness plan does not require committing raw JSONL reports.
 
-**Owner choice:** outside Git (recommended), or commit selected results.
+**Owner decision (2026-12-08): APPROVED.** Keep raw runtime results outside Git at `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`; commit only a reviewed summary if useful.
 
 ### A3. Default Python interpreter
 
@@ -35,7 +35,7 @@
 - This avoids assuming the venv launcher has no extra process layer.
 - The comparison test records whether the process tree or job membership differs.
 
-**Owner choice:** base interpreter (recommended), venv, or another explicit interpreter path.
+**Owner decision (2026-12-08): APPROVED.** Use the base Python interpreter by default; retain the planned venv comparison in T07-4.
 
 ### A4. Supported Windows versions
 
@@ -45,11 +45,11 @@
 - Supporting both desktop versions requires evidence on both; a successful test on one build does not establish support on the other.
 - T00-1 and T00-3 first record the actual Windows build and installed SDK.
 
-**Recommendation:** do not promise a support matrix until the actual build is recorded and tests have run on each claimed version.
+**Owner decision (2026-12-08): APPROVED.** Windows 11 is the initial target. Do not claim broader Windows support without testing each claimed version. Record the actual Windows build and SDK before experiments.
 
 ### A5. Optional and race tests
 
-No optional/race test is pre-approved. Decide each individually after reviewing its preconditions and recovery steps.
+No optional/race test is approved yet. Decide each individually after reviewing its preconditions and recovery steps.
 
 | Test | What it examines | Main caution |
 |---|---|---|
@@ -62,7 +62,7 @@ No optional/race test is pre-approved. Decide each individually after reviewing 
 
 ### A6. Stage-by-stage approval
 
-Approval of this plan is **not** approval to implement or execute every stage.
+Approval of the four setup defaults above is **not** approval to implement the harness or execute any stage.
 
 | Stage | What it does | Approval boundary |
 |---|---|---|
@@ -73,7 +73,7 @@ Approval of this plan is **not** approval to implement or execute every stage.
 | Stage 7 | Race and interpreter comparisons | Each optional/race test requires separate approval |
 | Stage 8 | Report and review only | No process-control experiment; review required before any design conclusion |
 
-**Owner choice:** approve/decline stages individually. No approval is assumed from the earlier request to continue documentation work.
+**Owner decision:** no stage is approved yet. Approve stages individually before any local-machine execution.
 
 ## B. Guardian product-policy decisions
 
