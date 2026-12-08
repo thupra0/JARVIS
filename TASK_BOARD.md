@@ -324,3 +324,11 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Confirm .gitignore content matches and owner-approved inscription text is synchronized.
 - [ ] Before any integration, review the five main-only commits and current chatgpt-work governance changes; obtain explicit owner approval for the integration method.
 - [ ] Do not merge to main, rebase, force-push or rewrite history without explicit approval.
+
+
+## Gemini review batch handoff
+- [x] Add pinned PowerShell batch builder and three-batch review instructions.
+- [x] Add PowerShell syntax check to Windows CI for tools/ changes.
+- [ ] Confirm syntax check passes in run 48043203542.
+- [ ] Owner runs the script locally; confirm three ZIPs and SHA-256 inventories before upload.
+- [ ] Obtain full Gemini coverage report for all batch files and independently validate findings.

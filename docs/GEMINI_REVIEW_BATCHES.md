@@ -80,3 +80,7 @@ This is one batch of a three-part review. Do not claim a complete JARVIS-wide ve
 Bring each batch report back to the JARVIS project conversation. Findings must be independently checked against the exact pinned source before acceptance or code changes. Gemini's review remains a one-off review; it does not appoint Gemini as JARVIS's ongoing independent reviewer.
 
 Keep the original `JARVIS-Gemini-RedTeam-Package.zip` as a backup until all three new batches and the consolidated report are complete.
+
+
+## Script validation note
+The PowerShell batch builder is designed for Windows PowerShell 5.1. GitHub Actions now parses it with PowerShell 7 on a hosted Windows runner when `tools/**` changes. That parser check verifies syntax only; it does not execute the script, download files, create ZIPs, or verify local Windows PowerShell 5.1 runtime behaviour. The owner must run the script locally to verify the actual archives before uploading them.

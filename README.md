@@ -36,3 +36,5 @@ GitHub Actions runs this pure policy suite on Windows for Python 3.11, 3.12 and 
 - Windows Job Object experiments remain separately gated by explicit owner approval for each stage.
 - Real school ERP access and credentials are not authorized by the current design.
 - Distinguish implemented code, documented design, owner-reported test results and independently verified results.
+
+- [Gemini three-batch red-team handoff](docs/GEMINI_REVIEW_BATCHES.md) — pinned, checksummed review-batch instructions.

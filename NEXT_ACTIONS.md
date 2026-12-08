@@ -133,3 +133,12 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Recheck branch divergence at parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`: 172 ahead / 5 behind main.
 - [x] Confirm gitignore content identical and owner-approved inscription text synchronized.
 - [ ] Prepare a selective integration plan only when the owner requests a PR/merge; do not blindly merge/rebase or rewrite history.
+
+
+## Gemini red-team handoff
+- [x] Create pinned three-batch PowerShell archive builder and review instructions.
+- [x] Add CI syntax validation for PowerShell scripts under tools/.
+- [ ] Verify the hosted PowerShell parser step succeeds.
+- [ ] Run the script on the owner's Windows machine and verify all three ZIP inventories/checksums.
+- [ ] Upload batches 01–03 to Gemini one at a time; require full file-coverage declarations.
+- [ ] Validate Gemini findings independently against the pinned source before accepting changes.

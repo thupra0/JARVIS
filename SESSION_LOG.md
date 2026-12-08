@@ -114,3 +114,10 @@ Append an entry for every major architecture/design change, owner decision, revi
 - At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`, GitHub reported chatgpt-work 172 ahead / 5 behind main.
 - The five main-only commits concern collaboration rules, gitignore and inscription updates. gitignore content is identical; current owner-approved inscription content was copied to chatgpt-work. Project rules intentionally differ because chatgpt-work has stronger reviewer-selection and branch-scope rules.
 - No broad sync, merge, rebase, force-push or main change was performed. Future integration needs explicit review and an owner-approved plan.
+
+
+## 2026-12-08 — Gemini review batch tooling
+- Added `tools/Create-JARVIS-Gemini-Review-Batches.ps1` and `docs/GEMINI_REVIEW_BATCHES.md` to address Gemini's earlier partial ZIP access.
+- Script pins chatgpt-work snapshot `27e015b0624664badffa0177005280c54ad8d96e3b0e36898aae4c334fe6df19` and Claude harness plan `482874f9c61972f0fc76303fa09b6f5419cdc8c0c7f3fe2576d9c51d35316e47`; it creates three archives with per-file SHA-256 provenance and verifies ZIP inventory.
+- The script writes to a new timestamped Desktop folder, does not touch the original ZIP, does not modify the local Git repository, and uses no credentials.
+- Added a Windows PowerShell parser check to CI, triggered for `tools/**` changes. Current workflow run is pending; script has not been executed and ZIP behaviour is not yet locally verified.

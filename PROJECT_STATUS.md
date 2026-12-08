@@ -129,3 +129,10 @@ Update these records after every major project change, review result, approval, 
 
 ## Branch integration status
 At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa44`, chatgpt-work was 172 commits ahead and 5 commits behind main. The branch is intentionally not synchronized automatically because main-only history includes earlier governance and inscription changes, while chatgpt-work contains newer project rules and the current audit/design work. The inscription content has been synchronized; the gitignore content is identical. No merge/rebase/force-push was performed.
+
+
+## Gemini review handoff
+- Added `tools/Create-JARVIS-Gemini-Review-Batches.ps1` to create three small archives from pinned public GitHub commits with SHA-256 manifests and inventory verification.
+- Source pins: chatgpt-work `27e015b0624664badffa0177005280c54ad8d96e3b0e36898aae4c334fe6df19`; claude-work `482874f9c61972f0fc76303fa09b6f5419cdc8c0c7f3fe2576d9c51d35316e47`.
+- Instructions: `docs/GEMINI_REVIEW_BATCHES.md`. The script creates a new timestamped Desktop folder and does not delete the original ZIP or modify the local repository.
+- The script has not been run locally; hosted PowerShell syntax validation is pending in the current CI run. ZIP download/checksum/inventory behaviour remains unexecuted until the owner runs it on Windows.
