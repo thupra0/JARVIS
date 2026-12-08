@@ -31,14 +31,14 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs the policy and controller unit tests on Windows for Python 3.11, 3.12 and 3.13. Run 48125217096 passed 81 tests per version (243 executions total) on hosted Windows Server 2025. Tests use fake adapters and do not certify real authentication, durable persistence, IPC identity, Windows process containment or ERP/browser safety.
+GitHub Actions runs the policy and controller unit tests on Windows for Python 3.11, 3.12 and 3.13. Run 48126744008 passed 92 tests per version (276 executions total) on hosted Windows Server 2025. Tests use fake adapters and do not certify real authentication, durable persistence, IPC identity, Windows process containment or ERP/browser safety.
 
 ## Safety and contribution boundaries
 
 - All AI changes must follow [PROJECT_RULES.md](PROJECT_RULES.md).
 - Work on assigned branches; do not merge to `main` without the owner's explicit approval.
 - Never treat the transition predicate's Boolean guards as authentication or proof.
-- The controller's typed ports are contracts; do not treat fake test adapters as production authentication, persistence, component notification or process evidence. FREEZE and DISENGAGE have coordinator interfaces, but no real IPC delivery adapter exists.
+- The controller's typed ports are contracts; do not treat fake test adapters as production authentication, persistence, component notification or process evidence. FREEZE and DISENGAGE have typed coordinator interfaces, but no real authenticated IPC delivery adapter exists. The default assembly remains disabled and cannot notify operational peers.
 - Windows Job Object experiments remain separately gated by explicit owner approval for each stage.
 - Real school ERP access and credentials are not authorized by the current design.
 - Distinguish implemented code, documented design, owner-reported test results and independently verified results.
