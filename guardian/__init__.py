@@ -6,5 +6,10 @@ supervision are intentionally separate and are not yet provided.
 
 from guardian.controller import GuardianController
 from guardian.state import GuardianState
+from guardian.unavailable import create_disabled_guardian_controller
 
-__all__ = ["GuardianController", "GuardianState"]
+__all__ = [
+    "GuardianController",
+    "GuardianState",
+    "create_disabled_guardian_controller",
+]
