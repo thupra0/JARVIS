@@ -101,3 +101,9 @@ Update these records after every major project change, review result, approval, 
 - It defines Guardian-only authorization, Core/Executor roles, exact-action one-use authorization, freshness/replay protection, state-epoch invalidation, emergency race ordering, Windows endpoint identity/ACL requirements, bounded parsing and adversarial test cases.
 - Clarified `ARCHITECTURE.md`: Executor performs user-requested computer actions; Guardian's separate authority is limited to launching/supervising JARVIS components and registered workers through its controlled launch path.
 - No IPC transport, token format, GuardianController, IPC server/client or process launcher is implemented. Same-user process isolation limits remain explicit.
+
+
+## Latest CI workflow configuration
+- CI now runs only for changes under `guardian/`, `tests/`, or the workflow itself, for PRs to main with those paths, and by manual dispatch.
+- This prevents documentation-only commits from starting/cancelling unnecessary test runs.
+- The path-filter change is awaiting hosted validation; the prior three-version matrix succeeded (17 tests each on Python 3.11, 3.12 and 3.13).
