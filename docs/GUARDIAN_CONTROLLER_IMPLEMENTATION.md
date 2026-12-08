@@ -166,3 +166,11 @@ Latest hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/4
 - A failed resume handoff leaves state RUNNING but action intake/capability issuance closed; `retry_resume_notification()` retries the same runtime/epoch. A concurrent FREEZE invalidates a delayed resume acknowledgement.
 - The default disabled assembly contains an unavailable resume notifier and cannot become operational.
 - The notifier contract is not an IPC implementation. A real authenticated peer channel remains blocked on owner-selected transport and Core/Executor role identity.
+
+
+## Queue bound and stale-runtime completion fence — 2026-12-08
+
+- Guardian metadata-only queue capacity is now hard-limited to 4,096 entries. Negative values, booleans and values above the limit are rejected before controller construction.
+- In-flight completion requires the runtime ID returned with the consumed capability. The controller checks that this ID matches its current runtime, and the registry checks the reservation runtime as well as Executor connection, request, canonical digest and original epoch.
+- Added regression coverage proving a completion tagged with an earlier Guardian runtime is rejected and the current reservation remains in-flight.
+- Hosted Windows Server 2025 run [48133926962](https://github.com/thupra0/JARVIS/actions/runs/48133926962) passed 136 tests on each of Python 3.11, 3.12 and 3.13 (408 executions total).
