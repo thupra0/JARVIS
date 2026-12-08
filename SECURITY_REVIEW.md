@@ -110,3 +110,13 @@ The review scope above remains the code snapshot at commit `201e95c`; it is not 
 - Corrected the task-board wording so the initial review is described as internal, not independent.
 
 **Verification status (updated 2026-12-08):** The owner fast-forwarded the local Windows checkout from `d43ecce` to `3dc09de` and supplied output from `python -m unittest discover -s tests -v`: all 15 tests passed (`Ran 15 tests ... OK`). This includes the exhaustive guard-combination test and the removed-argument regression test. This is owner-provided test evidence, not an independently reproduced run. The transition implementation itself was not changed by these additions, and the operational-readiness verdict above is unchanged.
+
+## Process-supervision research update — 2026-12-08
+
+A design-only research spike was added at `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md`. It is based primarily on Microsoft Learn API documentation and separately labels a recent Microsoft Q&A clarification as non-normative.
+
+The research supports Job Objects as a candidate mechanism for ordinary JARVIS-owned process trees. It also identifies important limits: WMI-created processes do not automatically join the parent job; breakaway settings can allow descendants to escape; assignment/nesting can fail; `KILL_ON_JOB_CLOSE` depends on last-handle ownership; and completion-port messages are not universally guaranteed.
+
+A Microsoft External Staff moderator's 2026-11-19 Q&A response says public documentation does not define the outcome when the creator is terminated inside `CreateProcessW` or the ordering of that in-flight operation against concurrent job teardown. This is an undocumented guarantee gap, not evidence that Windows has a vulnerability and not proof that an uncontained child will occur.
+
+**Status:** research/documentation only. No Job Object implementation, Windows integration test, or operational security guarantee is claimed. The owner-selected graceful-shutdown timeout/escalation policy and interrupted-startup procedure remain unresolved. The initial review verdict that JARVIS is not ready for operational desktop automation remains unchanged.
