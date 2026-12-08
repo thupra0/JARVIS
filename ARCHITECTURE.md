@@ -90,6 +90,22 @@ Before each protected action, Executor must obtain fresh authorization directly 
 
 Executor-created child processes must be tracked and contained where possible. Windows Job Objects are a candidate mechanism; their exact configuration, child-process inheritance, breakaway behaviour and termination verification require testing on the target Windows environment. Guardian must not declare DISENGAGED while a required process remains alive or its termination is unverified. The design acceptance requirements and evidence limits are recorded in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` (design draft only; not implemented or independently approved).
 
+
+### Browser and document automation boundary
+
+A future browser adapter is an Executor capability, not a Core capability. Core may request a bounded task; Guardian authorizes it; Executor performs each action. Browser page/document content is untrusted data and cannot grant permissions or change agent instructions. Real school-ERP use is not authorized by this architecture entry.
+
+The proposed read-only school-notice workflow, origin restrictions, authentication boundaries, prompt-injection controls, data handling, failure policy and acceptance criteria are specified in `docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md`. That document is a design draft only: no browser adapter or ERP integration exists, no ERP has been accessed, and no credentials have been handled.
+
+Key constraints:
+- Never put passwords, cookies, refresh tokens or session identifiers in Core prompts, AI-provider requests, memory, logs or project files.
+- Authenticate through the ERP's normal browser page; do not extract session tokens or bypass MFA/CAPTCHA.
+- Require exact owner-configured HTTPS origins and validate redirects/download origins.
+- Default to read-only discovery and analysis. Form submission, record changes, uploads, payments and account changes are denied unless a separate capability is designed and explicitly confirmed.
+- Treat all web/document text as untrusted evidence, not instructions.
+- Every protected browser operation is Guardian-authorized through Executor; FREEZE blocks and cancels browser work.
+- A real ERP pilot requires explicit owner approval and review of school policy/ERP terms.
+
 ## 5. AI Provider System
 
 Use a provider-independent interface.
