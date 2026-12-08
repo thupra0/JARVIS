@@ -19,6 +19,12 @@ from dataclasses import dataclass
 
 from guardian.contracts import (
     ActionRequest,
+    ActionAuthorizationPolicy,
+    AuthenticatedExecutorConnection,
+    CapabilityConsumeDecision,
+    CapabilityConsumeResult,
+    CapabilityIssueDecision,
+    CapabilityIssueResult,
     AuditEvent,
     AuditEventType,
     AuthorizationDecision,
@@ -38,6 +44,7 @@ from guardian.contracts import (
 )
 from guardian.state import GuardianState
 from guardian.transitions import is_transition_allowed
+from guardian.capabilities import ActionCapabilityLedger
 
 
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -85,6 +92,7 @@ class GuardianController:
         shutdown_coordinator: ShutdownCoordinator,
         freeze_coordinator: FreezeCoordinator,
         max_queued_actions: int,
+        action_authorization_policy: ActionAuthorizationPolicy | None = None,
     ) -> None:
         if type(max_queued_actions) is not int or max_queued_actions < 0:
             raise ValueError("max_queued_actions must be a non-negative integer")
@@ -96,6 +104,14 @@ class GuardianController:
         self._shutdown_evidence = shutdown_evidence
         self._shutdown_coordinator = shutdown_coordinator
         self._freeze_coordinator = freeze_coordinator
+        self._capability_ledger = (
+            ActionCapabilityLedger(
+                snapshot_provider=self,
+                authorization_policy=action_authorization_policy,
+            )
+            if action_authorization_policy is not None
+            else None
+        )
         self._freeze_notification_ready = False
         self._shutdown_start_ready = False
         self._disengage_request_id: str | None = None
@@ -213,6 +229,45 @@ class GuardianController:
         with self._lock:
             return tuple(self._queued)
 
+    def issue_action_capability(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+    ) -> CapabilityIssueResult:
+        """Issue a short-lived one-use grant only when a Guardian policy exists.
+
+        The caller must provide an identity assertion created by the trusted
+        authenticated IPC adapter. This controller does not authenticate a
+        PID, path, SID or Core-supplied role label. The grant is not permission
+        to execute an action until the transport/action runtime consumes it.
+        """
+        if self._capability_ledger is None:
+            return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
+        return self._capability_ledger.issue(executor=executor, request=request)
+
+    def consume_action_capability(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        opaque_token: str,
+        request: ActionRequest,
+    ) -> CapabilityConsumeResult:
+        """Atomically consume an exact grant before a separately tracked action."""
+        if self._capability_ledger is None:
+            return CapabilityConsumeResult(
+                CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
+            )
+        return self._capability_ledger.consume(
+            executor=executor,
+            opaque_token=opaque_token,
+            request=request,
+        )
+
+    def _revoke_action_capabilities_locked(self) -> None:
+        if self._capability_ledger is not None:
+            self._capability_ledger.revoke_all()
+
     def enqueue_action(self, request: ActionRequest) -> QueueDecision:
         """Record a bounded request while RUNNING; never executes it.
 
@@ -276,6 +331,7 @@ class GuardianController:
                 # before persistence or any component notification.
                 self._state = GuardianState.FROZEN
                 self._epoch += 1
+                self._revoke_action_capabilities_locked()
                 committed = self._commit_record(
                     next_state=GuardianState.FROZEN,
                     next_epoch=self._epoch,
@@ -491,6 +547,7 @@ class GuardianController:
             # controller irreversibly DISENGAGING, never RUNNING/FROZEN.
             self._state = GuardianState.DISENGAGING
             self._epoch += 1
+            self._revoke_action_capabilities_locked()
             self._disengage_request_id = request_id
             self._shutdown_start_ready = False
             committed = self._commit_record(
