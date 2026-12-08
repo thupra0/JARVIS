@@ -1,0 +1,102 @@
+# JARVIS — Initial Internal Red-Team Review
+
+## Review scope
+
+- Repository: `thupra0/JARVIS`
+- Branch: `chatgpt-work`
+- Commit reviewed: `201e95c4b66fc65b393a8a2abff5a25fee1b182144ca11ef4993446fde1566ae`
+- Files inspected: `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TASK_BOARD.md`, `guardian/state.py`, `guardian/transitions.py`, `tests/test_guardian_transitions.py`, `.gitignore`, `README.md`.
+- Review type: internal design/code review by the coordinating assistant. This is **not** an independent external security audit, penetration test, Windows integration test, or operational-readiness approval.
+- Test evidence: the owner ran `python -m unittest discover -s tests -v` on the Windows development laptop after pulling this commit; the supplied output reports 13 tests passing. The reviewer did not execute those tests locally.
+
+## Executive verdict
+
+**The pure transition-policy milestone is in good shape for its narrow scope. JARVIS is not yet safe or ready for operational desktop automation.**
+
+The four-state model, guard separation, strict Boolean validation, immutable transition mapping and tests provide a useful policy foundation. They do not create an authenticated Guardian, isolate it from other processes, persist state, supervise processes or authorize Executor actions.
+
+No production controller should be built by treating the current Boolean arguments as trusted evidence.
+
+## Positive findings
+
+1. The state enum uses explicit string values rather than order-dependent auto-values.
+2. The transition table is a read-only mapping whose values are frozensets.
+3. DISENGAGING cannot transition back to RUNNING or FROZEN; DISENGAGED is terminal.
+4. FROZEN-to-RUNNING, transitions into DISENGAGING and DISENGAGING-to-DISENGAGED each require their own guard.
+5. Guard values require exact `bool` types, so integers and truthy objects are rejected.
+6. The test suite checks the default transition matrix, invalid input types, guard isolation, illegal transitions even when all guards are true, and structural immutability.
+
+## Findings and implementation gates
+
+### RT-01 — Caller-supplied guards are not authentication or verification
+
+**Severity: Critical before operational use; currently an acknowledged limitation.**
+
+Any caller able to invoke `is_transition_allowed` can pass `True` for the relevant guard. The function cannot establish that a human authenticated, that a Guardian-owned confirmation occurred, or that processes actually terminated. The docstring correctly says so.
+
+**Required gate:** A single GuardianController must be the only production authority that calls this predicate, and it must independently establish each condition. Core, Executor and AI-provider code must not be able to assert these facts on Guardian's behalf. Add negative integration tests proving those boundaries.
+
+### RT-02 — No runtime state owner or concurrency control exists
+
+**Severity: Critical before operational use; currently an acknowledged omission.**
+
+The repository contains a pure predicate, not a state-owning controller. There is no serialized state mutation, lock, event loop or transaction boundary. Concurrent requests, duplicated requests and shutdown/resume races are therefore not addressed by the current code.
+
+**Required gate:** Design and test a controller that serializes state changes and makes emergency transitions monotonic. Do not implement until the owner-approved confirmation, authentication and startup decisions are sufficiently specified.
+
+### RT-03 — Python module immutability is not a process security boundary
+
+**Severity: High before operational use; narrow hardening limitation.**
+
+`MappingProxyType` prevents mutation through the mapping object, and the test verifies that property. It does not prevent code with access to the Python module from rebinding the module-level `ALLOWED_TRANSITIONS` name or modifying the interpreter/process. This is not a defect that a more elaborate in-process container can solve as a security boundary.
+
+**Required gate:** Treat the transition module as trusted code, keep it inside Guardian, and enforce authority at the process/IPC boundary. Do not describe the mapping proxy as tamper-proof Guardian isolation.
+
+### RT-04 — No authenticated Guardian-to-Executor authorization path exists
+
+**Severity: Critical before protected computer actions.**
+
+Architecture documents require fresh direct authorization from Guardian before each protected Executor action, but no IPC, message authentication, freshness/epoch handling, request limits or disconnect behavior is implemented.
+
+**Required gate:** Specify and test authenticated local IPC, request validation, freshness/replay resistance, bounded queues and fail-closed behavior on timeout, disconnect, malformed data and stale authorization. Core-supplied approval must never substitute.
+
+### RT-05 — Shutdown completion cannot yet be verified
+
+**Severity: Critical before claiming DISENGAGED.**
+
+There is no worker registry, child-process containment, Windows Job Object implementation, resource-release accounting or shutdown supervisor. The predicate's `shutdown_verified=True` is only a caller assertion.
+
+**Required gate:** Run Windows-specific process-supervision spikes, including parent exits with descendants, hung workers, child breakaway behavior and failed termination. Remain DISENGAGING whenever required termination or cleanup cannot be verified.
+
+### RT-06 — Crash-safe state persistence and interrupted-startup handling are absent
+
+**Severity: Critical before operational use.**
+
+No persistence implementation exists. The documents correctly require fail-closed behavior for missing, corrupt or ambiguous state and interrupted DISENGAGING, but the exact storage protocol and human-led startup procedure remain unresolved.
+
+**Required gate:** Owner-approved startup/recovery design, atomic persistence strategy, corruption tests and crash-injection tests before normal automation can start.
+
+### RT-07 — Authentication and confirmation flows remain intentionally unspecified
+
+**Severity: High; owner decision required.**
+
+The exact Guardian-owned DISENGAGE confirmation UX, pre-confirmation timeout/cancellation behavior, FREEZE resume authentication, lockout policy and interrupted-shutdown procedure are still open. Implementing these by assumption would silently make owner-level security decisions.
+
+**Required gate:** Obtain the owner's decisions before implementing these paths. Do not infer PIN, passphrase, voice authentication, timeout or recovery semantics.
+
+## Additional test opportunities
+
+These are future tests, not claims that the current pure predicate fails:
+
+- Exercise every transition/guard combination in a table-driven test.
+- Assert that unexpected keyword arguments fail clearly.
+- Add controller-level concurrency and duplicate-request tests once a controller exists.
+- Add IPC replay, stale authorization, malformed payload and request-flood tests once IPC exists.
+- Add persistence corruption, torn-write and crash-restart tests once persistence exists.
+- Add Windows child-process and hung-worker integration tests once process supervision exists.
+
+## Merge recommendation
+
+**Do not merge this branch into `main` yet.** The branch is a development line with substantial divergence from `main`; it must be reconciled and reviewed as a whole before any merge proposal. The current state-model tests passing is not a substitute for the operational security gates above.
+
+This report records an initial internal review only. A separately selected independent reviewer has not been appointed.
