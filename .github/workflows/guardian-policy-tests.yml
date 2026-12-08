@@ -7,6 +7,7 @@ on:
     paths:
       - "guardian/**"
       - "tests/**"
+      - "tools/**"
       - ".github/workflows/guardian-policy-tests.yml"
   pull_request:
     branches:
@@ -46,6 +47,25 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+
+
+      - name: Parse PowerShell batch builder syntax
+        if: matrix.python-version == '3.11'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          $scriptPath = Join-Path $env:GITHUB_WORKSPACE 'tools/Create-JARVIS-Gemini-Review-Batches.ps1'
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            $scriptPath,
+            [ref]$tokens,
+            [ref]$parseErrors
+          ) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Host $_.ToString() }
+            throw "PowerShell syntax validation failed."
+          }
+          Write-Host "PowerShell syntax validation passed."
 
       - name: Run Guardian transition-policy tests
         run: python -m unittest discover -s tests -t . -v
