@@ -383,3 +383,12 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Verify controller core run 48123111382: 59 tests per Python version (3.11/3.12/3.13), 177 total executions.
 - [x] Verify the expanded 59-test suite after safe disabled assembly tests: run 48123111382 passed on all three Python versions.
 - [ ] Implement production repository, authentication UI, IPC, action-capability and Windows process-supervision adapters only after their owner/security gates.
+
+## Guardian storage and shutdown orchestration — 2026-12-08
+
+- [x] Define the graceful-shutdown notification protocol and gate evidence finalization on its typed acceptance result.
+- [x] Add retryable/idempotent notification handling; coordinator failure leaves Guardian DISENGAGING.
+- [x] Add SQLite transactional repository candidate and repository/controller integration tests.
+- [x] Document SQLite's limitations and owner acceptance gates in `docs/GUARDIAN_STORAGE_DESIGN.md`.
+- [ ] Owner/security review: decide final database path, ACL, authenticated integrity/anti-rollback key strategy, backup and first-install/recovery workflow.
+- [ ] Implement the actual process/component coordinator over the selected authenticated IPC boundary.
