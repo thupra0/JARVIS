@@ -1,0 +1,319 @@
+"""Windows Job Object process supervisor reference adapter.
+
+This adapter is deliberately standalone. It is not wired into GuardianController,
+does not authenticate Core/Executor identities, and does not provide IPC or
+crash-recovery reconciliation. It launches only an explicit executable with
+an argument vector, assigns the process while suspended, then resumes it.
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import subprocess
+import threading
+from ctypes import wintypes
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Sequence
+
+
+if os.name != "nt":  # pragma: no cover - platform guard
+    raise OSError("WindowsJobSupervisor is available only on Windows")
+
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+HANDLE = wintypes.HANDLE
+DWORD = wintypes.DWORD
+BOOL = wintypes.BOOL
+SIZE_T = ctypes.c_size_t
+ULONG_PTR = ctypes.c_size_t
+
+CREATE_SUSPENDED = 0x00000004
+CREATE_NO_WINDOW = 0x08000000
+JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
+JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x00000400
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+SYNCHRONIZE = 0x00100000
+WAIT_OBJECT_0 = 0
+WAIT_TIMEOUT = 0x102
+INFINITE = 0xFFFFFFFF
+STILL_ACTIVE = 259
+
+
+class IO_COUNTERS(ctypes.Structure):
+    _fields_ = [
+        ("ReadOperationCount", ctypes.c_ulonglong),
+        ("WriteOperationCount", ctypes.c_ulonglong),
+        ("OtherOperationCount", ctypes.c_ulonglong),
+        ("ReadTransferCount", ctypes.c_ulonglong),
+        ("WriteTransferCount", ctypes.c_ulonglong),
+        ("OtherTransferCount", ctypes.c_ulonglong),
+    ]
+
+
+class BASIC_LIMIT_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("PerProcessUserTimeLimit", ctypes.c_longlong),
+        ("PerJobUserTimeLimit", ctypes.c_longlong),
+        ("LimitFlags", DWORD),
+        ("MinimumWorkingSetSize", SIZE_T),
+        ("MaximumWorkingSetSize", SIZE_T),
+        ("ActiveProcessLimit", DWORD),
+        ("Affinity", ULONG_PTR),
+        ("PriorityClass", DWORD),
+        ("SchedulingClass", DWORD),
+    ]
+
+
+class EXTENDED_LIMIT_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("BasicLimitInformation", BASIC_LIMIT_INFORMATION),
+        ("IoInfo", IO_COUNTERS),
+        ("ProcessMemoryLimit", SIZE_T),
+        ("JobMemoryLimit", SIZE_T),
+        ("PeakProcessMemoryUsed", SIZE_T),
+        ("PeakJobMemoryUsed", SIZE_T),
+    ]
+
+
+class STARTUPINFO(ctypes.Structure):
+    _fields_ = [
+        ("cb", DWORD), ("lpReserved", wintypes.LPWSTR),
+        ("lpDesktop", wintypes.LPWSTR), ("lpTitle", wintypes.LPWSTR),
+        ("dwX", DWORD), ("dwY", DWORD), ("dwXSize", DWORD),
+        ("dwYSize", DWORD), ("dwXCountChars", DWORD),
+        ("dwYCountChars", DWORD), ("dwFillAttribute", DWORD),
+        ("dwFlags", DWORD), ("wShowWindow", wintypes.WORD),
+        ("cbReserved2", wintypes.WORD),
+        ("lpReserved2", ctypes.POINTER(ctypes.c_ubyte)),
+        ("hStdInput", HANDLE), ("hStdOutput", HANDLE),
+        ("hStdError", HANDLE),
+    ]
+
+
+class PROCESS_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("hProcess", HANDLE), ("hThread", HANDLE),
+        ("dwProcessId", DWORD), ("dwThreadId", DWORD),
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class ManagedProcess:
+    """Opaque supervisor-owned process handle token."""
+    process_id: int
+    _handle: int
+
+
+def _check(result: object, operation: str) -> None:
+    if not result:
+        raise ctypes.WinError(ctypes.get_last_error(), operation)
+
+
+def _configure_api() -> None:
+    kernel32.CreateJobObjectW.restype = HANDLE
+    kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel32.SetInformationJobObject.restype = BOOL
+    kernel32.SetInformationJobObject.argtypes = [
+        HANDLE, ctypes.c_int, ctypes.c_void_p, DWORD
+    ]
+    kernel32.CreateProcessW.restype = BOOL
+    kernel32.CreateProcessW.argtypes = [
+        wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p, ctypes.c_void_p,
+        BOOL, DWORD, ctypes.c_void_p, wintypes.LPCWSTR,
+        ctypes.POINTER(STARTUPINFO), ctypes.POINTER(PROCESS_INFORMATION),
+    ]
+    kernel32.AssignProcessToJobObject.restype = BOOL
+    kernel32.AssignProcessToJobObject.argtypes = [HANDLE, HANDLE]
+    kernel32.ResumeThread.restype = DWORD
+    kernel32.ResumeThread.argtypes = [HANDLE]
+    kernel32.TerminateProcess.restype = BOOL
+    kernel32.TerminateProcess.argtypes = [HANDLE, wintypes.UINT]
+    kernel32.TerminateJobObject.restype = BOOL
+    kernel32.TerminateJobObject.argtypes = [HANDLE, wintypes.UINT]
+    kernel32.IsProcessInJob.restype = BOOL
+    kernel32.IsProcessInJob.argtypes = [
+        HANDLE, HANDLE, ctypes.POINTER(BOOL)
+    ]
+    kernel32.WaitForSingleObject.restype = DWORD
+    kernel32.WaitForSingleObject.argtypes = [HANDLE, DWORD]
+    kernel32.GetExitCodeProcess.restype = BOOL
+    kernel32.GetExitCodeProcess.argtypes = [HANDLE, ctypes.POINTER(DWORD)]
+    kernel32.CloseHandle.restype = BOOL
+    kernel32.CloseHandle.argtypes = [HANDLE]
+
+
+class WindowsJobSupervisor:
+    """Owns one non-breakaway Job Object and retained process handles.
+
+    Closing the supervisor closes its Job Object. KILL_ON_JOB_CLOSE then asks
+    Windows to terminate remaining assigned processes. Call close() explicitly
+    and treat a failed termination/wait as unresolved, never as success.
+    """
+
+    def __init__(self, *, kill_on_close: bool = True) -> None:
+        _configure_api()
+        self._lock = threading.RLock()
+        self._processes: dict[int, ManagedProcess] = {}
+        self._closed = False
+        self._job = _check_handle(
+            kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
+        )
+        limits = EXTENDED_LIMIT_INFORMATION()
+        flags = JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
+        if kill_on_close:
+            flags |= JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        limits.BasicLimitInformation.LimitFlags = flags
+        try:
+            _check(
+                kernel32.SetInformationJobObject(
+                    self._job, JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+                    ctypes.byref(limits), ctypes.sizeof(limits)
+                ),
+                "SetInformationJobObject",
+            )
+        except Exception:
+            kernel32.CloseHandle(self._job)
+            self._job = None
+            raise
+
+    def launch(self, executable: str | os.PathLike[str],
+               args: Sequence[str] = (), *,
+               working_directory: str | os.PathLike[str] | None = None,
+               creation_flags: int = CREATE_NO_WINDOW) -> ManagedProcess:
+        """Create suspended, assign to this job, then resume.
+
+        Executable must be an absolute existing file. Arguments are individual
+        strings; shell execution and caller-supplied raw command lines are not
+        supported. Environment inheritance is currently unchanged.
+        """
+        with self._lock:
+            self._ensure_open()
+            exe = Path(executable)
+            if not exe.is_absolute() or not exe.is_file():
+                raise ValueError("executable must be an absolute path to an existing file")
+            if isinstance(args, (str, bytes)) or any(
+                not isinstance(arg, str) or "\x00" in arg for arg in args
+            ):
+                raise ValueError("args must be a sequence of NUL-free strings")
+            cwd = None
+            if working_directory is not None:
+                directory = Path(working_directory)
+                if not directory.is_absolute() or not directory.is_dir():
+                    raise ValueError("working_directory must be an existing absolute directory")
+                cwd = str(directory)
+
+            command = subprocess.list2cmdline([str(exe), *args])
+            command_buffer = ctypes.create_unicode_buffer(command)
+            startup = STARTUPINFO()
+            startup.cb = ctypes.sizeof(STARTUPINFO)
+            info = PROCESS_INFORMATION()
+            flags = CREATE_SUSPENDED | creation_flags
+
+            _check(
+                kernel32.CreateProcessW(
+                    str(exe), command_buffer, None, None, False, flags,
+                    None, cwd, ctypes.byref(startup), ctypes.byref(info)
+                ),
+                "CreateProcessW",
+            )
+            process_handle = info.hProcess
+            thread_handle = info.hThread
+            assigned = False
+            try:
+                _check(
+                    kernel32.AssignProcessToJobObject(self._job, process_handle),
+                    "AssignProcessToJobObject",
+                )
+                assigned = True
+                previous = kernel32.ResumeThread(thread_handle)
+                if previous == 0xFFFFFFFF:
+                    raise ctypes.WinError(ctypes.get_last_error(), "ResumeThread")
+                managed = ManagedProcess(int(info.dwProcessId), int(process_handle))
+                self._processes[managed.process_id] = managed
+                return managed
+            except Exception:
+                # The process was created suspended. If assignment succeeded,
+                # terminate it through the job; otherwise terminate its handle.
+                if assigned:
+                    kernel32.TerminateJobObject(self._job, 1)
+                else:
+                    kernel32.TerminateProcess(process_handle, 1)
+                kernel32.WaitForSingleObject(process_handle, 5000)
+                kernel32.CloseHandle(process_handle)
+                raise
+            finally:
+                kernel32.CloseHandle(thread_handle)
+
+    def is_member(self, process: ManagedProcess) -> bool:
+        with self._lock:
+            self._require_owned(process)
+            member = BOOL()
+            _check(
+                kernel32.IsProcessInJob(
+                    HANDLE(process._handle), self._job, ctypes.byref(member)
+                ),
+                "IsProcessInJob",
+            )
+            return bool(member.value)
+
+    def wait(self, process: ManagedProcess, timeout_ms: int = 0) -> int | None:
+        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
+            raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
+        with self._lock:
+            self._require_owned(process)
+            result = kernel32.WaitForSingleObject(process._handle, timeout_ms)
+            if result == WAIT_TIMEOUT:
+                return None
+            if result != WAIT_OBJECT_0:
+                raise ctypes.WinError(ctypes.get_last_error(), "WaitForSingleObject")
+            code = DWORD()
+            _check(
+                kernel32.GetExitCodeProcess(process._handle, ctypes.byref(code)),
+                "GetExitCodeProcess",
+            )
+            return int(code.value)
+
+    def terminate_all(self, exit_code: int = 1, timeout_ms: int = 10000) -> bool:
+        if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
+            raise ValueError("exit_code must be an unsigned 32-bit integer")
+        with self._lock:
+            self._ensure_open()
+            _check(
+                kernel32.TerminateJobObject(self._job, exit_code),
+                "TerminateJobObject",
+            )
+            deadline_handles = tuple(self._processes.values())
+        all_exited = True
+        for process in deadline_handles:
+            result = kernel32.WaitForSingleObject(process._handle, timeout_ms)
+            if result != WAIT_OBJECT_0:
+                all_exited = False
+        return all_exited
+
+    def close(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            job, self._job = self._job, None
+            self._closed = True
+        if job:
+            _check(kernel32.CloseHandle(job), "CloseHandle(Job Object)")
+
+    def _require_owned(self, process: ManagedProcess) -> None:
+        self._ensure_open()
+        if not isinstance(process, ManagedProcess):
+            raise TypeError("process must be a ManagedProcess returned by this supervisor")
+        if self._processes.get(process.process_id) != process:
+            raise ValueError("process handle is not owned by this supervisor")
+
+    def _ensure_open(self) -> None:
+        if self._closed or not self._job:
+            raise RuntimeError("supervisor is closed")
+
+
+def _check_handle(handle: HANDLE, operation: str) -> int:
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error(), operation)
+    return int(handle)
