@@ -175,3 +175,45 @@ The current `chatgpt-work` tree was enumerated recursively through the GitHub AP
 - The recursive tree inventory is a current-tree inventory, not a complete scan of all historical objects.
 - No full secret scanner or complete reachable-history scan was executed.
 - No repository setting was changed; branch protection, author identity settings, visibility, and history remain as found.
+
+
+## 9. CI failure-driven remediation and validation
+
+The first workflow run exposed two real automation defects. Both were repaired based on hosted Windows logs, then the complete matrix was rerun.
+
+### JARVIS-AUD-011 — unittest discovery could not import the tests directory
+- Severity: **Low build/test infrastructure defect**
+- Status: Confirmed and fixed.
+- Evidence: On Python 3.11, 3.12 and 3.13, `python -m unittest discover -s tests -t . -v` failed with `ImportError: Start directory is not importable` because `tests/` had no package marker.
+- Fix: Added empty `tests/__init__.py`. The documented command remains unchanged.
+- Verification: All 17 tests were discovered and passed on each of the three Windows matrix jobs.
+
+### JARVIS-AUD-012 — shallow checkout attempted to fetch the event SHA directly and failed
+- Severity: **Low CI reliability defect**
+- Status: Confirmed and fixed.
+- Evidence: Initial checkout logs repeatedly returned `fatal: couldn't find remote ref <event-sha>` for the branch commit created through the GitHub Contents API. Python setup and tests were skipped.
+- Fix: Changed checkout to fetch branch refs with `fetch-depth: 0`; pinned `actions/checkout` to v7.0.1 commit `3d3c42e5aac5ba805825da76410c181273ba90b1` and `actions/setup-python` to v7.1.0 commit `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`.
+- Verification: The subsequent run checked out the exact branch head and reached the test step in all three jobs.
+
+### Hosted CI result
+- Workflow run: [48040597030](https://github.com/thupra0/JARVIS/actions/runs/48040597030)
+- Tested commit: `9e57c34a9bbff08b6e4fbe9212c30336f2cb4dee1396b620062a985cd98b7b4d`.
+- Environment: GitHub-hosted Windows Server 2025 runners.
+- Python 3.11: 17 tests passed.
+- Python 3.12: 17 tests passed.
+- Python 3.13: 17 tests passed.
+- Total: 51 successful test executions across the matrix.
+- Scope: pure Guardian transition-policy tests only. This is not a Windows 11 laptop validation, process-supervision test, authenticated controller test, or security certification.
+
+### Current-tree secret-pattern scan
+- A bounded heuristic scan was run across 24 current tracked text files in two batches.
+- Patterns included common private-key headers, GitHub token formats, AWS access-key IDs, quoted credential assignments, and bearer-token shapes.
+- Result: no matches.
+- Limitation: this does not scan binary blobs, every historical commit, deleted objects, external files, all possible secret formats, or entropy-based custom secrets. It is not a complete secret audit.
+
+### Branch synchronization observation
+- The working branch and `main` were divergent at the time of comparison: `chatgpt-work` was 124 commits ahead and 5 commits behind.
+- The five main-only commits included collaboration-rule changes, a gitignore addition, and owner-approved inscription updates.
+- The `.gitignore` content was byte-for-byte identical on both branches. The owner-approved current `PROJECT_INSCRIPTION.md` content was copied to `chatgpt-work` so the working branch does not later remove those approved additions.
+- `PROJECT_RULES.md` differs intentionally: the working branch contains the later explicit human-selection and contributor-branch governance rules. No broad merge/rebase/cherry-pick of `main` was performed.
+- No change was made to `main`.
