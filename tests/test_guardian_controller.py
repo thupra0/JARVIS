@@ -746,6 +746,32 @@ class GuardianControllerTests(unittest.TestCase):
         )
         self.assertEqual(controller.queued_actions(), ())
 
+    def test_queue_capacity_cannot_be_configured_above_hard_limit(self):
+        with self.assertRaises(ValueError):
+            GuardianController(
+                repository=MemoryRepository(make_record()),
+                authorization=self.authorization,
+                action_registry=self.action_registry,
+                shutdown_evidence=self.shutdown_provider,
+                shutdown_coordinator=self.shutdown_coordinator,
+                freeze_coordinator=self.freeze_coordinator,
+                resume_coordinator=self.resume_coordinator,
+                max_queued_actions=4097,
+            )
+
+    def test_queue_capacity_rejects_boolean_value(self):
+        with self.assertRaises(ValueError):
+            GuardianController(
+                repository=MemoryRepository(make_record()),
+                authorization=self.authorization,
+                action_registry=self.action_registry,
+                shutdown_evidence=self.shutdown_provider,
+                shutdown_coordinator=self.shutdown_coordinator,
+                freeze_coordinator=self.freeze_coordinator,
+                resume_coordinator=self.resume_coordinator,
+                max_queued_actions=True,
+            )
+
     def test_malformed_repository_record_fails_closed(self):
         class InvalidRepository(MemoryRepository):
             def load_state(self):
