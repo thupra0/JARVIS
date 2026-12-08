@@ -34,7 +34,7 @@ No first-install initialization or new-runtime restart flow is enabled yet. The 
 
 ### Resume and DISENGAGE
 
-- Resume requires a Guardian-owned authorization-verifier result and an unchanged challenged snapshot.
+- Resume requires a Guardian-owned authorization-verifier result and an unchanged challenged snapshot. Before human verification, Guardian establishes that the peer FREEZE gate was acknowledged. After persisting RUNNING, Guardian keeps its local action gate closed until a `ResumeCoordinator` acknowledges the resume handoff. Failed handoff leaves RUNNING with the action gate closed; `retry_resume_notification()` may retry the same runtime/epoch.
 - DISENGAGE requires a Guardian-owned confirmation-verifier result and an unchanged challenged snapshot.
 - DISENGAGING is irreversible in the live runtime.
 - The action gate closes before attempting the DISENGAGING persistence commit.
@@ -73,13 +73,14 @@ Hosted Windows CI run 48125217096 passed 81 tests on each of Python 3.11, 3.12 a
 | First-install initialization | Not implemented; absent state fails closed |
 | Human authentication / confirmation UI | Typed verifier interface only; no PIN, Windows Hello or UI policy selected |
 | IPC server/client | Not implemented; no transport or Core/Executor role identity selected |
-| Executor authorization capabilities | Not implemented; no one-use lease issuer/consumer or replay ledger |
+| Executor authorization capabilities | In-memory, epoch-bound one-use grant ledger and bounded in-flight action registry implemented as reference primitives; not an authenticated IPC or production execution boundary |
 | Action canonicalizer | Security requirements documented, but OS path/argument normalization not implemented |
 | Action dispatcher | Not implemented; queued requests cannot execute |
 | In-flight cancellation | Not implemented; owner policy remains open |
 | Windows process launcher / Job Objects | Not implemented; harness stages remain individually gated |
 | Shutdown coordinator | Typed idempotent graceful-stop notification port and retry gate implemented; no real cross-process component coordinator, timeout/escalation or termination implementation |
 | FREEZE coordinator | Typed idempotent gate-closure notification port and retry gate implemented; no real Core/Executor IPC delivery implementation |
+| Resume coordinator | Typed idempotent resume handoff port and retry gate implemented; Guardian keeps its local action gate closed until peer acknowledgement; no real IPC delivery implementation |
 | Shutdown evidence provider | Protocol only; no Windows handle-backed verifier |
 | Voice/microphone/UI lifecycle integration | Not implemented |
 | Browser or ERP adapter | Not implemented; real ERP access remains prohibited |
@@ -146,3 +147,22 @@ Latest hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/4
 - The controller exposes issue, consume and completion methods. Completion is only accepted for the exact reservation identity/request/epoch; shutdown stays incomplete while reservations remain.
 - The trusted IPC adapter and OS-backed identity proof are **not implemented**. `AuthenticatedExecutorConnection` is a data contract and is not self-authenticating. The canonical action digest is supplied by a future validated canonicalizer; this ledger does not validate paths/commands itself.
 - Hosted run 48132271749 passed 134 tests per Python 3.11, 3.12 and 3.13 (402 executions) on Windows Server 2025. Authentication, IPC, process and OS evidence are fake/test adapters.
+
+
+## One-use action capability and in-flight lifecycle — 2026-12-08
+
+- Added `guardian/capabilities.py` as a bounded in-memory, one-use, epoch/runtime-bound Executor grant ledger. It stores only SHA-256 token hashes, uses short expiries, binds grants to the exact Executor connection, request ID, operation and canonical action digest, and rejects replay, mismatch, stale state and capacity exhaustion.
+- Added `guardian/runtime.py` as a bounded Guardian-owned in-flight action registry. Consuming a grant reserves the action inside the same controller state-lock linearization boundary before the caller receives `CONSUMED`. A FREEZE/DISENGAGE therefore either wins first and rejects the action, or sees the reservation before shutdown verification.
+- Added controller-owned request/consume/completion wrappers with audit events. Completion requires the trusted adapter to supply the exact Executor connection, request, original state epoch and original Guardian runtime ID. A stale runtime completion cannot clear a current reservation.
+- A reservation remains in-flight until the trusted local Executor adapter reports that the operation has actually stopped. FREEZE does not erase it or pretend cancellation succeeded. DISENGAGED finalization remains blocked while any reservation is present.
+- These are in-memory reference primitives only. The canonicalizer, authenticated Windows IPC/role identity, Executor dispatcher, OS-backed process evidence and action-specific cancellation contracts are not implemented. The controller does not execute the operation.
+- Hosted Windows Server 2025 run [48132813311](https://github.com/thupra0/JARVIS/actions/runs/48132813311) passed 134 tests on Python 3.11, 3.12 and 3.13 (402 executions total).
+
+## Two-phase FREEZE/resume peer-gate handoff — 2026-12-08
+
+- Added `ResumeCoordinator` and `ResumeNotificationDecision` contracts alongside `FreezeCoordinator`.
+- A resume request first ensures peer components acknowledged FREEZE. Guardian then verifies human authorization and commits RUNNING while the local action gate remains closed.
+- Guardian notifies peers of the authenticated resume. Only after a current, non-stale acknowledgement and successful audit persistence does the local action gate open.
+- A failed resume handoff leaves state RUNNING but action intake/capability issuance closed; `retry_resume_notification()` retries the same runtime/epoch. A concurrent FREEZE invalidates a delayed resume acknowledgement.
+- The default disabled assembly contains an unavailable resume notifier and cannot become operational.
+- The notifier contract is not an IPC implementation. A real authenticated peer channel remains blocked on owner-selected transport and Core/Executor role identity.
