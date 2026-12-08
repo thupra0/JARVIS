@@ -4,7 +4,7 @@
 - Assignment: **one-off independent adversarial review requested by the project owner**
 - Review mode: read-only. Do not edit branches, create commits, run code, access the owner's machine, access a school ERP, or request credentials.
 - Primary target branch: `chatgpt-work`
-- Primary design snapshot before this brief was added: `f5af9011d677605f0701ed3535742d5606c769058dcc923fd823e79c5ed499`
+- Primary design snapshot before this brief was added: `f5afac9011d677605f0701ed3535742d5606c769058dcc923fd823e79c5ed499`
 - Windows harness plan snapshot: `claude-work` at `482874f9c61972f0fc76303fa09b6f5419cdc8c0c7f3fe2576d9c51d35316e47`
 - This assignment does not appoint Gemini as an ongoing reviewer.
 
