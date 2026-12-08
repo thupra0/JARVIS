@@ -400,3 +400,9 @@ A bounded regex scan of 24 current tracked text files found no matches for the s
 - Pinned actions are used; checkout fetches branch refs and the test command is verified on Windows Server 2025.
 - Added path filters for Guardian code, tests and workflow changes. Documentation-only pushes no longer consume runner time or cancel a code-test run.
 - The path-filter adjustment is awaiting its own hosted workflow validation; the prior successful matrix remains evidence for the same test invocation and source suite.
+
+
+### Path-filtered workflow verification
+- Run [48041670986](https://github.com/thupra0/JARVIS/actions/runs/48041670986) validated the final workflow configuration at commit `ec4acd62e9ca1e3a23c7892a5274a3a96cf698b4fdb19142736f27fa8ce59543`.
+- All Windows Server 2025 jobs succeeded; 17 tests passed on each of Python 3.11, 3.12 and 3.13.
+- Path filters, immutable action pins and branch-ref checkout are now verified together.
