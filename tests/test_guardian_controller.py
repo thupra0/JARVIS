@@ -1,0 +1,496 @@
+import threading
+import unittest
+
+from guardian.contracts import (
+    ActionRequest,
+    AuditEvent,
+    AuditEventType,
+    AuthorizationDecision,
+    PersistedGuardianState,
+    ProcessIdentity,
+    QueueDecision,
+    ShutdownDecision,
+    ShutdownEvidence,
+)
+from guardian.controller import GuardianController
+from guardian.state import GuardianState
+
+
+DIGEST_A = "a" * 64
+DIGEST_B = "b" * 64
+
+
+class MemoryRepository:
+    """Test-only atomic repository. Not a production persistence adapter."""
+
+    def __init__(self, record=None):
+        self.record = record
+        self.events = []
+        self.fail_load = False
+        self.fail_commit = False
+
+    def load_state(self):
+        if self.fail_load:
+            raise OSError("simulated repository read failure")
+        return self.record
+
+    def commit(self, *, expected_revision, new_state, event):
+        if self.fail_commit:
+            raise OSError("simulated atomic commit failure")
+        if self.record is None or self.record.revision != expected_revision:
+            raise RuntimeError("revision conflict")
+        if new_state.revision != expected_revision + 1:
+            raise ValueError("revision must advance exactly once")
+        if not isinstance(event, AuditEvent):
+            raise TypeError("audit event required")
+        self.record = new_state
+        self.events.append(event)
+        return new_state
+
+
+class FakeAuthorization:
+    def __init__(self):
+        self.resume_decision = AuthorizationDecision.APPROVED
+        self.disengage_decision = AuthorizationDecision.APPROVED
+        self.resume_entered = threading.Event()
+        self.resume_release = threading.Event()
+        self.block_resume = False
+        self.resume_calls = 0
+        self.disengage_calls = 0
+
+    def verify_resume(self, snapshot, *, recovery_required):
+        self.resume_calls += 1
+        self.last_recovery_required = recovery_required
+        if self.block_resume:
+            self.resume_entered.set()
+            if not self.resume_release.wait(timeout=3):
+                return AuthorizationDecision.DENIED
+        return self.resume_decision
+
+    def confirm_disengage(self, snapshot, *, request_id):
+        self.disengage_calls += 1
+        self.last_disengage_request_id = request_id
+        return self.disengage_decision
+
+
+class FakeActionRegistry:
+    def __init__(self):
+        self.in_flight = frozenset()
+        self.fail = False
+
+    def in_flight_action_ids(self):
+        if self.fail:
+            raise OSError("simulated registry failure")
+        return self.in_flight
+
+
+class FakeShutdownEvidenceProvider:
+    def __init__(self, evidence=None):
+        self.evidence = evidence
+        self.fail = False
+        self.calls = 0
+
+    def collect_evidence(self, snapshot, *, in_flight_action_ids):
+        self.calls += 1
+        if self.fail:
+            raise OSError("simulated verifier failure")
+        if callable(self.evidence):
+            return self.evidence(snapshot, in_flight_action_ids)
+        return self.evidence
+
+
+def make_record(state=GuardianState.RUNNING, epoch=7, revision=10):
+    return PersistedGuardianState(
+        state=state,
+        epoch=epoch,
+        revision=revision,
+        runtime_id="runtime-test-001",
+    )
+
+
+def make_evidence(epoch, **overrides):
+    values = {
+        "captured_epoch": epoch,
+        "expected_processes": frozenset(),
+        "terminated_processes": frozenset(),
+        "unresolved_processes": frozenset(),
+        "required_resources": frozenset(),
+        "released_resources": frozenset(),
+        "unresolved_launch_ids": frozenset(),
+        "unresolved_action_ids": frozenset(),
+        "launch_gate_closed": True,
+        "accepted_launches_reconciled": True,
+        "process_creation_coverage_complete": True,
+    }
+    values.update(overrides)
+    return ShutdownEvidence(**values)
+
+
+class GuardianControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.repository = MemoryRepository(make_record())
+        self.authorization = FakeAuthorization()
+        self.action_registry = FakeActionRegistry()
+        self.shutdown_provider = FakeShutdownEvidenceProvider()
+        self.controller = GuardianController(
+            repository=self.repository,
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            max_queued_actions=2,
+        )
+
+    def start_running(self):
+        # Loading an active persisted runtime always enters FROZEN first.
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        result = self.controller.resume()
+        self.assertTrue(result.applied, result.reason_code)
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.assertTrue(self.controller.action_gate_open)
+        return result
+
+    def action(self, request_id, operation_id="files.read", digest=DIGEST_A):
+        return ActionRequest(
+            request_id=request_id,
+            operation_id=operation_id,
+            canonical_action_digest=digest,
+        )
+
+    def test_startup_never_restores_running_automatically(self):
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertTrue(self.controller.snapshot().startup_recovery_required)
+        self.assertEqual(self.controller.snapshot().epoch, 8)
+        self.assertEqual(self.repository.record.state, GuardianState.FROZEN)
+        self.assertEqual(self.repository.record.epoch, 8)
+        self.assertEqual(
+            self.repository.events[-1].event_type,
+            AuditEventType.STARTUP_FAIL_CLOSED,
+        )
+
+    def test_startup_requires_recovery_authentication(self):
+        self.controller.resume()
+        self.assertTrue(self.authorization.last_recovery_required)
+
+    def test_missing_state_fails_closed_and_cannot_be_overridden_by_auth(self):
+        repository = MemoryRepository(None)
+        controller = GuardianController(
+            repository=repository,
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            max_queued_actions=2,
+        )
+        result = controller.resume()
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "PERSISTENCE_UNAVAILABLE")
+        self.assertEqual(controller.state, GuardianState.FROZEN)
+        self.assertFalse(controller.action_gate_open)
+
+    def test_unreadable_state_fails_closed(self):
+        repository = MemoryRepository(make_record())
+        repository.fail_load = True
+        controller = GuardianController(
+            repository=repository,
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            max_queued_actions=2,
+        )
+        self.assertEqual(controller.state, GuardianState.FROZEN)
+        self.assertFalse(controller.storage_healthy)
+        self.assertEqual(controller.startup_reason, "STATE_UNAVAILABLE_FAIL_CLOSED")
+
+    def test_disengaging_restart_cannot_claim_shutdown_complete(self):
+        repository = MemoryRepository(make_record(GuardianState.DISENGAGING, epoch=21))
+        provider = FakeShutdownEvidenceProvider(make_evidence(21))
+        controller = GuardianController(
+            repository=repository,
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=provider,
+            max_queued_actions=2,
+        )
+        result = controller.verify_shutdown()
+        self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(
+            result.reason_code, "INTERRUPTED_SHUTDOWN_RECOVERY_NOT_IMPLEMENTED"
+        )
+        self.assertEqual(provider.calls, 0)
+        self.assertEqual(controller.state, GuardianState.DISENGAGING)
+
+    def test_disengaged_restart_remains_terminal(self):
+        repository = MemoryRepository(make_record(GuardianState.DISENGAGED, epoch=30))
+        controller = GuardianController(
+            repository=repository,
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            max_queued_actions=2,
+        )
+        self.assertEqual(controller.state, GuardianState.DISENGAGED)
+        self.assertFalse(controller.action_gate_open)
+        self.assertFalse(controller.resume().applied)
+
+    def test_resume_denial_keeps_gate_closed(self):
+        self.authorization.resume_decision = AuthorizationDecision.DENIED
+        result = self.controller.resume()
+        self.assertFalse(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertEqual(self.repository.events[-1].event_type, AuditEventType.RESUME_DENIED)
+
+    def test_resume_requires_exact_decision_enum_not_truthy_value(self):
+        self.authorization.resume_decision = True
+        result = self.controller.resume()
+        self.assertFalse(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+
+    def test_resume_opens_gate_only_after_atomic_persistence(self):
+        result = self.controller.resume()
+        self.assertTrue(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.assertTrue(self.controller.action_gate_open)
+        self.assertEqual(self.repository.record.state, GuardianState.RUNNING)
+        self.assertEqual(self.repository.record.epoch, result.snapshot.epoch)
+        self.assertEqual(self.repository.events[-1].event_type, AuditEventType.RESUME_AUTHORIZED)
+
+    def test_freeze_is_immediate_and_cancels_queued_requests(self):
+        self.start_running()
+        self.assertEqual(self.controller.enqueue_action(self.action("r1")), QueueDecision.ACCEPTED)
+        self.assertEqual(self.controller.enqueue_action(self.action("r2")), QueueDecision.ACCEPTED)
+
+        result = self.controller.freeze()
+
+        self.assertTrue(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertEqual(set(result.cancelled_request_ids), {"r1", "r2"})
+        self.assertEqual(self.controller.queued_actions(), ())
+        self.assertEqual(self.repository.record.state, GuardianState.FROZEN)
+
+    def test_repeated_freeze_is_idempotent(self):
+        self.start_running()
+        first = self.controller.freeze()
+        revision = first.snapshot.revision
+        epoch = first.snapshot.epoch
+        second = self.controller.freeze()
+        self.assertTrue(second.applied)
+        self.assertEqual(second.reason_code, "ALREADY_FROZEN")
+        self.assertEqual(second.snapshot.revision, revision)
+        self.assertEqual(second.snapshot.epoch, epoch)
+
+    def test_freeze_stays_closed_when_persistence_fails(self):
+        self.start_running()
+        self.repository.fail_commit = True
+        result = self.controller.freeze()
+        self.assertTrue(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertFalse(self.controller.storage_healthy)
+        self.assertEqual(result.reason_code, "FROZEN_IN_MEMORY_PERSISTENCE_FAILED")
+        self.assertFalse(self.controller.resume().applied)
+
+    def test_queue_is_bounded_and_never_executes_actions(self):
+        self.start_running()
+        self.assertEqual(self.controller.enqueue_action(self.action("r1")), QueueDecision.ACCEPTED)
+        self.assertEqual(self.controller.enqueue_action(self.action("r2")), QueueDecision.ACCEPTED)
+        self.assertEqual(self.controller.enqueue_action(self.action("r3")), QueueDecision.FULL)
+        self.assertEqual(len(self.controller.queued_actions()), 2)
+        self.assertEqual(self.repository.events[-1].event_type, AuditEventType.ACTION_QUEUED)
+
+    def test_duplicate_queued_request_id_is_rejected(self):
+        self.start_running()
+        self.assertEqual(self.controller.enqueue_action(self.action("same")), QueueDecision.ACCEPTED)
+        self.assertEqual(
+            self.controller.enqueue_action(self.action("same", "files.write", DIGEST_B)),
+            QueueDecision.ALREADY_QUEUED,
+        )
+        self.assertEqual(len(self.controller.queued_actions()), 1)
+
+    def test_queue_rejects_requests_while_frozen(self):
+        result = self.controller.enqueue_action(self.action("r1"))
+        self.assertEqual(result, QueueDecision.ACTION_GATE_CLOSED)
+        self.assertEqual(self.controller.queued_actions(), ())
+
+    def test_bad_action_digest_is_rejected_before_queueing(self):
+        self.start_running()
+        with self.assertRaises(ValueError):
+            self.action("bad", digest="not-a-digest")
+
+    def test_disengage_requires_guardian_confirmation(self):
+        self.start_running()
+        self.authorization.disengage_decision = AuthorizationDecision.DENIED
+        result = self.controller.request_disengage(request_id="shutdown-1")
+        self.assertFalse(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.assertTrue(self.controller.action_gate_open)
+        self.assertEqual(
+            self.repository.events[-1].event_type,
+            AuditEventType.DISENGAGE_CONFIRMATION_DENIED,
+        )
+
+    def test_disengage_closes_gate_and_is_irreversible(self):
+        self.start_running()
+        self.controller.enqueue_action(self.action("queued"))
+        result = self.controller.request_disengage(request_id="shutdown-2")
+        self.assertTrue(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertEqual(result.cancelled_request_ids, ("queued",))
+        self.assertFalse(self.controller.resume().applied)
+        self.assertFalse(self.controller.freeze().applied)
+
+    def test_disengage_confirmation_exception_fails_closed(self):
+        class BrokenAuthorization(FakeAuthorization):
+            def confirm_disengage(self, snapshot, *, request_id):
+                raise RuntimeError("UI unavailable")
+
+        auth = BrokenAuthorization()
+        controller = GuardianController(
+            repository=MemoryRepository(make_record()),
+            authorization=auth,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            max_queued_actions=2,
+        )
+        controller.resume()
+        result = controller.request_disengage(request_id="shutdown-error")
+        self.assertFalse(result.applied)
+        self.assertEqual(controller.state, GuardianState.RUNNING)
+
+    def test_disengage_persistence_failure_never_reopens_gate(self):
+        self.start_running()
+        self.repository.fail_commit = True
+        result = self.controller.request_disengage(request_id="shutdown-store-fail")
+        self.assertTrue(result.applied)
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertFalse(self.controller.storage_healthy)
+
+    def test_shutdown_cannot_complete_while_actions_are_in_flight(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="shutdown-inflight")
+        self.action_registry.in_flight = frozenset({"action-1"})
+        result = self.controller.verify_shutdown()
+        self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(result.reason_code, "IN_FLIGHT_ACTIONS_REMAIN")
+        self.assertEqual(self.shutdown_provider.calls, 0)
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+    def test_shutdown_evidence_provider_failure_is_not_success(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="shutdown-provider")
+        self.shutdown_provider.fail = True
+        result = self.controller.verify_shutdown()
+        self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(result.reason_code, "SHUTDOWN_EVIDENCE_UNAVAILABLE")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+    def test_complete_typed_evidence_is_required_to_enter_disengaged(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="shutdown-valid")
+        epoch = self.controller.snapshot().epoch
+        process = ProcessIdentity(1234, 987654321, DIGEST_A)
+        self.shutdown_provider.evidence = make_evidence(
+            epoch,
+            expected_processes=frozenset({process}),
+            terminated_processes=frozenset({process}),
+            required_resources=frozenset({"audio-session", "provider-session"}),
+            released_resources=frozenset({"audio-session", "provider-session"}),
+        )
+
+        result = self.controller.verify_shutdown()
+
+        self.assertEqual(result.decision, ShutdownDecision.DISENGAGED)
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGED)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertEqual(self.repository.events[-1].event_type, AuditEventType.DISENGAGED_VERIFIED)
+
+    def test_stale_shutdown_evidence_cannot_finalize(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="shutdown-stale")
+        epoch = self.controller.snapshot().epoch
+        self.shutdown_provider.evidence = make_evidence(epoch - 1)
+        result = self.controller.verify_shutdown()
+        self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(result.reason_code, "SHUTDOWN_EVIDENCE_INCOMPLETE")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+    def test_each_missing_shutdown_predicate_blocks_disengaged(self):
+        base = {
+            "expected_processes": frozenset(),
+            "terminated_processes": frozenset(),
+            "unresolved_processes": frozenset(),
+            "required_resources": frozenset(),
+            "released_resources": frozenset(),
+            "unresolved_launch_ids": frozenset(),
+            "unresolved_action_ids": frozenset(),
+            "launch_gate_closed": True,
+            "accepted_launches_reconciled": True,
+            "process_creation_coverage_complete": True,
+        }
+        variations = (
+            {"launch_gate_closed": False},
+            {"accepted_launches_reconciled": False},
+            {"process_creation_coverage_complete": False},
+            {"unresolved_launch_ids": frozenset({"launch-1"})},
+            {"unresolved_action_ids": frozenset({"action-1"})},
+            {"unresolved_processes": frozenset({ProcessIdentity(12, 34, DIGEST_B)})},
+            {"required_resources": frozenset({"resource-a"})},
+        )
+        for variation in variations:
+            with self.subTest(variation=variation):
+                values = dict(base)
+                values.update(variation)
+                evidence = make_evidence(5, **values)
+                self.assertFalse(evidence.is_complete_for(5))
+
+    def test_shutdown_requires_creation_coverage_and_exact_process_identity(self):
+        process = ProcessIdentity(44, 555, DIGEST_A)
+        evidence = make_evidence(
+            4,
+            expected_processes=frozenset({process}),
+            terminated_processes=frozenset(),
+        )
+        self.assertFalse(evidence.is_complete_for(4))
+        self.assertFalse(evidence.is_complete_for(5))
+
+    def test_resume_authentication_race_cannot_override_disengage(self):
+        self.start_running()
+        self.controller.freeze()
+        self.authorization.block_resume = True
+        results = []
+
+        thread = threading.Thread(target=lambda: results.append(self.controller.resume()))
+        thread.start()
+        self.assertTrue(self.authorization.resume_entered.wait(timeout=2))
+
+        disengage = self.controller.request_disengage(request_id="race-shutdown")
+        self.assertTrue(disengage.applied)
+        self.authorization.resume_release.set()
+        thread.join(timeout=3)
+
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertFalse(results[0].applied)
+        self.assertEqual(results[0].reason_code, "STALE_RESUME_CHALLENGE")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGING)
+
+    def test_invalid_shutdown_request_identifier_is_rejected(self):
+        self.start_running()
+        with self.assertRaises(ValueError):
+            self.controller.request_disengage(request_id="contains spaces")
+
+    def test_shutdown_verifier_cannot_finalize_when_registry_fails(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="registry-fail")
+        self.action_registry.fail = True
+        result = self.controller.verify_shutdown()
+        self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(result.reason_code, "ACTION_REGISTRY_UNAVAILABLE")
+        self.assertEqual(self.shutdown_provider.calls, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
