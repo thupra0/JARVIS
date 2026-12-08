@@ -88,7 +88,7 @@ Executor is the only process permitted to perform computer actions.
 
 Before each protected action, Executor must obtain fresh authorization directly from Guardian. It must fail closed if Guardian is unavailable, denies the action, or the authorization is stale. Core-supplied approval data is not a substitute for Guardian authorization. Requests and queues must be bounded so flooding cannot exhaust the laptop's memory.
 
-Executor-created child processes must be tracked and contained where possible. Windows Job Objects are a candidate mechanism; their exact configuration, child-process inheritance, breakaway behaviour and termination verification require testing on the target Windows environment. Guardian must not declare DISENGAGED while a required process remains alive or its termination is unverified.
+Executor-created child processes must be tracked and contained where possible. Windows Job Objects are a candidate mechanism; their exact configuration, child-process inheritance, breakaway behaviour and termination verification require testing on the target Windows environment. Guardian must not declare DISENGAGED while a required process remains alive or its termination is unverified. The design acceptance requirements and evidence limits are recorded in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` (design draft only; not implemented or independently approved).
 
 ## 5. AI Provider System
 
