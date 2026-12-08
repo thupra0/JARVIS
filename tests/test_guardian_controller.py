@@ -114,11 +114,18 @@ class FakeResumeCoordinator:
         self.fail = False
         self.calls = 0
         self.snapshots = []
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.block = False
 
     def notify_resumed(self, snapshot):
         from guardian.contracts import ResumeNotificationDecision
         self.calls += 1
         self.snapshots.append(snapshot)
+        if self.block:
+            self.entered.set()
+            if not self.release.wait(timeout=3):
+                return ResumeNotificationDecision.UNAVAILABLE
         if self.fail:
             raise OSError("simulated resume notifier failure")
         return self.decision
@@ -322,9 +329,62 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertTrue(result.applied)
         self.assertEqual(self.controller.state, GuardianState.RUNNING)
         self.assertTrue(self.controller.action_gate_open)
+        self.assertTrue(self.controller.resume_notification_ready)
         self.assertEqual(self.repository.record.state, GuardianState.RUNNING)
         self.assertEqual(self.repository.record.epoch, result.snapshot.epoch)
-        self.assertEqual(self.repository.events[-1].event_type, AuditEventType.RESUME_AUTHORIZED)
+        self.assertEqual(self.repository.events[-1].event_type, AuditEventType.RESUME_COORDINATOR_DELIVERED)
+
+    def test_resume_peer_notification_failure_keeps_local_gate_closed_until_retry(self):
+        from guardian.contracts import ResumeNotificationDecision
+
+        self.resume_coordinator.decision = ResumeNotificationDecision.UNAVAILABLE
+        result = self.controller.resume()
+        self.assertTrue(result.applied)
+        self.assertEqual(result.reason_code, "RUNNING_PEER_NOTIFICATION_UNAVAILABLE")
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertFalse(self.controller.resume_notification_ready)
+
+        self.resume_coordinator.decision = ResumeNotificationDecision.DELIVERED
+        retried = self.controller.retry_resume_notification()
+        self.assertTrue(retried.applied)
+        self.assertEqual(retried.reason_code, "RUNNING")
+        self.assertTrue(self.controller.resume_notification_ready)
+        self.assertTrue(self.controller.action_gate_open)
+        self.assertEqual(self.resume_coordinator.calls, 2)
+
+    def test_resume_requires_peer_freeze_acknowledgement_before_human_auth(self):
+        from guardian.contracts import FreezeNotificationDecision
+
+        self.freeze_coordinator.decision = FreezeNotificationDecision.UNAVAILABLE
+        result = self.controller.resume()
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "FREEZE_PEER_GATE_NOT_CONFIRMED")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertEqual(self.authorization.resume_calls, 0)
+        self.assertFalse(self.controller.action_gate_open)
+
+    def test_freeze_racing_with_resume_notification_cannot_reopen_gate(self):
+        self.resume_coordinator.block = True
+        results = []
+        thread = threading.Thread(target=lambda: results.append(self.controller.resume()))
+        thread.start()
+        self.assertTrue(self.resume_coordinator.entered.wait(timeout=2))
+
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
+        self.resume_coordinator.release.set()
+        thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertFalse(results[0].applied)
+        self.assertEqual(results[0].reason_code, "STALE_RESUME_COORDINATOR_RESPONSE")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.resume_notification_ready)
+        self.assertFalse(self.controller.action_gate_open)
 
     def test_freeze_is_immediate_and_cancels_queued_requests(self):
         self.start_running()
