@@ -6,7 +6,7 @@ Phase: Guardian implementation planning — owner-decision gate
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest owner-run Windows verification: all 15 tests passed on 2026-12-08 after fast-forwarding chatgpt-work to commit 3dc09de and running `python -m unittest discover -s tests -v` with the project's virtual environment. The owner supplied the terminal output in chat. This verifies the pure transition-policy test suite on that Windows environment only; the review did not execute the suite independently.
+Latest owner-run Windows verification: all 15 tests passed on 2026-12-08 after fast-forwarding chatgpt-work to commit 3dc09de and running `python -m unittest discover -s tests -v` with the project's virtual environment. The owner supplied the terminal output in chat. This verifies the pure transition-policy test suite on that Windows environment only; the review did not execute the suite independently. The suite has since been expanded to 17 test methods in commit `34a8d357`; the two added tests are pending a fresh Windows run.
 
 ## Collaboration Rules
 
@@ -79,6 +79,8 @@ The owner may later choose a reviewer or decide not to use one. Google AI Studio
   - Acceptance: python -m unittest discover -s tests -v passes all 15 tests. Owner-provided Windows evidence: 15 passed, 0 failed, at commit 3dc09de.
 
 **Security boundary note:** The predicate's Boolean arguments are assertions, not proof. The future GuardianController must independently authenticate/confirm/verify and be the only production caller. No controller or Windows process enforcement is implemented in Milestone 1A.
+
+**Latest test-suite status:** Two additional regression tests were added in `34a8d357` for transition-table completeness/type integrity and guard validation on disallowed edges. They bring the suite to 17 methods; the additions are pending owner-run Windows verification. The last confirmed Windows result remains 15/15 at `3dc09de`.
 
 ## Milestone 1B — Guardian Controller and Human Authorization
 
