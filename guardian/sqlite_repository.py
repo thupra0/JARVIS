@@ -1,0 +1,350 @@
+"""SQLite reference repository for Guardian state and audit commits.
+
+This is a standard-library candidate adapter, not an approved production
+storage boundary. It provides transactional consistency and corruption checks,
+but it does NOT provide cryptographic tamper detection, rollback protection,
+Windows ACL hardening, secret-key management or secure deletion. Do not wire
+it into an operational Guardian until the owner approves the path, ACL,
+integrity/key and recovery design.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path, PureWindowsPath
+
+from guardian.contracts import (
+    AuditEvent,
+    AuditEventType,
+    GuardianRepository,
+    PersistedGuardianState,
+)
+from guardian.state import GuardianState
+
+
+_SCHEMA_VERSION = 1
+_APPLICATION_ID = 0x4A415256  # ASCII-like "JARV", identifying this SQLite file.
+
+
+class SQLiteGuardianRepository(GuardianRepository):
+    """Transactional local SQLite repository candidate.
+
+    Construction creates only the schema, never an active state. A missing
+    state record continues to load as None and the Guardian remains fail-closed.
+    First-install initialization is explicit through initialize_frozen().
+
+    Connections are short-lived and never shared between threads. Each commit
+    uses BEGIN IMMEDIATE and compares the expected revision before atomically
+    updating the single state record and appending the corresponding audit row.
+    """
+
+    def __init__(self, database_path: str | Path, *, busy_timeout_ms: int = 3000):
+        if type(busy_timeout_ms) is not int or not 100 <= busy_timeout_ms <= 30000:
+            raise ValueError("busy_timeout_ms must be between 100 and 30000")
+
+        self._path = Path(database_path)
+        if not self._path.is_absolute():
+            raise ValueError("database_path must be absolute")
+        win_path = PureWindowsPath(str(self._path))
+        if str(self._path).startswith(("\\\\", "//")) or win_path.drive.startswith("\\\\"):
+            raise ValueError("UNC/network database paths are not allowed")
+        if self._path.suffix.lower() not in (".sqlite", ".sqlite3", ".db"):
+            raise ValueError("database_path must use .sqlite, .sqlite3 or .db")
+        self._busy_timeout_ms = busy_timeout_ms
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._create_schema()
+
+    @property
+    def database_path(self) -> Path:
+        return self._path
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(
+            str(self._path),
+            timeout=self._busy_timeout_ms / 1000,
+            isolation_level=None,
+        )
+        connection.row_factory = sqlite3.Row
+        connection.execute(f"PRAGMA busy_timeout = {self._busy_timeout_ms}")
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA synchronous = FULL")
+        connection.execute("PRAGMA trusted_schema = OFF")
+        return connection
+
+    def _create_schema(self) -> None:
+        connection = self._connect()
+        try:
+            connection.execute("PRAGMA journal_mode = DELETE")
+            application_id = connection.execute("PRAGMA application_id").fetchone()[0]
+            user_version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if application_id not in (0, _APPLICATION_ID):
+                raise ValueError("database belongs to another application")
+            if user_version not in (0, _SCHEMA_VERSION):
+                raise ValueError("unsupported Guardian repository schema version")
+
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS guardian_state (
+                        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                        schema_version INTEGER NOT NULL CHECK (schema_version = 1),
+                        state TEXT NOT NULL CHECK (
+                            state IN ('RUNNING', 'FROZEN', 'DISENGAGING', 'DISENGAGED')
+                        ),
+                        epoch INTEGER NOT NULL CHECK (epoch >= 0),
+                        revision INTEGER NOT NULL CHECK (revision >= 0),
+                        runtime_id TEXT NOT NULL,
+                        updated_utc TEXT NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS guardian_audit (
+                        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                        schema_version INTEGER NOT NULL CHECK (schema_version = 1),
+                        event_type TEXT NOT NULL,
+                        epoch INTEGER NOT NULL CHECK (epoch >= 0),
+                        state TEXT NOT NULL CHECK (
+                            state IN ('RUNNING', 'FROZEN', 'DISENGAGING', 'DISENGAGED')
+                        ),
+                        request_id TEXT,
+                        operation_id TEXT,
+                        reason_code TEXT,
+                        created_utc TEXT NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS ix_guardian_audit_epoch "
+                    "ON guardian_audit(epoch, sequence)"
+                )
+                connection.execute(f"PRAGMA application_id = {_APPLICATION_ID}")
+                connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+                connection.execute("COMMIT")
+            except Exception:
+                connection.execute("ROLLBACK")
+                raise
+        finally:
+            connection.close()
+
+    @staticmethod
+    def _utc_now() -> str:
+        return datetime.now(timezone.utc).isoformat()
+
+    @staticmethod
+    def _insert_event(connection: sqlite3.Connection, event: AuditEvent) -> None:
+        if not isinstance(event, AuditEvent):
+            raise TypeError("event must be an AuditEvent")
+        connection.execute(
+            """
+            INSERT INTO guardian_audit (
+                schema_version, event_type, epoch, state,
+                request_id, operation_id, reason_code, created_utc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                _SCHEMA_VERSION,
+                event.event_type.value,
+                event.epoch,
+                event.state.value,
+                event.request_id,
+                event.operation_id,
+                event.reason_code,
+                SQLiteGuardianRepository._utc_now(),
+            ),
+        )
+
+    def _quick_check(self, connection: sqlite3.Connection) -> None:
+        rows = connection.execute("PRAGMA quick_check").fetchall()
+        if len(rows) != 1 or rows[0][0] != "ok":
+            raise ValueError("Guardian SQLite repository integrity check failed")
+        if connection.execute("PRAGMA application_id").fetchone()[0] != _APPLICATION_ID:
+            raise ValueError("Guardian SQLite application_id mismatch")
+        if connection.execute("PRAGMA user_version").fetchone()[0] != _SCHEMA_VERSION:
+            raise ValueError("Guardian SQLite schema version mismatch")
+
+    def load_state(self) -> PersistedGuardianState | None:
+        connection = self._connect()
+        try:
+            self._quick_check(connection)
+            row = connection.execute(
+                """
+                SELECT schema_version, state, epoch, revision, runtime_id
+                FROM guardian_state WHERE singleton = 1
+                """
+            ).fetchone()
+            if row is None:
+                return None
+            if row["schema_version"] != _SCHEMA_VERSION:
+                raise ValueError("unsupported persisted Guardian state version")
+            try:
+                state = GuardianState(row["state"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError("invalid persisted Guardian state") from exc
+            return PersistedGuardianState(
+                state=state,
+                epoch=row["epoch"],
+                revision=row["revision"],
+                runtime_id=row["runtime_id"],
+                schema_version=row["schema_version"],
+            )
+        finally:
+            connection.close()
+
+    def initialize_frozen(self, *, runtime_id: str) -> PersistedGuardianState:
+        """Explicitly create a new FROZEN runtime; never called automatically."""
+        record = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=0,
+            revision=0,
+            runtime_id=runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.STARTUP_FAIL_CLOSED,
+            epoch=0,
+            state=GuardianState.FROZEN,
+            reason_code="EXPLICIT_FIRST_INSTALL_FROZEN",
+        )
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                if connection.execute(
+                    "SELECT 1 FROM guardian_state WHERE singleton = 1"
+                ).fetchone():
+                    raise RuntimeError("Guardian state is already initialized")
+                connection.execute(
+                    """
+                    INSERT INTO guardian_state (
+                        singleton, schema_version, state, epoch,
+                        revision, runtime_id, updated_utc
+                    ) VALUES (1, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        record.schema_version,
+                        record.state.value,
+                        record.epoch,
+                        record.revision,
+                        record.runtime_id,
+                        self._utc_now(),
+                    ),
+                )
+                self._insert_event(connection, event)
+                connection.execute("COMMIT")
+            except Exception:
+                connection.execute("ROLLBACK")
+                raise
+            return record
+        finally:
+            connection.close()
+
+    def commit(
+        self,
+        *,
+        expected_revision: int,
+        new_state: PersistedGuardianState,
+        event: AuditEvent,
+    ) -> PersistedGuardianState:
+        if type(expected_revision) is not int or expected_revision < 0:
+            raise ValueError("expected_revision must be a non-negative integer")
+        if not isinstance(new_state, PersistedGuardianState):
+            raise TypeError("new_state must be a PersistedGuardianState")
+        if not isinstance(event, AuditEvent):
+            raise TypeError("event must be an AuditEvent")
+        if new_state.schema_version != _SCHEMA_VERSION:
+            raise ValueError("unsupported new Guardian state schema")
+        if event.state is not new_state.state or event.epoch != new_state.epoch:
+            raise ValueError("audit event must describe the exact committed state")
+        if new_state.revision != expected_revision + 1:
+            raise ValueError("new revision must advance exactly once")
+
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                row = connection.execute(
+                    """
+                    SELECT schema_version, state, epoch, revision, runtime_id
+                    FROM guardian_state WHERE singleton = 1
+                    """
+                ).fetchone()
+                if row is None:
+                    raise RuntimeError("Guardian state has not been initialized")
+                if row["schema_version"] != _SCHEMA_VERSION:
+                    raise ValueError("unsupported current Guardian state schema")
+                if row["revision"] != expected_revision:
+                    raise RuntimeError("Guardian state revision conflict")
+                if row["runtime_id"] != new_state.runtime_id:
+                    raise ValueError("runtime_id cannot change within one runtime")
+                current_state = GuardianState(row["state"])
+                current_epoch = row["epoch"]
+                state_changed = current_state is not new_state.state
+                if state_changed and new_state.epoch != current_epoch + 1:
+                    raise ValueError("state transition must advance epoch exactly once")
+                if not state_changed and new_state.epoch != current_epoch:
+                    raise ValueError("audit-only commit cannot change the state epoch")
+                if new_state.epoch < current_epoch:
+                    raise ValueError("state epoch rollback is forbidden")
+
+                connection.execute(
+                    """
+                    UPDATE guardian_state
+                    SET schema_version = ?, state = ?, epoch = ?,
+                        revision = ?, runtime_id = ?, updated_utc = ?
+                    WHERE singleton = 1 AND revision = ?
+                    """,
+                    (
+                        new_state.schema_version,
+                        new_state.state.value,
+                        new_state.epoch,
+                        new_state.revision,
+                        new_state.runtime_id,
+                        self._utc_now(),
+                        expected_revision,
+                    ),
+                )
+                if connection.execute("SELECT changes()").fetchone()[0] != 1:
+                    raise RuntimeError("Guardian state compare-and-swap failed")
+                self._insert_event(connection, event)
+                connection.execute("COMMIT")
+            except Exception:
+                connection.execute("ROLLBACK")
+                raise
+            return new_state
+        finally:
+            connection.close()
+
+    def read_audit_events(self, *, limit: int = 1000) -> tuple[AuditEvent, ...]:
+        """Read a bounded audit tail; no secrets are stored by this schema."""
+        if type(limit) is not int or not 1 <= limit <= 10000:
+            raise ValueError("limit must be between 1 and 10000")
+        connection = self._connect()
+        try:
+            self._quick_check(connection)
+            rows = connection.execute(
+                """
+                SELECT event_type, epoch, state, request_id, operation_id, reason_code
+                FROM guardian_audit
+                ORDER BY sequence DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            events = []
+            for row in reversed(rows):
+                events.append(
+                    AuditEvent(
+                        event_type=AuditEventType(row["event_type"]),
+                        epoch=row["epoch"],
+                        state=GuardianState(row["state"]),
+                        request_id=row["request_id"],
+                        operation_id=row["operation_id"],
+                        reason_code=row["reason_code"],
+                    )
+                )
+            return tuple(events)
+        finally:
+            connection.close()
