@@ -60,7 +60,8 @@ The controller supports bounded metadata-only action intake, but does not expose
 - A persisted DISENGAGING or DISENGAGED state must never cause automatic entry into RUNNING on restart.
 - If Guardian crashes or the machine restarts during DISENGAGING, the controller leaves the new instance DISENGAGING and blocks finalization until a human-led recovery procedure is designed; it does not infer that prior termination succeeded.
 - Missing, corrupt or ambiguous state leaves the action gate closed and the controller unavailable.
-- The concrete storage format, atomic-write/integrity mechanism, first-install initialization, and human-led interrupted-shutdown recovery procedure remain open owner/design decisions.
+- A SQLite reference repository now exists in `guardian/sqlite_repository.py` with transactional state-plus-audit commits and explicit FROZEN initialization. It is not selected or wired into the default assembly because it lacks authenticated integrity, anti-rollback, hardened Windows ACLs and an approved first-install/recovery workflow. See `docs/GUARDIAN_STORAGE_DESIGN.md`.
+- The final storage format, integrity/key mechanism, file ACLs, first-install initialization, backup/restore and human-led interrupted-shutdown recovery procedure remain open owner/design decisions.
 - The controller's interface and startup rules are unit-tested, but do not certify any concrete filesystem storage adapter or crash/power-loss behaviour.
 
 ## 3. Core Process
