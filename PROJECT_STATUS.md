@@ -22,11 +22,14 @@ JARVIS is a broad personal AI assistant project. Browser/ERP document workflows 
 
 ## Workstream status
 
-### Guardian state model
-- Pure transition policy exists in guardian/state.py and guardian/transitions.py.
-- The transition test suite contains 17 test methods. Owner reports all 17 passed on Windows; this is owner-supplied evidence, not freshly rerun here.
-- No production GuardianController, authenticated IPC, persistence layer or Windows process enforcement is established.
-- Audit blockers: no enforcing controller; Boolean guard arguments are assertions, not proof; shutdown evidence model and crash-safe startup semantics remain undefined.
+### Guardian state model and controller core
+- Pure transition policy remains in `guardian/state.py` and `guardian/transitions.py`.
+- An in-process serialized GuardianController now exists in `guardian/controller.py`, with typed interfaces in `guardian/contracts.py`.
+- Implemented logic: monotonic state epochs; fail-closed restart handling; immediate/idempotent FREEZE; verifier-gated resume and DISENGAGE; bounded metadata-only request intake; queue cancellation; strict typed shutdown evidence checks and final revalidation.
+- `guardian/unavailable.py` provides a disabled-by-default assembly. Missing persistence/authentication/process adapters leave it FROZEN and unable to accept actions.
+- Hosted run 48122022432 passed 51 tests per Python 3.11, 3.12 and 3.13 (153 executions) on Windows Server 2025. Additional disabled-assembly tests have a fresh hosted run pending/under validation; this is not a local Windows 11 result.
+- No production repository, authentication UI, IPC transport/role identity, one-use Executor capability, action dispatcher, Windows process launcher/Job Object supervisor or real shutdown evidence provider exists.
+- JARVIS remains not ready for operational desktop automation. The Guardian controller core is implemented and tested, but only against fake adapters.
 
 ### Windows process supervision
 - Research: docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md.
@@ -159,3 +162,14 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - Same-user attacker scope, role identity, persistence/recovery and human authentication/confirmation remain owner/design gates. No GuardianController, IPC, process supervisor or browser adapter is implemented.
 - GitHub branch metadata reported all four inspected branches (main, chatgpt-work, claude-work, gemini-work) unprotected during this check. No repository settings were changed.
 - No changes were made to main, claude-work or gemini-work; no merge, rebase, force-push or history rewrite was performed.
+
+
+## Guardian controller core update — 2026-12-08
+
+- Added `docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md` documenting implemented controller logic and the missing production adapters.
+- Controller transitions route through the pure policy graph. Authorization results are obtained from injected Guardian-owned verifier interfaces; caller booleans are not accepted.
+- The disabled assembly is the only built-in composition and cannot authorize action. No first-install state initialization is provided; absent state fails closed.
+- Shutdown completion requires a typed current-epoch evidence record and a second in-flight action-registry check immediately before finalization.
+- The queue only stores bounded metadata-only requests. There is no dequeue/dispatch interface and no action execution path.
+- Hosted CI run 48122022432 passed the 51-test suite across Python 3.11/3.12/3.13 (153 test executions). The most recent expanded suite adds fail-closed assembly tests and is awaiting its own green hosted run.
+- No local Windows 11, real IPC, DPAPI, Windows Job Object, child-process containment, voice UI or ERP integration test was performed.
