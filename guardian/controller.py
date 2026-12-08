@@ -523,7 +523,7 @@ class GuardianController:
         notified = self._notify_resume_coordinator(resume_challenge)
         with self._lock:
             return ControllerOperationResult(
-                True, notified.reason_code, self._snapshot_locked()
+                notified.applied, notified.reason_code, self._snapshot_locked()
             )
 
     @property
