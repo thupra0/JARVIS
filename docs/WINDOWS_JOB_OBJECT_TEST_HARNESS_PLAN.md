@@ -64,6 +64,10 @@ Produce evidence, on the owner's actual Windows laptop, about how Job Objects be
 | --- | --- |
 | Direct child inheritance | T03-1 |
 | Grandchild inheritance | T03-2 |
+| Ambient parent job | T00-4 |
+| Assignment versus job termination | T04-6 |
+| Cleanup identity refusal | T05-8 |
+| Runner killed during cleanup | T07-5 |
 | Parent exits first | T03-3 |
 | Explicit breakaway denied | T06-2, with detector-validity control T06-3 |
 | Silent breakaway absent | T06-1, control T06-4 |
@@ -473,7 +477,7 @@ The measured time to converge is **recorded, not judged**. It must not be turned
 | 5 | `atexit`, `SIGINT` and `SIGBREAK` handlers that run layer 3 for every open job | Orderly interruption | Hard kill, power loss |
 | 6 | Journal plus `cleanup_orphans.py` | Suspended or uncontained orphans | Anything not journaled |
 | 7 | Caps: at most 12 concurrent dummies per test and about 60 per run (T07-3 excepted), plus the job active-process limit as backstop | Runaway spawning | |
-| 8 | Preconditions: refuse to run on non-Windows, when elevated, or without `--yes`; print what will be created | Accidents | |
+| 8 | Preconditions: refuse to run on non-Windows or when elevated; print what will be created. Destructive cleanup remains dry-run unless each candidate is individually confirmed as specified in §10.3 | Accidents | |
 | 9 | Manual recovery instructions in the README (§10.4) | Everything else | |
 
 ### 10.2 Placeholder values
@@ -533,12 +537,14 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 | T04-3 | Time series converges to the known tree; stable zero at the end | Final state differs from the known tree | Transient count mismatches are only recorded |
 | T04-4 | As T04-2 with a depth-3 tree | A descendant survives | |
 | T04-5 (optional) | Workers survive until time-to-live because a child holds the job handle | Workers die immediately (the hazard is not reproduced) | Owner has not approved |
+| T04-6 (new) | Every assignment/termination outcome is classified; no child is resumed without confirmed membership and every child is reaped | A child is resumed uncontained or a confirmed survivor remains | INCONCLUSIVE if API ordering or child identity cannot be established |
 | T05-1 | Assignment fails; child never resumed; reaped; no leftover | Child ran, or leftover remains | |
 | T05-2 | Same, with an access-denied style error | Child ran, or leftover remains | |
 | T05-3 | Assignment to J2 fails; P stays in J1 and never ran | P ran, or joined J2 | |
 | T05-4 | Assignment fails; the second child is ended by the system or the harness; never ran | Child ran | |
 | T05-5 | Exploratory reduced-access JOB_LIST probe; no assumed minimum mask | A confirmed child is outside the requested job | INCONCLUSIVE if creation outcome or sweep cannot establish child existence/membership |
 | T05-6 | Orphan exists, uncontained; cleanup lists and ends exactly it | Cleanup touches anything else | |
+| T05-8 (new) | Every stale/mismatched identity candidate is refused before termination; canary and unrelated processes survive | Any mismatched candidate is terminated or any unrelated process is touched | INCONCLUSIVE if same-handle identity evidence cannot be established |
 | T05-7 (optional) | Nested assignment succeeds; terminating J1 ends P | | Record-only |
 | T06-1 | Breakaway bits clear; builder never sets them without `control=True` | A bit set | |
 | T06-2 | Creation fails, or every created process is in the job | A created process is outside the job | |
@@ -549,6 +555,7 @@ Common assertions for every test that uses a job: **A1** the canary outside the 
 | T07-2 | No launch accepted after the gate closes; launches accepted before are all members | A launch is accepted after closure, or an accepted launch is untracked | |
 | T07-3 (optional) | Counts of outcome classes recorded; no child outside the job | Any confirmed child outside the job is recorded as an anomaly and blocks a containment claim | Record-only; a clean run is **not** a guarantee. Use an unnamed job and transfer a specifically duplicated/inherited handle through a tightly scoped handle list; do not use a named job as the sharing shortcut. If safe unnamed-handle transfer cannot be implemented and verified, SKIP. Named jobs introduce namespace, session, collision, and stale-object ambiguity |
 | T07-4 | Both interpreters recorded; differences reported | | Record-only |
+| T07-5 (optional) | Recovery after runner killed during cleanup touches only this run's dummies; canary survives | Unrelated process touched or confirmed dummy survives | INCONCLUSIVE if recovery evidence is incomplete; owner approval required |
 | T07-5 (new, optional) | Kill the launcher/controller subprocess during its own cleanup `finally` path; verify kill-on-close/TTL and recovery reclaim only this run's dummies, while the canary survives | Any canary/unrelated process is touched, or a confirmed dummy survives the recovery window | INCONCLUSIVE if job-handle lifetime, process identity, or complete cleanup evidence cannot be established; owner approval required |
 
 ## 12. Staged implementation and Windows verification checklist
@@ -665,7 +672,7 @@ class LaunchGate:
 
 First run with a fake launcher on any OS: many threads call `enter` while the main thread closes the gate, and the test asserts that nothing is accepted afterwards. On Windows, repeat with the real launcher and confirm every accepted launch appears in the job and no launch appears after closure.
 
-**T07-3 — creator interruption (record-only, owner approval needed).** A driver repeatedly starts a launcher subprocess and kills it after a randomly chosen delay spread around the measured launch duration, for both methods (about 200 trials each). The job handle must outlive the launcher, so for this experiment only the job is created by the driver with a unique **name** and the launcher opens it by name; this deviates from the unnamed job in the candidate design and does not change what is measured **[A]**. Each trial's child is classified as: none; in the job; outside the job (**the anomaly**); or in the job but never resumed (method A). Children are discovered through the job list and the dead-parent sweep, never trusted to the launcher's journal. A clean run proves nothing beyond "no anomaly in N trials", and the report says so. The Microsoft thread on this topic scoped its question to an outer job, `CREATE_SUSPENDED` and AppContainer attributes; this experiment does not use AppContainer, so it does not answer that exact scenario (§14, D5).
+**T07-3 — creator interruption (record-only, owner approval needed).** A driver repeatedly starts a launcher subprocess and kills it after a randomly chosen delay around the measured launch duration, for both methods (about 200 trials each). The experiment must use an **unnamed** job. If the launcher needs access to the same job, the driver may transfer only a specifically duplicated job handle through a tightly scoped inherited-handle list, with explicit ownership/lifetime accounting; the job must not be opened by a predictable name. If that transfer cannot be implemented and verified safely, skip T07-3 rather than introducing a named-object namespace/collision surface. Each trial's child is classified as: none; in the job; outside the job (**the anomaly**); or in the job but never resumed (method A). The job process list and retained process handles are primary observations; the dead-parent snapshot is only a discovery aid and cannot prove exhaustive absence. A clean run proves nothing beyond "no anomaly in N trials", and the report says so. The Microsoft thread on this topic scoped its question to an outer job, `CREATE_SUSPENDED` and AppContainer attributes; this experiment does not use AppContainer, so it does not answer that exact scenario (§14, D5).
 
 **T07-4 — interpreter comparison.** Run T03-1 and T04-1 using the venv `python.exe` and the base interpreter. Record process-tree shape, membership, exit codes, and whether the controller or any launcher sits inside a job.
 
