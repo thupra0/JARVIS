@@ -147,3 +147,10 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Updated TASK_BOARD.md, NEXT_ACTIONS.md and PROJECT_STATUS.md to remove stale evidence/status claims.
 - Current branch head after the recorded status/queue updates is tracked by the live `chatgpt-work` ref. No changes to `main`, `claude-work` or `gemini-work`; no merge, rebase, force-push, history rewrite, branch-protection change, Windows Job Object experiment or ERP access.
 - CI verification is hosted Windows Server 2025 evidence only. The owner-local Windows 11 run and local archive creation/upload remain separate.
+
+
+## 2026-12-08 — Final TLS hardening verification
+
+- Changed the review-batch downloader to require TLS 1.2 explicitly rather than OR-ing TLS 1.2 with any legacy protocol flags already enabled.
+- Hosted Windows PowerShell 5.1 workflow run 48117410771 passed after the change. Parsing and all three archive smoke tests succeeded.
+- No other branch or repository settings were changed.
