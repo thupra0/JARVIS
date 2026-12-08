@@ -196,6 +196,7 @@ class GuardianController:
             return (
                 self._state is GuardianState.RUNNING
                 and self._storage_healthy
+                and self._resume_notification_ready
                 and not self._startup_recovery_required
                 and not self._interrupted_shutdown
             )
