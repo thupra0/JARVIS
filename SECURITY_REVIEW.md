@@ -100,3 +100,13 @@ These are future tests, not claims that the current pure predicate fails:
 **Do not merge this branch into `main` yet.** The branch is a development line with substantial divergence from `main`; it must be reconciled and reviewed as a whole before any merge proposal. The current state-model tests passing is not a substitute for the operational security gates above.
 
 This report records an initial internal review only. A separately selected independent reviewer has not been appointed.
+
+## Post-review update — subsequent branch changes
+
+The review scope above remains the code snapshot at commit `201e95c`; it is not a re-review of later commits. After that snapshot, the following documentation/test-only changes were made on `chatgpt-work`:
+
+- Added an exhaustive regression test covering every current-state/next-state pair and all eight combinations of the three Boolean guards.
+- Added a regression test confirming the removed `recovery_authorized` keyword is rejected.
+- Corrected the task-board wording so the initial review is described as internal, not independent.
+
+**Verification status:** These added tests still require execution on the owner's Windows laptop. No new test result is claimed here. The transition implementation itself was not changed by these additions, and the operational-readiness verdict above is unchanged.
