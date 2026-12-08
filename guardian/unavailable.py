@@ -67,6 +67,26 @@ class UnavailableActionRuntimeRegistry:
     ) -> ActionReservationDecision:
         return ActionReservationDecision.UNAVAILABLE
 
+    def start_authorized_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+        snapshot: GuardianSnapshot,
+    ) -> ActionStartDecision:
+        return ActionStartDecision.ACTION_GATE_CLOSED
+
+    def abort_unstarted_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+        runtime_id: str,
+    ) -> ActionAbortDecision:
+        return ActionAbortDecision.NOT_FOUND
+
     def complete_authorized_action(
         self,
         *,
