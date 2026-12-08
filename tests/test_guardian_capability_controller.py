@@ -290,6 +290,72 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(denied.decision, CapabilityConsumeDecision.ACTION_GATE_CLOSED)
 
+
+    def test_shutdown_waits_for_reserved_action_then_completes_after_verified_end(self):
+        self.assertTrue(self.controller.resume().applied)
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=self.request
+        )
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        consumed = self.controller.consume_action_capability(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+
+        started = self.controller.request_disengage(request_id="action-inflight-disengage")
+        self.assertTrue(started.applied)
+        blocked = self.controller.verify_shutdown()
+        self.assertEqual(blocked.decision.value, "INCOMPLETE")
+        self.assertEqual(blocked.reason_code, "IN_FLIGHT_ACTIONS_REMAIN")
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({self.request.request_id}),
+        )
+
+        completed = self.controller.complete_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+        )
+        self.assertTrue(completed.applied)
+        self.assertEqual(completed.reason_code, "ACTION_COMPLETED")
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+
+        final = self.controller.verify_shutdown()
+        self.assertEqual(final.decision.value, "DISENGAGED")
+        self.assertEqual(self.controller.state, GuardianState.DISENGAGED)
+
+    def test_freeze_does_not_erase_inflight_reservation_and_allows_verified_completion(self):
+        self.assertTrue(self.controller.resume().applied)
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=self.request
+        )
+        consumed = self.controller.consume_action_capability(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({self.request.request_id}),
+        )
+
+        completed = self.controller.complete_authorized_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+        )
+        self.assertTrue(completed.applied)
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+
     def test_controller_without_action_policy_issues_no_capability(self):
         controller = GuardianController(
             repository=MemoryRepository(),
