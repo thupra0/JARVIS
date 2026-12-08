@@ -58,7 +58,7 @@ No optional/race test is pre-approved. Decide each individually after reviewing 
 | T05-7 | Nested Job Object assignment | Characterisation only; does not decide production watchdog design |
 | T06-5 | WMI-created process outside normal job inheritance | Uses a separate process-creation route and reports an escape; not a containment solution |
 | T07-3 | Creator interruption around process creation | Record-only; no finite trial count proves an API guarantee |
-| T07-5 | Runner forcibly terminated during cleanup | Requires a separate driver and explicit process-handle transfer; recovery must be verified |
+| T07-5 | Runner forcibly terminated during cleanup | Requires a separate driver that duplicates worker handles from the runner using the driver's retained runner-process handle; the runner is not given PROCESS_DUP_HANDLE access to the driver. Recovery must be verified |
 
 ### A6. Stage-by-stage approval
 
