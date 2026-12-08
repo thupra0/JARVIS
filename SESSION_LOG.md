@@ -84,3 +84,9 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Clarified architecture wording so Executor's user-requested computer actions are distinct from Guardian's narrow JARVIS component/worker supervision authority.
 - Linked the threat model from README and requirements traceability; updated security review and independent audit.
 - No IPC transport selected and no controller, server, client, token scheme or process launcher implemented.
+
+
+## 2026-12-08 — CI path filtering
+- Added push/PR path filters to `.github/workflows/guardian-policy-tests.yml` for Guardian source, tests and workflow changes only; manual dispatch remains available.
+- Reason: documentation-only commits were creating redundant workflow runs and repeatedly cancelling earlier jobs during the documentation-heavy audit.
+- Updated the requirements matrix, independent audit and security review. A new hosted run was triggered for the workflow change; it remains pending validation at this log entry.
