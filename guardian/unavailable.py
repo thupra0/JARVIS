@@ -15,6 +15,7 @@ from guardian.contracts import (
     PersistedGuardianState,
     ShutdownEvidence,
     ShutdownStartDecision,
+    FreezeNotificationDecision,
 )
 from guardian.controller import GuardianController
 
@@ -69,6 +70,12 @@ class UnavailableShutdownEvidenceProvider:
 
 
 
+class UnavailableFreezeCoordinator:
+    """No authenticated Core/Executor FREEZE notification channel is configured."""
+
+    def notify_frozen(self, snapshot: GuardianSnapshot) -> FreezeNotificationDecision:
+        return FreezeNotificationDecision.UNAVAILABLE
+
 class UnavailableShutdownCoordinator:
     """No graceful component-stop signal transport is configured."""
 
@@ -92,5 +99,6 @@ def create_disabled_guardian_controller() -> GuardianController:
         action_registry=UnavailableActionRuntimeRegistry(),
         shutdown_evidence=UnavailableShutdownEvidenceProvider(),
         shutdown_coordinator=UnavailableShutdownCoordinator(),
+        freeze_coordinator=UnavailableFreezeCoordinator(),
         max_queued_actions=0,
     )
