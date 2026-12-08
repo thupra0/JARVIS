@@ -445,27 +445,32 @@ def verify_stopped(job, tracked, journal, launch_gate, deadline_s, settle_s):
     while True:
         gate_drained = launch_gate.is_closed_and_drained()
         coverage_complete = stage.compute_creation_coverage_from_controller_state(launch_gate, tracked)
-        acct = job.active_count() if job.queryable else None
-        pids = job.member_pids() if job.queryable else []
+        job_queryable = job.queryable
+        acct = job.active_count() if job_queryable else None
+        pids = job.member_pids() if job_queryable else None
         alive = [p for p in tracked if not p.is_signalled()]
         sweep = journal_and_dead_parent_sweep(journal, tracked)
         # sweep.complete is false if enumeration or any candidate identity check is incomplete.
-        clean = (gate_drained and coverage_complete and acct in (0, None)
-                 and not pids and not alive and sweep.complete
+        clean = (gate_drained and coverage_complete and job_queryable
+                 and acct == 0 and pids == [] and not alive and sweep.complete
                  and not sweep.alive_handles and not sweep.unclassified)
-        sample = (gate_drained, coverage_complete, acct, tuple(pids),
+        sample = (gate_drained, coverage_complete, job_queryable, acct,
+                  tuple(pids) if pids is not None else None,
                   tuple(p.identity for p in alive), tuple(sweep.candidate_identities),
                   sweep.complete, tuple(sweep.alive_handles), tuple(sweep.unclassified))
         stable = stable + 1 if clean and sample == last else (1 if clean else 0)
         last = sample
         if stable >= 2:
             return Evidence(converged=True, active=acct, pids=pids,
-                            alive=alive, sweep=sweep, coverage_complete=True, complete=True)
+                            alive=alive, sweep=sweep, job_queryable=True,
+                            coverage_complete=True, complete=True)
         if time.monotonic() >= end:
-            confirmed_alive = bool(alive or pids or acct not in (0, None) or sweep.alive_handles)
+            confirmed_alive = bool(alive or (pids is not None and pids)
+                                   or (acct is not None and acct != 0) or sweep.alive_handles)
             status = "FAIL" if confirmed_alive else "INCONCLUSIVE"
             return Evidence(converged=False, status=status, active=acct, pids=pids,
-                            alive=alive, sweep=sweep, coverage_complete=coverage_complete)
+                            alive=alive, sweep=sweep, job_queryable=job_queryable,
+                            coverage_complete=coverage_complete)
         time.sleep(settle_s)
 ```
 
@@ -685,7 +690,7 @@ First run with a fake launcher on any OS: many threads call `enter` while the ma
 
 **T07-4 — interpreter comparison.** Run T03-1 and T04-1 using the venv `python.exe` and the base interpreter. Record process-tree shape, membership, exit codes, and whether the controller or any launcher sits inside a job.
 
-**T07-5 — runner killed during cleanup (optional; owner approval required).** Use a separate driver that does not own or duplicate the test job handle. The runner creates the unnamed job, starts only bounded dummy workers, begins its ordinary cleanup path, and is forcibly terminated by the driver at a controlled point inside that cleanup path. The driver observes only through retained runner/worker process handles and the versioned journal; it must not keep a job handle open, because that would invalidate the last-handle-close condition. Verify that kill-on-close and worker TTL reclaim the dummies, then use the identity-verified cleanup tool only for candidates that remain and pass all checks. The canary must survive. If the driver cannot establish the complete candidate identity set without a job handle or if any candidate is ambiguous, record INCONCLUSIVE and do not broaden cleanup.
+**T07-5 — runner killed during cleanup (optional; owner approval required).** Use a separate driver that does not own or duplicate the test job handle. The driver starts the runner and provides a narrowly scoped IPC channel plus a handle to the driver's process object. Before entering cleanup, the runner duplicates each worker and canary process handle into the driver with only the rights needed for waiting/querying; it sends the resulting driver-local handle values and the matching run/identity records over the IPC channel. The driver validates the received handles against the recorded process identities and retains them across runner termination. The job handle is never duplicated or transferred to the driver, because that would invalidate the last-handle-close condition. The runner creates the unnamed job, starts only bounded dummy workers, begins its ordinary cleanup path, and is forcibly terminated by the driver at a controlled point inside that cleanup path. The driver verifies through its retained process handles that kill-on-close and worker TTL reclaim the dummies, and that the canary survives. Only if a candidate remains alive may the identity-verified cleanup tool be considered, under its separate confirmation rules. If safe handle duplication/transfer, identity validation, or the complete worker-handle set cannot be established, record INCONCLUSIVE (or SKIPPED before starting) and do not broaden cleanup.
 
 ## 14. Discrepancies, assumptions and unresolved questions
 
