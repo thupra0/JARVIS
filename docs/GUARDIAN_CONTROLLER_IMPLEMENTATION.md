@@ -90,3 +90,26 @@ This code is an in-process reference controller, not a complete Guardian securit
 The correct current verdict remains:
 
 **Guardian policy/controller core: implemented and unit-tested. Operational Guardian: not ready. Desktop automation, process supervision and real ERP access: prohibited pending the documented owner/design/test gates.**
+
+
+## Graceful shutdown coordinator and transactional storage candidate — 2026-12-08
+
+### Graceful shutdown notification
+
+- Added `ShutdownCoordinator` and `ShutdownStartDecision` contracts.
+- After Guardian-confirmed DISENGAGE, the controller closes the action gate and commits DISENGAGING before requesting a nonblocking graceful-stop notification.
+- The notification is idempotency-bound by the runtime ID/state epoch/request ID contract. A failed or unavailable coordinator leaves the controller DISENGAGING; `retry_shutdown_notification()` can retry the same request.
+- Shutdown verification refuses to finalize until the coordinator has accepted the graceful-stop request. Acceptance is not termination proof; typed process/resource evidence is still required.
+- The coordinator contract does not choose timeouts/escalation, force-terminate processes or invent cancellation/rollback semantics for in-flight user actions.
+- The default disabled assembly has an unavailable coordinator and cannot progress into an operational shutdown.
+
+### SQLite repository candidate
+
+- Added `guardian/sqlite_repository.py` with versioned schema, explicit FROZEN first-install initialization, `BEGIN IMMEDIATE`, revision CAS, state+audit atomic commits, epoch fencing, schema/application identity checks and integrity quick-check.
+- Added `tests/test_guardian_sqlite_repository.py` and `tests/test_guardian_sqlite_controller.py` for repository semantics and real controller/repository integration.
+- The adapter is not wired into the default assembly and has no cryptographic database authentication, anti-rollback, DPAPI key custody or hardened Windows DACLs. It remains a candidate pending owner/security approval.
+
+### Verification
+
+- Hosted Windows Server 2025 run 48125217096 passed 81 tests on Python 3.11, 3.12 and 3.13 (243 executions total).
+- Tests include fake coordinator/authentication/evidence adapters. They do not verify real Windows IPC, ACLs, DPAPI, local power-loss behaviour or Job Object process control.
