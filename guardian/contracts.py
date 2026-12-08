@@ -305,9 +305,28 @@ class ActionReservationDecision(Enum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class ActionStartDecision(Enum):
+    STARTED = "STARTED"
+    NOT_FOUND = "NOT_FOUND"
+    ACTION_GATE_CLOSED = "ACTION_GATE_CLOSED"
+    STALE_STATE = "STALE_STATE"
+    IDENTITY_MISMATCH = "IDENTITY_MISMATCH"
+    ACTION_MISMATCH = "ACTION_MISMATCH"
+    ALREADY_STARTED = "ALREADY_STARTED"
+
+
+class ActionAbortDecision(Enum):
+    ABORTED = "ABORTED"
+    NOT_FOUND = "NOT_FOUND"
+    IDENTITY_MISMATCH = "IDENTITY_MISMATCH"
+    ACTION_MISMATCH = "ACTION_MISMATCH"
+    ALREADY_STARTED = "ALREADY_STARTED"
+
+
 class ActionCompletionDecision(Enum):
     COMPLETED = "COMPLETED"
     NOT_FOUND = "NOT_FOUND"
+    NOT_STARTED = "NOT_STARTED"
     IDENTITY_MISMATCH = "IDENTITY_MISMATCH"
     ACTION_MISMATCH = "ACTION_MISMATCH"
 
@@ -330,6 +349,28 @@ class ActionRuntimeRegistry(Protocol):
         request: ActionRequest,
         snapshot: GuardianSnapshot,
     ) -> ActionReservationDecision:
+        ...
+
+    def start_authorized_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+        snapshot: GuardianSnapshot,
+    ) -> ActionStartDecision:
+        """Atomically cross RESERVED -> STARTED before a side effect begins."""
+        ...
+
+    def abort_unstarted_action(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+        request: ActionRequest,
+        state_epoch: int,
+        runtime_id: str,
+    ) -> ActionAbortDecision:
+        """Remove only a RESERVED action; STARTED work cannot use this path."""
         ...
 
     def complete_authorized_action(
