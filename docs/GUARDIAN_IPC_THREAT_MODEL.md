@@ -89,7 +89,12 @@ Separate processes reduce accidental coupling but are not automatically a securi
 - Client process identity may be corroborating evidence only. PID reuse, process replacement and same-user access must be considered.
 - Authentication must not depend on a path string supplied by the client.
 - The protocol must distinguish Core from Executor and reject role confusion.
+- A shared user SID, logon SID and session ID do not distinguish Core from Executor when both run under the same account. PID and executable path are not authentication, and a shared secret known to Core is not an acceptable role discriminator.
 - Unknown, unexpected, stale or duplicate clients are denied and logged without exposing secret material.
+
+#### Role identity decision gate
+
+The role-binding mechanism is unresolved and must be selected before IPC implementation. Candidate patterns and their limitations are recorded in `docs/IPC_ROLE_IDENTITY_OPTIONS.md`. Token-SID equality must never be described as proof that a connection is specifically Core or Executor. If the owner includes malicious same-user code in the threat model, a protocol-only role label or inherited channel is not sufficient unless an OS-enforced boundary prevents that code from opening, injecting into, or impersonating the target process.
 
 ### 6.3 Message framing and parsing
 
@@ -142,7 +147,10 @@ The precise wire format and cryptographic construction are open design choices. 
 ### 6.6 FREEZE and DISENGAGE races
 
 - Guardian serializes state transitions and authorization issuance through one controller-owned synchronization boundary.
-- FREEZE must close the protected-action gate immediately. A request racing with FREEZE must have one deterministic ordering: either it was authorized before the freeze boundary and is handled by the approved in-flight cancellation contract, or it is denied.
+- FREEZE must close the protected-action gate immediately. Its linearization point is the Guardian-owned atomic gate closure and state-epoch advance; no new authorization may be issued after that point.
+- FREEZE invalidates every outstanding unused authorization and cancels queued work. A request racing with FREEZE has one deterministic ordering: it was committed before the freeze boundary and is classified as in-flight, or it is denied.
+- In-flight work is not automatically safe merely because the state changed to FROZEN. Each permitted operation must declare a bounded cancellation/containment contract before it is enabled. Until that contract is approved, actions with unbounded or non-cancellable side effects must remain unavailable.
+- The UI/state may report FROZEN immediately while separately reporting cancellation pending or outcome unknown for an already-started operation. Do not delay closing the authorization gate while waiting for a worker, and do not claim that an in-flight side effect was rolled back unless that is verified.
 - No client-side cached state may keep an action authorized after FREEZE.
 - DISENGAGE confirmation must be established through Guardian-controlled human interaction; Core cannot send `disengage_confirmed=true` as proof.
 - Entering DISENGAGING closes the launch/action gate and invalidates all outstanding unused authorizations.
@@ -221,3 +229,12 @@ Do not silently choose any of these in implementation. Record owner policy decis
 - `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` defines process launch/termination evidence.
 - `docs/REQUIREMENTS_TRACEABILITY.md` maps requirements to implementation and tests.
 - This document defines IPC security requirements only. It does not implement or authorize a controller, endpoint, transport, process launch or local-machine experiment.
+
+
+## 12. Supplemental design gate: role identity and action input normalization
+
+The role-identity problem is not solved by checking the connecting process's PID, image path, user SID or logon SID. Core and Executor launched under one account normally share the latter two identity values. The owner must choose an OS-backed role boundary appropriate to the threat model before selecting a transport. See `docs/IPC_ROLE_IDENTITY_OPTIONS.md`.
+
+All file paths, URLs, command arguments, working directories and environment values are untrusted request data. The IPC protocol must not hash raw strings and then authorize them before canonicalization. The exact normalization and deny-by-default rules are specified in `docs/EXECUTOR_INPUT_BOUNDARY.md`; the canonical operation object must be validated first and only then digested and bound to a one-use authorization.
+
+FREEZE is an immediate authorization-gate operation, not a promise that every external side effect can be rolled back. The action contract must define how in-flight work is cancelled or contained and how uncertain outcomes are surfaced. Until then, do not enable actions whose in-flight cancellation semantics are undefined.
