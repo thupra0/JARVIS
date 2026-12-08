@@ -9,6 +9,7 @@ from guardian.contracts import (
     ShutdownDecision,
     ShutdownEvidence,
     ShutdownStartDecision,
+    FreezeNotificationDecision,
 )
 from guardian.controller import GuardianController
 from guardian.sqlite_repository import SQLiteGuardianRepository
@@ -27,6 +28,14 @@ class EmptyActionRegistry:
     def in_flight_action_ids(self):
         return frozenset()
 
+
+class AcceptingFreezeCoordinator:
+    def __init__(self):
+        self.calls = []
+
+    def notify_frozen(self, snapshot):
+        self.calls.append(snapshot)
+        return FreezeNotificationDecision.DELIVERED
 
 class AcceptingShutdownCoordinator:
     def __init__(self):
@@ -62,12 +71,14 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         self.repository = SQLiteGuardianRepository(path)
         self.repository.initialize_frozen(runtime_id="runtime-integration-1")
         self.coordinator = AcceptingShutdownCoordinator()
+        self.freeze_coordinator = AcceptingFreezeCoordinator()
         self.controller = GuardianController(
             repository=self.repository,
             authorization=ApprovedAuthorization(),
             action_registry=EmptyActionRegistry(),
             shutdown_evidence=CompleteEmptyShutdownEvidence(),
             shutdown_coordinator=self.coordinator,
+            freeze_coordinator=self.freeze_coordinator,
             max_queued_actions=4,
         )
 
@@ -120,6 +131,7 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
             action_registry=EmptyActionRegistry(),
             shutdown_evidence=CompleteEmptyShutdownEvidence(),
             shutdown_coordinator=AcceptingShutdownCoordinator(),
+            freeze_coordinator=AcceptingFreezeCoordinator(),
             max_queued_actions=0,
         )
         self.assertEqual(controller.state, GuardianState.FROZEN)
