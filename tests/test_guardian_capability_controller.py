@@ -11,6 +11,7 @@ from guardian.contracts import (
     AuthenticatedExecutorConnection,
     AuthorizationDecision,
     FreezeNotificationDecision,
+    ResumeNotificationDecision,
     GuardianSnapshot,
     PersistedGuardianState,
     ShutdownEvidence,
@@ -84,6 +85,11 @@ class DeliveredFreeze:
         return FreezeNotificationDecision.DELIVERED
 
 
+class DeliveredResume:
+    def notify_resumed(self, snapshot):
+        return ResumeNotificationDecision.DELIVERED
+
+
 class AllowActionPolicy:
     def __init__(self):
         self.entered = threading.Event()
@@ -109,6 +115,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredFreeze(),
             max_queued_actions=4,
         )
         self.policy = AllowActionPolicy()
@@ -227,6 +234,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredFreeze(),
             max_queued_actions=4,
             action_authorization_policy=policy,
         )
@@ -260,6 +268,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredFreeze(),
             max_queued_actions=4,
             action_authorization_policy=policy,
         )
@@ -289,6 +298,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             shutdown_evidence=CompleteEvidence(),
             shutdown_coordinator=AcceptedShutdown(),
             freeze_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredFreeze(),
             max_queued_actions=4,
         )
         self.assertTrue(controller.resume().applied)
