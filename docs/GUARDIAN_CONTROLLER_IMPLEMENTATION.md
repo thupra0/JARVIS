@@ -77,7 +77,7 @@ Hosted Windows CI run 48125217096 passed 81 tests on each of Python 3.11, 3.12 a
 | Action canonicalizer | Security requirements documented, but OS path/argument normalization not implemented |
 | Action dispatcher | Not implemented; queued requests cannot execute |
 | In-flight cancellation | Not implemented; owner policy remains open |
-| Windows process launcher / Job Objects | Not implemented; harness stages remain individually gated |
+| Windows process launcher / Job Objects | Standalone `guardian/windows_job.py` reference adapter and separate Windows harnesses exist; not integrated into GuardianController and not a complete containment/evidence implementation |
 | Shutdown coordinator | Typed idempotent graceful-stop notification port and retry gate implemented; no real cross-process component coordinator, timeout/escalation or termination implementation |
 | FREEZE coordinator | Typed idempotent gate-closure notification port and retry gate implemented; no real Core/Executor IPC delivery implementation |
 | Resume coordinator | Typed idempotent resume handoff port and retry gate implemented; Guardian keeps its local action gate closed until peer acknowledgement; no real IPC delivery implementation |
