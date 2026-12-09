@@ -2,7 +2,7 @@
 
 - Branch: `chatgpt-work`
 - Date: 2026-12-08
-- Status: **design contract / review draft; not production implementation**
+- Status: **design contract / review draft; standalone reference adapter exists but is not production implementation**
 - Depends on: `ARCHITECTURE.md`, `DECISIONS.md`, `docs/WINDOWS_PROCESS_SUPERVISION_SPIKE.md`, and the Windows Job Object harness plan on `claude-work`.
 - Scope: define the safety properties a future Guardian process supervisor must satisfy, and the evidence required before it may report shutdown complete.
 - Explicitly out of scope: choosing shutdown timeouts, escalation timing, confirmation UI, persistence format, recovery UX, or approving/running the Windows harness.
@@ -46,7 +46,7 @@ A journal is evidence storage, not an authority source. Data written by Core, Ex
 
 ## 3. Required invariants
 
-The following are design requirements, not claims that the current code satisfies them.
+The following are design requirements, not claims that the current code satisfies them. The standalone adapter in `guardian/windows_job.py` covers only a subset of the launch/handle mechanics; it is not integrated into GuardianController and does not satisfy the full evidence, creator-death or descendant-accounting contract.
 
 ### I-01 — No uncontained execution
 
