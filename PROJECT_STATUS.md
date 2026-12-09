@@ -202,3 +202,16 @@ At parent commit `0cf2a74fe8ae31748d1db2846dd940dde7581fa7663bea2b16628a4d83cdfa
 - Hosted Windows Server 2025 run 48133375570 passed 136 tests on Python 3.11, 3.12 and 3.13 (408 executions total).
 - These are in-process reference components, not a production action path. No authenticated Windows IPC, OS-backed role separation, canonicalizer, Executor dispatcher, authenticated durable replay ledger, real component notifier or Windows process supervisor exists.
 - The disabled default assembly remains fail-closed and non-operational. No changes were made to main, claude-work or gemini-work; no merge, force-push, rebase, history rewrite, Job Object experiment or ERP access occurred.
+
+
+## Current implementation reconciliation — 2026-12-09
+
+This section supersedes earlier historical statements above that say the action-capability lifecycle, Windows supervisor or harnesses do not exist. Those statements describe earlier snapshots and must not be read as the current tree.
+
+- Current Guardian source includes the controller, contracts, disabled assembly, in-memory capability ledger, in-flight runtime registry and SQLite reference repository.
+- Current source also includes `guardian/windows_job.py`, a standalone Windows Job Object supervisor reference adapter. It is not integrated into GuardianController and does not prove complete descendant containment, creator-death recovery, OS-backed role identity or production shutdown evidence.
+- Standalone harnesses now exist under `tools/windows_job_harness/`: `test_supervisor_adapter.py` and `test_supervisor_failure_paths.py`. They remain outside normal unittest discovery and outside the automatic Guardian policy workflow. The owner reported both passing locally; no local machine execution was performed by this documentation update.
+- Hosted Windows run 48135607442 passed all three Python matrix jobs after the capability-race test correction. Hosted Windows run 48139619345 passed all three matrix jobs after the Windows supervisor adapter source change. See [Guardian Readiness Matrix](docs/GUARDIAN_READINESS_MATRIX.md).
+- The latest known `chatgpt-work` tip before this status update was `9e6dd13a3b81c22fed216c2d28a84579b4f2f966ab613883eef9b9461782fa87`; use the live branch ref for the current tip because this document itself changes it.
+- Operational verdict remains **NOT READY**. Authenticated IPC, OS-enforced Core/Executor roles, human auth/confirmation, authenticated anti-rollback persistence, canonical action dispatch, trusted Executor integration and complete process-creation/descendant evidence remain unimplemented or unresolved.
+- Owner decisions in `OWNER_REVIEW.md` and `DECISIONS.md` remain authoritative. No previously unapproved local harness stage, optional race test, branch setting, history rewrite, merge or ERP pilot is authorized by this status correction.
