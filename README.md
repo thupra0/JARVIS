@@ -4,25 +4,15 @@ Personal AI desktop assistant — human-led collaborative development project.
 
 ## Current development status
 
-JARVIS is in its safety-foundation stage. It now has a pure transition policy, serialized in-process Guardian controller, transactional SQLite reference repository, fail-closed default assembly, one-use action-capability ledger, bounded in-flight action registry, and typed FREEZE/resume/DISENGAGE peer-handoff ports. These are reference components, **not** a production security boundary. Real authentication, authenticated IPC/OS role identity, action canonicalization and dispatch, authenticated storage integrity/anti-rollback, and Windows process supervision are not implemented.
+JARVIS is in its safety-foundation stage. The repository contains a pure Guardian state policy, serialized in-process controller, bounded one-use capability and in-flight action reference components, typed FREEZE/RESUME/DISENGAGE handoff contracts, a transactional SQLite candidate repository, a fail-closed disabled assembly, and a standalone Windows Job Object supervisor reference adapter.
 
-See:
-- [Project rules](PROJECT_RULES.md)
-- [Architecture](ARCHITECTURE.md)
-- [Owner-approved decisions](DECISIONS.md)
-- [Current project status](PROJECT_STATUS.md)
-- [Security review](SECURITY_REVIEW.md)
-- [Independent static audit](docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md)
-- [Requirements-to-evidence matrix](docs/REQUIREMENTS_TRACEABILITY.md)
-- [Guardian IPC threat model](docs/GUARDIAN_IPC_THREAT_MODEL.md)
-- [Guardian controller implementation record](docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md)
-- [Guardian storage design and SQLite candidate](docs/GUARDIAN_STORAGE_DESIGN.md)
-- [Executor input/path security boundary](docs/EXECUTOR_INPUT_BOUNDARY.md)
-- [Core/Executor role identity options](docs/IPC_ROLE_IDENTITY_OPTIONS.md)
+These components are **not a production security boundary**. In particular, the Windows supervisor is not integrated into GuardianController and does not establish complete descendant accounting or creator-death recovery. Real authenticated IPC, OS-enforced Core/Executor role separation, human authentication/confirmation UI, authenticated anti-rollback storage, canonical action validation, and a trusted Executor dispatcher remain unimplemented.
 
-## Run the current unit tests
+See [Guardian Readiness Matrix](docs/GUARDIAN_READINESS_MATRIX.md) for the current implemented/not-implemented inventory, verification evidence and remaining gates.
 
-Requires Python 3.11 or newer. No third-party packages are required for the current test suite.
+## Run the unit tests
+
+Requires Python 3.11 or newer. The current standard-library test suite has no third-party package dependency.
 
 From the repository root:
 
@@ -30,19 +20,40 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs the policy and controller unit tests on Windows for Python 3.11, 3.12 and 3.13. Run 48133375570 passed 136 tests per version (408 executions total) on hosted Windows Server 2025. Tests use fake adapters and do not certify real authentication, durable persistence, IPC identity, Windows process containment or ERP/browser safety.
+GitHub Actions runs this suite on Windows for Python 3.11, 3.12 and 3.13. Recent successful runs include:
+- [Run 48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442): all three Windows/Python matrix jobs passed after the capability-race test correction.
+- [Run 48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345): all three matrix jobs passed after the standalone Windows supervisor adapter change.
+
+The standalone Windows supervisor harnesses are intentionally outside ordinary unittest discovery. They are not run by the Guardian policy workflow. See `tools/windows_job_harness/` and the readiness matrix for the distinction between owner-reported local evidence and hosted CI evidence.
 
 ## Safety and contribution boundaries
 
-- All AI changes must follow [PROJECT_RULES.md](PROJECT_RULES.md).
-- Work on assigned branches; do not merge to `main` without the owner's explicit approval.
-- Never treat the transition predicate's Boolean guards as authentication or proof.
-- The controller's typed ports and in-memory action capability/registry components are reference contracts; do not treat them as production authentication, persistence, component notification or process evidence. FREEZE, resume and DISENGAGE have typed coordinator interfaces, but no real authenticated IPC delivery adapter exists. The default assembly remains disabled and cannot notify operational peers.
-- A consumed action grant reserves in-flight work until a trusted Executor adapter reports the operation stopped using the original connection, request, epoch and runtime ID. No Executor adapter or action dispatcher exists.
-- Windows Job Object experiments remain separately gated by explicit owner approval for each stage.
-- Real school ERP access and credentials are not authorized by the current design.
-- Distinguish implemented code, documented design, owner-reported test results and independently verified results.
+- Follow [PROJECT_RULES.md](PROJECT_RULES.md) and work on the assigned branch.
+- Do not merge to `main`, rewrite history, or change repository governance without explicit owner approval.
+- Never treat transition-policy booleans, typed identity records, fake adapters or caller-provided process metadata as authentication or proof.
+- The default Guardian assembly is deliberately disabled and cannot authorize protected actions.
+- The capability ledger and in-flight registry are in-memory reference primitives, not an authenticated IPC protocol or durable replay/recovery system.
+- The SQLite repository is a candidate adapter, not approved production storage.
+- The Windows Job Object supervisor is a standalone reference adapter, not a complete process-containment guarantee.
+- FREEZE closes the authorization gate but does not prove that already-started side effects were cancelled or rolled back.
+- Real school ERP access, credentials and school-data processing are not authorized.
+- Distinguish implemented code, documented design, owner-reported test results, hosted CI results and independently verified evidence.
 
-- [Gemini three-batch red-team handoff](docs/GEMINI_REVIEW_BATCHES.md) — pinned, checksummed review-batch instructions.
+## Project documents
 
-Guardian lifecycle coverage now includes freeze/resume/disengage notification gates, bounded in-flight reservations, one-use capability issue/consume, authenticated-identity assertions, completion tracking and shutdown refusal while work remains in flight. Run 48133375570 passed 136 tests on each hosted Python version (3.11, 3.12 and 3.13). These are unit/integration tests using fake platform adapters, not a complete operating-system security certification.
+- [Project rules](PROJECT_RULES.md)
+- [Architecture](ARCHITECTURE.md)
+- [Owner decisions](DECISIONS.md)
+- [Owner review gates](OWNER_REVIEW.md)
+- [Current project status](PROJECT_STATUS.md)
+- [Next actions](NEXT_ACTIONS.md)
+- [Security review](SECURITY_REVIEW.md)
+- [Independent static audit](docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md)
+- [Guardian readiness matrix](docs/GUARDIAN_READINESS_MATRIX.md)
+- [Requirements-to-evidence traceability](docs/REQUIREMENTS_TRACEABILITY.md)
+- [Guardian IPC threat model](docs/GUARDIAN_IPC_THREAT_MODEL.md)
+- [Guardian controller implementation](docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md)
+- [Guardian storage design](docs/GUARDIAN_STORAGE_DESIGN.md)
+- [Executor input/path security boundary](docs/EXECUTOR_INPUT_BOUNDARY.md)
+- [Core/Executor role identity options](docs/IPC_ROLE_IDENTITY_OPTIONS.md)
+- [Gemini three-batch red-team handoff](docs/GEMINI_REVIEW_BATCHES.md)
