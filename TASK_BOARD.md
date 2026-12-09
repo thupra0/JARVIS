@@ -438,3 +438,14 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Require the original runtime ID to complete an in-flight action; reject stale-runtime completion without clearing the reservation.
 - [x] Verify the full 136-test suite on Python 3.11, 3.12 and 3.13 in hosted run 48133926962 (408 executions).
 - [ ] Keep all operational use disabled until authenticated IPC/OS role identity, production authentication, authenticated persistence integrity, action canonicalization/dispatch and Windows process evidence are implemented and reviewed.
+
+
+## Guardian status reconciliation — 2026-12-09
+
+- [x] Add standalone Windows Job Object supervisor reference adapter at `guardian/windows_job.py`.
+- [x] Add standalone adapter and failure-path harnesses under `tools/windows_job_harness/`.
+- [x] Correct capability/FREEZE race test fixture and confirm hosted Windows matrix run 48135607442 passed.
+- [x] Confirm hosted Windows matrix run 48139619345 passed after the supervisor adapter source change.
+- [x] Add `docs/GUARDIAN_READINESS_MATRIX.md` and reconcile README, project status, owner review and traceability claims.
+- [ ] Keep the adapter disconnected from operational Guardian assembly until complete launch/descendant evidence, authenticated identity, creator-death recovery and independent review are resolved.
+- [ ] Continue only specified, platform-independent implementation and static review while owner decisions remain open.
