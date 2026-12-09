@@ -475,3 +475,8 @@ The current source tree has advanced beyond the earlier snapshots described abov
 These additions do not change the security verdict. The supervisor is not integrated into GuardianController and does not establish complete descendant accounting or creator-death recovery. The capability ledger is in-memory and requires a trusted authenticated IPC boundary that is not implemented. SQLite remains a candidate without approved authenticated integrity/anti-rollback, ACL and key-custody controls. The default assembly remains disabled. No protected desktop action or real ERP workflow is authorized.
 
 Hosted Windows CI runs 48135607442 and 48139619345 passed their three-version matrices. The standalone harness passes reported by the owner are separate owner-reported evidence. Neither category constitutes an independent security audit or production containment certification.
+
+
+## Windows supervisor adapter static review — 2026-12-09
+
+See `docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md`. Two concrete handle-ownership defects in the standalone adapter were fixed and covered by mocked Windows API tests. Hosted run 48341681856 passed all three Python matrix jobs with 147 tests per version. Residual blockers include unresolved launch cleanup, path/handle pinning, inherited environment, unbounded launch inputs/resources, creator-death and descendant-completeness guarantees. No production integration is permitted by this review.
