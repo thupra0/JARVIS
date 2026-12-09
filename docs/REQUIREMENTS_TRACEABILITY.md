@@ -145,3 +145,14 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 - Added controller-level regression coverage that rejects a stale runtime completion while retaining the active reservation.
 - Latest full hosted run after queue-cap hardening: [48133375570](https://github.com/thupra0/JARVIS/actions/runs/48133375570), 136 tests each on Python 3.11, 3.12 and 3.13 (408 executions total).
 - A follow-up test for controller-level stale-runtime completion is running/awaiting CI; do not treat the 136-test result as evidence for that new test until its run completes.
+
+
+## 2026-12-09 implementation reconciliation
+
+| Requirement | Current source | Current evidence | Status |
+|---|---|---|---|
+| G-22 | `guardian/windows_job.py`; `tools/windows_job_harness/test_supervisor_adapter.py`; `tools/windows_job_harness/test_supervisor_failure_paths.py` | Owner-reported local pass of both standalone harnesses; hosted Windows matrix run 48139619345 passed after the adapter source change | Standalone reference adapter and harnesses exist; not integrated, not complete containment proof, not production-ready |
+
+The standalone Windows harnesses are intentionally excluded from `python -m unittest discover -s tests -t .` and from the automatic Guardian policy workflow. The owner-reported local runs must not be conflated with hosted CI. G-22 does not close the process-creation coverage, creator-death, descendant escape, same-user identity or shutdown evidence requirements.
+
+For current implementation inventory and the full operational verdict, see `docs/GUARDIAN_READINESS_MATRIX.md`.
