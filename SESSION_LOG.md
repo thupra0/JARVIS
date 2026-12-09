@@ -195,3 +195,12 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Confirmed the historical CI failure was corrected: hosted Windows matrix run 48135607442 passed all Python 3.11/3.12/3.13 jobs; run 48139619345 also passed all three jobs after the supervisor adapter change.
 - Did not modify `main`, other contributor branches, repository settings, secrets, or local files. Did not run any process experiment.
 - Operational readiness remains blocked by authenticated IPC/OS role identity, human auth/confirmation, authenticated anti-rollback storage, canonical action dispatch, in-flight cancellation policy, creator-death recovery, complete descendant accounting and independent security review.
+
+
+## 2026-12-09 — Windows supervisor cleanup follow-up
+
+- Static review found that failed launch cleanup discarded the process handle even when termination/wait was inconclusive.
+- Added a pending-cleanup registry. Failed launches retain the original process handle and report unresolved cleanup; supervisor close retries termination and wait before releasing it.
+- Added a mocked regression test for failed assignment and cleanup retry. It creates no real process.
+- Hosted Windows Actions run 48342178739 passed 148 tests on each of Python 3.11, 3.12 and 3.13.
+- Supplemental review WJA-01, WJA-02 and WJA-03 are now fixed/tested. WJA-04 through WJA-07 remain open and are explicitly documented.
