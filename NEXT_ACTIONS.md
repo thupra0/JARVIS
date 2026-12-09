@@ -229,3 +229,36 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Build an Executor canonicalizer and action dispatcher only after path/input boundary review and authenticated IPC selection.
 - [ ] Implement real authenticated Core/Executor FREEZE/RESUME/DISENGAGE notification receivers after transport/role decisions.
 - [ ] Implement Windows process launcher, Job Object containment and live shutdown evidence only after each separate owner-approved harness stage and creator-death blocker review.
+
+
+## Current execution queue — 2026-12-09
+
+This section supersedes stale checklist statements above where later commits have since completed the work. It does not override owner decisions.
+
+### Completed in the current tree
+- [x] Add the serialized Guardian controller and fail-closed disabled assembly.
+- [x] Add in-memory one-use capability issuance/consumption and bounded in-flight action lifecycle.
+- [x] Add SQLite transactional reference repository and controller integration coverage.
+- [x] Add FREEZE/RESUME/DISENGAGE typed peer-handoff ports and tests.
+- [x] Add standalone Windows Job Object supervisor reference adapter.
+- [x] Add standalone Windows supervisor adapter and failure-path harnesses.
+- [x] Correct the capability/FREEZE race test fixture; hosted Windows run 48135607442 passed all three Python versions.
+- [x] Verify hosted Windows run 48139619345 passed all three Python versions after the supervisor adapter source change.
+- [x] Add a consolidated Guardian readiness matrix and reconcile README/status claims.
+
+### Safe work that can continue without the owner's laptop
+- [ ] Continue static security review of current controller, SQLite repository, capability ledger and Windows adapter; record concrete findings without claiming runtime proof.
+- [ ] Add deterministic, platform-independent tests only where the contract is fully specified.
+- [ ] Reconcile all continuity docs and requirement evidence against the current source tree.
+- [ ] Prepare an independent red-team review bundle for the current commit, clearly separating source review from runtime testing.
+- [ ] Review GitHub workflow path filters and action pins without expanding automatic execution into gated process experiments.
+
+### Hard gates — do not bypass
+- [ ] Owner selects same-user attacker scope, Guardian privilege model, Core/Executor role binding and IPC transport.
+- [ ] Owner selects human authentication, resume, DISENGAGE confirmation and recovery UX.
+- [ ] Owner selects persistence integrity/anti-rollback, Windows ACL, key custody and backup semantics before SQLite can become production storage.
+- [ ] Owner approves per-operation in-flight FREEZE cancellation/containment policy.
+- [ ] Resolve creator-death and complete descendant-accounting blockers before production process supervision.
+- [ ] Obtain independent security review of concrete IPC, canonical action model and process-supervision integration.
+- [ ] Obtain separate owner approval for each local Windows harness stage and optional/race test.
+- [ ] No production Executor dispatcher, browser automation, real ERP access, merge to main, branch protection change or history rewrite without the required owner approval.
