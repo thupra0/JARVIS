@@ -224,3 +224,11 @@ This section supersedes earlier historical statements above that say the action-
 - Added three mocked Win32 API regression tests covering PID reuse, wait timeout/retry and process-handle close failure. The tests create no OS processes.
 - Hosted Windows Actions run 48341681856 passed all three matrix jobs (Python 3.11, 3.12 and 3.13); the Python 3.11 log reports 147 tests passed.
 - Supplemental review `docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md` records the fixes and residual blockers WJA-03 through WJA-07. The adapter remains standalone and non-production.
+
+
+## Failed-launch cleanup hardening — 2026-12-09
+
+- The Windows supervisor now retains process handles for failed launches whenever termination or the wait result is inconclusive. A later `close()` retries termination and verification instead of losing the evidence handle.
+- Added a mocked regression test for failed assignment, failed initial termination/wait, retained pending-cleanup state and successful retry.
+- Hosted Windows Actions run 48342178739 passed Python 3.11, 3.12 and 3.13 with 148 tests per version.
+- Residual adapter blockers are documented in `docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md`: handle-pinned executable/cwd validation, controlled environment, bounded process/argument policy, creator-death and complete descendant accounting.
