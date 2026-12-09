@@ -155,7 +155,7 @@ class WindowsJobSupervisor:
     def __init__(self, *, kill_on_close: bool = True) -> None:
         _configure_api()
         self._lock = threading.RLock()
-        self._processes: dict[int, ManagedProcess] = {}
+        self._processes: dict[int, ManagedProcess] = {}  # keyed by retained HANDLE, not reusable PID
         self._closed = False
         self._job = _check_handle(
             kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
@@ -229,7 +229,7 @@ class WindowsJobSupervisor:
                 if previous == 0xFFFFFFFF:
                     raise ctypes.WinError(ctypes.get_last_error(), "ResumeThread")
                 managed = ManagedProcess(int(info.dwProcessId), int(process_handle))
-                self._processes[managed.process_id] = managed
+                self._processes[managed._handle] = managed
                 return managed
             except Exception:
                 # The process was created suspended. Terminate only this handle;
@@ -288,31 +288,44 @@ class WindowsJobSupervisor:
         return all_exited
 
     def close(self) -> None:
+        # Closing is one-way even if Windows reports an error. Retain every
+        # handle whose closure/termination cannot be verified so a later close()
+        # call can retry instead of silently losing the evidence handle.
         with self._lock:
-            if self._closed:
-                return
-            job, self._job = self._job, None
-            processes = tuple(self._processes.values())
-            self._processes.clear()
             self._closed = True
-        if job:
-            _check(kernel32.CloseHandle(job), "CloseHandle(Job Object)")
-        # KILL_ON_JOB_CLOSE requests termination. Keep each process handle until
-        # the wait completes; report unresolved processes instead of claiming success.
+            if self._job:
+                _check(kernel32.CloseHandle(self._job), "CloseHandle(Job Object)")
+                self._job = None
+            processes = tuple(self._processes.values())
+
         unresolved = []
         for process in processes:
             result = kernel32.WaitForSingleObject(process._handle, 10000)
             if result != WAIT_OBJECT_0:
                 unresolved.append(process.process_id)
-            kernel32.CloseHandle(process._handle)
+                continue
+
+            # Do not discard ownership until the process handle itself is
+            # successfully closed. If CloseHandle fails, a later close() can
+            # retry while the retained handle remains in the registry.
+            _check(
+                kernel32.CloseHandle(process._handle),
+                "CloseHandle(Process)",
+            )
+            with self._lock:
+                if self._processes.get(process._handle) == process:
+                    del self._processes[process._handle]
+
         if unresolved:
-            raise RuntimeError(f"processes did not signal exit after Job Object close: {unresolved}")
+            raise RuntimeError(
+                f"processes did not signal exit after Job Object close: {unresolved}"
+            )
 
     def _require_owned(self, process: ManagedProcess) -> None:
         self._ensure_open()
         if not isinstance(process, ManagedProcess):
             raise TypeError("process must be a ManagedProcess returned by this supervisor")
-        if self._processes.get(process.process_id) != process:
+        if self._processes.get(process._handle) != process:
             raise ValueError("process handle is not owned by this supervisor")
 
     def _ensure_open(self) -> None:
