@@ -26,12 +26,13 @@ The standalone adapter is useful as a narrow Job Object experiment. It is not su
 - **Fix:** `close()` now marks the supervisor closed to new launches, closes the Job Object once, retains unresolved process handles in the registry, and retries waits/handle closure on subsequent calls. It does not discard ownership until the process is signalled and its handle is successfully closed.
 - **Regression coverage:** `test_close_retains_process_handle_after_wait_timeout_and_retries` and `test_close_does_not_forget_process_handle_when_close_handle_fails`.
 
-### WJA-03 — Failed launch cleanup does not preserve unresolved suspended-process evidence
+### WJA-03 — Failed launch cleanup did not preserve unresolved suspended-process evidence
 
-- **Severity:** High residual blocker.
-- **Current behaviour:** The launch exception path requests `TerminateProcess`, waits up to five seconds, closes the process handle and re-raises, but does not check the termination/wait results or retain the handle if cleanup is unresolved.
-- **Required fix before any production use:** Preserve the original process handle and report an explicit unresolved launch/cleanup record whenever termination or wait cannot be verified. The process must remain suspended; no cleanup failure may be converted into a successful launch failure.
-- **Disposition:** Open. Do not integrate the adapter into GuardianController.
+- **Severity:** High reliability / evidence-integrity defect in the reference adapter.
+- **Before:** The launch exception path ignored termination/wait results and closed the process handle even if cleanup was unresolved.
+- **Fix:** Failed launches are now registered in a separate pending-cleanup table before termination is attempted. If termination or waiting is inconclusive, the original process handle is retained and `close()` retries termination and verification. The failed launch reports an explicit unresolved-cleanup error rather than silently dropping the process.
+- **Regression coverage:** `test_failed_launch_retains_unresolved_suspended_process_for_close_retry`.
+- **Disposition:** Fixed in the reference adapter; still requires target-machine validation before any production use.
 
 ### WJA-04 — Executable and working-directory validation is not handle-pinned
 
@@ -63,10 +64,10 @@ The standalone adapter is useful as a narrow Job Object experiment. It is not su
 
 ## Hosted verification
 
-GitHub Actions run [48341681856](https://github.com/thupra0/JARVIS/actions/runs/48341681856) passed the full Windows unit-test suite on Python 3.11, 3.12 and 3.13. The Python 3.11 log explicitly reports **147 tests passed**. The three new tests use mocked Win32 APIs and create no OS processes.
+GitHub Actions run [48341681856](https://github.com/thupra0/JARVIS/actions/runs/48341681856) passed the Windows unit-test suite on Python 3.11, 3.12 and 3.13 with 147 tests. After the failed-launch cleanup fix, run [48342178739](https://github.com/thupra0/JARVIS/actions/runs/48342178739) passed all three versions with **148 tests per version**. The new ownership/cleanup tests use mocked Win32 APIs and create no OS processes.
 
 The separate real-process harnesses under `tools/windows_job_harness/` are not run by this workflow. The owner's previously reported local harness results remain owner-reported evidence.
 
 ## Verdict
 
-The two handle-ownership defects are fixed and regression-tested. WJA-03 through WJA-07 remain open. The adapter is a standalone reference spike only and must not be wired into operational Guardian or used for real user actions.
+The three handle-ownership/cleanup defects WJA-01 through WJA-03 are fixed and regression-tested. WJA-04 through WJA-07 remain open. The adapter is a standalone reference spike only and must not be wired into operational Guardian or used for real user actions.
