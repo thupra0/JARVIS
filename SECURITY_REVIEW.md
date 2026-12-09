@@ -480,3 +480,6 @@ Hosted Windows CI runs 48135607442 and 48139619345 passed their three-version ma
 ## Windows supervisor adapter static review — 2026-12-09
 
 See `docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md`. Two concrete handle-ownership defects in the standalone adapter were fixed and covered by mocked Windows API tests. Hosted run 48341681856 passed all three Python matrix jobs with 147 tests per version. Residual blockers include unresolved launch cleanup, path/handle pinning, inherited environment, unbounded launch inputs/resources, creator-death and descendant-completeness guarantees. No production integration is permitted by this review.
+
+
+Follow-up: the failed-launch cleanup gap WJA-03 was subsequently fixed by retaining unresolved process handles and retrying cleanup from `close()`. Hosted Windows run 48342178739 passed 148 tests on Python 3.11/3.12/3.13. WJA-04 through WJA-07 remain open; see the supplemental review.
