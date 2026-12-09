@@ -49,7 +49,7 @@ The standalone Windows supervisor harnesses are intentionally outside ordinary u
 - [Next actions](NEXT_ACTIONS.md)
 - [Security review](SECURITY_REVIEW.md)
 - [Independent static audit](docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md)
-- [Guardian readiness matrix](docs/GUARDIAN_READINESS_MATRIX.md)
+- [Guardian readiness matrix](docs/GUARDIAN_READINESS_MATRIX.md)\n- [Windows supervisor adapter static review](docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md)
 - [Requirements-to-evidence traceability](docs/REQUIREMENTS_TRACEABILITY.md)
 - [Guardian IPC threat model](docs/GUARDIAN_IPC_THREAT_MODEL.md)
 - [Guardian controller implementation](docs/GUARDIAN_CONTROLLER_IMPLEMENTATION.md)
