@@ -449,3 +449,13 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Add `docs/GUARDIAN_READINESS_MATRIX.md` and reconcile README, project status, owner review and traceability claims.
 - [ ] Keep the adapter disconnected from operational Guardian assembly until complete launch/descendant evidence, authenticated identity, creator-death recovery and independent review are resolved.
 - [ ] Continue only specified, platform-independent implementation and static review while owner decisions remain open.
+
+
+## Windows supervisor cleanup follow-up — 2026-12-09
+
+- [x] Retain unresolved failed-launch process handles.
+- [x] Retry failed-launch termination and wait from supervisor close.
+- [x] Add mocked regression coverage and verify 148 tests on all three hosted Windows/Python matrix jobs (run 48342178739).
+- [ ] Resolve handle-pinned executable and working-directory validation.
+- [ ] Define explicit environment and resource/argument bounds.
+- [ ] Close creator-death and descendant-completeness blockers before integration.
