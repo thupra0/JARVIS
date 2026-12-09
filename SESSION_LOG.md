@@ -185,3 +185,13 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Notification failure leaves Guardian FROZEN and can be retried using `retry_freeze_notification()`. The default disabled assembly has no working authenticated notification channel.
 - Added tests for notification success/failure/retry, startup-FROZEN notification and preservation of in-flight action state.
 - Hosted Windows run 48126744008 passed 92 tests for each of Python 3.11, 3.12 and 3.13 (276 total executions).
+
+
+## 2026-12-09 — Guardian remote-work continuation
+
+- Reviewed the current `chatgpt-work` tree and reconciled stale status statements against the actual source.
+- Added `docs/GUARDIAN_READINESS_MATRIX.md` to distinguish implemented reference components, absent production boundaries, owner gates and evidence types.
+- Updated README, project status, owner review, next actions, security review, requirements traceability and process-supervision contract to reflect the standalone Windows supervisor adapter and harnesses.
+- Confirmed the historical CI failure was corrected: hosted Windows matrix run 48135607442 passed all Python 3.11/3.12/3.13 jobs; run 48139619345 also passed all three jobs after the supervisor adapter change.
+- Did not modify `main`, other contributor branches, repository settings, secrets, or local files. Did not run any process experiment.
+- Operational readiness remains blocked by authenticated IPC/OS role identity, human auth/confirmation, authenticated anti-rollback storage, canonical action dispatch, in-flight cancellation policy, creator-death recovery, complete descendant accounting and independent security review.
