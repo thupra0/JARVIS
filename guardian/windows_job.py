@@ -156,6 +156,7 @@ class WindowsJobSupervisor:
         _configure_api()
         self._lock = threading.RLock()
         self._processes: dict[int, ManagedProcess] = {}  # keyed by retained HANDLE, not reusable PID
+        self._pending_cleanup: dict[int, ManagedProcess] = {}
         self._closed = False
         self._job = _check_handle(
             kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
@@ -232,11 +233,33 @@ class WindowsJobSupervisor:
                 self._processes[managed._handle] = managed
                 return managed
             except Exception:
-                # The process was created suspended. Terminate only this handle;
-                # never terminate unrelated processes already in the shared job.
-                kernel32.TerminateProcess(process_handle, 1)
-                kernel32.WaitForSingleObject(process_handle, 5000)
-                kernel32.CloseHandle(process_handle)
+                # Preserve the original handle before cleanup. If termination
+                # or the wait is inconclusive, close() must retain the ability
+                # to retry rather than orphaning an unverified suspended process.
+                pending = ManagedProcess(
+                    int(info.dwProcessId), int(process_handle)
+                )
+                with self._lock:
+                    self._pending_cleanup[pending._handle] = pending
+                try:
+                    # Terminate only this process handle; never terminate
+                    # unrelated processes already in the shared Job Object.
+                    kernel32.TerminateProcess(process_handle, 1)
+                    result = kernel32.WaitForSingleObject(process_handle, 5000)
+                    if result != WAIT_OBJECT_0:
+                        raise RuntimeError(
+                            f"launch cleanup remains unresolved for PID {pending.process_id}"
+                        )
+                    _check(
+                        kernel32.CloseHandle(process_handle),
+                        "CloseHandle(failed launch process)",
+                    )
+                    with self._lock:
+                        self._pending_cleanup.pop(pending._handle, None)
+                except Exception as cleanup_error:
+                    raise RuntimeError(
+                        f"launch failed and process cleanup is unresolved for PID {pending.process_id}"
+                    ) from cleanup_error
                 raise
             finally:
                 kernel32.CloseHandle(thread_handle)
@@ -297,6 +320,7 @@ class WindowsJobSupervisor:
                 _check(kernel32.CloseHandle(self._job), "CloseHandle(Job Object)")
                 self._job = None
             processes = tuple(self._processes.values())
+            pending_cleanup = tuple(self._pending_cleanup.values())
 
         unresolved = []
         for process in processes:
@@ -315,6 +339,22 @@ class WindowsJobSupervisor:
             with self._lock:
                 if self._processes.get(process._handle) == process:
                     del self._processes[process._handle]
+
+        for process in pending_cleanup:
+            # Failed launches may not belong to this Job Object. Retry
+            # termination by the original retained handle before waiting.
+            kernel32.TerminateProcess(process._handle, 1)
+            result = kernel32.WaitForSingleObject(process._handle, 10000)
+            if result != WAIT_OBJECT_0:
+                unresolved.append(process.process_id)
+                continue
+            _check(
+                kernel32.CloseHandle(process._handle),
+                "CloseHandle(PendingLaunchProcess)",
+            )
+            with self._lock:
+                if self._pending_cleanup.get(process._handle) == process:
+                    del self._pending_cleanup[process._handle]
 
         if unresolved:
             raise RuntimeError(
