@@ -262,3 +262,11 @@ This section supersedes stale checklist statements above where later commits hav
 - [ ] Obtain independent security review of concrete IPC, canonical action model and process-supervision integration.
 - [ ] Obtain separate owner approval for each local Windows harness stage and optional/race test.
 - [ ] No production Executor dispatcher, browser automation, real ERP access, merge to main, branch protection change or history rewrite without the required owner approval.
+
+
+### Windows supervisor follow-up — 2026-12-09
+- [x] Preserve failed-launch process handles when termination or wait is inconclusive.
+- [x] Retry failed-launch cleanup through supervisor close.
+- [x] Verify hosted Windows run 48342178739: 148 tests passed on Python 3.11, 3.12 and 3.13.
+- [ ] Resolve handle-pinned executable/working-directory validation, environment allowlisting and bounded launch policy.
+- [ ] Resolve creator-death and complete descendant-accounting guarantees before any Guardian integration.
