@@ -51,7 +51,7 @@ The owner-approved Windows harness setup defaults do not approve any local harne
 
 - Hosted Windows CI run [48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442) passed the Guardian unit-test matrix on Python 3.11, 3.12 and 3.13 after the capability-race test correction.
 - Hosted Windows CI run [48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345) passed all three Python matrix jobs after the standalone Windows supervisor adapter was added.
-- The standalone Windows supervisor harnesses are intentionally outside ordinary unittest discovery and are not automatically run by the Guardian policy workflow.
+- The standalone Windows supervisor harnesses are intentionally outside ordinary unittest discovery and are not automatically run by the Guardian policy workflow. A supplemental static review is recorded in `docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md`; it records two fixed handle-ownership defects and five remaining adapter/production blockers.
 - The owner previously reported 144 unit tests passing locally on Windows 11/Python 3.13.17, plus both standalone Windows supervisor harnesses passing. These are owner-reported results, not independently captured logs in this document.
 - Green CI validates only the tests actually executed. It does not certify IPC, OS role separation, authenticated storage, complete process containment, or production readiness.
 
