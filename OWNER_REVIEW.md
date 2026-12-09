@@ -211,3 +211,15 @@ These questions must be resolved before a production GuardianController or IPC i
 **Status: OPEN.** The approved immediate FREEZE semantics remain unchanged: close the gate immediately, cancel queued work, and block new actions. The current decisions do not define whether an already-started file operation, application launch, download, browser navigation or command is cooperatively cancelled, terminated, allowed to reach a safe point, or reported as outcome-unknown.
 
 **Safe interim constraint:** issue FREEZE immediately; do not wait for an Executor acknowledgement before closing the authorization gate. Revoke outstanding unused authorizations and classify already-started work separately. Do not claim rollback or successful cancellation without evidence. Do not enable an operation with unbounded or undefined in-flight cancellation behaviour. Record the operation-specific policy and verification evidence before enabling that operation.
+
+
+## F. Status reconciliation — 2026-12-09 (no new owner decisions)
+
+Some earlier status text in this brief predates the current source tree. This reconciliation records implementation facts only; it does not change or expand any owner approval.
+
+- A standalone reference adapter now exists at `guardian/windows_job.py`.
+- Standalone Windows adapter and failure-path harnesses now exist under `tools/windows_job_harness/`.
+- The owner reported that both harness commands passed on their Windows 11 machine. That is owner-reported evidence, not an independent review or a complete process-containment proof.
+- The adapter is not wired into GuardianController. Creator-death windows, complete process-creation/descendant accounting, external process creation routes, authenticated process identity, and production shutdown evidence remain unresolved.
+- The approval in §A for setup defaults still does **not** approve any additional local harness stage or optional/race test. No such approval is inferred here.
+- The current operational verdict remains NOT READY FOR DESKTOP AUTOMATION OR REAL ERP ACCESS.
