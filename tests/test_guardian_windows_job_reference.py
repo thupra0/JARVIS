@@ -110,5 +110,42 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             self.assertEqual(close_handle.call_count, 3)
 
 
+    def test_failed_launch_retains_unresolved_suspended_process_for_close_retry(self):
+        supervisor = self.make_supervisor()
+
+        def fake_create_process(*args):
+            info = args[-1]._obj
+            info.hProcess = 700
+            info.hThread = 1700
+            info.dwProcessId = 777
+            info.dwThreadId = 1777
+            return 1
+
+        with patch.object(
+            windows_job.kernel32, "CreateProcessW",
+            side_effect=fake_create_process,
+        ), patch.object(
+            windows_job.kernel32, "AssignProcessToJobObject", return_value=0
+        ), patch.object(
+            windows_job.kernel32, "TerminateProcess", side_effect=[0, 0]
+        ) as terminate, patch.object(
+            windows_job.kernel32, "WaitForSingleObject",
+            side_effect=[WAIT_TIMEOUT, WAIT_OBJECT_0],
+        ) as wait, patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ) as close_handle:
+            with self.assertRaisesRegex(RuntimeError, "cleanup is unresolved"):
+                supervisor.launch(sys.executable, ["-c", "pass"])
+
+            self.assertIn(700, supervisor._pending_cleanup)
+            # close() retries termination and verifies the original process
+            # handle before releasing it.
+            supervisor.close()
+            self.assertNotIn(700, supervisor._pending_cleanup)
+            self.assertEqual(terminate.call_count, 2)
+            self.assertEqual(wait.call_count, 2)
+            close_handle.assert_any_call(700)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
