@@ -215,3 +215,12 @@ This section supersedes earlier historical statements above that say the action-
 - The latest known `chatgpt-work` tip before this status update was `9e6dd13a3b81c22fed216c2d28a84579b4f2f966ab613883eef9b9461782fa87`; use the live branch ref for the current tip because this document itself changes it.
 - Operational verdict remains **NOT READY**. Authenticated IPC, OS-enforced Core/Executor roles, human auth/confirmation, authenticated anti-rollback persistence, canonical action dispatch, trusted Executor integration and complete process-creation/descendant evidence remain unimplemented or unresolved.
 - Owner decisions in `OWNER_REVIEW.md` and `DECISIONS.md` remain authoritative. No previously unapproved local harness stage, optional race test, branch setting, history rewrite, merge or ERP pilot is authorized by this status correction.
+
+
+## Windows supervisor ownership hardening — 2026-12-09
+
+- Static review found that the standalone Windows supervisor registry used reusable PIDs as keys and that `close()` discarded process handles after a wait timeout or handle-close failure.
+- Corrected the registry to key by retained process HANDLE and changed `close()` to preserve unresolved handles for retry.
+- Added three mocked Win32 API regression tests covering PID reuse, wait timeout/retry and process-handle close failure. The tests create no OS processes.
+- Hosted Windows Actions run 48341681856 passed all three matrix jobs (Python 3.11, 3.12 and 3.13); the Python 3.11 log reports 147 tests passed.
+- Supplemental review `docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md` records the fixes and residual blockers WJA-03 through WJA-07. The adapter remains standalone and non-production.
