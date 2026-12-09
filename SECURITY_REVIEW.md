@@ -466,3 +466,12 @@ Hosted Windows Server 2025 run 48132271749 passed 134 tests on each of Python 3.
 - FREEZE/DISENGAGE epoch changes invalidate outstanding grants. Wrong-connection, replayed, modified, expired, stale-epoch and capacity-exhaustion requests are denied.
 - The Executor identity value is not self-authenticating. No Windows IPC transport or OS-backed role identity has been selected/implemented, and the action digest is not yet produced by a real path/argument canonicalizer.
 - Hosted run 48132271749 passed 134 tests per Python 3.11/3.12/3.13 (402 executions). This verifies Python logic using test adapters, not real OS isolation or side effects.
+
+
+## Current implementation status reconciliation — 2026-12-09
+
+The current source tree has advanced beyond the earlier snapshots described above. It now includes the in-process capability/in-flight lifecycle and a standalone Windows Job Object supervisor reference adapter with separate Windows harnesses. The latest status and evidence are summarized in `docs/GUARDIAN_READINESS_MATRIX.md`.
+
+These additions do not change the security verdict. The supervisor is not integrated into GuardianController and does not establish complete descendant accounting or creator-death recovery. The capability ledger is in-memory and requires a trusted authenticated IPC boundary that is not implemented. SQLite remains a candidate without approved authenticated integrity/anti-rollback, ACL and key-custody controls. The default assembly remains disabled. No protected desktop action or real ERP workflow is authorized.
+
+Hosted Windows CI runs 48135607442 and 48139619345 passed their three-version matrices. The standalone harness passes reported by the owner are separate owner-reported evidence. Neither category constitutes an independent security audit or production containment certification.
