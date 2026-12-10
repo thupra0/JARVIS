@@ -193,6 +193,38 @@ class InProcessDispatcherTests(unittest.TestCase):
         self.assertEqual(result.status, DispatchStatus.DENIED)
         self.assertEqual(events, ["authorize", "terminal"])
 
+    def test_terminal_observer_runs_for_cancel_timeout_and_output_overflow(self):
+        cases = (
+            (
+                lambda event: (lambda ctx, params: event.set() or b""),
+                DispatchStatus.CANCELLED,
+            ),
+            (
+                lambda event: (lambda ctx, params: (time.sleep(0.03), b"")[1]),
+                DispatchStatus.TIMED_OUT,
+            ),
+            (
+                lambda event: (lambda ctx, params: b"x" * 9),
+                DispatchStatus.OUTPUT_LIMIT_EXCEEDED,
+            ),
+        )
+        for make_handler, expected in cases:
+            with self.subTest(expected=expected):
+                observed = []
+                event = threading.Event()
+                dispatcher = InProcessDispatcher(
+                    make_registry(timeout=10, output=16),
+                    {"fixture.echo": make_handler(event)},
+                    authorizer=lambda proposal: True,
+                    terminal_observer=lambda proposal: observed.append(True),
+                )
+                result = dispatcher.dispatch(
+                    make_proposal(timeout=10, output=8),
+                    cancel_event=event,
+                )
+                self.assertEqual(result.status, expected)
+                self.assertEqual(observed, [True])
+
     def test_terminal_observer_failure_is_not_silently_reported_as_dispatch_success(self):
         def failed_observer(proposal):
             raise RuntimeError("terminal evidence unavailable")
