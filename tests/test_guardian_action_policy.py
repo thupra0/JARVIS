@@ -174,7 +174,16 @@ class GuardianActionPolicyTests(unittest.TestCase):
 
     def test_unicode_format_controls_are_denied_even_if_caller_constructs_action(self):
         for value in ("bad\u202etext", "zero\u200bwidth"):
-            request = make_request(parameters=(("label", value), ("count", 2)))
+            action = GuardianActionDescription(
+                request_id="policy-request-1", runtime_id="runtime-policy-1",
+                state_epoch=4, operation_id="fixture.read", schema_version=1,
+                timeout_ms=100, max_output_bytes=64, risk="READ_ONLY",
+                retry_policy="IDEMPOTENT", requires_human_approval=False,
+                parameters=(("label", value), ("count", 2)),
+            )
+            request = ActionRequest(
+                action.request_id, action.operation_id, "a" * 64, action
+            )
             self.assertEqual(
                 self.policy.authorize_action(self.snapshot, self.executor, request),
                 AuthorizationDecision.DENIED,
