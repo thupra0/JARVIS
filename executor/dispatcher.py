@@ -1,0 +1,197 @@
+"""Fail-closed in-process Executor reference dispatcher.
+
+This is a testable orchestration boundary for trusted, explicitly registered
+Python handlers. It is NOT an OS isolation boundary and does not provide hard
+preemption: handlers must cooperate with ExecutionContext checkpoints. Never
+register untrusted planner code or side-effecting adapters here. Production
+side effects still require Guardian-owned authorization and isolated workers.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+import threading
+import time
+from types import MappingProxyType
+from typing import Callable, Mapping
+
+from .output import BoundedOutputBuffer, OutputLimitExceeded
+from .registry import (
+    OperationProposal,
+    OperationRegistry,
+    OperationRejected,
+    ValidatedOperationProposal,
+)
+
+
+class DispatchStatus(Enum):
+    SUCCEEDED = "SUCCEEDED"
+    DENIED = "DENIED"
+    CANCELLED = "CANCELLED"
+    TIMED_OUT = "TIMED_OUT"
+    OUTPUT_LIMIT_EXCEEDED = "OUTPUT_LIMIT_EXCEEDED"
+    HANDLER_FAILED = "HANDLER_FAILED"
+
+
+class ExecutionCancelled(Exception):
+    """Raised by a cooperative handler at a cancellation checkpoint."""
+
+
+class ExecutionTimedOut(Exception):
+    """Raised by a cooperative handler after its deadline."""
+
+
+@dataclass(frozen=True, slots=True)
+class DispatchResult:
+    status: DispatchStatus
+    operation_id: str
+    output: bytes = b""
+    rejection_code: str | None = None
+    error_type: str | None = None
+
+
+class ExecutionContext:
+    """Cooperative deadline/cancellation checkpoints exposed to trusted code."""
+
+    __slots__ = ("_deadline", "_cancel_event", "_output")
+
+    def __init__(
+        self,
+        deadline: float,
+        cancel_event: threading.Event,
+        output: BoundedOutputBuffer,
+    ) -> None:
+        self._deadline = deadline
+        self._cancel_event = cancel_event
+        self._output = output
+
+    def checkpoint(self) -> None:
+        if self._cancel_event.is_set():
+            raise ExecutionCancelled()
+        if time.monotonic() >= self._deadline:
+            raise ExecutionTimedOut()
+
+    def write(self, chunk: bytes) -> None:
+        self.checkpoint()
+        self._output.append(chunk)
+        self.checkpoint()
+
+
+Handler = Callable[[ExecutionContext, Mapping[str, str | int | bool]], bytes]
+Authorizer = Callable[[ValidatedOperationProposal], bool]
+
+
+class InProcessDispatcher:
+    """Serial, explicit-handler dispatcher with mandatory fail-closed authorizer.
+
+    The authorizer is a seam for a future authenticated Guardian bridge. A
+    callback supplied by this process is NOT proof of Guardian identity,
+    approval, or IPC security. It must not be treated as a production gate.
+    """
+
+    def __init__(
+        self,
+        registry: OperationRegistry,
+        handlers: Mapping[str, Handler],
+        *,
+        authorizer: Authorizer,
+    ) -> None:
+        if not isinstance(registry, OperationRegistry):
+            raise TypeError("registry must be an OperationRegistry")
+        if type(handlers) is not dict or not handlers:
+            raise ValueError("handlers must be a non-empty exact dict")
+        if not callable(authorizer):
+            raise TypeError("authorizer must be callable")
+        if set(handlers) != set(registry.operation_ids):
+            raise ValueError("handler IDs must exactly match registered operation IDs")
+        if any(not isinstance(key, str) or not callable(value)
+               for key, value in handlers.items()):
+            raise TypeError("every handler must be callable and have a string ID")
+        self._registry = registry
+        self._handlers = MappingProxyType(dict(handlers))
+        self._authorizer = authorizer
+        self._lock = threading.Lock()
+
+    def dispatch(
+        self,
+        proposal: OperationProposal,
+        *,
+        cancel_event: threading.Event | None = None,
+    ) -> DispatchResult:
+        operation_id = (
+            proposal.operation_id
+            if isinstance(proposal, OperationProposal)
+            and isinstance(proposal.operation_id, str)
+            else ""
+        )
+        try:
+            validated = self._registry.validate(proposal)
+        except OperationRejected as exc:
+            return DispatchResult(
+                DispatchStatus.DENIED, operation_id, rejection_code=exc.code
+            )
+        except Exception:
+            return DispatchResult(
+                DispatchStatus.DENIED, operation_id,
+                rejection_code="PROPOSAL_VALIDATION_FAILED",
+            )
+
+        try:
+            authorized = self._authorizer(validated)
+        except Exception:
+            return DispatchResult(
+                DispatchStatus.DENIED, validated.operation_id,
+                rejection_code="AUTHORIZATION_CHECK_FAILED",
+            )
+        if authorized is not True:
+            return DispatchResult(
+                DispatchStatus.DENIED, validated.operation_id,
+                rejection_code="AUTHORIZATION_REQUIRED",
+            )
+
+        if cancel_event is None:
+            cancel_event = threading.Event()
+        if not isinstance(cancel_event, threading.Event):
+            return DispatchResult(
+                DispatchStatus.DENIED, validated.operation_id,
+                rejection_code="INVALID_CANCELLATION_TOKEN",
+            )
+
+        # One handler at a time. This lock is not a cross-process control.
+        with self._lock:
+            output = BoundedOutputBuffer(validated.max_output_bytes)
+            context = ExecutionContext(
+                time.monotonic() + validated.timeout_ms / 1000,
+                cancel_event,
+                output,
+            )
+            try:
+                context.checkpoint()
+                parameters = MappingProxyType(dict(validated.parameters))
+                returned = self._handlers[validated.operation_id](context, parameters)
+                context.checkpoint()
+                if type(returned) is not bytes:
+                    raise TypeError("handler must return exact bytes")
+                output.append(returned)
+                context.checkpoint()
+            except ExecutionCancelled:
+                return DispatchResult(
+                    DispatchStatus.CANCELLED, validated.operation_id
+                )
+            except ExecutionTimedOut:
+                return DispatchResult(
+                    DispatchStatus.TIMED_OUT, validated.operation_id
+                )
+            except OutputLimitExceeded:
+                return DispatchResult(
+                    DispatchStatus.OUTPUT_LIMIT_EXCEEDED, validated.operation_id
+                )
+            except Exception as exc:
+                return DispatchResult(
+                    DispatchStatus.HANDLER_FAILED, validated.operation_id,
+                    error_type=type(exc).__name__,
+                )
+            return DispatchResult(
+                DispatchStatus.SUCCEEDED, validated.operation_id,
+                output=output.snapshot(),
+            )
