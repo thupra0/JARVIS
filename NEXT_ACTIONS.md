@@ -278,9 +278,23 @@ This section supersedes stale checklist statements above where later commits hav
 - [x] Document the exact action authorization lifecycle, emergency ordering, canonical envelope requirements, Windows boundary, persistence requirements and staged release gates in `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`.
 - [x] Add a pure Core task-graph model and bounded DAG validator in `core/task_graph.py`; it cannot execute actions or contact Guardian.
 - [x] Add adversarial structural tests for operation registry membership, graph cycles, duplicate/unknown dependencies, identifiers, budgets, exact integer bounds and deterministic topological ordering.
-- [x] Verify the Core task-graph validator in hosted Windows CI run 48525222272: 174 tests passed on Python 3.11, 3.12 and 3.13.\n- [ ] Verify the Executor registry test suite in hosted Windows CI after the current run completes.
+- [x] Verify the Core task-graph validator in hosted Windows CI run 48525222272: 174 tests passed on Python 3.11, 3.12 and 3.13.\n- [x] Verify the Executor registry in hosted Windows CI run 48525858066: 202 tests passed on Python 3.11, 3.12 and 3.13 (606 hosted test executions).
 - [x] Add an empty-by-default Executor operation registry with typed metadata and strict primitive parameter validation; no dispatcher or execution capability exists.\n- [ ] Add operation-specific schemas for approved operations. Guardian must independently validate all inputs.
 - [ ] Add deterministic OS-aware canonicalization tests after operation schemas and target identity rules are fixed; do not invent a wire format or capability secret.
 - [ ] Add a bounded protocol parser/framing layer with no real IPC, OS privileges or execution path until the owner selects the threat model and transport.
 - [ ] Build the Core provider/conversation interface as a separate layer that degrades cleanly without paid APIs or local model hosting.
 - [ ] Keep all real file, process, browser, UI and ERP operations disabled pending the corresponding owner and Windows validation gates.
+
+
+### Core/Executor follow-up — 2026-12-10
+- [x] Add pure bounded Core task-graph validation with cycle, dependency, operation-registry and resource-budget checks.
+- [x] Add deny-by-default Executor operation metadata registry with strict primitive parameter validation.
+- [x] Enforce human approval for all non-read-only operation specs and prohibit automatic idempotent retry for mutations.
+- [x] Snapshot proposal parameters before validation to avoid repeated reads from a caller-owned mutable dictionary.
+- [x] Add static review documenting fixed issues and remaining boundaries in `docs/CORE_EXECUTOR_STATIC_REVIEW_2026-12-10.md`.
+- [x] Expand CI path filters to include `core/**`, `executor/**` and future `protocol/**`; rename the workflow to JARVIS safety-core tests.
+- [x] Verify run 48525858066: 202 tests passed on all three hosted Windows/Python versions.
+- [ ] Design operation-specific synthetic-fixture schemas and tests. Do not register real filesystem/process/browser operations yet.
+- [ ] Define the protocol contract and strict parser after owner threat-model/role-identity decisions; no real IPC yet.
+- [ ] Add a Core provider/conversation interface with optional providers and no paid API dependency.
+- [ ] Keep all side effects disabled until Guardian integration, Windows boundary validation and independent review are complete.
