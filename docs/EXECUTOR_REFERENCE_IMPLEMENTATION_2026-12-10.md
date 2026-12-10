@@ -178,3 +178,9 @@ Hosted Windows CI [48605561392](https://github.com/thupra0/JARVIS/actions/runs/4
 The Windows supervisor rejects UNC/device-namespace executable and working-directory paths. Its default working directory is the resolved executable's parent, not the ambient caller directory. This is still path-based CreateProcessW launch and does not pin the executable file identity or defeat reparse-point/TOCTOU replacement. Environment inheritance remains unchanged pending a reviewed allowlist.
 
 A concurrency regression test covers two simultaneous close() calls. Hosted Windows CI [48606479678](https://github.com/thupra0/JARVIS/actions/runs/48606479678) passed nine jobs with 391 tests per job (3,519 executions). Win32 APIs are mocked in unit tests; real process-tree and path security checks remain open.
+
+## Guardian contract validation
+
+Immutable Guardian contracts now enforce exact built-in types and bounded values. `GuardianSnapshot` validates all fields and queue IDs. `ShutdownEvidence` enforces exact frozensets, exact process identities, bounded collection sizes, safe identifier strings and signed-64-bit epochs. Persisted state, audit events, action requests, process identities, executor identities and SQLite persistence inputs reject hostile subclasses.
+
+Hosted Windows CI [48607895493](https://github.com/thupra0/JARVIS/actions/runs/48607895493) passed nine jobs with 396 tests per job (3,564 executions). This does not establish OS-level identity or process isolation.
