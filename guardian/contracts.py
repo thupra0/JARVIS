@@ -12,6 +12,7 @@ import re
 from typing import Protocol, FrozenSet, Callable
 
 from guardian.state import GuardianState
+from guardian.action_canonical import GuardianActionDescription
 
 
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -139,11 +140,12 @@ class AuditEvent:
 
 @dataclass(frozen=True, slots=True)
 class ActionRequest:
-    """Metadata-only request envelope; it is not an authorization or executable command."""
+    """Typed action description plus digest; never an authorization by itself."""
 
     request_id: str
     operation_id: str
     canonical_action_digest: str
+    canonical_action: GuardianActionDescription | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.request_id, str) or not _IDENTIFIER_RE.fullmatch(self.request_id):
@@ -157,6 +159,15 @@ class ActionRequest:
             or any(character not in "0123456789abcdef" for character in digest)
         ):
             raise ValueError("canonical_action_digest must be a lowercase SHA-256 hex digest")
+
+        if self.canonical_action is not None:
+            if type(self.canonical_action) is not GuardianActionDescription:
+                raise TypeError("canonical_action must be an exact GuardianActionDescription")
+            if (
+                self.canonical_action.request_id != self.request_id
+                or self.canonical_action.operation_id != self.operation_id
+            ):
+                raise ValueError("canonical_action request/operation must match ActionRequest")
 
 
 @dataclass(frozen=True, slots=True)
