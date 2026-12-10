@@ -72,3 +72,11 @@ The standalone Windows supervisor harnesses are intentionally outside ordinary u
 ## Latest Executor hardening update
 
 The Executor registry and in-process dispatcher now reject hostile Python subclasses at trust boundaries. Deterministic protocol fuzz regressions cover malformed frames, authenticated-frame mutations, receive-sequence preservation and valid-frame recovery. The current regression test commit is [8b5598d](https://github.com/thupra0/JARVIS/commit/8b5598de6d1f2774e907648f307c3d5f87bc933d576d28323eb6ffeb60d708ef), with hosted Windows CI run [48596455377](https://github.com/thupra0/JARVIS/actions/runs/48596455377) pending final completion. Earlier hosted verification passed 356 tests per job, but the final count for the latest commit must be taken from its completed run.
+
+
+## Verification addendum: latest Executor hardening
+
+- Hosted Windows workflow [48596455377](https://github.com/thupra0/JARVIS/actions/runs/48596455377) completed successfully across all nine jobs. Each job ran 360 tests (3,240 successful test executions total), including the strict-type registry and dispatcher regression cases.
+- Latest code/test commit: [66ffc4b](https://github.com/thupra0/JARVIS/commit/66ffc4b333c80c6329f6e63b6dcc677c8ed10a1b5aaec98b39ac0ba1b6293811). It additionally makes bounded output capture thread-safe and adds a concurrent aggregate-budget regression test.
+- Workflow [48596832027](https://github.com/thupra0/JARVIS/actions/runs/48596832027) checked the 361-test suite on all nine Windows/Python matrix jobs. All nine test steps report success; the workflow was still completing runner cleanup when this note was written. A full terminal workflow conclusion is not claimed here.
+- The test suite is hosted Windows CI, not execution on the owner's Windows 11 laptop. No real IPC, OS identity separation, key provisioning, worker isolation, hard cancellation, path/handle security or production action adapter has been validated.
