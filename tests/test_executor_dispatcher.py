@@ -158,6 +158,7 @@ class InProcessDispatcherTests(unittest.TestCase):
             {"fixture.echo": lambda ctx, params: events.append("handler") or b"ok"},
             authorizer=lambda proposal: events.append("authorize") or True,
             terminal_observer=lambda proposal: events.append("terminal"),
+            start_callback=lambda proposal: True,
         )
         result = dispatcher.dispatch(make_proposal())
         self.assertEqual(result.status, DispatchStatus.SUCCEEDED)
@@ -173,6 +174,7 @@ class InProcessDispatcherTests(unittest.TestCase):
             {"fixture.echo": broken},
             authorizer=lambda proposal: events.append("authorize") or True,
             terminal_observer=lambda proposal: events.append("terminal"),
+            start_callback=lambda proposal: True,
         )
         result = dispatcher.dispatch(make_proposal())
         self.assertEqual(result.status, DispatchStatus.HANDLER_FAILED)
@@ -188,6 +190,7 @@ class InProcessDispatcherTests(unittest.TestCase):
             {"fixture.echo": lambda ctx, params: b"never"},
             authorizer=broken,
             terminal_observer=lambda proposal: events.append("terminal"),
+            start_callback=lambda proposal: True,
         )
         result = dispatcher.dispatch(make_proposal())
         self.assertEqual(result.status, DispatchStatus.DENIED)
@@ -217,6 +220,7 @@ class InProcessDispatcherTests(unittest.TestCase):
                     {"fixture.echo": make_handler(event)},
                     authorizer=lambda proposal: True,
                     terminal_observer=lambda proposal: observed.append(True),
+                    start_callback=lambda proposal: True,
                 )
                 result = dispatcher.dispatch(
                     make_proposal(timeout=10, output=8),
@@ -233,6 +237,7 @@ class InProcessDispatcherTests(unittest.TestCase):
             {"fixture.echo": lambda ctx, params: b"side-effect"},
             authorizer=lambda proposal: True,
             terminal_observer=failed_observer,
+            start_callback=lambda proposal: True,
         )
         with self.assertRaisesRegex(RuntimeError, "terminal evidence unavailable"):
             dispatcher.dispatch(make_proposal())
