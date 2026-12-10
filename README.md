@@ -20,7 +20,7 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs this suite on Windows for Python 3.11, 3.12 and 3.13. Latest full Executor/Guardian red-team matrix: [48554683928](https://github.com/thupra0/JARVIS/actions/runs/48554683928), with 287 tests per job across nine jobs (three repetitions on each Python version), 2,583 successful test executions total. This includes protocol parser, canonicalization and cross-component Guardian digest tests. This is hosted Windows CI, not a local Windows 11 or production-integration test. Earlier successful runs include:
+GitHub Actions runs this suite on Windows for Python 3.11, 3.12 and 3.13. Latest full Executor/Guardian red-team matrix: [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137), with 298 tests per job across nine jobs (three repetitions on each Python version), 2,682 successful test executions total. This includes protocol parser, canonicalization, Guardian digest and admission-control tests. This is hosted Windows CI, not a local Windows 11 or production-integration test. Earlier successful runs include:
 - [Run 48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442): all three Windows/Python matrix jobs passed after the capability-race test correction.
 - [Run 48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345): all three matrix jobs passed after the standalone Windows supervisor adapter change.
 
