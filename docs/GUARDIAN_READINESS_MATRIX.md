@@ -101,3 +101,9 @@ The current Guardian is a tested reference safety core with a disabled default a
 - Latest code/test commit: [66ffc4b](https://github.com/thupra0/JARVIS/commit/66ffc4b333c80c6329f6e63b6dcc677c8ed10a1b5aaec98b39ac0ba1b6293811). It additionally makes bounded output capture thread-safe and adds a concurrent aggregate-budget regression test.
 - Workflow [48596832027](https://github.com/thupra0/JARVIS/actions/runs/48596832027) checked the 361-test suite on all nine Windows/Python matrix jobs. All nine test steps report success; the workflow was still completing runner cleanup when this note was written. A full terminal workflow conclusion is not claimed here.
 - The test suite is hosted Windows CI, not execution on the owner's Windows 11 laptop. No real IPC, OS identity separation, key provisioning, worker isolation, hard cancellation, path/handle security or production action adapter has been validated.
+
+## Executor follow-up: authorization ordering and lifecycle gap
+
+- The in-process Executor dispatcher now acquires its serial execution slot before invoking its authorization callback. This avoids consuming a one-use Guardian capability for a request that subsequently expires while waiting in the queue. A regression test covers this race.
+- The synthetic Guardian/Executor integration still demonstrates the happy path only. Trusted terminal-path handling for handler failure, cancellation, timeout, output overflow and failure between capability consumption/start and handler entry remains open. Reservations must not be cleared without truthful operation-stop or never-started evidence.
+- Current code/test commit [63029b9](https://github.com/thupra0/JARVIS/commit/63029b9ec69aaeb407f2d4856e17c0ac4edcc9db0f5de9da70769819a1efbac0) passed hosted Windows CI [48599383518](https://github.com/thupra0/JARVIS/actions/runs/48599383518): nine jobs, 364 tests per job, 3,276 successful test executions. This does not replace local Windows 11 verification.
