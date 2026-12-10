@@ -482,6 +482,7 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Add a bounded transport-neutral frame codec with strict envelope parsing, duplicate-key rejection, payload/depth/item/string/integer limits, no floats and exact length validation.
 - [x] Add deterministic randomized protocol round-trip tests (200 generated envelopes).
 - [x] Add a thread-safe per-dispatcher token bucket charged before validation and authorization; test burst, refill, clock failure/rollback and concurrent flood attempts.
+- [x] Add immutable redacted execution receipts for HUB status display; never include raw output, secrets or arbitrary exception messages.
 - [x] Add synthetic end-to-end Guardian→Executor reference-flow tests for issue/consume/start/dispatch/complete, freeze and expiry.
 - [x] Add static AST checks against process/network/dynamic-code primitives in the current Executor package.
 - [x] Research/map risks against OWASP Agentic Top 10 2026, OWASP Excessive Agency, NIST agent identity guidance, ACSC secure AI testing guidance and MITRE ATLAS.
