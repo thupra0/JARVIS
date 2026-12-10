@@ -139,6 +139,29 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertIsNotNone(result.opaque_token)
         return result.opaque_token
 
+    def test_executor_identity_subclasses_are_rejected_at_ledger_boundary(self):
+        class ForgedExecutor(AuthenticatedExecutorConnection):
+            @property
+            def principal_id(self):
+                raise AssertionError("overridden identity accessor executed")
+        forged = object.__new__(ForgedExecutor)
+        with self.assertRaises(TypeError):
+            self.ledger.issue(executor=forged, request=self.request)
+        with self.assertRaises(TypeError):
+            self.ledger.consume(
+                executor=forged, opaque_token="x" * 32, request=self.request
+            )
+
+    def test_token_string_subclasses_are_rejected_before_encoding(self):
+        class HostileToken(str):
+            def encode(self, *args, **kwargs):
+                raise AssertionError("overridden encode executed")
+        token = HostileToken("x" * 32)
+        result = self.ledger.consume(
+            executor=self.executor, opaque_token=token, request=self.request
+        )
+        self.assertEqual(result.decision, CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
+
     def test_exact_action_grant_is_consumed_once(self):
         token = self.issue()
         result = self.ledger.consume(
