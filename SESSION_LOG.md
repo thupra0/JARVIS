@@ -204,3 +204,17 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Added a mocked regression test for failed assignment and cleanup retry. It creates no real process.
 - Hosted Windows Actions run 48342178739 passed 148 tests on each of Python 3.11, 3.12 and 3.13.
 - Supplemental review WJA-01, WJA-02 and WJA-03 are now fixed/tested. WJA-04 through WJA-07 remain open and are explicitly documented.
+
+
+## 2026-12-10 — Core and Executor foundations
+
+- Inspected the latest `chatgpt-work` Guardian source, controller contracts, SQLite candidate, Windows supervisor reference, IPC threat model and Executor input boundary.
+- Added a complete Core/Guardian/Executor target architecture and staged build plan.
+- Added `core/task_graph.py`: bounded task graph model, operation membership, dependency/cycle validation, budgets and deterministic topological ordering.
+- Added `executor/registry.py`: typed operation specs, primitive parameter validation and an empty-by-default registry. Non-read-only specs require human approval and cannot use automatic idempotent retry.
+- Fixed a parameter-validation consistency issue by snapshotting the exact built-in parameter dictionary once.
+- Added tests for both new modules and expanded the hosted suite to 202 tests.
+- Hosted Windows run 48525858066 passed all 202 tests on Python 3.11, 3.12 and 3.13.
+- Added static review with residual findings and widened CI path filters to cover `core/**`, `executor/**` and future `protocol/**`.
+- No local laptop tests were run. No Windows IPC, process launch, file operation, browser action, real ERP access or side-effect dispatcher was implemented.
+- `main` remains at `0ef58f615ca95222ffbeda598be96e4ec9a561df40e9967e9078520a507aac94`; no merge, force-push or repository governance change was made.
