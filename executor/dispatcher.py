@@ -136,19 +136,6 @@ class InProcessDispatcher:
                 rejection_code="PROPOSAL_VALIDATION_FAILED",
             )
 
-        try:
-            authorized = self._authorizer(validated)
-        except Exception:
-            return DispatchResult(
-                DispatchStatus.DENIED, validated.operation_id,
-                rejection_code="AUTHORIZATION_CHECK_FAILED",
-            )
-        if authorized is not True:
-            return DispatchResult(
-                DispatchStatus.DENIED, validated.operation_id,
-                rejection_code="AUTHORIZATION_REQUIRED",
-            )
-
         if cancel_event is None:
             cancel_event = threading.Event()
         if not isinstance(cancel_event, threading.Event):
@@ -157,9 +144,45 @@ class InProcessDispatcher:
                 rejection_code="INVALID_CANCELLATION_TOKEN",
             )
 
-        # Include time spent waiting for the process-local serial slot in the
-        # cooperative budget. Poll so queued requests can observe cancellation.
+        # The budget begins before the authorizer and includes queue wait and
+        # handler work. A synchronous authorizer cannot be forcibly preempted;
+        # an over-budget return is rejected before any handler can run.
         deadline = time.monotonic() + validated.timeout_ms / 1000
+        if cancel_event.is_set():
+            return DispatchResult(
+                DispatchStatus.CANCELLED, validated.operation_id
+            )
+        try:
+            authorized = self._authorizer(validated)
+        except Exception:
+            if cancel_event.is_set():
+                return DispatchResult(
+                    DispatchStatus.CANCELLED, validated.operation_id
+                )
+            if time.monotonic() >= deadline:
+                return DispatchResult(
+                    DispatchStatus.TIMED_OUT, validated.operation_id
+                )
+            return DispatchResult(
+                DispatchStatus.DENIED, validated.operation_id,
+                rejection_code="AUTHORIZATION_CHECK_FAILED",
+            )
+        if cancel_event.is_set():
+            return DispatchResult(
+                DispatchStatus.CANCELLED, validated.operation_id
+            )
+        if time.monotonic() >= deadline:
+            return DispatchResult(
+                DispatchStatus.TIMED_OUT, validated.operation_id
+            )
+        if authorized is not True:
+            return DispatchResult(
+                DispatchStatus.DENIED, validated.operation_id,
+                rejection_code="AUTHORIZATION_REQUIRED",
+            )
+
+        # Include time spent waiting for the process-local serial slot in the
+        # same request budget. Poll so queued requests can observe cancellation.
         while True:
             if cancel_event.is_set():
                 return DispatchResult(
