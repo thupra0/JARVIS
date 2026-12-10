@@ -73,6 +73,57 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_verified_backup(self.database, self.database)
 
+
+    def test_backup_preserves_unresolved_action_for_fail_closed_recovery(self):
+        started = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=1,
+            runtime_id=self.initial.runtime_id,
+        )
+        start_event = AuditEvent(
+            event_type=AuditEventType.ACTION_START_REQUESTED, epoch=0,
+            state=GuardianState.FROZEN, request_id="crash-window-action",
+            operation_id="files.read",
+        )
+        self.repository.commit(
+            expected_revision=0, new_state=started, event=start_event
+        )
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({"crash-window-action"}),
+        )
+        create_verified_backup(self.database, self.backup)
+
+        completed = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=2,
+            runtime_id=self.initial.runtime_id,
+        )
+        complete_event = AuditEvent(
+            event_type=AuditEventType.ACTION_COMPLETED, epoch=0,
+            state=GuardianState.FROZEN, request_id="crash-window-action",
+            operation_id="files.read",
+        )
+        self.repository.commit(
+            expected_revision=1, new_state=completed, event=complete_event
+        )
+        self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
+
+        restore_verified_backup(self.backup, self.database)
+        recovered = SQLiteGuardianRepository(self.database)
+        self.assertEqual(
+            recovered.unresolved_action_ids(),
+            frozenset({"crash-window-action"}),
+        )
+
+    def test_backup_supports_reserved_characters_in_windows_style_names(self):
+        source = self.root / "guardian #snapshot?.sqlite"
+        destination = self.root / "backup #snapshot?.sqlite"
+        SQLiteGuardianRepository(source).initialize_frozen(
+            runtime_id="reserved-name-test"
+        )
+        create_verified_backup(source, destination)
+        restored = SQLiteGuardianRepository(destination)
+        self.assertEqual(restored.load_state().state, GuardianState.FROZEN)
+
     def test_concurrent_writers_have_one_compare_and_swap_winner(self):
         contender_count = 16
 
