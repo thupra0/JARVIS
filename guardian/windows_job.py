@@ -152,11 +152,15 @@ class WindowsJobSupervisor:
     and treat a failed termination/wait as unresolved, never as success.
     """
 
-    def __init__(self, *, kill_on_close: bool = True) -> None:
+    def __init__(self, *, kill_on_close: bool = True, max_processes: int = 64) -> None:
+        if type(max_processes) is not int or not 1 <= max_processes <= 256:
+            raise ValueError("max_processes must be an exact integer from 1 to 256")
         _configure_api()
         self._lock = threading.RLock()
         self._processes: dict[int, ManagedProcess] = {}  # keyed by retained HANDLE, not reusable PID
         self._pending_cleanup: dict[int, ManagedProcess] = {}
+        self._pending_thread_handles: set[int] = set()
+        self._max_processes = max_processes
         self._closed = False
         self._job = _check_handle(
             kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
@@ -190,6 +194,8 @@ class WindowsJobSupervisor:
         """
         with self._lock:
             self._ensure_open()
+            if len(self._processes) + len(self._pending_cleanup) >= self._max_processes:
+                raise RuntimeError("supervisor process capacity is exhausted")
             exe = Path(executable)
             if not exe.is_absolute() or not exe.is_file():
                 raise ValueError("executable must be an absolute path to an existing file")
@@ -235,6 +241,10 @@ class WindowsJobSupervisor:
                 previous = kernel32.ResumeThread(thread_handle)
                 if previous == 0xFFFFFFFF:
                     raise ctypes.WinError(ctypes.get_last_error(), "ResumeThread")
+                if previous != 1:
+                    raise RuntimeError(
+                        f"unexpected initial thread suspend count: {previous}"
+                    )
                 managed = ManagedProcess(int(info.dwProcessId), int(process_handle))
                 self._processes[managed._handle] = managed
                 return managed
@@ -268,7 +278,11 @@ class WindowsJobSupervisor:
                     ) from cleanup_error
                 raise
             finally:
-                kernel32.CloseHandle(thread_handle)
+                # A failed thread-handle close must remain owned for close()
+                # retry; silently dropping it would leak a kernel handle.
+                if thread_handle and not kernel32.CloseHandle(thread_handle):
+                    with self._lock:
+                        self._pending_thread_handles.add(int(thread_handle))
 
     def is_member(self, process: ManagedProcess) -> bool:
         with self._lock:
@@ -330,6 +344,7 @@ class WindowsJobSupervisor:
                 self._job = None
             processes = tuple(self._processes.values())
             pending_cleanup = tuple(self._pending_cleanup.values())
+            pending_threads = tuple(self._pending_thread_handles)
 
         unresolved = []
         for process in processes:
@@ -365,9 +380,18 @@ class WindowsJobSupervisor:
                 if self._pending_cleanup.get(process._handle) == process:
                     del self._pending_cleanup[process._handle]
 
-        if unresolved:
+        unresolved_threads = []
+        for thread_handle in pending_threads:
+            if not kernel32.CloseHandle(thread_handle):
+                unresolved_threads.append(thread_handle)
+                continue
+            with self._lock:
+                self._pending_thread_handles.discard(thread_handle)
+
+        if unresolved or unresolved_threads:
             raise RuntimeError(
-                f"processes did not signal exit after Job Object close: {unresolved}"
+                "supervisor cleanup remains unresolved: "
+                f"processes={unresolved}, thread_handles={unresolved_threads}"
             )
 
     def _require_owned(self, process: ManagedProcess) -> None:
