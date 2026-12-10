@@ -18,7 +18,8 @@
 | Disabled assembly | Default composition has no persistence/authentication/IPC/evidence providers and remains fail-closed | Unit-tested; this is the only built-in assembly and is intentionally non-operational |
 | Windows Job Object adapter | Standalone `guardian/windows_job.py`: create suspended, assign, resume; retained process handles; membership, wait, terminate and close operations | Reference adapter only; not wired into GuardianController, no creator-death/complete-descendant proof, no authenticated process identity |
 | Windows harnesses | Standalone adapter and failure-path harnesses under `tools/windows_job_harness/` | Owner reports both harnesses passed locally on Windows 11 before the latest handle-cleanup hardening; rerun is still required on the current branch |\n| Core planner | Pure bounded task-graph schema and DAG validator in `core/task_graph.py` | Structural validation only; no task execution, parameter canonicalization, Guardian authorization or Executor integration |\n| Executor registry | Typed operation metadata, primitive parameter rules and proposal validator in `executor/registry.py`; empty default registry | Deny-by-default metadata only; no configured operations, OS-aware canonicalization, IPC, dispatcher or side effects |
-| Executor output capture | `executor/output.py`: bounded append-only byte buffer, strict aggregate limit, latched overflow and immutable snapshots | Pure buffer only; no stream attachment, producer termination, adapter, dispatch or OS containment |
+| Executor output capture | `executor/output.py`: bounded append-only byte buffer, strict aggregate limit, latched overflow and immutable snapshots | Pure buffer only; no stream attachment, producer termination, adapter or OS containment |
+| Executor reference dispatcher | `executor/dispatcher.py`: proposal revalidation, mandatory fail-closed callback, immutable handler inputs, serial execution, bounded queue wait, cooperative cancellation/deadline, bounded bytes and structured results | Trusted in-process handlers only; callback is not Guardian authentication, timeout/cancellation are cooperative, and there is no OS isolation or production adapter |
 
 ## 2. Not implemented
 
@@ -26,10 +27,10 @@
 - OS-enforced Core/Executor role identity and the selected same-user attacker/privilege model.
 - Guardian-controlled human authentication and confirmation UI, lockout/recovery and emergency interaction.
 - Authenticated, anti-rollback durable state/audit storage and approved Windows ACL/key custody.
-- Operation-specific schemas for real file/process/browser/UI operations, OS-aware canonicalizer, handle-based target validation and side-effect dispatcher. The current Executor registry is empty by default and validates only primitive proposal metadata; bounded output capture is a standalone pure buffer.
-- A trusted Executor adapter that owns operations and reports actual termination/completion.
+- Operation-specific schemas for real file/process/browser/UI operations, OS-aware canonicalizer and handle-based target validation. The registry remains empty by default. The in-process dispatcher is only a test seam and is not a production side-effect dispatcher.
+- A Guardian-authorized, OS-isolated Executor worker and trusted operation adapters that own side effects and report independently verified completion/termination.
 - A Guardian-owned production launch coordinator, complete process-creation accounting, creator-death recovery and independently verified descendant containment.
-- Core conversation/provider runtime and task-planner orchestration beyond the pure task-graph validator.\n- Executor operation registry, canonical operation schema, canonicalizer, IPC client and side-effect dispatcher.\n- Browser adapter, credential handling, real ERP access or school-data processing.
+- Core conversation/provider runtime and task-planner orchestration beyond the pure task-graph validator.\n- Authenticated Executor IPC client, Guardian authorization bridge, isolated worker, canonical operation schema and production side-effect dispatcher.\n- Browser adapter, credential handling, real ERP access or school-data processing.
 - Full secret scanning across every reachable commit, branch, tag and deleted object.
 
 ## 3. Owner decisions and external gates
@@ -52,14 +53,14 @@ The owner-approved Windows harness setup defaults do not approve any local harne
 
 - Hosted Windows CI run [48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442) passed the Guardian unit-test matrix on Python 3.11, 3.12 and 3.13 after the capability-race test correction.
 - Hosted Windows CI run [48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345) passed all three Python matrix jobs after the standalone Windows supervisor adapter was added.
-- Hosted Windows CI run [48526524651](https://github.com/thupra0/JARVIS/actions/runs/48526524651) passed 202 tests on each of Python 3.11, 3.12 and 3.13 after adding Core task-graph validation, the Executor registry, parameter-snapshot hardening and the corrected push/PR path filters.
+- Latest hosted Windows CI run [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290) passed all nine jobs: 233 tests per job across Python 3.11, 3.12 and 3.13, repeated three times (2,097 successful test executions). The suite includes the in-process dispatcher and bounded queue-wait tests.
 - The standalone Windows supervisor harnesses are intentionally outside ordinary unittest discovery and are not automatically run by the Guardian policy workflow. A supplemental static review is recorded in `docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md`; it records three fixed handle-ownership/cleanup defects and four remaining adapter/production blockers.
 - The owner previously reported 144 unit tests passing locally on Windows 11/Python 3.13.17, plus both standalone Windows supervisor harnesses passing. Those reports predate the current 202-test suite and latest Windows supervisor cleanup changes; rerun the current suite and both real-process harnesses locally when the laptop is available.
 - Green CI validates only the tests actually executed. It does not certify IPC, OS role separation, authenticated storage, complete process containment, or production readiness.
 
 ## 5. Safe next engineering work
 
-Continue with static review, contract consistency, deterministic tests for platform-independent policy, documentation and CI integrity. The pure Core task-graph validator and deny-by-default Executor metadata registry now exist. Next is the protocol parser with no OS IPC or execution authority, followed by operation-specific schemas only after their security properties are specified. See `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md` and the static review `docs/CORE_EXECUTOR_STATIC_REVIEW_2026-12-10.md`. Do not invent unresolved security policy, wire formats, key custody, OS identity, cancellation semantics or production allowlists merely to make the implementation appear complete.
+Continue with static review and contract consistency, then define authenticated Guardian-to-Executor IPC and OS-enforced worker isolation from the owner-approved threat model. Only after those gates are resolved should operation-specific schemas and disposable-fixture adapters be added. The in-process dispatcher is a test seam, not a production execution path. See `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`, `docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md` and the static review. Do not invent unresolved security policy, key custody, OS identity, or production allowlists.
 
 ## 6. Operational verdict
 
