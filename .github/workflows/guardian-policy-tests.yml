@@ -28,8 +28,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: jarvis-safety-core-${{ github.workflow }}-${{ github.ref }}-${{ matrix.python-version }}-${{ matrix.repetition }}
-  cancel-in-progress: true
+  group: jarvis-safety-core-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   unit-tests:
