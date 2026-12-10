@@ -173,7 +173,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 
 ## Verification evidence
 
-Latest hosted Windows CI run: [48557997247](https://github.com/thupra0/JARVIS/actions/runs/48557997247). All nine jobs passed, each running 321 tests. Python 3.11, 3.12 and 3.13 were each run three times, for 2,889 successful test executions.
+Latest hosted Windows CI run: [48558022537](https://github.com/thupra0/JARVIS/actions/runs/48558022537). All nine jobs passed, each running 322 tests. Python 3.11, 3.12 and 3.13 were each run three times, for 2,898 successful test executions.
 
 This evidence covers unit tests and deterministic randomized inputs on hosted Windows runners. It does not prove local Windows 11 IPC security, OS role separation, process containment, hard cancellation, path/reparse-point safety or resistance to a malicious same-user process.
 
