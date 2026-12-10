@@ -2,11 +2,11 @@
 
 ## Project Status
 
-Phase: Guardian in-process controller, action lifecycle and peer-gate handoff implemented; production adapters remain gated  
+Phase: Executor reference hardening, canonical action binding, bounded frame parsing and admission control implemented; production worker/IPC/adapters remain gated  
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest hosted Guardian CI run 48133926962 passed 136 tests on each of Python 3.11, 3.12 and 3.13 (408 executions total) on Windows Server 2025. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
+Latest Executor/Guardian red-team matrix run [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137) passed 298 tests in each of nine hosted Windows jobs (2,682 executions total) across Python 3.11, 3.12 and 3.13, repeated three times. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
 
 ## Collaboration Rules
 
@@ -472,3 +472,23 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Hosted Windows run 48525858066 passed 202 tests on Python 3.11, 3.12 and 3.13.
 - [ ] Define synthetic-fixture operation schemas and add no-side-effect end-to-end proposal tests.
 - [ ] Keep default Executor registry empty until owner-approved policy, Guardian authorization and Windows validation exist.
+
+## Executor red-team and HUB integration milestone — 2026-12-10
+
+- [x] Add deterministic Executor action canonicalization bound to request ID, Guardian runtime, epoch, operation/schema, budgets, risk/retry metadata and typed parameters.
+- [x] Add independent Guardian action canonicalization without importing Executor code; verify byte-for-byte and digest equality across components.
+- [x] Harden registry type checks and reject Unicode control/format/surrogate spoofing characters.
+- [x] Include authorizer latency in the cooperative dispatcher deadline; reject malformed/pre-cancelled requests before authorization.
+- [x] Add a bounded transport-neutral frame codec with strict envelope parsing, duplicate-key rejection, payload/depth/item/string/integer limits, no floats and exact length validation.
+- [x] Add deterministic randomized protocol round-trip tests (200 generated envelopes).
+- [x] Add a thread-safe process-local token bucket charged before validation and authorization; test burst, refill, clock failure/rollback and concurrent flood attempts.
+- [x] Add static AST checks against process/network/dynamic-code primitives in the current Executor package.
+- [x] Research/map risks against OWASP Agentic Top 10 2026, OWASP Excessive Agency, NIST agent identity guidance, ACSC secure AI testing guidance and MITRE ATLAS.
+- [x] Document the proposed HUB boundary: HUB can coordinate/observe but cannot authorize, mint capabilities or become a dependency for Guardian FREEZE.
+- [x] Hosted Windows run [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137) passed 298 tests per job across nine jobs (2,682 executions).
+- [ ] Wire Guardian's independent digest recomputation into its trusted operation policy and capability issuance/consumption path.
+- [ ] Implement authenticated Guardian↔Executor IPC after OS role identity/transport decisions are approved.
+- [ ] Build an isolated, killable worker and hard cancellation/resource controls.
+- [ ] Define HUB's actual role and interfaces with the human owner before adding any HUB package/process.
+- [ ] Keep default registry empty and real side effects disabled until owner decisions, local Windows tests and independent review pass.
+
