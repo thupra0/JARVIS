@@ -31,6 +31,12 @@ The aggregate parameter-byte budget is a resource bound, not a canonical seriali
 
 This is not a per-user quota, cross-process limit, OS CPU/memory control, or protection against an attacker who can flood the process before the dispatcher. Production limits must also exist at the authenticated IPC boundary and worker supervisor.
 
+### Guardian policy and capability binding
+
+`guardian/action_policy.py` provides an independent, empty-by-default Guardian operation registry and policy evaluator. It checks the trusted operation/schema, risk and retry policy, approval requirement, parameter names/types/ranges, output/time budgets, Guardian state/runtime/epoch and an explicit Executor principal allowlist. Side-effecting operations cannot be registered without approval metadata and a non-idempotent retry policy.
+
+`guardian/capabilities.py` now requires a typed canonical action description, independently recomputes its digest on both capability issue and consume, and binds it to the current Guardian runtime and epoch. This is reference in-process enforcement. No real operation specs are registered, the principal assertion is not OS-authenticated identity, and the human-approval verifier remains an interface with no production UI.
+
 ### Action canonicalization
 
 `executor/canonical.py` builds a versioned deterministic binary representation and SHA-256 digest bound to request ID, Guardian runtime ID, state epoch, operation/schema, timeout/output budget, risk/retry/approval metadata and sorted typed parameters. Parameter insertion order does not change the digest; changing a bound field does. The resulting digest fits Guardian's `ActionRequest` contract.
@@ -75,7 +81,7 @@ It does not attach to stdout/stderr, launch processes, open files, or terminate 
 The following remain blocked by unresolved Guardian/Windows security requirements and owner decisions:
 - production worker process and OS-enforced isolation;
 - OS-authenticated Core/Executor identity and authenticated IPC transport (the bounded frame codec is not a transport);
-- capability transport and Guardian-owned authorization/approval integration;
+- authenticated capability transport, owner-approved operation specs and a real Guardian-controlled human-approval adapter;
 - filesystem, shell, process, browser, UI, network or ERP adapters;
 - hard cancellation, hard timeout enforcement, descendant accounting and crash reconciliation;
 - target canonicalization for paths, URLs, reparse points, handles or executable identity;
@@ -86,10 +92,10 @@ No generic shell or arbitrary-code operation is registered. Do not add one as a 
 
 ## Verification
 
-The repository workflow runs the complete unittest suite three times on each of Python 3.11, 3.12 and 3.13 using hosted Windows runners. Final current code verification: [48557310568](https://github.com/thupra0/JARVIS/actions/runs/48557310568), with all nine hosted Windows jobs passing and 319 tests per job (2,871 successful test executions). Matrix: Python 3.11, 3.12 and 3.13, each repeated three times. This includes the independent Guardian digest recomputation and flood/admission tests.
+The repository workflow runs the complete unittest suite three times on each of Python 3.11, 3.12 and 3.13 using hosted Windows runners. Final current code verification: [48557310568](https://github.com/thupra0/JARVIS/actions/runs/48557310568), with all nine hosted Windows jobs passing and 319 tests per job (2,871 successful test executions). Matrix: Python 3.11, 3.12 and 3.13, each repeated three times. This includes the independent Guardian digest recomputation, Guardian-owned policy, protocol parser and flood/admission tests.
 
 Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/reparse behaviour, or cancellation of real processes. Those remain laptop-only gates. The local Windows harnesses and the full current suite still need to be rerun on the owner's laptop.
 
 ## Verdict
 
-The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, bounded transport-neutral frame codec and per-dispatcher admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
+The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, empty-by-default Guardian operation policy, bounded transport-neutral frame codec and per-dispatcher admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
