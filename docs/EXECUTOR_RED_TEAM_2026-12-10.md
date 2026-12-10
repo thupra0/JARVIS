@@ -164,6 +164,12 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 5. Add only synthetic-fixture adapters first; no shell or real ERP/browser action.
 6. Add an external read-only review of the exact commit before any production execution path is enabled.
 
+## Verification evidence
+
+Latest hosted Windows CI run: [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137). All nine jobs passed, each running 298 tests. Python 3.11, 3.12 and 3.13 were each run three times, for 2,682 successful test executions.
+
+This evidence covers unit tests and deterministic randomized inputs on hosted Windows runners. It does not prove local Windows 11 IPC security, OS role separation, process containment, hard cancellation, path/reparse-point safety or resistance to a malicious same-user process.
+
 ## Sources
 
 - [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
