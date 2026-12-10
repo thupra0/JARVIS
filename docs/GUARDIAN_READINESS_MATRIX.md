@@ -79,3 +79,9 @@ Continue with static review and contract consistency, then define authenticated 
 **NOT READY FOR OPERATIONAL DESKTOP AUTOMATION OR REAL ERP ACCESS.**
 
 The current Guardian is a tested reference safety core with a disabled default assembly and a standalone Windows supervision spike. It is not yet a production enforcement boundary. Keep protected actions disabled until every applicable implementation, owner decision, independent review and platform verification gate is closed.
+
+
+### Executor protocol fuzz regression update
+
+- Added `tests/test_executor_protocol_fuzz.py`: deterministic arbitrary-input parser checks, authenticated-frame mutation checks, receive-sequence invariance after rejection, valid-frame recovery, and generated round trips.
+- This is hosted-testable parser regression coverage only. It does not close any Windows IPC, OS identity, key provisioning, isolated-worker, hard-cancellation, or production-adapter gate.
