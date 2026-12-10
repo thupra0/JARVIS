@@ -146,6 +146,29 @@ class GuardianContractValidationTests(unittest.TestCase):
                 process_creation_coverage_complete=True,
             )
 
+    def test_shutdown_evidence_rejects_unsafe_resource_and_action_ids(self):
+        for field, value in (
+            ("required_resources", frozenset({"resource\\nforged"})),
+            ("unresolved_action_ids", frozenset({"bad id"})),
+        ):
+            with self.subTest(field=field):
+                fields = dict(
+                    captured_epoch=1,
+                    expected_processes=frozenset(),
+                    terminated_processes=frozenset(),
+                    unresolved_processes=frozenset(),
+                    required_resources=frozenset(),
+                    released_resources=frozenset(),
+                    unresolved_launch_ids=frozenset(),
+                    unresolved_action_ids=frozenset(),
+                    launch_gate_closed=True,
+                    accepted_launches_reconciled=True,
+                    process_creation_coverage_complete=True,
+                )
+                fields[field] = value
+                with self.assertRaises(TypeError):
+                    ShutdownEvidence(**fields)
+
     def test_snapshot_and_evidence_integer_and_collection_bounds(self):
         base = dict(
             state=GuardianState.RUNNING, epoch=1, revision=2,
