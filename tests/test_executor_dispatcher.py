@@ -184,6 +184,15 @@ class InProcessDispatcherTests(unittest.TestCase):
                 authorizer=lambda _: True,
             )
 
+
+    def test_empty_registry_constructs_but_denies_every_request(self):
+        dispatcher = InProcessDispatcher(
+            OperationRegistry(), {}, authorizer=lambda _: True
+        )
+        result = dispatcher.dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "OPERATION_NOT_REGISTERED")
+
     def test_authorizer_is_mandatory(self):
         with self.assertRaises(TypeError):
             InProcessDispatcher(make_registry(), {"fixture.echo": lambda c, p: b""}, authorizer=None)
