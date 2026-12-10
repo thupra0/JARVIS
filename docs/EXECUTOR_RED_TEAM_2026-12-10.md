@@ -74,7 +74,7 @@ New `executor/canonical.py` creates a versioned, typed binary representation and
 
 Parameter insertion order cannot change the digest. Changing any action parameter, request, runtime, epoch or resource budget changes the digest. Unicode is encoded strictly and is not silently normalized. The digest can populate Guardian's `ActionRequest.canonical_action_digest`.
 
-**Important:** Guardian must independently reconstruct and verify the canonical action. This helper is not itself a Guardian authorization decision or a Windows path/URL canonicalizer.
+**Important:** Guardian now independently reconstructs and verifies the canonical action in the reference capability ledger. This helper is not itself a complete Guardian authorization decision or a Windows path/URL canonicalizer.
 
 ### 2. Independent Guardian digest recomputation
 
@@ -115,13 +115,13 @@ New `executor/protocol.py` provides a versioned fixed-header frame codec:
 
 It does not open a pipe/socket, authenticate a peer, validate a capability, or decide what a message is allowed to do. Message-specific schemas and transport remain separate gates.
 
-### 6. Flood and admission controls
+### 7. Flood and admission controls
 
 New `executor/admission.py` adds a bounded token bucket. The dispatcher consumes a token before proposal validation and before calling the authorizer, so invalid requests cannot bypass the local attempt budget. The bucket is thread-safe, caps bursts, refills at a bounded rate and fails closed on invalid/regressing clocks.
 
 The default reference settings are 5 requests/second with a burst of 10. This is only a per-dispatcher-instance admission control. It does not cap CPU/memory consumed before dispatch, does not distinguish users/clients, and does not replace IPC rate limits or OS resource controls.
 
-### 7. Static security boundary regression
+### 8. Static security boundary regression
 
 New `tests/test_executor_static_boundary.py` scans the Executor package AST and rejects imports/calls associated with process creation, networking, dynamic code execution and direct file opening. It also asserts that the default registry is empty and no shell/script/command operation is registered.
 
