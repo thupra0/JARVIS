@@ -4,7 +4,7 @@ Personal AI desktop assistant — human-led collaborative development project.
 
 ## Current development status
 
-JARVIS is in its safety-foundation stage. The repository contains a pure Guardian state policy, serialized in-process controller, bounded one-use capability and in-flight action reference components, typed FREEZE/RESUME/DISENGAGE handoff contracts, a transactional SQLite candidate repository, a fail-closed disabled assembly, a standalone Windows Job Object supervisor reference adapter, a pure Core task-graph validator, an empty-by-default Executor registry, bounded output capture, a cooperative in-process reference dispatcher, a deterministic Executor action digest builder with an independent Guardian-side recomputation helper, and a bounded transport-neutral IPC frame codec.
+JARVIS is in its safety-foundation stage. The repository contains a pure Guardian state policy, serialized in-process controller, bounded one-use capability and in-flight action reference components, typed FREEZE/RESUME/DISENGAGE handoff contracts, a transactional SQLite candidate repository, a fail-closed disabled assembly, a standalone Windows Job Object supervisor reference adapter, a pure Core task-graph validator, an empty-by-default Executor registry, bounded output capture, a cooperative in-process reference dispatcher, a deterministic Executor action digest builder with an independent Guardian-side recomputation helper, a bounded transport-neutral IPC frame codec, and a process-local rate limiter.
 
 These components are **not a production security boundary**. The Windows supervisor is not integrated into GuardianController and does not establish complete descendant accounting or creator-death recovery. Real authenticated IPC, OS-enforced Core/Executor role separation, human authentication/confirmation UI, authenticated anti-rollback storage, Windows handle-based target canonicalization, wiring Guardian-side digest recomputation into authenticated IPC, and an isolated Executor worker remain unimplemented. The in-process dispatcher is only for explicitly trusted test handlers: its authorizer is a same-process callback, its timeouts/cancellation are cooperative, and handlers can ignore them. The default registry is empty; no real-world action adapter is registered.
 
@@ -63,7 +63,7 @@ The standalone Windows supervisor harnesses are intentionally outside ordinary u
 
 ## Executor status
 
-- Reference dispatcher, output buffer, typed proposal registry, deterministic action digest builder, independent Guardian digest helper and bounded transport-neutral frame codec are present.
+- Reference dispatcher, output buffer, typed proposal registry, deterministic action digest builder, independent Guardian digest helper, bounded transport-neutral frame codec and process-local rate limiter are present.
 - Red-team regression tests cover canonical binding, Unicode spoofing, cancellation/authorization ordering, request deadlines and static API boundaries.
 - Default registry remains empty. No production action adapters or authenticated Guardian IPC are enabled.
 - Read [Executor reference implementation](docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md), [red-team review](docs/EXECUTOR_RED_TEAM_2026-12-10.md), and [proposed HUB integration contract](docs/EXECUTOR_HUB_INTEGRATION_CONTRACT.md).
