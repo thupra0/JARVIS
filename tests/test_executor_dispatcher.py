@@ -268,5 +268,53 @@ class InProcessDispatcherTests(unittest.TestCase):
         self.assertEqual(result.rejection_code, "INVALID_CANCELLATION_TOKEN")
 
 
+    def test_dispatcher_rejects_operation_registry_subclasses(self):
+        class RegistryChild(OperationRegistry):
+            def validate(self, proposal):
+                raise AssertionError("overridden validator must never run")
+        child = RegistryChild((make_registry()._specs["fixture.echo"],))
+        with self.assertRaisesRegex(TypeError, "OperationRegistry"):
+            InProcessDispatcher(
+                child,
+                {"fixture.echo": lambda ctx, params: b""},
+                authorizer=lambda _: True,
+            )
+
+    def test_handler_keys_are_type_checked_before_set_comparison(self):
+        class HostileKey(str):
+            def __eq__(self, other):
+                raise AssertionError("caller-controlled equality executed")
+            __hash__ = str.__hash__
+
+        registry = make_registry()
+        with self.assertRaisesRegex(TypeError, "exact string ID"):
+            InProcessDispatcher(
+                registry,
+                {HostileKey("fixture.echo"): lambda ctx, params: b""},
+                authorizer=lambda _: True,
+            )
+
+    def test_cancel_event_subclasses_are_rejected_without_invoking_overrides(self):
+        class HostileEvent(threading.Event):
+            def is_set(self):
+                raise AssertionError("caller-controlled event method executed")
+        result = self.dispatcher(
+            lambda ctx, params: b"",
+        ).dispatch(make_proposal(), cancel_event=HostileEvent())
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "INVALID_CANCELLATION_TOKEN")
+
+    def test_proposal_subclass_is_rejected_without_reading_overridden_fields(self):
+        class HostileProposal(OperationProposal):
+            def __getattribute__(self, name):
+                if name == "operation_id":
+                    raise AssertionError("caller-controlled attribute access executed")
+                return super().__getattribute__(name)
+        proposal_child = object.__new__(HostileProposal)
+        result = self.dispatcher(lambda ctx, params: b"").dispatch(proposal_child)
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "INVALID_PROPOSAL_TYPE")
+
+
 if __name__ == "__main__":
     unittest.main()
