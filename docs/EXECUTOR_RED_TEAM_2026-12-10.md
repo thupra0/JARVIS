@@ -205,3 +205,15 @@ This evidence covers unit tests and deterministic randomized inputs on hosted Wi
 ## Verdict
 
 Executor integrity and regression coverage have improved. The code remains a non-production reference. No real computer action is enabled, no external target was tested, and no claim of exploit resistance is made.
+
+
+### 10. Deterministic protocol fuzz regression
+
+Added `tests/test_executor_protocol_fuzz.py` to the hosted unittest suite. It exercises:
+- 753 deterministic arbitrary byte strings against the bounded frame decoder, checking that malformed input is rejected through the documented parser exception rather than an unexpected runtime exception;
+- 500 deterministic arbitrary byte strings against authenticated session decoding, checking fail-closed rejection and an unchanged receive sequence;
+- every single-byte mutation of a valid authenticated frame, checking that no mutation is accepted and no failed frame advances receive state;
+- recovery after a rejected tampered frame, followed by successful decoding of the original valid frame;
+- 200 deterministic generated protocol-envelope round trips.
+
+This is a deterministic regression corpus, not coverage-guided fuzzing, exhaustive parser verification, a transport test, or proof of security. It does not replace an independent fuzzing campaign or the Windows IPC tests.
