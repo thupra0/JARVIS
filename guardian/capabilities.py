@@ -88,14 +88,14 @@ class ActionCapabilityLedger:
                 "max_seen_requests_per_epoch must be >= max_active and <= 1,000,000"
             )
         if (
-            not isinstance(ttl_seconds, (int, float))
-            or isinstance(ttl_seconds, bool)
+            type(ttl_seconds) not in (int, float)
+            
             or not 0 < ttl_seconds <= 30
         ):
             raise ValueError("ttl_seconds must be greater than 0 and at most 30")
         if (
-            not isinstance(maximum_ttl_seconds, (int, float))
-            or isinstance(maximum_ttl_seconds, bool)
+            type(maximum_ttl_seconds) not in (int, float)
+            
             or not 0 < maximum_ttl_seconds <= 60
         ):
             raise ValueError("maximum_ttl_seconds must be greater than 0 and at most 60")
