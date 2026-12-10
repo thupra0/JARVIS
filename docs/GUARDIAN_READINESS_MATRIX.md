@@ -137,3 +137,10 @@ The current Guardian is a tested reference safety core with a disabled default a
 - Launch arguments and command-line length are bounded; direct launch count is capped; `ResumeThread` must report exactly one initial suspend count; failed thread-handle closes remain tracked for retry; `KILL_ON_JOB_CLOSE` is mandatory; managed process tokens require exact types.
 - Hosted Windows CI [48604934299](https://github.com/thupra0/JARVIS/actions/runs/48604934299) passed nine jobs with 385 tests per job. The Win32 supervisor tests mock APIs. Real local process-tree, path/reparse-point/TOCTOU, and Guardian integration tests remain required.
 - Supervisor is still standalone, not a sandbox, not an authenticated IPC boundary, and not wired into GuardianController.
+
+## Latest verified additions
+
+- Dispatcher refuses to configure a terminal observer without an explicit start callback, preventing accidental execution with only a RESERVED Guardian action.
+- Guardian bridge phases: consume/reserve during authorization; start after deadline/cancellation checks; abort RESERVED or complete STARTED on terminal observation.
+- Windows Job Object now caps total process-tree size with `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` (default 128), in addition to direct launch count.
+- Hosted Windows CI [48605561392](https://github.com/thupra0/JARVIS/actions/runs/48605561392) passed nine jobs, 387 tests per job, 3,483 executions. Real local Windows process-tree and Guardian integration remain open.
