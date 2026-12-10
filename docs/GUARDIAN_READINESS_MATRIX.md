@@ -112,3 +112,9 @@ The current Guardian is a tested reference safety core with a disabled default a
 
 - The frame codec now caps aggregate JSON value nodes at 4,096 in addition to depth, per-container, string and total-frame limits. A regression test covers a branching nested value that exceeds the aggregate budget.
 - Hosted Windows CI [48599926871](https://github.com/thupra0/JARVIS/actions/runs/48599926871) passed all nine matrix jobs (364 tests per job). Current code/test commit: [5edb5aa](https://github.com/thupra0/JARVIS/commit/5edb5aa7d2cc4e9b86ddd1459a1bedafee738b11e3de90ff64bb24492f0c4ef7). This is not local Windows validation.
+
+## Executor terminal observer status
+
+- Dispatcher has an optional synchronous terminal observer invoked after the authorizer is entered on every exit path, including authorizer exception/denial, handler success/failure, cooperative cancellation/timeout and output overflow. Observer failure propagates rather than being silently treated as a successful dispatch.
+- Intended bridge contract: inspect the Guardian reservation; abort only RESERVED work; complete STARTED work only after verified stop; no-op if no reservation exists. The observer must be idempotent, bounded and non-reentrant.
+- This is not yet the concrete Guardian bridge. The in-process seam is not an authenticated transport, trusted process identity, or hard worker termination proof.
