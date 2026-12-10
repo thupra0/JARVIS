@@ -2,6 +2,7 @@ import threading
 import unittest
 
 from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
+from guardian.action_policy import GuardianActionPolicy, GuardianOperationRegistry, GuardianOperationSpec
 from guardian.capabilities import ActionCapabilityLedger
 from guardian.contracts import (
     ActionRequest,
@@ -308,6 +309,55 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
             executor=self.executor, opaque_token=token, request=self.request
         )
         self.assertEqual(accepted.decision, CapabilityConsumeDecision.CONSUMED)
+
+    def test_guardian_owned_operation_policy_is_used_by_capability_ledger(self):
+        policy = GuardianActionPolicy(
+            GuardianOperationRegistry((GuardianOperationSpec(
+                "files.read", 1, "READ_ONLY", "IDEMPOTENT", False, 1000, 512
+            ),)),
+            allowed_executor_principals=frozenset({"executor-role-1"}),
+        )
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=self.provider,
+            authorization_policy=policy,
+            action_registry=self.registry,
+            clock=self.clock,
+        )
+        result = ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(result.decision, CapabilityIssueDecision.ISSUED)
+
+    def test_guardian_policy_rejects_spoofed_caller_risk_metadata(self):
+        action = GuardianActionDescription(
+            request_id="spoofed-risk",
+            runtime_id="runtime-cap-1",
+            state_epoch=10,
+            operation_id="files.read",
+            schema_version=1,
+            timeout_ms=1000,
+            max_output_bytes=512,
+            risk="MUTATING",
+            retry_policy="NEVER",
+            requires_human_approval=True,
+            parameters=(),
+        )
+        spoofed = ActionRequest(
+            action.request_id, action.operation_id,
+            guardian_action_digest(action), action,
+        )
+        policy = GuardianActionPolicy(
+            GuardianOperationRegistry((GuardianOperationSpec(
+                "files.read", 1, "READ_ONLY", "IDEMPOTENT", False, 1000, 512
+            ),)),
+            allowed_executor_principals=frozenset({"executor-role-1"}),
+        )
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=self.provider,
+            authorization_policy=policy,
+            action_registry=self.registry,
+            clock=self.clock,
+        )
+        result = ledger.issue(executor=self.executor, request=spoofed)
+        self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
 
     def test_issue_is_denied_when_policy_denies_or_throws(self):
         self.policy.decision = AuthorizationDecision.DENIED
