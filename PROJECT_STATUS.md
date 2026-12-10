@@ -53,7 +53,7 @@ JARVIS is a broad personal AI assistant project. Browser/ERP document workflows 
 - Design draft: docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md.
 - Staged harness plan: claude-work branch, docs/WINDOWS_JOB_OBJECT_TEST_HARNESS_PLAN.md.
 - Owner approved planning defaults only: spikes/windows_job_object/, runtime results outside Git under %LOCALAPPDATA%\JarvisJobHarness\<run-id>\, base Python default, Windows 11 initial target.
-- No harness implementation or Job Object experiment is authorized or recorded as run. Creator-death windows, containment and termination proof remain blockers.
+- The harness implementation exists under `tools/windows_job_harness/`. The owner previously reported local Windows 11 passes for `python -m tools.windows_job_harness.test_supervisor_adapter` and `python -m tools.windows_job_harness.test_supervisor_failure_paths`; those runs predate the latest branch snapshot and must be repeated after pulling current code. Creator-death windows, complete descendant accounting, OS role identity and production shutdown evidence remain blockers.
 
 ### Browser and school ERP
 - Design contract: docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
