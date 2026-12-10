@@ -108,6 +108,13 @@ class OperationSpec:
             raise TypeError("retry_policy must be a RetryPolicy")
         if type(self.requires_human_approval) is not bool:
             raise TypeError("requires_human_approval must be an exact bool")
+        if self.risk is not OperationRisk.READ_ONLY and not self.requires_human_approval:
+            raise ValueError("mutating and external-side-effect operations require human approval")
+        if (
+            self.risk is not OperationRisk.READ_ONLY
+            and self.retry_policy is RetryPolicy.IDEMPOTENT
+        ):
+            raise ValueError("mutating operations cannot use automatic idempotent retry")
         if type(self.max_timeout_ms) is not int or not 1 <= self.max_timeout_ms <= 3_600_000:
             raise ValueError("max_timeout_ms is out of range")
         if type(self.max_output_bytes) is not int or not 0 <= self.max_output_bytes <= 67_108_864:
