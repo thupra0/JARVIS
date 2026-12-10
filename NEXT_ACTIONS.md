@@ -278,9 +278,9 @@ This section supersedes stale checklist statements above where later commits hav
 - [x] Document the exact action authorization lifecycle, emergency ordering, canonical envelope requirements, Windows boundary, persistence requirements and staged release gates in `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`.
 - [x] Add a pure Core task-graph model and bounded DAG validator in `core/task_graph.py`; it cannot execute actions or contact Guardian.
 - [x] Add adversarial structural tests for operation registry membership, graph cycles, duplicate/unknown dependencies, identifiers, budgets, exact integer bounds and deterministic topological ordering.
-- [ ] Verify the new Core tests in hosted Windows CI on Python 3.11, 3.12 and 3.13; do not claim a pass until the run completes.
-- [ ] Add operation-specific typed proposal schemas and a deny-all Executor registry. Guardian must independently validate all inputs.
-- [ ] Add deterministic canonicalization tests after the operation schemas are fixed; do not invent a wire format or capability secret.
+- [x] Verify the Core task-graph validator in hosted Windows CI run 48525222272: 174 tests passed on Python 3.11, 3.12 and 3.13.\n- [ ] Verify the Executor registry test suite in hosted Windows CI after the current run completes.
+- [x] Add an empty-by-default Executor operation registry with typed metadata and strict primitive parameter validation; no dispatcher or execution capability exists.\n- [ ] Add operation-specific schemas for approved operations. Guardian must independently validate all inputs.
+- [ ] Add deterministic OS-aware canonicalization tests after operation schemas and target identity rules are fixed; do not invent a wire format or capability secret.
 - [ ] Add a bounded protocol parser/framing layer with no real IPC, OS privileges or execution path until the owner selects the threat model and transport.
 - [ ] Build the Core provider/conversation interface as a separate layer that degrades cleanly without paid APIs or local model hosting.
 - [ ] Keep all real file, process, browser, UI and ERP operations disabled pending the corresponding owner and Windows validation gates.
