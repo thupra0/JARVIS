@@ -7,6 +7,7 @@ import unittest
 from executor.dispatcher import (
     DispatchStatus,
     ExecutionContext,
+    ExecutionTimedOut,
     InProcessDispatcher,
 )
 from executor.registry import (
@@ -155,9 +156,8 @@ class InProcessDispatcherTests(unittest.TestCase):
             threading.Event(),
             BoundedOutputBuffer(8),
         )
-        with self.assertRaises(Exception) as caught:
+        with self.assertRaises(ExecutionTimedOut):
             context.checkpoint()
-        self.assertEqual(type(caught.exception).__name__, "ExecutionTimedOut")
 
     def test_output_overflow_discards_partial_result(self):
         def handler(ctx, params):
