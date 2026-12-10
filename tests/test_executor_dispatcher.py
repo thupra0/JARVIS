@@ -119,6 +119,38 @@ class InProcessDispatcherTests(unittest.TestCase):
         self.assertEqual(called, [True])
         self.assertEqual(handler_called, [])
 
+    def test_queued_request_times_out_before_consuming_authorization(self):
+        entered = threading.Event()
+        release = threading.Event()
+        authorizations = []
+        results = []
+
+        def authorizer(proposal):
+            authorizations.append(proposal.operation_id)
+            return True
+
+        def handler(ctx, params):
+            entered.set()
+            release.wait(timeout=2)
+            return b"first"
+
+        dispatcher = self.dispatcher(handler, authorize=authorizer, timeout=1000)
+        first = threading.Thread(
+            target=lambda: results.append(dispatcher.dispatch(make_proposal(timeout=1000)))
+        )
+        first.start()
+        self.assertTrue(entered.wait(timeout=1))
+
+        second = dispatcher.dispatch(make_proposal(timeout=30))
+        self.assertEqual(second.status, DispatchStatus.TIMED_OUT)
+        self.assertEqual(authorizations, ["fixture.echo"])
+
+        release.set()
+        first.join(timeout=2)
+        self.assertFalse(first.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].status, DispatchStatus.SUCCEEDED)
+
     def test_authorization_exception_fails_closed(self):
         def broken(_):
             raise RuntimeError("secret detail")
