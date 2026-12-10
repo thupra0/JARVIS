@@ -67,3 +67,8 @@ The standalone Windows supervisor harnesses are intentionally outside ordinary u
 - Red-team regression tests cover canonical binding, Unicode spoofing, cancellation/authorization ordering, request deadlines and static API boundaries.
 - Default registry remains empty. No production action adapters or authenticated Guardian IPC are enabled.
 - Read [Executor reference implementation](docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md), [red-team review](docs/EXECUTOR_RED_TEAM_2026-12-10.md),.
+
+
+## Latest Executor hardening update
+
+The Executor registry and in-process dispatcher now reject hostile Python subclasses at trust boundaries. Deterministic protocol fuzz regressions cover malformed frames, authenticated-frame mutations, receive-sequence preservation and valid-frame recovery. The current regression test commit is [8b5598d](https://github.com/thupra0/JARVIS/commit/8b5598de6d1f2774e907648f307c3d5f87bc933d576d28323eb6ffeb60d708ef), with hosted Windows CI run [48596455377](https://github.com/thupra0/JARVIS/actions/runs/48596455377) pending final completion. Earlier hosted verification passed 356 tests per job, but the final count for the latest commit must be taken from its completed run.
