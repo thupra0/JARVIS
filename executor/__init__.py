@@ -1,8 +1,9 @@
-"""Executor reference contracts and guarded in-process test dispatcher.
+"""Executor reference contracts and bounded protocol primitives.
 
-This package contains proposal validation, bounded output capture, and a
-cooperative in-process dispatcher for explicitly trusted test handlers. It
-does not provide an OS isolation boundary, authenticated Guardian IPC, a
-production authorization bridge, process launcher, or production adapters.
-The default operation registry remains empty.
+This package contains proposal validation, deterministic action digest
+construction, strict transport-neutral frame parsing, bounded output capture,
+and a cooperative in-process dispatcher for explicitly trusted test handlers.
+It does not provide an OS isolation boundary, authenticated Guardian IPC,
+process launcher, or production adapters. The default operation registry
+remains empty.
 """
