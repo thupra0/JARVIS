@@ -115,13 +115,19 @@ New `executor/protocol.py` provides a versioned fixed-header frame codec:
 
 It does not open a pipe/socket, authenticate a peer, validate a capability, or decide what a message is allowed to do. Message-specific schemas and transport remain separate gates.
 
-### 7. Flood and admission controls
+### 7. Redacted receipts and HUB data minimization
+
+New `executor/receipts.py` creates immutable status receipts containing action correlation, result status, monotonic timestamps, output byte count and SHA-256, and bounded reason/error-type codes. The HUB-facing protocol envelope deliberately omits raw output, exception messages, credentials, page content and document content.
+
+The receipt is unsigned, unauthenticated and not durable. It is only a display payload until Guardian verifies its origin and stores authoritative audit evidence. HUB must never treat a receipt as proof that an operation was authorized or completed successfully without that verification.
+
+### 8. Flood and admission controls
 
 New `executor/admission.py` adds a bounded token bucket. The dispatcher consumes a token before proposal validation and before calling the authorizer, so invalid requests cannot bypass the local attempt budget. The bucket is thread-safe, caps bursts, refills at a bounded rate and fails closed on invalid/regressing clocks.
 
 The default reference settings are 5 requests/second with a burst of 10. This is only a per-dispatcher-instance admission control. It does not cap CPU/memory consumed before dispatch, does not distinguish users/clients, and does not replace IPC rate limits or OS resource controls.
 
-### 8. Static security boundary regression
+### 9. Static security boundary regression
 
 New `tests/test_executor_static_boundary.py` scans the Executor package AST and rejects imports/calls associated with process creation, networking, dynamic code execution and direct file opening. It also asserts that the default registry is empty and no shell/script/command operation is registered.
 
