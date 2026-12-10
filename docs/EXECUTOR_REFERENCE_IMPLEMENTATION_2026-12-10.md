@@ -27,7 +27,7 @@ The aggregate parameter-byte budget is a resource bound, not a canonical seriali
 
 ### Admission control
 
-`executor/admission.py` provides a thread-safe process-local token bucket with a fixed burst capacity, bounded refill rate and fail-closed clock handling. The dispatcher consumes admission budget before proposal validation and authorization, so malformed requests also consume budget. The default reference dispatcher allows a burst of 10 and refills at 5 requests/second.
+`executor/admission.py` provides a thread-safe per-dispatcher token bucket with a fixed burst capacity, bounded refill rate and fail-closed clock handling. The dispatcher consumes admission budget before proposal validation and authorization, so malformed requests also consume budget. The default reference dispatcher allows a burst of 10 and refills at 5 requests/second.
 
 This is not a per-user quota, cross-process limit, OS CPU/memory control, or protection against an attacker who can flood the process before the dispatcher. Production limits must also exist at the authenticated IPC boundary and worker supervisor.
 
@@ -92,4 +92,4 @@ Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/
 
 ## Verdict
 
-The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, bounded transport-neutral frame codec and process-local admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
+The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, bounded transport-neutral frame codec and per-dispatcher admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
