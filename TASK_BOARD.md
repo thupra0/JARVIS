@@ -473,7 +473,7 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Define synthetic-fixture operation schemas and add no-side-effect end-to-end proposal tests.
 - [ ] Keep default Executor registry empty until owner-approved policy, Guardian authorization and Windows validation exist.
 
-## Executor red-team and HUB integration milestone — 2026-12-10
+## Executor red-team hardening milestone — 2026-12-10
 
 - [x] Add deterministic Executor action canonicalization bound to request ID, Guardian runtime, epoch, operation/schema, budgets, risk/retry metadata and typed parameters.
 - [x] Add independent Guardian action canonicalization without importing Executor code; verify byte-for-byte and digest equality across components.
@@ -482,17 +482,15 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Add a bounded transport-neutral frame codec with strict envelope parsing, duplicate-key rejection, payload/depth/item/string/integer limits, no floats and exact length validation.
 - [x] Add deterministic randomized protocol round-trip tests (200 generated envelopes).
 - [x] Add a thread-safe per-dispatcher token bucket charged before validation and authorization; test burst, refill, clock failure/rollback and concurrent flood attempts.
-- [x] Add immutable redacted execution receipts for HUB status display; never include raw output, secrets or arbitrary exception messages.
+- [x] Add immutable redacted execution receipts for status reporting; never include raw output, secrets or arbitrary exception messages.
 - [x] Add synthetic end-to-end Guardian→Executor reference-flow tests for issue/consume/start/dispatch/complete, freeze and expiry.
 - [x] Add static AST checks against process/network/dynamic-code primitives in the current Executor package.
 - [x] Research/map risks against OWASP Agentic Top 10 2026, OWASP Excessive Agency, NIST agent identity guidance, ACSC secure AI testing guidance and MITRE ATLAS.
-- [x] Document the proposed HUB boundary: HUB can coordinate/observe but cannot authorize, mint capabilities or become a dependency for Guardian FREEZE.
 - [x] Hosted Windows run [48559492069](https://github.com/thupra0/JARVIS/actions/runs/48559492069) passed 339 tests per job across nine jobs (3,051 executions).
 - [x] Wire independent Guardian digest recomputation into the in-memory capability ledger on both issue and consume, including runtime/epoch binding.
 - [x] Add an independent Guardian-owned empty-by-default operation registry/policy validator; never rely on caller-supplied risk or approval metadata.
 - [ ] Populate only owner-approved synthetic operation specs and implement a real Guardian-controlled human-approval adapter.
 - [ ] Implement authenticated Guardian↔Executor IPC after OS role identity/transport decisions are approved.
 - [ ] Build an isolated, killable worker and hard cancellation/resource controls.
-- [ ] Define HUB's actual role and interfaces with the human owner before adding any HUB package/process.
 - [ ] Keep default registry empty and real side effects disabled until owner decisions, local Windows tests and independent review pass.
 
