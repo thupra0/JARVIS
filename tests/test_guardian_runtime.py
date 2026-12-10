@@ -77,6 +77,52 @@ class InMemoryActionRuntimeRegistryTests(unittest.TestCase):
             runtime_id=runtime,
         )
 
+    def test_registry_rejects_contract_subclasses_at_mutation_boundaries(self):
+        class HostileExecutor(AuthenticatedExecutorConnection):
+            def __eq__(self, other):
+                raise AssertionError("executor equality override executed")
+        class HostileRequest(ActionRequest):
+            def __eq__(self, other):
+                raise AssertionError("request equality override executed")
+        class HostileSnapshot(GuardianSnapshot):
+            def __eq__(self, other):
+                raise AssertionError("snapshot equality override executed")
+
+        hostile_executor = HostileExecutor("executor-role-1", "connection-1")
+        hostile_request = HostileRequest("action-1", "files.read", "a" * 64)
+        hostile_snapshot = HostileSnapshot(
+            state=GuardianState.RUNNING, epoch=5, revision=15,
+            runtime_id="runtime-1", action_gate_open=True,
+            startup_recovery_required=False, interrupted_shutdown=False,
+            queued_request_ids=(),
+        )
+        with self.assertRaises(TypeError):
+            self.registry.reserve_authorized_action(
+                executor=hostile_executor, request=self.request, snapshot=self.snapshot
+            )
+        with self.assertRaises(TypeError):
+            self.registry.reserve_authorized_action(
+                executor=self.executor, request=hostile_request, snapshot=self.snapshot
+            )
+        with self.assertRaises(TypeError):
+            self.registry.reserve_authorized_action(
+                executor=self.executor, request=self.request, snapshot=hostile_snapshot
+            )
+
+        self.assertEqual(self.reserve(), ActionReservationDecision.RESERVED)
+        for method in (self.registry.start_authorized_action,
+                       self.registry.abort_unstarted_action,
+                       self.registry.complete_authorized_action):
+            with self.subTest(method=method.__name__):
+                with self.assertRaises(TypeError):
+                    method(
+                        executor=hostile_executor,
+                        request=self.request,
+                        state_epoch=5,
+                        runtime_id="runtime-1",
+                        **({"snapshot": self.snapshot} if method is self.registry.start_authorized_action else {}),
+                    )
+
     def test_reserved_action_cannot_complete_before_start_boundary(self):
         self.assertEqual(self.reserve(), ActionReservationDecision.RESERVED)
         self.assertEqual(
