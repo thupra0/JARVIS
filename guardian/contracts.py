@@ -91,7 +91,7 @@ class PersistedGuardianState:
     schema_version: int = 1
 
     def __post_init__(self) -> None:
-        if not isinstance(self.state, GuardianState):
+        if type(self.state) is not GuardianState:
             raise TypeError("state must be a GuardianState")
         if type(self.epoch) is not int or self.epoch < 0:
             raise ValueError("epoch must be a non-negative integer")
@@ -99,7 +99,7 @@ class PersistedGuardianState:
             raise ValueError("revision must be a non-negative integer")
         if type(self.schema_version) is not int or self.schema_version != 1:
             raise ValueError("unsupported Guardian state schema version")
-        if not isinstance(self.runtime_id, str) or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
+        if type(self.runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
             raise ValueError("runtime_id must be a safe identifier of 1 to 128 characters")
 
 
@@ -115,24 +115,24 @@ class AuditEvent:
     reason_code: str | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.event_type, AuditEventType):
+        if type(self.event_type) is not AuditEventType:
             raise TypeError("event_type must be an AuditEventType")
         if type(self.epoch) is not int or self.epoch < 0:
             raise ValueError("epoch must be a non-negative integer")
-        if not isinstance(self.state, GuardianState):
+        if type(self.state) is not GuardianState:
             raise TypeError("state must be a GuardianState")
         if self.request_id is not None and (
-            not isinstance(self.request_id, str)
+            type(self.request_id) is not str
             or not _IDENTIFIER_RE.fullmatch(self.request_id)
         ):
             raise ValueError("request_id must be a safe identifier of 1 to 128 characters")
         if self.operation_id is not None and (
-            not isinstance(self.operation_id, str)
+            type(self.operation_id) is not str
             or not _OPERATION_ID_RE.fullmatch(self.operation_id)
         ):
             raise ValueError("operation_id must be a lowercase operation identifier")
         if self.reason_code is not None and (
-            not isinstance(self.reason_code, str)
+            type(self.reason_code) is not str
             or not _REASON_CODE_RE.fullmatch(self.reason_code)
         ):
             raise ValueError("reason_code must be an uppercase safe code of 1 to 128 characters")
@@ -148,13 +148,13 @@ class ActionRequest:
     canonical_action: GuardianActionDescription | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.request_id, str) or not _IDENTIFIER_RE.fullmatch(self.request_id):
+        if type(self.request_id) is not str or not _IDENTIFIER_RE.fullmatch(self.request_id):
             raise ValueError("request_id must be a safe identifier of 1 to 128 characters")
-        if not isinstance(self.operation_id, str) or not _OPERATION_ID_RE.fullmatch(self.operation_id):
+        if type(self.operation_id) is not str or not _OPERATION_ID_RE.fullmatch(self.operation_id):
             raise ValueError("operation_id must be a lowercase operation identifier of 1 to 64 characters")
         digest = self.canonical_action_digest
         if (
-            not isinstance(digest, str)
+            type(digest) is not str
             or len(digest) != 64
             or any(character not in "0123456789abcdef" for character in digest)
         ):
@@ -185,7 +185,7 @@ class ProcessIdentity:
             raise ValueError("creation_time_ns must be a positive integer")
         digest = self.image_identity_digest
         if (
-            not isinstance(digest, str)
+            type(digest) is not str
             or len(digest) != 64
             or any(character not in "0123456789abcdef" for character in digest)
         ):
@@ -202,6 +202,37 @@ class GuardianSnapshot:
     startup_recovery_required: bool
     interrupted_shutdown: bool
     queued_request_ids: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.state) is not GuardianState:
+            raise TypeError("state must be an exact GuardianState")
+        if type(self.epoch) is not int or self.epoch < 0:
+            raise ValueError("epoch must be a non-negative integer")
+        if self.revision is not None and (
+            type(self.revision) is not int or self.revision < 0
+        ):
+            raise ValueError("revision must be None or a non-negative exact integer")
+        if self.runtime_id is not None and (
+            type(self.runtime_id) is not str
+            or not _IDENTIFIER_RE.fullmatch(self.runtime_id)
+        ):
+            raise ValueError("runtime_id must be None or a safe identifier")
+        for name in (
+            "action_gate_open",
+            "startup_recovery_required",
+            "interrupted_shutdown",
+        ):
+            if type(getattr(self, name)) is not bool:
+                raise TypeError(f"{name} must be an exact bool")
+        if type(self.queued_request_ids) is not tuple or len(self.queued_request_ids) > 4096:
+            raise TypeError("queued_request_ids must be a tuple of at most 4096 IDs")
+        if any(
+            type(item) is not str or not _IDENTIFIER_RE.fullmatch(item)
+            for item in self.queued_request_ids
+        ):
+            raise ValueError("queued_request_ids must contain safe exact string IDs")
+        if len(set(self.queued_request_ids)) != len(self.queued_request_ids):
+            raise ValueError("queued_request_ids must be unique")
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,9 +273,9 @@ class ShutdownEvidence:
         )
         for name in process_sets:
             value = getattr(self, name)
-            if not isinstance(value, frozenset):
+            if type(value) is not frozenset:
                 raise TypeError(f"{name} must be a frozenset")
-            if any(not isinstance(item, ProcessIdentity) for item in value):
+            if any(type(item) is not ProcessIdentity for item in value):
                 raise TypeError(f"{name} must contain only ProcessIdentity values")
 
         string_sets = (
@@ -255,9 +286,9 @@ class ShutdownEvidence:
         )
         for name in string_sets:
             value = getattr(self, name)
-            if not isinstance(value, frozenset):
+            if type(value) is not frozenset:
                 raise TypeError(f"{name} must be a frozenset")
-            if any(not isinstance(item, str) or not item for item in value):
+            if any(type(item) is not str or not item for item in value):
                 raise TypeError(f"{name} must contain only non-empty strings")
 
     def is_complete_for(self, epoch: int) -> bool:
@@ -510,9 +541,9 @@ class AuthenticatedExecutorConnection:
     connection_id: str
 
     def __post_init__(self) -> None:
-        if not isinstance(self.principal_id, str) or not _IDENTIFIER_RE.fullmatch(self.principal_id):
+        if type(self.principal_id) is not str or not _IDENTIFIER_RE.fullmatch(self.principal_id):
             raise ValueError("principal_id must be a safe authenticated principal identifier")
-        if not isinstance(self.connection_id, str) or not _IDENTIFIER_RE.fullmatch(self.connection_id):
+        if type(self.connection_id) is not str or not _IDENTIFIER_RE.fullmatch(self.connection_id):
             raise ValueError("connection_id must be a safe connection identifier")
 
 
