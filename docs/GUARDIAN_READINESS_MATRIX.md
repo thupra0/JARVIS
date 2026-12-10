@@ -118,3 +118,9 @@ The current Guardian is a tested reference safety core with a disabled default a
 - Dispatcher has an optional synchronous terminal observer invoked after the authorizer is entered on every exit path, including authorizer exception/denial, handler success/failure, cooperative cancellation/timeout and output overflow. Observer failure propagates rather than being silently treated as a successful dispatch.
 - Intended bridge contract: inspect the Guardian reservation; abort only RESERVED work; complete STARTED work only after verified stop; no-op if no reservation exists. The observer must be idempotent, bounded and non-reentrant.
 - This is not yet the concrete Guardian bridge. The in-process seam is not an authenticated transport, trusted process identity, or hard worker termination proof.
+
+## Guardian dispatch lifecycle adapter
+
+- Added a one-shot in-process bridge that binds a validated proposal to one Guardian ActionRequest/capability, consumes and starts through GuardianController, and resolves the reservation on every dispatcher exit: abort RESERVED or complete STARTED. Observer failures propagate.
+- Integration tests cover successful execution, handler exception, and FREEZE winning before action start.
+- Limitation: this is synchronous in-process evidence only. It does not establish that an external process tree, browser, or real-world side effect has stopped. It does not implement IPC identity/authentication or capability issuance.
