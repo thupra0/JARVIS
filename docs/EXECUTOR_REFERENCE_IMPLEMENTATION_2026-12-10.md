@@ -55,6 +55,12 @@ This is a digest builder, not a security decision. Guardian must independently r
 
 It opens no pipe or socket, authenticates no peer, defines no operation-specific authority, and verifies no capability. It is a parser/encoder only; transport and role identity remain owner/security decisions.
 
+### Authenticated session framing
+
+`executor/authenticated_protocol.py` adds a bounded HMAC-SHA-256 authenticated wrapper around the strict inner frame codec. It binds the session ID, sender identity, sequence number, frame length and complete inner frame under a domain-separated MAC. Each endpoint maintains independent send/receive counters; receive order is exact, replay and out-of-order delivery are rejected, authentication uses constant-time tag comparison, and failed verification does not consume the receive sequence. Keys must be at least 32 bytes and session IDs are exactly 16 bytes.
+
+This is useful protocol hardening, **not authenticated IPC by itself**. It does not create a named pipe, authenticate Windows process tokens/SIDs, establish a secure key exchange, protect key provisioning, or stop a same-user process that can steal the key. The session key must come from a trusted bootstrap outside this module. Transport framing, DACLs, process identity, key lifecycle/rotation and Guardian capability verification remain mandatory before production use.
+
 ### Output capture
 
 `executor/output.py` provides a bounded append-only byte buffer:
@@ -86,7 +92,7 @@ It does not attach to stdout/stderr, launch processes, open files, or terminate 
 
 The following remain blocked by unresolved Guardian/Windows security requirements and owner decisions:
 - production worker process and OS-enforced isolation;
-- OS-authenticated Core/Executor identity and authenticated IPC transport (the bounded frame codec is not a transport);
+- OS-authenticated Core/Executor identity and a real IPC transport (the authenticated session wrapper is not a transport and cannot authenticate Windows process identity);
 - authenticated capability transport, owner-approved operation specs and a real Guardian-controlled human-approval adapter;
 - filesystem, shell, process, browser, UI, network or ERP adapters;
 - hard cancellation, hard timeout enforcement, descendant accounting and crash reconciliation;
@@ -104,4 +110,4 @@ Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/
 
 ## Verdict
 
-The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, empty-by-default Guardian operation policy, bounded transport-neutral frame codec, redacted receipt contract and per-dispatcher admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
+The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, empty-by-default Guardian operation policy, bounded transport-neutral frame codec, HMAC-authenticated replay-resistant session framing, redacted receipt contract and per-dispatcher admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
