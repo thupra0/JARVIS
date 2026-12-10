@@ -154,6 +154,8 @@ class WindowsJobSupervisor:
     """
 
     def __init__(self, *, kill_on_close: bool = True, max_processes: int = 64) -> None:
+        if type(kill_on_close) is not bool or not kill_on_close:
+            raise ValueError("KILL_ON_JOB_CLOSE must remain enabled for this supervisor")
         if type(max_processes) is not int or not 1 <= max_processes <= 256:
             raise ValueError("max_processes must be an exact integer from 1 to 256")
         _configure_api()
@@ -168,8 +170,7 @@ class WindowsJobSupervisor:
         )
         limits = EXTENDED_LIMIT_INFORMATION()
         flags = JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
-        if kill_on_close:
-            flags |= JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        flags |= JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         limits.BasicLimitInformation.LimitFlags = flags
         try:
             _check(
