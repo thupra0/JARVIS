@@ -197,20 +197,23 @@ class OperationRegistry:
             raise OperationRejected("OUTPUT_LIMIT_OUT_OF_RANGE")
         if type(proposal.parameters) is not dict:
             raise OperationRejected("INVALID_PARAMETERS")
-        if any(type(key) is not str for key in proposal.parameters):
+        # Snapshot the exact built-in dict once. Re-reading a caller-owned
+        # mutable mapping during validation could observe inconsistent values.
+        parameters = dict(proposal.parameters)
+        if any(type(key) is not str for key in parameters):
             raise OperationRejected("INVALID_PARAMETER_NAME")
 
         rules = {rule.name: rule for rule in spec.parameters}
-        if any(key not in rules for key in proposal.parameters):
+        if any(key not in rules for key in parameters):
             raise OperationRejected("UNKNOWN_PARAMETER")
         for name, rule in rules.items():
-            if rule.required and name not in proposal.parameters:
+            if rule.required and name not in parameters:
                 raise OperationRejected("REQUIRED_PARAMETER_MISSING")
 
         normalized: list[tuple[str, str | int | bool]] = []
-        for name in sorted(proposal.parameters):
+        for name in sorted(parameters):
             rule = rules[name]
-            value = proposal.parameters[name]
+            value = parameters[name]
             if rule.kind is ParameterKind.STRING:
                 if (
                     type(value) is not str
