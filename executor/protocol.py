@@ -100,7 +100,7 @@ def _validate_json_value(value, *, depth: int = 0, budget: list[int] | None = No
                 key.encode("utf-8", "strict")
             except UnicodeEncodeError:
                 raise FrameRejected("INVALID_OBJECT_KEY") from None
-            _validate_json_value(item, depth=depth + 1)
+            _validate_json_value(item, depth=depth + 1, budget=budget)
         return
     raise FrameRejected("UNSUPPORTED_JSON_TYPE")
 
