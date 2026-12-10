@@ -687,7 +687,10 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         result = dispatcher.dispatch(proposal)
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
-        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.assertEqual(
+            self.controller.state,
+            GuardianState.FROZEN if freeze_before_start else GuardianState.RUNNING,
+        )
         return result
 
     def test_dispatch_bridge_completes_guardian_reservation_after_success(self):
