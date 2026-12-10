@@ -100,17 +100,17 @@ class InProcessDispatcher:
         burst_capacity: int = 10,
         admission_clock=time.monotonic,
     ) -> None:
-        if not isinstance(registry, OperationRegistry):
+        if type(registry) is not OperationRegistry:
             raise TypeError("registry must be an OperationRegistry")
         if type(handlers) is not dict:
             raise ValueError("handlers must be an exact dict")
         if not callable(authorizer):
             raise TypeError("authorizer must be callable")
+        if any(type(key) is not str or not callable(value)
+               for key, value in handlers.items()):
+            raise TypeError("every handler must be callable and have an exact string ID")
         if set(handlers) != set(registry.operation_ids):
             raise ValueError("handler IDs must exactly match registered operation IDs")
-        if any(not isinstance(key, str) or not callable(value)
-               for key, value in handlers.items()):
-            raise TypeError("every handler must be callable and have a string ID")
         self._registry = registry
         self._handlers = MappingProxyType(dict(handlers))
         self._authorizer = authorizer
@@ -129,8 +129,8 @@ class InProcessDispatcher:
     ) -> DispatchResult:
         operation_id = (
             proposal.operation_id
-            if isinstance(proposal, OperationProposal)
-            and isinstance(proposal.operation_id, str)
+            if type(proposal) is OperationProposal
+            and type(proposal.operation_id) is str
             else ""
         )
         if not self._admission.try_acquire():
@@ -153,7 +153,7 @@ class InProcessDispatcher:
 
         if cancel_event is None:
             cancel_event = threading.Event()
-        if not isinstance(cancel_event, threading.Event):
+        if type(cancel_event) is not threading.Event:
             return DispatchResult(
                 DispatchStatus.DENIED, validated.operation_id,
                 rejection_code="INVALID_CANCELLATION_TOKEN",
