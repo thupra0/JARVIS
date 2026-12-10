@@ -130,3 +130,10 @@ The current Guardian is a tested reference safety core with a disabled default a
 - Capability consumption now leaves the Guardian action RESERVED. A dedicated dispatcher start callback crosses to STARTED only after cancellation/deadline checks and immediately before handler entry.
 - Authorization-overrun regression test verifies the handler is never called and the RESERVED action is aborted, not falsely completed.
 - Terminal observer tests cover success, handler failure, cancellation, timeout and output overflow. The concrete one-shot Guardian bridge is still in-process only; it is not evidence that external processes or real-world effects have stopped.
+
+## Windows supervisor review
+
+- `terminate_all()` now retains the ownership lock through handle waits; `close()` serializes retries, preventing concurrent close/wait handle races. Both use aggregate deadlines.
+- Launch arguments and command-line length are bounded; direct launch count is capped; `ResumeThread` must report exactly one initial suspend count; failed thread-handle closes remain tracked for retry; `KILL_ON_JOB_CLOSE` is mandatory; managed process tokens require exact types.
+- Hosted Windows CI [48604934299](https://github.com/thupra0/JARVIS/actions/runs/48604934299) passed nine jobs with 385 tests per job. The Win32 supervisor tests mock APIs. Real local process-tree, path/reparse-point/TOCTOU, and Guardian integration tests remain required.
+- Supervisor is still standalone, not a sandbox, not an authenticated IPC boundary, and not wired into GuardianController.
