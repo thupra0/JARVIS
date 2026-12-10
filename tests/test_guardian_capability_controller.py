@@ -1,4 +1,5 @@
 import threading
+import time
 import unittest
 
 from executor.dispatcher import DispatchStatus, InProcessDispatcher
@@ -629,9 +630,11 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         final = self.controller.verify_shutdown()
         self.assertEqual(final.decision, ShutdownDecision.DISENGAGED)
 
-    def _run_dispatch_through_guardian_lifecycle(self, handler, *, freeze_before_start=False):
+    def _run_dispatch_through_guardian_lifecycle(
+        self, handler, *, freeze_before_start=False, timeout_ms=500, authorization_delay=0.0
+    ):
         self.start_running()
-        proposal = OperationProposal("files.read", 1, {}, 500, 64)
+        proposal = OperationProposal("files.read", 1, {}, timeout_ms, 64)
         registry = OperationRegistry((OperationSpec(
             operation_id="files.read",
             schema_version=1,
@@ -679,10 +682,16 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             opaque_token=issued.opaque_token,
             request=request,
         )
+        def authorize(validated):
+            approved = bridge(validated)
+            if authorization_delay:
+                time.sleep(authorization_delay)
+            return approved
+
         dispatcher = InProcessDispatcher(
             registry,
             {"files.read": handler},
-            authorizer=bridge,
+            authorizer=authorize,
             terminal_observer=bridge.finalize,
             start_callback=bridge.start,
         )
@@ -693,6 +702,17 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             GuardianState.FROZEN if freeze_before_start else GuardianState.RUNNING,
         )
         return result
+
+    def test_authorization_overrun_aborts_reserved_action_before_start(self):
+        handler_calls = []
+        result = self._run_dispatch_through_guardian_lifecycle(
+            lambda context, parameters: handler_calls.append(True) or b"must-not-run",
+            timeout_ms=10,
+            authorization_delay=0.03,
+        )
+        self.assertEqual(result.status, DispatchStatus.TIMED_OUT)
+        self.assertEqual(handler_calls, [])
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
 
     def test_dispatch_bridge_completes_guardian_reservation_after_success(self):
         result = self._run_dispatch_through_guardian_lifecycle(
