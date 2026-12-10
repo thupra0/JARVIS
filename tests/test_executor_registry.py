@@ -335,5 +335,38 @@ class ExecutorRegistryTests(unittest.TestCase):
                     )
 
 
+    def test_string_subclasses_are_rejected_at_registry_trust_boundaries(self):
+        class HostileText(str):
+            def __hash__(self):
+                raise AssertionError("caller-controlled hash executed")
+
+            def strip(self, *args, **kwargs):
+                raise AssertionError("caller-controlled strip executed")
+
+        with self.assertRaisesRegex(ValueError, "operation_id"):
+            spec(operation_id=HostileText("fixture.inspect"))
+        with self.assertRaisesRegex(ValueError, "parameter name"):
+            ParameterRule(HostileText("path_token"), ParameterKind.STRING)
+        with self.assertRaisesRegex(ValueError, "description"):
+            OperationSpec(
+                "fixture.inspect", 1, HostileText("safe description"),
+                OperationRisk.READ_ONLY, RetryPolicy.IDEMPOTENT, False,
+                100, 100,
+            )
+
+        registry = OperationRegistry((spec(),))
+        self.assert_rejected(
+            "INVALID_OPERATION_ID",
+            registry,
+            proposal(operation_id=HostileText("fixture.inspect")),
+        )
+
+    def test_operation_rejection_code_requires_exact_builtin_string(self):
+        class TextChild(str):
+            pass
+        with self.assertRaisesRegex(ValueError, "invalid rejection code"):
+            OperationRejected(TextChild("INVALID_OPERATION_ID"))
+
+
 if __name__ == "__main__":
     unittest.main()
