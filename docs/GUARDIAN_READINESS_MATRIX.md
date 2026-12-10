@@ -18,6 +18,7 @@
 | Disabled assembly | Default composition has no persistence/authentication/IPC/evidence providers and remains fail-closed | Unit-tested; this is the only built-in assembly and is intentionally non-operational |
 | Windows Job Object adapter | Standalone `guardian/windows_job.py`: create suspended, assign, resume; retained process handles; membership, wait, terminate and close operations | Reference adapter only; not wired into GuardianController, no creator-death/complete-descendant proof, no authenticated process identity |
 | Windows harnesses | Standalone adapter and failure-path harnesses under `tools/windows_job_harness/` | Owner reports both harnesses passed locally on Windows 11 before the latest handle-cleanup hardening; rerun is still required on the current branch |\n| Core planner | Pure bounded task-graph schema and DAG validator in `core/task_graph.py` | Structural validation only; no task execution, parameter canonicalization, Guardian authorization or Executor integration |\n| Executor registry | Typed operation metadata, primitive parameter rules and proposal validator in `executor/registry.py`; empty default registry | Deny-by-default metadata only; no configured operations, OS-aware canonicalization, IPC, dispatcher or side effects |
+| Executor output capture | `executor/output.py`: bounded append-only byte buffer, strict aggregate limit, latched overflow and immutable snapshots | Pure buffer only; no stream attachment, producer termination, adapter, dispatch or OS containment |
 
 ## 2. Not implemented
 
@@ -25,7 +26,7 @@
 - OS-enforced Core/Executor role identity and the selected same-user attacker/privilege model.
 - Guardian-controlled human authentication and confirmation UI, lockout/recovery and emergency interaction.
 - Authenticated, anti-rollback durable state/audit storage and approved Windows ACL/key custody.
-- Operation-specific schemas for real file/process/browser/UI operations, OS-aware canonicalizer, handle-based target validation and side-effect dispatcher. The current Executor registry is empty by default and validates only primitive proposal metadata.
+- Operation-specific schemas for real file/process/browser/UI operations, OS-aware canonicalizer, handle-based target validation and side-effect dispatcher. The current Executor registry is empty by default and validates only primitive proposal metadata; bounded output capture is a standalone pure buffer.
 - A trusted Executor adapter that owns operations and reports actual termination/completion.
 - A Guardian-owned production launch coordinator, complete process-creation accounting, creator-death recovery and independently verified descendant containment.
 - Core conversation/provider runtime and task-planner orchestration beyond the pure task-graph validator.\n- Executor operation registry, canonical operation schema, canonicalizer, IPC client and side-effect dispatcher.\n- Browser adapter, credential handling, real ERP access or school-data processing.
