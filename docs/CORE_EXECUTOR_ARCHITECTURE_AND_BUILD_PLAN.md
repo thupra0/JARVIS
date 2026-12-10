@@ -423,6 +423,7 @@ Phases 1-3 are the next sensible software work while the laptop is unavailable. 
 | `executor/canonical.py` | Deterministic versioned action digest bound to request/runtime/epoch/operation/schema/budgets/typed parameters | Digest builder only; Guardian must independently recompute; not path/URL/handle canonicalization |
 | `executor/output.py` | Bounded append-only output capture | No process stream attachment or producer termination |
 | `executor/dispatcher.py` | Cooperative in-process reference dispatcher with fail-closed callback, cancellation/deadline and bounded output | Trusted test handlers only; not a production security boundary |
+| `executor/protocol.py` | Versioned, bounded transport-neutral JSON frame codec with duplicate-key and malformed-frame rejection | No actual IPC transport, peer authentication, capability validation or message-specific policy |
 | `tests/test_executor_static_boundary.py` | AST regression guard against process/network/dynamic-code APIs in current Executor package | Not a sandbox; cannot prove arbitrary future code safe |
 
 No Core planner or production Executor should be wired directly into these modules until the contracts and security decisions above are complete.
@@ -433,7 +434,7 @@ The current reference code now includes a deterministic, versioned action digest
 
 The registry rejects subclassed proposal/spec/rule objects and Unicode control/format/surrogate characters in free-form strings. The in-process dispatcher validates cancellation tokens before authorization and includes synchronous authorization latency in the cooperative request deadline. It cannot preempt a blocked callback or handler.
 
-The static boundary test scans the current Executor package for process creation, networking, dynamic-code execution and direct file-opening primitives. This is a regression tripwire, not an execution sandbox.
+The static boundary test scans the current Executor package for process creation, networking, dynamic-code execution and direct file-opening primitives. The protocol tests exercise malformed headers, duplicate JSON keys, invalid UTF-8, floats, non-finite numbers, oversized/deep payloads, truncation, trailing bytes and deterministic randomized round trips. This is a regression tripwire, not an execution sandbox.
 
 Research and attack mapping are recorded in `docs/EXECUTOR_RED_TEAM_2026-12-10.md`. The proposed HUB boundary is recorded in `docs/EXECUTOR_HUB_INTEGRATION_CONTRACT.md`. No HUB component is defined or implemented in the repository. HUB must not become an authorization authority or a required dependency for Guardian FREEZE.
 
