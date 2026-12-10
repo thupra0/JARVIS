@@ -260,7 +260,7 @@ class GuardianActionPolicyTests(unittest.TestCase):
     def test_registry_is_empty_by_default_and_immutable(self):
         empty = GuardianOperationRegistry()
         self.assertEqual(empty.operation_ids, frozenset())
-        with self.assertRaises(AttributeError):
+        with self.assertRaises(TypeError):
             empty._specs["fixture.read"] = read_spec()
 
     def test_registry_rejects_duplicate_and_subclass_specs(self):
