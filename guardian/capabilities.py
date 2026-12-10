@@ -145,7 +145,7 @@ class ActionCapabilityLedger:
         request: ActionRequest,
     ) -> CapabilityIssueResult:
         """Evaluate policy and atomically issue one exact action grant."""
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an authenticated connection identity")
         if type(request) is not ActionRequest:
             raise TypeError("request must be an exact ActionRequest")
@@ -196,7 +196,7 @@ class ActionCapabilityLedger:
             token = self._token_factory()
         except Exception:
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
-        if not isinstance(token, str) or not 32 <= len(token) <= 256:
+        if type(token) is not str or not 32 <= len(token) <= 256:
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
 
         try:
@@ -258,7 +258,7 @@ class ActionCapabilityLedger:
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
         if not unchanged:
             return CapabilityIssueResult(CapabilityIssueDecision.STALE_STATE)
-        if not isinstance(result, CapabilityIssueResult):
+        if type(result) is not CapabilityIssueResult:
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
         return result
 
@@ -292,7 +292,7 @@ class ActionCapabilityLedger:
             computed_digest, request.canonical_action_digest
         ):
             return CapabilityConsumeResult(CapabilityConsumeDecision.ACTION_MISMATCH)
-        if not isinstance(opaque_token, str) or not 32 <= len(opaque_token) <= 256:
+        if type(opaque_token) is not str or not 32 <= len(opaque_token) <= 256:
             return CapabilityConsumeResult(CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
 
         try:
@@ -396,7 +396,7 @@ class ActionCapabilityLedger:
             )
         if not unchanged:
             return CapabilityConsumeResult(CapabilityConsumeDecision.STALE_STATE)
-        if not isinstance(result, CapabilityConsumeResult):
+        if type(result) is not CapabilityConsumeResult:
             return CapabilityConsumeResult(CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
         return result
 
@@ -407,7 +407,7 @@ class ActionCapabilityLedger:
 
     def _safe_snapshot(self) -> GuardianSnapshot:
         snapshot = self._snapshot_provider.snapshot()
-        if not isinstance(snapshot, GuardianSnapshot):
+        if type(snapshot) is not GuardianSnapshot:
             raise TypeError("snapshot provider returned an invalid GuardianSnapshot")
         return snapshot
 
