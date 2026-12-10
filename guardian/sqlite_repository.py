@@ -156,7 +156,7 @@ class SQLiteGuardianRepository(GuardianRepository):
 
     @staticmethod
     def _insert_event(connection: sqlite3.Connection, event: AuditEvent) -> None:
-        if not isinstance(event, AuditEvent):
+        if type(event) is not AuditEvent:
             raise TypeError("event must be an AuditEvent")
         connection.execute(
             """
@@ -270,9 +270,9 @@ class SQLiteGuardianRepository(GuardianRepository):
     ) -> PersistedGuardianState:
         if type(expected_revision) is not int or expected_revision < 0:
             raise ValueError("expected_revision must be a non-negative integer")
-        if not isinstance(new_state, PersistedGuardianState):
+        if type(new_state) is not PersistedGuardianState:
             raise TypeError("new_state must be a PersistedGuardianState")
-        if not isinstance(event, AuditEvent):
+        if type(event) is not AuditEvent:
             raise TypeError("event must be an AuditEvent")
         if new_state.schema_version != _SCHEMA_VERSION:
             raise ValueError("unsupported new Guardian state schema")
