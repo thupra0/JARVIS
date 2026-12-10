@@ -108,9 +108,9 @@ The Executor registry and its tests were extended after the initial review:
 
 ### Latest hosted verification
 
-- Final Executor/Guardian red-team run [48557310568](https://github.com/thupra0/JARVIS/actions/runs/48557310568): all nine hosted Windows jobs passed.
+- Final Executor/Guardian red-team run [48557997247](https://github.com/thupra0/JARVIS/actions/runs/48557997247): all nine hosted Windows jobs passed.
 - Matrix: Python 3.11, 3.12 and 3.13, each repeated three times.
-- Each job reports `Ran 319 tests`, for 2,871 successful test executions.
+- Each job reports `Ran 321 tests`, for 2,889 successful test executions.
 - The suite includes deterministic Executor and independent Guardian canonicalization, strict frame parsing, 200 randomized protocol round trips, per-dispatcher token-bucket admission and static API-boundary checks.
 - This is hosted unit-test evidence only. No local Windows tests, real output producer, hard process cancellation, authenticated IPC or production adapter were exercised.
 
