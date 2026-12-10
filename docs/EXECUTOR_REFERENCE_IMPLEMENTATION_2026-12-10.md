@@ -172,3 +172,9 @@ When a dispatcher terminal observer is configured, an explicit `start_callback` 
 The Windows Job Object now sets `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` with a bounded total process-tree cap (default 128), in addition to the direct-launch cap.
 
 Hosted Windows CI [48605561392](https://github.com/thupra0/JARVIS/actions/runs/48605561392) passed nine jobs, 387 tests per job (3,483 successful executions). Win32 API calls remain mocked in the unit harness; real local process-tree testing is still required.
+
+## Launch path and cleanup policy
+
+The Windows supervisor rejects UNC/device-namespace executable and working-directory paths. Its default working directory is the resolved executable's parent, not the ambient caller directory. This is still path-based CreateProcessW launch and does not pin the executable file identity or defeat reparse-point/TOCTOU replacement. Environment inheritance remains unchanged pending a reviewed allowlist.
+
+A concurrency regression test covers two simultaneous close() calls. Hosted Windows CI [48606479678](https://github.com/thupra0/JARVIS/actions/runs/48606479678) passed nine jobs with 391 tests per job (3,519 executions). Win32 APIs are mocked in unit tests; real process-tree and path security checks remain open.
