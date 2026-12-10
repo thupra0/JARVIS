@@ -1,0 +1,182 @@
+"""Transport-neutral bounded JARVIS IPC frame codec.
+
+This module parses/serializes a strict versioned envelope only. It opens no
+pipe/socket, authenticates no peer, validates no Guardian capability and
+does not define operation-specific message authority.
+"""
+from __future__ import annotations
+
+import json
+import re
+import struct
+from types import MappingProxyType
+from typing import Mapping
+
+
+_MAGIC = b"JXFR"
+_VERSION = 1
+_HEADER = struct.Struct(">4sBBI")
+_MAX_FRAME_BYTES = 65_536
+_MAX_DEPTH = 16
+_MAX_ITEMS = 256
+_MAX_STRING_CHARS = 8_192
+_MAX_INTEGER = 0x7FFFFFFFFFFFFFFF
+_MIN_INTEGER = -0x8000000000000000
+_MESSAGE_TYPE = re.compile(r"^[A-Z][A-Z0-9_]{0,31}$")
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+_TOP_LEVEL_KEYS = frozenset({"schema_version", "message_type", "request_id", "body"})
+
+
+class FrameRejected(ValueError):
+    """Stable parser/encoder rejection code."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+def _reject_constant(_value: str):
+    raise FrameRejected("NONFINITE_NUMBER")
+
+
+def _parse_integer(value: str) -> int:
+    number = int(value)
+    if not _MIN_INTEGER <= number <= _MAX_INTEGER:
+        raise FrameRejected("INTEGER_OUT_OF_RANGE")
+    return number
+
+
+def _reject_float(_value: str):
+    raise FrameRejected("FLOAT_NOT_SUPPORTED")
+
+
+def _pairs_no_duplicates(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise FrameRejected("DUPLICATE_OBJECT_KEY")
+        result[key] = value
+    return result
+
+
+def _validate_json_value(value, *, depth: int = 0) -> None:
+    if depth > _MAX_DEPTH:
+        raise FrameRejected("NESTING_TOO_DEEP")
+    if value is None or type(value) is bool:
+        return
+    if type(value) is int:
+        if not _MIN_INTEGER <= value <= _MAX_INTEGER:
+            raise FrameRejected("INTEGER_OUT_OF_RANGE")
+        return
+    if type(value) is float:
+        raise FrameRejected("FLOAT_NOT_SUPPORTED")
+    if type(value) is str:
+        if len(value) > _MAX_STRING_CHARS:
+            raise FrameRejected("STRING_TOO_LARGE")
+        try:
+            value.encode("utf-8", "strict")
+        except UnicodeEncodeError:
+            raise FrameRejected("INVALID_UTF8_TEXT") from None
+        return
+    if type(value) is list:
+        if len(value) > _MAX_ITEMS:
+            raise FrameRejected("TOO_MANY_ITEMS")
+        for item in value:
+            _validate_json_value(item, depth=depth + 1)
+        return
+    if type(value) is dict:
+        if len(value) > _MAX_ITEMS:
+            raise FrameRejected("TOO_MANY_ITEMS")
+        for key, item in value.items():
+            if type(key) is not str or not key or len(key) > 128:
+                raise FrameRejected("INVALID_OBJECT_KEY")
+            try:
+                key.encode("utf-8", "strict")
+            except UnicodeEncodeError:
+                raise FrameRejected("INVALID_OBJECT_KEY") from None
+            _validate_json_value(item, depth=depth + 1)
+        return
+    raise FrameRejected("UNSUPPORTED_JSON_TYPE")
+
+
+def _freeze(value):
+    if type(value) is dict:
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if type(value) is list:
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+def validate_message(message: object) -> dict:
+    if type(message) is not dict:
+        raise FrameRejected("MESSAGE_MUST_BE_OBJECT")
+    if set(message) != _TOP_LEVEL_KEYS:
+        raise FrameRejected("MESSAGE_FIELDS_MISMATCH")
+    if type(message["schema_version"]) is not int or message["schema_version"] != 1:
+        raise FrameRejected("SCHEMA_VERSION_MISMATCH")
+    if (
+        type(message["message_type"]) is not str
+        or not _MESSAGE_TYPE.fullmatch(message["message_type"])
+    ):
+        raise FrameRejected("INVALID_MESSAGE_TYPE")
+    if (
+        type(message["request_id"]) is not str
+        or not _REQUEST_ID.fullmatch(message["request_id"])
+    ):
+        raise FrameRejected("INVALID_REQUEST_ID")
+    if type(message["body"]) is not dict:
+        raise FrameRejected("BODY_MUST_BE_OBJECT")
+    _validate_json_value(message)
+    return message
+
+
+def encode_frame(message: dict) -> bytes:
+    """Encode a strict envelope into one bounded version-1 frame."""
+    validated = validate_message(message)
+    try:
+        payload = json.dumps(
+            validated,
+            ensure_ascii=False,
+            allow_nan=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8", "strict")
+    except (UnicodeError, TypeError, ValueError):
+        raise FrameRejected("ENCODING_FAILED") from None
+    if len(payload) > _MAX_FRAME_BYTES:
+        raise FrameRejected("FRAME_TOO_LARGE")
+    return _HEADER.pack(_MAGIC, _VERSION, 0, len(payload)) + payload
+
+
+def decode_frame(frame: bytes) -> Mapping[str, object]:
+    """Decode one exact frame; reject truncation, trailing bytes and ambiguity."""
+    if type(frame) is not bytes:
+        raise FrameRejected("FRAME_MUST_BE_BYTES")
+    if len(frame) < _HEADER.size:
+        raise FrameRejected("FRAME_HEADER_TRUNCATED")
+    magic, version, flags, payload_length = _HEADER.unpack(frame[:_HEADER.size])
+    if magic != _MAGIC:
+        raise FrameRejected("BAD_MAGIC")
+    if version != _VERSION:
+        raise FrameRejected("UNSUPPORTED_FRAME_VERSION")
+    if flags != 0:
+        raise FrameRejected("UNSUPPORTED_FRAME_FLAGS")
+    if payload_length > _MAX_FRAME_BYTES:
+        raise FrameRejected("FRAME_TOO_LARGE")
+    if len(frame) != _HEADER.size + payload_length:
+        raise FrameRejected("FRAME_LENGTH_MISMATCH")
+    try:
+        payload_text = frame[_HEADER.size:].decode("utf-8", "strict")
+        message = json.loads(
+            payload_text,
+            object_pairs_hook=_pairs_no_duplicates,
+            parse_int=_parse_integer,
+            parse_float=_reject_float,
+            parse_constant=_reject_constant,
+        )
+    except FrameRejected:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError):
+        raise FrameRejected("INVALID_JSON_PAYLOAD") from None
+    validated = validate_message(message)
+    return _freeze(validated)
