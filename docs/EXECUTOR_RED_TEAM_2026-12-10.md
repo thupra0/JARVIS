@@ -250,3 +250,9 @@ The change does not make the callback authenticated or preemptible, and does not
 - Current code/test commit: [63029b9](https://github.com/thupra0/JARVIS/commit/63029b9ec69aaeb407f2d4856e17c0ac4edcc9db0f5de9da70769819a1efbac0).
 - Hosted Windows workflow [48599383518](https://github.com/thupra0/JARVIS/actions/runs/48599383518) completed successfully across all nine jobs: Python 3.11, 3.12 and 3.13, each repeated three times. Each job ran 364 tests, for 3,276 successful test executions.
 - This is hosted Windows CI, not a run on the owner's Windows 11 laptop. IPC, process identity, Job Object integration, real side-effect adapters and local path/handle safety remain unverified.
+
+## Follow-up: aggregate protocol complexity bound
+
+The bounded frame codec previously limited each individual list/object but did not impose a total node budget across the JSON value tree. A compact nested branching structure could therefore cause disproportionately expensive validation during local encoding. The validator now enforces a 4,096-node aggregate budget in addition to depth, per-container, string and frame-byte limits. A regression test builds a branching nested value whose individual containers remain small but whose total node count exceeds the budget.
+
+Hosted Windows CI [48599926871](https://github.com/thupra0/JARVIS/actions/runs/48599926871) completed successfully on all nine Python 3.11/3.12/3.13 matrix jobs. The run executed 364 tests per job. The current code/test commit is [5edb5aa](https://github.com/thupra0/JARVIS/commit/5edb5aa7d2cc4e9b86ddd1459a1bedafee738b11e3de90ff64bb24492f0c4ef7). Hosted CI does not replace local Windows validation.
