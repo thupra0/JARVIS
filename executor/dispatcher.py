@@ -80,6 +80,7 @@ class ExecutionContext:
 
 Handler = Callable[[ExecutionContext, Mapping[str, str | int | bool]], bytes]
 Authorizer = Callable[[ValidatedOperationProposal], bool]
+TerminalObserver = Callable[[ValidatedOperationProposal], None]
 
 
 class InProcessDispatcher:
@@ -99,6 +100,7 @@ class InProcessDispatcher:
         rate_per_second: float = 5.0,
         burst_capacity: int = 10,
         admission_clock=time.monotonic,
+        terminal_observer: TerminalObserver | None = None,
     ) -> None:
         if type(registry) is not OperationRegistry:
             raise TypeError("registry must be an OperationRegistry")
@@ -106,6 +108,8 @@ class InProcessDispatcher:
             raise ValueError("handlers must be an exact dict")
         if not callable(authorizer):
             raise TypeError("authorizer must be callable")
+        if terminal_observer is not None and not callable(terminal_observer):
+            raise TypeError("terminal_observer must be callable when provided")
         if any(type(key) is not str or not callable(value)
                for key, value in handlers.items()):
             raise TypeError("every handler must be callable and have an exact string ID")
@@ -114,6 +118,7 @@ class InProcessDispatcher:
         self._registry = registry
         self._handlers = MappingProxyType(dict(handlers))
         self._authorizer = authorizer
+        self._terminal_observer = terminal_observer
         self._admission = TokenBucket(
             rate_per_second=rate_per_second,
             burst_capacity=burst_capacity,
@@ -180,12 +185,14 @@ class InProcessDispatcher:
             if self._lock.acquire(timeout=min(remaining, 0.05)):
                 break
 
+        authorization_attempted = False
         try:
             if cancel_event.is_set():
                 return DispatchResult(
                     DispatchStatus.CANCELLED, validated.operation_id
                 )
             try:
+                authorization_attempted = True
                 authorized = self._authorizer(validated)
             except Exception:
                 if cancel_event.is_set():
@@ -247,4 +254,14 @@ class InProcessDispatcher:
                 output=output.snapshot(),
             )
         finally:
-            self._lock.release()
+            try:
+                # The observer runs for every path after the authorization
+                # callback is entered, including callback exceptions and
+                # rejected/expired execution. A Guardian bridge must inspect
+                # its reservation state: abort RESERVED work, complete STARTED
+                # work only after the handler has returned/stopped, and raise
+                # if it cannot establish truthful terminal evidence.
+                if authorization_attempted and self._terminal_observer is not None:
+                    self._terminal_observer(validated)
+            finally:
+                self._lock.release()
