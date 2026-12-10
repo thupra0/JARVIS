@@ -110,6 +110,10 @@ def _freeze(value):
 def validate_message(message: object) -> dict:
     if type(message) is not dict:
         raise FrameRejected("MESSAGE_MUST_BE_OBJECT")
+    # Reject string subclasses before set/equality operations can dispatch
+    # caller-controlled __hash__ or __eq__ implementations.
+    if any(type(key) is not str for key in message):
+        raise FrameRejected("INVALID_OBJECT_KEY")
     if set(message) != _TOP_LEVEL_KEYS:
         raise FrameRejected("MESSAGE_FIELDS_MISMATCH")
     if type(message["schema_version"]) is not int or message["schema_version"] != 1:
