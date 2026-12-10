@@ -50,7 +50,7 @@ def canonical_action_bytes(
     envelope: ActionEnvelope,
 ) -> bytes:
     """Return deterministic bytes for the exact action, request and epoch."""
-    if not isinstance(registry, OperationRegistry):
+    if type(registry) is not OperationRegistry:
         raise CanonicalizationRejected("INVALID_REGISTRY")
     if type(envelope) is not ActionEnvelope:
         raise CanonicalizationRejected("INVALID_ENVELOPE")
