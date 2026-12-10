@@ -160,7 +160,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 1. Define operation-specific message schemas and fuzz the transport-neutral frame parser; do not mistake parsing for authentication.
 2. Define and test an OS identity strategy that distinguishes Core, Executor and Guardian.
 3. Build a disposable worker supervisor with hard termination, resource limits and retained-handle evidence.
-4. Wire Guardian's independent canonicalizer into its trusted operation policy and capability issuance path; consume the one-use grant atomically with in-flight reservation.
+4. Add a Guardian-owned trusted operation registry/policy validator; the reference ledger already recomputes the digest at issue/consume and atomically reserves the in-flight action.
 5. Add only synthetic-fixture adapters first; no shell or real ERP/browser action.
 6. Add an external read-only review of the exact commit before any production execution path is enabled.
 
