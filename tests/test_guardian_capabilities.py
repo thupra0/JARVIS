@@ -1,6 +1,7 @@
 import threading
 import unittest
 
+from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
 from guardian.capabilities import ActionCapabilityLedger
 from guardian.contracts import (
     ActionRequest,
@@ -84,6 +85,31 @@ def snapshot(state=GuardianState.RUNNING, epoch=10, gate=True, runtime="runtime-
     )
 
 
+def make_action_request(request_id, *, operation_id="files.read", epoch=10,
+                        runtime_id="runtime-cap-1", digest_override=None):
+    mutating = operation_id != "files.read"
+    action = GuardianActionDescription(
+        request_id=request_id,
+        runtime_id=runtime_id,
+        state_epoch=epoch,
+        operation_id=operation_id,
+        schema_version=1,
+        timeout_ms=1000,
+        max_output_bytes=512,
+        risk="MUTATING" if mutating else "READ_ONLY",
+        retry_policy="NEVER" if mutating else "IDEMPOTENT",
+        requires_human_approval=mutating,
+        parameters=(),
+    )
+    digest = digest_override or guardian_action_digest(action)
+    return ActionRequest(
+        request_id=request_id,
+        operation_id=operation_id,
+        canonical_action_digest=digest,
+        canonical_action=action,
+    )
+
+
 class ActionCapabilityLedgerTests(unittest.TestCase):
     def setUp(self):
         self.provider = MutableSnapshotProvider()
@@ -94,11 +120,7 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
             principal_id="executor-role-1",
             connection_id="pipe-connection-1",
         )
-        self.request = ActionRequest(
-            request_id="request-cap-1",
-            operation_id="files.read",
-            canonical_action_digest="a" * 64,
-        )
+        self.request = make_action_request("request-cap-1")
         self.ledger = ActionCapabilityLedger(
             snapshot_provider=self.provider,
             authorization_policy=self.policy,
@@ -186,10 +208,8 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
 
     def test_modified_request_id_operation_or_digest_is_rejected(self):
         token = self.issue()
-        altered = ActionRequest(
-            request_id=self.request.request_id,
-            operation_id="files.write",
-            canonical_action_digest=self.request.canonical_action_digest,
+        altered = make_action_request(
+            self.request.request_id, operation_id="files.write"
         )
         result = self.ledger.consume(
             executor=self.executor, opaque_token=token, request=altered
@@ -198,10 +218,8 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         result = self.ledger.consume(
             executor=self.executor,
             opaque_token=token,
-            request=ActionRequest(
-                request_id="another-request",
-                operation_id="files.read",
-                canonical_action_digest=self.request.canonical_action_digest,
+            request=make_action_request(
+                "another-request", digest_override=self.request.canonical_action_digest
             ),
         )
         self.assertEqual(result.decision, CapabilityConsumeDecision.ACTION_MISMATCH)
@@ -282,18 +300,10 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
     def test_active_capability_capacity_is_bounded(self):
         first = self.ledger.issue(executor=self.executor, request=self.request)
         self.assertEqual(first.decision, CapabilityIssueDecision.ISSUED)
-        second_request = ActionRequest(
-            request_id="request-cap-2",
-            operation_id="files.read",
-            canonical_action_digest="b" * 64,
-        )
+        second_request = make_action_request("request-cap-2")
         second = self.ledger.issue(executor=self.executor, request=second_request)
         self.assertEqual(second.decision, CapabilityIssueDecision.ISSUED)
-        third_request = ActionRequest(
-            request_id="request-cap-3",
-            operation_id="files.read",
-            canonical_action_digest="c" * 64,
-        )
+        third_request = make_action_request("request-cap-3")
         third = self.ledger.issue(executor=self.executor, request=third_request)
         self.assertEqual(third.decision, CapabilityIssueDecision.CAPACITY_EXCEEDED)
         self.assertEqual(self.ledger.active_count, 2)
