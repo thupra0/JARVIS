@@ -107,3 +107,8 @@ The current Guardian is a tested reference safety core with a disabled default a
 - The in-process Executor dispatcher now acquires its serial execution slot before invoking its authorization callback. This avoids consuming a one-use Guardian capability for a request that subsequently expires while waiting in the queue. A regression test covers this race.
 - The synthetic Guardian/Executor integration still demonstrates the happy path only. Trusted terminal-path handling for handler failure, cancellation, timeout, output overflow and failure between capability consumption/start and handler entry remains open. Reservations must not be cleared without truthful operation-stop or never-started evidence.
 - Current code/test commit [63029b9](https://github.com/thupra0/JARVIS/commit/63029b9ec69aaeb407f2d4856e17c0ac4edcc9db0f5de9da70769819a1efbac0) passed hosted Windows CI [48599383518](https://github.com/thupra0/JARVIS/actions/runs/48599383518): nine jobs, 364 tests per job, 3,276 successful test executions. This does not replace local Windows 11 verification.
+
+## Executor protocol complexity bound
+
+- The frame codec now caps aggregate JSON value nodes at 4,096 in addition to depth, per-container, string and total-frame limits. A regression test covers a branching nested value that exceeds the aggregate budget.
+- Hosted Windows CI [48599926871](https://github.com/thupra0/JARVIS/actions/runs/48599926871) passed all nine matrix jobs (364 tests per job). Current code/test commit: [5edb5aa](https://github.com/thupra0/JARVIS/commit/5edb5aa7d2cc4e9b86ddd1459a1bedafee738b11e3de90ff64bb24492f0c4ef7). This is not local Windows validation.
