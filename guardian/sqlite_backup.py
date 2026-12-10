@@ -34,7 +34,7 @@ def _validated_path(value: str | Path, label: str) -> Path:
 def _validate_database(path: Path) -> None:
     if not path.is_file():
         raise ValueError("Guardian database does not exist")
-    connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
     try:
         result = connection.execute("PRAGMA integrity_check").fetchall()
         if result != [("ok",)]:
@@ -69,7 +69,7 @@ def _copy_atomically(source: Path, destination: Path) -> Path:
     os.close(descriptor)
     temporary = Path(temporary_name)
     try:
-        source_connection = sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)
+        source_connection = sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)
         target_connection = sqlite3.connect(str(temporary))
         try:
             source_connection.backup(target_connection)
