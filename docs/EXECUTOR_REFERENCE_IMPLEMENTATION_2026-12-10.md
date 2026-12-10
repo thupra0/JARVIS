@@ -42,13 +42,13 @@ It does not attach to stdout/stderr, launch processes, open files, or terminate 
 - an authorizer callback is mandatory and must return the exact boolean `True`;
 - authorization exceptions and malformed proposals fail closed;
 - handlers receive immutable parameter snapshots;
-- dispatch is serialized within this process;
+- dispatch is serialized within this process, with queue wait included in the cooperative request deadline;
 - handlers can check cooperative cancellation and deadlines;
 - output is aggregated under the proposal's strict byte budget;
 - output overflow, timeout, cancellation and handler failure have distinct result statuses;
 - exception messages are not copied into results.
 
-**Critical limits:** this dispatcher is not a security boundary. The authorizer callback is supplied by the same process and is not authenticated Guardian IPC or proof of human approval. A Python handler can ignore cancellation/deadline checkpoints, block forever, mutate process state, or perform side effects. The timeout is cooperative and checked before/after handler work; it cannot forcibly stop a handler. The serialization lock is process-local. Register only trusted, side-effect-free test handlers. Never register planner-generated code, shell commands, or real-world adapters here.
+**Critical limits:** this dispatcher is not a security boundary. The authorizer callback is supplied by the same process and is not authenticated Guardian IPC or proof of human approval. A Python handler can ignore cancellation/deadline checkpoints, block forever, mutate process state, or perform side effects. The timeout is cooperative and cannot forcibly stop a handler. The request deadline covers time waiting for the process-local serial slot and handler work, but not proposal validation or the authorizer callback. The serialization lock is process-local. Register only trusted, side-effect-free test handlers. Never register planner-generated code, shell commands, or real-world adapters here.
 
 ## Intentionally not implemented
 
@@ -66,9 +66,9 @@ No generic shell or arbitrary-code operation is registered. Do not add one as a 
 
 ## Verification
 
-The repository workflow runs the complete unittest suite three times on each of Python 3.11, 3.12 and 3.13 using hosted Windows runners. The last successful run before this dispatcher addition was [48539559815](https://github.com/thupra0/JARVIS/actions/runs/48539559815), with 214 tests in each of nine jobs. The dispatcher addition changes the test count and requires a fresh run; do not treat the earlier result as verification of these new files.
+The repository workflow runs the complete unittest suite three times on each of Python 3.11, 3.12 and 3.13 using hosted Windows runners. Final dispatcher verification: [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290), with all nine jobs passing and 233 tests per job (2,097 successful test executions). The final matrix includes the bounded queue-wait test.
 
-Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/reparse behaviour, or cancellation of real processes. Those remain laptop-only gates.
+Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/reparse behaviour, or cancellation of real processes. Those remain laptop-only gates. The local Windows harnesses and the full current suite still need to be rerun on the owner's laptop.
 
 ## Verdict
 
