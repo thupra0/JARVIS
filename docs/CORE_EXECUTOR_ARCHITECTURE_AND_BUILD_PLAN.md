@@ -419,9 +419,23 @@ Phases 1-3 are the next sensible software work while the laptop is unavailable. 
 | `guardian/runtime.py` | In-flight lifecycle registry | In-memory; no real Executor |
 | `guardian/sqlite_repository.py` | Transactional storage candidate | No anti-rollback, authenticated integrity or approved ACL |
 | `guardian/windows_job.py` | Windows Job Object reference adapter | Standalone; incomplete creator-death/descendant proof |
-| `guardian/unavailable.py` | Safe disabled default assembly | Must remain the default until gates close |\n| `core/task_graph.py` | Pure Core planner DAG validator | No execution or Guardian authority |\n| `executor/registry.py` | Deny-by-default operation metadata and primitive proposal validation | Empty registry; no OS target canonicalization or dispatcher |
+| `guardian/unavailable.py` | Safe disabled default assembly | Must remain the default until gates close |\n| `core/task_graph.py` | Pure Core planner DAG validator | No execution or Guardian authority |\n| `executor/registry.py` | Deny-by-default operation metadata, primitive proposal validation and strict Unicode/type checks | Empty registry; no real operation schemas or OS target canonicalization |
+| `executor/canonical.py` | Deterministic versioned action digest bound to request/runtime/epoch/operation/schema/budgets/typed parameters | Digest builder only; Guardian must independently recompute; not path/URL/handle canonicalization |
+| `executor/output.py` | Bounded append-only output capture | No process stream attachment or producer termination |
+| `executor/dispatcher.py` | Cooperative in-process reference dispatcher with fail-closed callback, cancellation/deadline and bounded output | Trusted test handlers only; not a production security boundary |
+| `tests/test_executor_static_boundary.py` | AST regression guard against process/network/dynamic-code APIs in current Executor package | Not a sandbox; cannot prove arbitrary future code safe |
 
 No Core planner or production Executor should be wired directly into these modules until the contracts and security decisions above are complete.
+
+## 12.1 Executor reference hardening and red-team status
+
+The current reference code now includes a deterministic, versioned action digest builder in `executor/canonical.py`. It binds the exact request ID, Guardian runtime ID, state epoch, operation ID/schema version, timeout/output budgets, risk/retry/approval metadata and typed parameters. It is intended to produce the digest passed to Guardian's existing `ActionRequest` contract. Guardian must independently reconstruct and verify the digest; trusting a digest supplied by Core or Executor would defeat complete mediation.
+
+The registry rejects subclassed proposal/spec/rule objects and Unicode control/format/surrogate characters in free-form strings. The in-process dispatcher validates cancellation tokens before authorization and includes synchronous authorization latency in the cooperative request deadline. It cannot preempt a blocked callback or handler.
+
+The static boundary test scans the current Executor package for process creation, networking, dynamic-code execution and direct file-opening primitives. This is a regression tripwire, not an execution sandbox.
+
+Research and attack mapping are recorded in `docs/EXECUTOR_RED_TEAM_2026-12-10.md`. The proposed HUB boundary is recorded in `docs/EXECUTOR_HUB_INTEGRATION_CONTRACT.md`. No HUB component is defined or implemented in the repository. HUB must not become an authorization authority or a required dependency for Guardian FREEZE.
 
 ## 13. Owner decisions that must remain explicit
 
