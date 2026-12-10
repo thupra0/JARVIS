@@ -82,6 +82,43 @@ class InProcessDispatcherTests(unittest.TestCase):
         self.assertEqual(result.rejection_code, "AUTHORIZATION_REQUIRED")
         self.assertEqual(called, [])
 
+    def test_invalid_cancellation_token_is_rejected_before_authorizer(self):
+        called = []
+        result = self.dispatcher(
+            lambda ctx, params: b"",
+            authorize=lambda proposal: called.append(True) or True,
+        ).dispatch(make_proposal(), cancel_event=object())
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "INVALID_CANCELLATION_TOKEN")
+        self.assertEqual(called, [])
+
+    def test_pre_cancelled_request_does_not_call_authorizer(self):
+        event = threading.Event()
+        event.set()
+        called = []
+        result = self.dispatcher(
+            lambda ctx, params: b"",
+            authorize=lambda proposal: called.append(True) or True,
+        ).dispatch(make_proposal(), cancel_event=event)
+        self.assertEqual(result.status, DispatchStatus.CANCELLED)
+        self.assertEqual(called, [])
+
+    def test_authorizer_latency_consumes_request_deadline(self):
+        called = []
+        handler_called = []
+        def authorizer(proposal):
+            called.append(True)
+            time.sleep(0.03)
+            return True
+        result = self.dispatcher(
+            lambda ctx, params: handler_called.append(True) or b"",
+            authorize=authorizer,
+            timeout=1000,
+        ).dispatch(make_proposal(timeout=1))
+        self.assertEqual(result.status, DispatchStatus.TIMED_OUT)
+        self.assertEqual(called, [True])
+        self.assertEqual(handler_called, [])
+
     def test_authorization_exception_fails_closed(self):
         def broken(_):
             raise RuntimeError("secret detail")
