@@ -41,7 +41,7 @@ The result is a structural validation record only. It is not a schedule, authori
 - conservative construction rules: mutating/external-side-effect specs must require human approval and cannot claim automatic idempotent retry;
 - a one-time snapshot of the caller-owned parameter dictionary before validation.
 
-The registry returns metadata plus validated primitive parameters. It does not create a canonical action digest and does not authorize or execute anything.
+The registry returns metadata plus validated primitive parameters. A separate canonicalizer creates a deterministic action digest; neither component authorizes or executes anything.
 
 ## 3. Review findings and disposition
 
@@ -111,14 +111,14 @@ The Executor registry and its tests were extended after the initial review:
 - Final Executor/Guardian red-team run [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137): all nine hosted Windows jobs passed.
 - Matrix: Python 3.11, 3.12 and 3.13, each repeated three times.
 - Each job reports `Ran 298 tests`, for 2,682 successful test executions.
-- The suite includes deterministic Executor and independent Guardian canonicalization, strict frame parsing, 200 randomized protocol round trips, process-local token-bucket admission and static API-boundary checks.
+- The suite includes deterministic Executor and independent Guardian canonicalization, strict frame parsing, 200 randomized protocol round trips, per-dispatcher token-bucket admission and static API-boundary checks.
 - This is hosted unit-test evidence only. No local Windows tests, real output producer, hard process cancellation, authenticated IPC or production adapter were exercised.
 
 
 ## 9. Executor/Guardian red-team and protocol addendum — 2026-12-10
 
 - Added `executor/canonical.py`: deterministic action digest binds request ID, runtime ID, epoch, operation/schema, timeout/output budgets, risk/retry metadata and sorted typed parameters.
-- Added `guardian/action_canonical.py`: independent implementation with no Executor import. Cross-component tests verify byte-for-byte equality and digest changes on altered action fields. It is not yet wired into Guardian capability issuance.
+- Added `guardian/action_canonical.py`: independent implementation with no Executor import. Cross-component tests verify byte-for-byte equality and digest changes on altered action fields. It is wired into the in-memory Guardian capability ledger's issue/consume path; trusted operation policy validation and authenticated IPC remain open.
 - Added `executor/protocol.py`: strict transport-neutral frame codec with a fixed versioned header, 64 KiB payload bound, duplicate-key rejection, strict UTF-8, no floats/non-finite values, bounded nesting/items/strings/integers, exact envelope keys, and immutable decoded data. It is not a pipe/socket or authenticated IPC implementation.
 - Added `executor/admission.py`: process-local token bucket charged before proposal validation/authorization; fail-closed clock handling and concurrency tests.
 - Hardened registry exact-type and Unicode format-control checks; included authorizer latency in the cooperative deadline.
