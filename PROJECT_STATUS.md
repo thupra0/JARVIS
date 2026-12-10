@@ -248,3 +248,5 @@ This section supersedes earlier historical statements above that say the action-
 ## Branch divergence and integration gate — 2026-12-10
 
 GitHub's compare API reports `chatgpt-work` is 465 commits ahead and 6 commits behind `main`. The branch histories have diverged. The current `main` head remains `0ef58f615ca95222ffbeda598be96e4ec9a561df40e9967e9078520a507aac94`; the current `chatgpt-work` head at this check was `21fc27cfbd73dc1bb93ed37e78dfe166dddebf8f04af4fe4312ef96da05a1dee`. Both branches report unprotected. No repository settings were changed. Do not merge, rebase, force-push or rewrite history until the owner requests a selective integration review. The current Core/Executor implementation and hosted test evidence are on `chatgpt-work` only.
+
+The main-side test `tests/test_guardian_runtime_phases.py` imports `guardian.runtime`, but the main branch tree does not contain that module. The current `chatgpt-work` branch has the module and its own matching lifecycle tests. Treat the six main-side commits as a manual reconciliation task, not a merge candidate; see `docs/CORE_EXECUTOR_STATIC_REVIEW_2026-12-10.md`.
