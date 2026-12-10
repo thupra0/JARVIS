@@ -7,6 +7,8 @@ latched and rejected; output is never silently truncated.
 
 from __future__ import annotations
 
+import threading
+
 
 class OutputLimitExceeded(ValueError):
     """Raised when an adapter exceeds its declared combined output budget."""
@@ -22,10 +24,12 @@ class BoundedOutputBuffer:
         self._chunks: list[bytes] = []
         self._size = 0
         self._exceeded = False
+        self._lock = threading.Lock()
 
     @property
     def size_bytes(self) -> int:
-        return self._size
+        with self._lock:
+            return self._size
 
     @property
     def limit_bytes(self) -> int:
@@ -33,20 +37,23 @@ class BoundedOutputBuffer:
 
     @property
     def exceeded(self) -> bool:
-        return self._exceeded
+        with self._lock:
+            return self._exceeded
 
     def append(self, chunk: bytes) -> None:
-        if self._exceeded:
-            raise OutputLimitExceeded("output limit was already exceeded")
         if type(chunk) is not bytes:
             raise TypeError("output chunks must be exact bytes")
-        if len(chunk) > self._limit - self._size:
-            self._exceeded = True
-            raise OutputLimitExceeded("combined output limit exceeded")
-        if chunk:
-            self._chunks.append(chunk)
-            self._size += len(chunk)
+        with self._lock:
+            if self._exceeded:
+                raise OutputLimitExceeded("output limit was already exceeded")
+            if len(chunk) > self._limit - self._size:
+                self._exceeded = True
+                raise OutputLimitExceeded("combined output limit exceeded")
+            if chunk:
+                self._chunks.append(chunk)
+                self._size += len(chunk)
 
     def snapshot(self) -> bytes:
         """Return an immutable copy of all accepted output bytes."""
-        return b"".join(self._chunks)
+        with self._lock:
+            return b"".join(self._chunks)
