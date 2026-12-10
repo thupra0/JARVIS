@@ -217,3 +217,14 @@ Added `tests/test_executor_protocol_fuzz.py` to the hosted unittest suite. It ex
 - 200 deterministic generated protocol-envelope round trips.
 
 This is a deterministic regression corpus, not coverage-guided fuzzing, exhaustive parser verification, a transport test, or proof of security. It does not replace an independent fuzzing campaign or the Windows IPC tests.
+
+
+## Additional review update: strict Python object boundaries
+
+A follow-up audit found that some Executor trust-boundary checks accepted subclasses of built-in strings, the operation registry, and cancellation events. Those subclasses can override methods such as hashing, equality, attribute access or event checks. The registry and dispatcher now require exact built-in types at these boundaries, validate handler-key types before set comparisons, and reject custom registry/cancellation-token subclasses before invoking their overrides.
+
+Regression tests cover hostile string subclasses in operation IDs, parameter names, descriptions and rejection codes; malicious registry subclasses; handler keys with hostile equality; cancellation-event subclasses; and proposal subclasses with overridden attribute access. These are input-hardening measures for the in-process reference code, not a substitute for process isolation.
+
+### Latest hosted verification
+
+Workflow [48596455377](https://github.com/thupra0/JARVIS/actions/runs/48596455377) was triggered for the commit containing the complete new regression tests. Its final conclusion is pending at the time this document was updated. The preceding code commit's Windows matrix passed the expanded 356-test suite; the new dispatcher-boundary tests still require the run above to complete before they can be called CI-verified.
