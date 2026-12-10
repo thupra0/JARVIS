@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from enum import Enum
 import hashlib
 import re
-import struct
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
