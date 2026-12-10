@@ -309,3 +309,5 @@ This section supersedes stale checklist statements above where later commits hav
 - [ ] Prepare a reviewed, selective integration plan for the six main-side commits and 61 chatgpt-work-side changed files only when the owner requests integration.
 - [ ] Resolve duplicate/parallel file histories and test differences before any PR or merge.
 - No merge, rebase, force-push, cherry-pick or history rewrite was performed. `main` remains untouched.
+
+- Main-side `tests/test_guardian_runtime_phases.py` imports `guardian.runtime`, but the main tree currently has no `guardian/runtime.py`. The current `chatgpt-work` branch has that module and its own lifecycle test suite. Reconcile this stale/incompatible test before any integration; do not merge the six main-side commits blindly.
