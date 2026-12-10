@@ -444,7 +444,7 @@ The registry rejects subclassed proposal/spec/rule objects and Unicode control/f
 
 The dispatcher also applies a bounded per-dispatcher token bucket before validation/authorization. The static boundary test scans the current Executor package for process creation, networking, dynamic-code execution and direct file-opening primitives. The protocol tests exercise malformed headers, duplicate JSON keys, invalid UTF-8, floats, non-finite numbers, oversized/deep payloads, truncation, trailing bytes and deterministic randomized round trips. This is a regression tripwire, not an execution sandbox.
 
-Research and attack mapping are recorded in `docs/EXECUTOR_RED_TEAM_2026-12-10.md`. The proposed HUB boundary is recorded in `docs/EXECUTOR_HUB_INTEGRATION_CONTRACT.md`. No HUB component is defined or implemented in the repository. HUB must not become an authorization authority or a required dependency for Guardian FREEZE.
+Research and attack mapping are recorded in `docs/EXECUTOR_RED_TEAM_2026-12-10.md`. Any future user-interface layer must remain outside Guardian's authorization authority and must never become a required dependency for Guardian FREEZE. Its design is deferred to the owner.
 
 ## 13. Owner decisions that must remain explicit
 
