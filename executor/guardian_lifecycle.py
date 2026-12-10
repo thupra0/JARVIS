@@ -41,7 +41,7 @@ class GuardianDispatchLifecycle:
     ) -> None:
         if type(controller) is not GuardianController:
             raise TypeError("controller must be an exact GuardianController")
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an authenticated connection identity")
         if type(opaque_token) is not str or not 32 <= len(opaque_token) <= 256:
             raise ValueError("opaque_token must be a bounded capability token")
