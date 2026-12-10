@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
 from guardian.contracts import (
     ActionRequest,
     AuthenticatedExecutorConnection,
@@ -171,10 +172,25 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
 
     def test_sqlite_shutdown_waits_for_capability_reserved_action_completion(self):
         self.assertTrue(self.controller.resume().applied)
+        snapshot = self.controller.snapshot()
+        action = GuardianActionDescription(
+            request_id="sqlite-inflight-1",
+            runtime_id=snapshot.runtime_id,
+            state_epoch=snapshot.epoch,
+            operation_id="files.read",
+            schema_version=1,
+            timeout_ms=1000,
+            max_output_bytes=512,
+            risk="READ_ONLY",
+            retry_policy="IDEMPOTENT",
+            requires_human_approval=False,
+            parameters=(),
+        )
         request = ActionRequest(
             request_id="sqlite-inflight-1",
             operation_id="files.read",
-            canonical_action_digest="a" * 64,
+            canonical_action_digest=guardian_action_digest(action),
+            canonical_action=action,
         )
         issued = self.controller.issue_action_capability(
             executor=self.executor, request=request
