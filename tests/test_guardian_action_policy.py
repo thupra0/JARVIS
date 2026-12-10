@@ -96,6 +96,16 @@ class GuardianActionPolicyTests(unittest.TestCase):
         )
         self.assertEqual(result, AuthorizationDecision.APPROVED)
 
+    def test_policy_recomputes_action_digest_before_approval(self):
+        valid = make_request()
+        forged = ActionRequest(
+            valid.request_id, valid.operation_id, "a" * 64, valid.canonical_action
+        )
+        self.assertEqual(
+            self.policy.authorize_action(self.snapshot, self.executor, forged),
+            AuthorizationDecision.DENIED,
+        )
+
     def test_unknown_operation_is_denied(self):
         result = self.policy.authorize_action(
             self.snapshot, self.executor,
