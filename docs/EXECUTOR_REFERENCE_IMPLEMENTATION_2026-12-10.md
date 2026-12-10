@@ -152,3 +152,9 @@ This is only an extension point. The repository still needs a concrete, trusted 
 Added `executor/guardian_lifecycle.py`. The one-shot adapter binds one capability and exact Guardian ActionRequest to one validated proposal, checks all security-relevant operation metadata and parameters, consumes and starts through GuardianController, then uses the dispatcher's terminal observer to abort a still-RESERVED action or complete a STARTED action. Failure to record the terminal transition raises rather than being silently converted into a normal dispatch result. Integration tests cover success, handler failure, and a FREEZE-before-start race.
 
 This adapter remains in-process and assumes the synchronous handler has stopped when dispatch returns. It is not suitable as proof that an external worker/process tree or real-world side effect has stopped. Capability issuance and authenticated transport are still external responsibilities.
+
+## Split reservation from the side-effect start boundary
+
+The Guardian bridge no longer crosses RESERVED -> STARTED inside the authorizer. Authorization consumes the one-use capability and leaves a RESERVED action. The dispatcher then performs cancellation/deadline checks and invokes a dedicated `start_callback` immediately before handler entry. If authorization exceeds the deadline, the handler is skipped and the terminal observer safely aborts the still-RESERVED action. A regression test covers this exact overrun.
+
+Terminal observation is exercised for handler success, handler exception, cancellation, timeout and output overflow. The bridge completes STARTED work only after the synchronous handler returns; it aborts only RESERVED work. This remains in-process and does not establish external process-tree or real-world side-effect termination.
