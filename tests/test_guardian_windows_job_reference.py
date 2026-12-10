@@ -57,6 +57,36 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                 processes.append(supervisor.launch(sys.executable, ["-c", "pass"]))
         return processes
 
+    def test_job_object_enforces_total_process_tree_limit(self):
+        captured = []
+        def capture_limits(job, info_class, pointer, size):
+            limits = pointer._obj
+            captured.append((
+                int(limits.BasicLimitInformation.LimitFlags),
+                int(limits.BasicLimitInformation.ActiveProcessLimit),
+            ))
+            return 1
+        with patch.object(
+            windows_job.kernel32, "CreateJobObjectW", return_value=101
+        ), patch.object(
+            windows_job.kernel32, "SetInformationJobObject", side_effect=capture_limits
+        ):
+            supervisor = WindowsJobSupervisor(
+                max_processes=8, max_job_processes=24
+            )
+        flags, active_limit = captured[0]
+        self.assertTrue(flags & windows_job.JOB_OBJECT_LIMIT_ACTIVE_PROCESS)
+        self.assertTrue(flags & windows_job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+        self.assertEqual(active_limit, 24)
+        with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+            supervisor.close()
+
+    def test_job_process_tree_limit_must_cover_direct_launch_limit(self):
+        with self.assertRaises(ValueError):
+            WindowsJobSupervisor(max_processes=8, max_job_processes=7)
+        with self.assertRaises(ValueError):
+            WindowsJobSupervisor(max_job_processes=True)
+
     def test_supervisor_cannot_disable_kill_on_job_close(self):
         with self.assertRaisesRegex(ValueError, "KILL_ON_JOB_CLOSE"):
             WindowsJobSupervisor(kill_on_close=False)
