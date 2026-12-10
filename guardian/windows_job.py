@@ -337,69 +337,61 @@ class WindowsJobSupervisor:
             return all_exited
 
     def close(self) -> None:
-        # Closing is one-way even if Windows reports an error. Retain every
-        # handle whose closure/termination cannot be verified so a later close()
-        # call can retry instead of silently losing the evidence handle.
+        # Serialize the entire close/retry sequence. Two concurrent close()
+        # calls must never wait on and CloseHandle() the same retained HANDLE.
         with self._lock:
             self._closed = True
             if self._job:
                 _check(kernel32.CloseHandle(self._job), "CloseHandle(Job Object)")
                 self._job = None
-            processes = tuple(self._processes.values())
-            pending_cleanup = tuple(self._pending_cleanup.values())
-            pending_threads = tuple(self._pending_thread_handles)
 
-        # Use one total cleanup budget rather than multiplying ten seconds by
-        # every retained handle in a large supervisor.
-        cleanup_deadline = time.monotonic() + 10.0
-        unresolved = []
-        for process in processes:
-            remaining_ms = max(0, int((cleanup_deadline - time.monotonic()) * 1000))
-            result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
-            if result != WAIT_OBJECT_0:
-                unresolved.append(process.process_id)
-                continue
-
-            # Do not discard ownership until the process handle itself is
-            # successfully closed. If CloseHandle fails, a later close() can
-            # retry while the retained handle remains in the registry.
-            _check(
-                kernel32.CloseHandle(process._handle),
-                "CloseHandle(Process)",
-            )
-            with self._lock:
+            cleanup_deadline = time.monotonic() + 10.0
+            unresolved = []
+            for process in tuple(self._processes.values()):
+                remaining_ms = max(
+                    0, int((cleanup_deadline - time.monotonic()) * 1000)
+                )
+                result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
+                if result != WAIT_OBJECT_0:
+                    unresolved.append(process.process_id)
+                    continue
+                _check(
+                    kernel32.CloseHandle(process._handle),
+                    "CloseHandle(Process)",
+                )
                 if self._processes.get(process._handle) == process:
                     del self._processes[process._handle]
 
-        for process in pending_cleanup:
-            # Failed launches may not belong to this Job Object. Retry
-            # termination by the original retained handle before waiting.
-            kernel32.TerminateProcess(process._handle, 1)
-            result = kernel32.WaitForSingleObject(process._handle, 10000)
-            if result != WAIT_OBJECT_0:
-                unresolved.append(process.process_id)
-                continue
-            _check(
-                kernel32.CloseHandle(process._handle),
-                "CloseHandle(PendingLaunchProcess)",
-            )
-            with self._lock:
+            for process in tuple(self._pending_cleanup.values()):
+                # Failed launches may not belong to this Job Object. Retry
+                # termination by the original retained handle before waiting.
+                kernel32.TerminateProcess(process._handle, 1)
+                remaining_ms = max(
+                    0, int((cleanup_deadline - time.monotonic()) * 1000)
+                )
+                result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
+                if result != WAIT_OBJECT_0:
+                    unresolved.append(process.process_id)
+                    continue
+                _check(
+                    kernel32.CloseHandle(process._handle),
+                    "CloseHandle(PendingLaunchProcess)",
+                )
                 if self._pending_cleanup.get(process._handle) == process:
                     del self._pending_cleanup[process._handle]
 
-        unresolved_threads = []
-        for thread_handle in pending_threads:
-            if not kernel32.CloseHandle(thread_handle):
-                unresolved_threads.append(thread_handle)
-                continue
-            with self._lock:
+            unresolved_threads = []
+            for thread_handle in tuple(self._pending_thread_handles):
+                if not kernel32.CloseHandle(thread_handle):
+                    unresolved_threads.append(thread_handle)
+                    continue
                 self._pending_thread_handles.discard(thread_handle)
 
-        if unresolved or unresolved_threads:
-            raise RuntimeError(
-                "supervisor cleanup remains unresolved: "
-                f"processes={unresolved}, thread_handles={unresolved_threads}"
-            )
+            if unresolved or unresolved_threads:
+                raise RuntimeError(
+                    "supervisor cleanup remains unresolved: "
+                    f"processes={unresolved}, thread_handles={unresolved_threads}"
+                )
 
     def _require_owned(self, process: ManagedProcess) -> None:
         self._ensure_open()
