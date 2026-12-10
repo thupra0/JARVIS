@@ -81,6 +81,7 @@ class ExecutionContext:
 Handler = Callable[[ExecutionContext, Mapping[str, str | int | bool]], bytes]
 Authorizer = Callable[[ValidatedOperationProposal], bool]
 TerminalObserver = Callable[[ValidatedOperationProposal], None]
+StartCallback = Callable[[ValidatedOperationProposal], bool]
 
 
 class InProcessDispatcher:
@@ -101,6 +102,7 @@ class InProcessDispatcher:
         burst_capacity: int = 10,
         admission_clock=time.monotonic,
         terminal_observer: TerminalObserver | None = None,
+        start_callback: StartCallback | None = None,
     ) -> None:
         if type(registry) is not OperationRegistry:
             raise TypeError("registry must be an OperationRegistry")
@@ -110,6 +112,8 @@ class InProcessDispatcher:
             raise TypeError("authorizer must be callable")
         if terminal_observer is not None and not callable(terminal_observer):
             raise TypeError("terminal_observer must be callable when provided")
+        if start_callback is not None and not callable(start_callback):
+            raise TypeError("start_callback must be callable when provided")
         if any(type(key) is not str or not callable(value)
                for key, value in handlers.items()):
             raise TypeError("every handler must be callable and have an exact string ID")
@@ -119,6 +123,7 @@ class InProcessDispatcher:
         self._handlers = MappingProxyType(dict(handlers))
         self._authorizer = authorizer
         self._terminal_observer = terminal_observer
+        self._start_callback = start_callback
         self._admission = TokenBucket(
             rate_per_second=rate_per_second,
             burst_capacity=burst_capacity,
@@ -220,6 +225,25 @@ class InProcessDispatcher:
                     DispatchStatus.DENIED, validated.operation_id,
                     rejection_code="AUTHORIZATION_REQUIRED",
                 )
+
+            # Capability consumption/reservation happens during authorization.
+            # Cross the Guardian RESERVED -> STARTED boundary only after the
+            # deadline/cancellation checks above, immediately before handler
+            # entry. If the request expired while authorization ran, the
+            # terminal observer can safely abort the still-RESERVED action.
+            if self._start_callback is not None:
+                try:
+                    started = self._start_callback(validated)
+                except Exception:
+                    return DispatchResult(
+                        DispatchStatus.DENIED, validated.operation_id,
+                        rejection_code="ACTION_START_FAILED",
+                    )
+                if started is not True:
+                    return DispatchResult(
+                        DispatchStatus.DENIED, validated.operation_id,
+                        rejection_code="ACTION_START_REQUIRED",
+                    )
 
             output = BoundedOutputBuffer(validated.max_output_bytes)
             context = ExecutionContext(deadline, cancel_event, output)
