@@ -1,4 +1,4 @@
-"""Redacted, immutable execution receipt contract for Guardian/HUB status views.
+"""Redacted, immutable execution receipt contract for Guardian/status views.
 
 Receipts contain outcome metadata and output hashes only. They are not signed,
 authenticated, durable, or authoritative evidence until a trusted Guardian
