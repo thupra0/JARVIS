@@ -133,6 +133,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 - request/runtime/epoch changes do change it;
 - independent Guardian canonicalization matches Executor byte-for-byte without importing Executor code;
 - Guardian policy rejects unregistered operations, spoofed risk/approval metadata, stale epochs, untrusted principals, invalid parameters and missing/failed human approval;
+- synthetic end-to-end flow verifies Guardian issue/consume, in-flight reservation/start, Executor dispatch, verified completion, freeze denial and expired-grant denial;
 - operation parameters, types, timeout and output budgets are digest-bound;
 - malformed IDs and epochs fail closed;
 - unregistered operations cannot be canonicalized;
@@ -173,7 +174,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 
 ## Verification evidence
 
-Latest hosted Windows CI run: [48558022537](https://github.com/thupra0/JARVIS/actions/runs/48558022537). All nine jobs passed, each running 322 tests. Python 3.11, 3.12 and 3.13 were each run three times, for 2,898 successful test executions.
+Latest hosted Windows CI run: [48558568189](https://github.com/thupra0/JARVIS/actions/runs/48558568189). All nine jobs passed, each running 327 tests. Python 3.11, 3.12 and 3.13 were each run three times, for 2,943 successful test executions.
 
 This evidence covers unit tests and deterministic randomized inputs on hosted Windows runners. It does not prove local Windows 11 IPC security, OS role separation, process containment, hard cancellation, path/reparse-point safety or resistance to a malicious same-user process.
 
