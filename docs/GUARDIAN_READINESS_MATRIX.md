@@ -12,6 +12,7 @@
 | State policy | Pure state model and transition graph | Unit-tested; policy predicates are not authentication |
 | Controller | Serialized in-process `GuardianController`, epochs, fail-closed startup, FREEZE, verifier-gated RESUME/DISENGAGE, bounded queue | Unit-tested with injected adapters; not an OS isolation boundary |
 | Capabilities | Bounded, one-use, short-lived, epoch/runtime/action/connection-bound in-memory grants | Unit-tested; not durable, not a wire protocol, and depends on a trusted IPC adapter that does not exist |
+| Guardian action canonicalizer | `guardian/action_canonical.py` independently rebuilds the versioned action digest without importing Executor code; cross-component tests compare bytes/digests | Pure helper only; not yet wired into Guardian policy/capability issuance or authenticated IPC |
 | In-flight lifecycle | RESERVED/STARTED/COMPLETED/ABORTED phases; exact identity/action/epoch/runtime checks; shutdown visibility | Unit-tested; no real Executor adapter or side-effect dispatcher |
 | Peer handoff | Typed FREEZE, RESUME and graceful-shutdown ports with retry/acknowledgement gates | In-process fake/unavailable adapters only; no authenticated cross-process receiver |
 | SQLite repository | Transactional state + audit append, revision CAS, schema checks, quick integrity check, explicit FROZEN initialization | Candidate adapter only; no authenticated integrity, anti-rollback, approved ACL/key custody or recovery policy |
@@ -27,7 +28,7 @@
 ## 2. Not implemented
 
 - Authenticated Guardian IPC transport, endpoint ownership/ACLs, mutual peer authentication and replay-resistant framing (the new codec is transport-neutral only).
-- Guardian-side independent canonical action reconstruction/digest verification and capability consumption over the authenticated channel.
+- Wire Guardian-side independent canonical action reconstruction/digest verification into the capability issuance/consumption path over authenticated IPC.
 - OS-enforced Core/Executor role identity and the selected same-user attacker/privilege model.
 - Guardian-controlled human authentication and confirmation UI, lockout/recovery and emergency interaction.
 - Authenticated, anti-rollback durable state/audit storage and approved Windows ACL/key custody.
