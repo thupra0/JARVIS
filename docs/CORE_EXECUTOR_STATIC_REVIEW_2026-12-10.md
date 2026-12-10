@@ -91,3 +91,28 @@ The new Core and Executor modules increase structural validation and make the fu
 The current branch comparison reports `chatgpt-work` 480 commits ahead and 6 commits behind `main`. The six main-side commits are not safe to merge blindly. In particular, main contains `tests/test_guardian_runtime_phases.py`, which imports `guardian.runtime`, but the main tree has no `guardian/runtime.py` path. The current `chatgpt-work` tree does contain `guardian/runtime.py` and already has `tests/test_guardian_runtime.py` covering the RESERVED/STARTED/COMPLETED/ABORTED lifecycle against the current method signatures. The main-side test appears to target a different/older code snapshot and must be reconciled, not merged as-is.
 
 No merge, rebase, cherry-pick, force-push or history rewrite was performed. Main remains untouched.
+
+
+## 8. Executor hardening addendum — 2026-12-10
+
+The Executor registry and its tests were extended after the initial review:
+- Aggregate UTF-8 parameter payload budget, independently bounded from each field's character limit.
+- Maximum of 64 parameter definitions per operation.
+- Strict UTF-8 validation for operation descriptions and parameter strings; unpaired surrogate values are rejected.
+- Stable rejection code `PARAMETER_PAYLOAD_TOO_LARGE`.
+- Added `executor/output.py`: a pure append-only byte buffer with an aggregate output cap, no partial write on overflow, latched overflow and immutable snapshots.
+- No stream/process attachment, producer termination, adapter, dispatcher, IPC or Guardian bridge was added.
+
+### New finding
+
+| ID | Finding | Disposition |
+|---|---|---|
+| CEX-10 | An operation could define many individually bounded fields whose aggregate parameter payload exceeded a sensible request size; an adapter also needs a reusable output cap that does not silently truncate. | Partially addressed: registry now bounds aggregate UTF-8 parameter payload and schema field count; output buffer rejects overflow without partial append. Actual producer cancellation and OS-level output enforcement remain open. |
+
+### Latest hosted verification
+
+- Run [48539559815](https://github.com/thupra0/JARVIS/actions/runs/48539559815): all nine hosted Windows jobs passed.
+- Matrix: Python 3.11, 3.12 and 3.13, each repeated three times.
+- Each job reports `Ran 214 tests`, for 1,926 successful test executions.
+- The first validation run exposed a test-fixture budget mismatch in the output-buffer snapshot test; the fixture was corrected before the successful run.
+- This is hosted unit-test evidence only. No local Windows tests, real output producer, process cancellation, IPC or production adapter were exercised.
