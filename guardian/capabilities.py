@@ -277,7 +277,7 @@ class ActionCapabilityLedger:
         and later complete the reservation only after the operation has
         actually stopped.
         """
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an authenticated connection identity")
         if type(request) is not ActionRequest:
             raise TypeError("request must be an exact ActionRequest")
@@ -418,7 +418,7 @@ class ActionCapabilityLedger:
             and snapshot.action_gate_open is True
             and snapshot.startup_recovery_required is False
             and snapshot.interrupted_shutdown is False
-            and isinstance(snapshot.runtime_id, str)
+            and type(snapshot.runtime_id) is str
             and bool(snapshot.runtime_id)
         )
 
