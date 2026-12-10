@@ -142,11 +142,22 @@ class InProcessDispatcherTests(unittest.TestCase):
 
     def test_cooperative_deadline_checkpoint(self):
         def handler(ctx, params):
-            time.sleep(0.01)
+            time.sleep(0.05)
             ctx.checkpoint()
             return b"unreachable"
-        result = self.dispatcher(handler).dispatch(make_proposal(timeout=1))
+        result = self.dispatcher(handler).dispatch(make_proposal(timeout=10))
         self.assertEqual(result.status, DispatchStatus.TIMED_OUT)
+
+    def test_expired_context_deadline_is_rejected_deterministically(self):
+        from executor.output import BoundedOutputBuffer
+        context = ExecutionContext(
+            time.monotonic() - 1,
+            threading.Event(),
+            BoundedOutputBuffer(8),
+        )
+        with self.assertRaises(Exception) as caught:
+            context.checkpoint()
+        self.assertEqual(type(caught.exception).__name__, "ExecutionTimedOut")
 
     def test_output_overflow_discards_partial_result(self):
         def handler(ctx, params):
