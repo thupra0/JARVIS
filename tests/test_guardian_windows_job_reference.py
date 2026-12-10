@@ -113,6 +113,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         wait_entered = threading.Event()
         release_wait = threading.Event()
         finished = []
+        second_started = threading.Event()
         def fake_wait(handle, timeout_ms):
             if threading.current_thread().name == "first-close-test":
                 wait_entered.set()
@@ -120,6 +121,8 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                     return WAIT_TIMEOUT
             return WAIT_OBJECT_0
         def close_worker(label):
+            if label == "second":
+                second_started.set()
             supervisor.close()
             finished.append(label)
         with patch.object(
@@ -136,6 +139,8 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             first.start()
             self.assertTrue(wait_entered.wait(timeout=2))
             second.start()
+            self.assertTrue(second_started.wait(timeout=2))
+            self.assertEqual(finished, [])
             release_wait.set()
             first.join(timeout=3)
             second.join(timeout=3)
