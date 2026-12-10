@@ -182,7 +182,7 @@ class GuardianActionPolicy:
             if type(action) is not GuardianActionDescription:
                 return AuthorizationDecision.DENIED
             if (
-                not isinstance(snapshot.state, GuardianState)
+                type(snapshot.state) is not GuardianState
                 or type(snapshot.epoch) is not int
                 or snapshot.epoch < 0
                 or type(snapshot.action_gate_open) is not bool
