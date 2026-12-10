@@ -23,7 +23,7 @@ class OperationRejected(ValueError):
     """Stable rejection code for a proposal that is not safe to dispatch."""
 
     def __init__(self, code: str) -> None:
-        if not isinstance(code, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
+        if type(code) is not str or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
             raise ValueError("invalid rejection code")
         self.code = code
         super().__init__(code)
@@ -58,9 +58,9 @@ class ParameterRule:
     max_integer: int = 2**31 - 1
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not _PARAMETER_NAME.fullmatch(self.name):
+        if type(self.name) is not str or not _PARAMETER_NAME.fullmatch(self.name):
             raise ValueError("invalid parameter name")
-        if not isinstance(self.kind, ParameterKind):
+        if type(self.kind) is not ParameterKind:
             raise TypeError("kind must be a ParameterKind")
         if type(self.required) is not bool:
             raise TypeError("required must be an exact bool")
@@ -92,12 +92,12 @@ class OperationSpec:
     max_parameter_bytes: int = 65_536
 
     def __post_init__(self) -> None:
-        if not isinstance(self.operation_id, str) or not _OPERATION_ID.fullmatch(self.operation_id):
+        if type(self.operation_id) is not str or not _OPERATION_ID.fullmatch(self.operation_id):
             raise ValueError("invalid operation_id")
         if type(self.schema_version) is not int or not 1 <= self.schema_version <= 65535:
             raise ValueError("schema_version must be between 1 and 65535")
         if (
-            not isinstance(self.description, str)
+            type(self.description) is not str
             or not self.description.strip()
             or len(self.description) > 256
             or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in self.description)
@@ -107,9 +107,9 @@ class OperationSpec:
             self.description.encode("utf-8", "strict")
         except UnicodeEncodeError as exc:
             raise ValueError("description must be valid UTF-8 text") from exc
-        if not isinstance(self.risk, OperationRisk):
+        if type(self.risk) is not OperationRisk:
             raise TypeError("risk must be an OperationRisk")
-        if not isinstance(self.retry_policy, RetryPolicy):
+        if type(self.retry_policy) is not RetryPolicy:
             raise TypeError("retry_policy must be a RetryPolicy")
         if type(self.requires_human_approval) is not bool:
             raise TypeError("requires_human_approval must be an exact bool")
@@ -185,7 +185,7 @@ class OperationRegistry:
         if type(proposal) is not OperationProposal:
             raise OperationRejected("INVALID_PROPOSAL_TYPE")
         if (
-            not isinstance(proposal.operation_id, str)
+            type(proposal.operation_id) is not str
             or not _OPERATION_ID.fullmatch(proposal.operation_id)
         ):
             raise OperationRejected("INVALID_OPERATION_ID")
