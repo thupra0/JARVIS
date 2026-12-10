@@ -64,7 +64,7 @@ The registry returns metadata plus validated primitive parameters. It does not c
 
 - Core task-graph validator: hosted Windows run [48525222272](https://github.com/thupra0/JARVIS/actions/runs/48525222272), 174 tests passed on Python 3.11, 3.12 and 3.13.
 - Executor registry before the final parameter-snapshot hardening: hosted Windows run [48525788768](https://github.com/thupra0/JARVIS/actions/runs/48525788768), 202 tests passed on each Python version.
-- Latest combined state including parameter-snapshot hardening: hosted Windows run [48525858066](https://github.com/thupra0/JARVIS/actions/runs/48525858066), 202 tests passed on Python 3.11, 3.12 and 3.13.
+- Latest combined state including parameter-snapshot hardening and corrected push/PR path filters: hosted Windows run [48526524651](https://github.com/thupra0/JARVIS/actions/runs/48526524651), 202 tests passed on Python 3.11, 3.12 and 3.13. The preceding run [48525858066](https://github.com/thupra0/JARVIS/actions/runs/48525858066) also passed the same 202-test matrix.
 - The latest run therefore executed 606 successful test cases across the three hosted Windows/Python jobs (202 per job).
 
 These runs execute the repository's unittest suite on hosted Windows runners. They do not prove the user's local Windows environment, real IPC, role isolation, file/path security, process containment, persistence ACLs, DPAPI, or any production action.
