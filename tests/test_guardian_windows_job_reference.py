@@ -57,6 +57,10 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                 processes.append(supervisor.launch(sys.executable, ["-c", "pass"]))
         return processes
 
+    def test_supervisor_cannot_disable_kill_on_job_close(self):
+        with self.assertRaisesRegex(ValueError, "KILL_ON_JOB_CLOSE"):
+            WindowsJobSupervisor(kill_on_close=False)
+
     def test_registry_uses_retained_handle_not_reusable_pid(self):
         supervisor = self.make_supervisor()
         processes = self.launch_mocked_processes(supervisor, 2)
