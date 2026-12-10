@@ -1,6 +1,8 @@
-"""Executor reference contracts.
+"""Executor reference contracts and guarded in-process test dispatcher.
 
-The package validates proposals and bounds captured output. It intentionally
-ships with no registered operations, dispatcher, OS process launcher, IPC
-client, filesystem adapter, browser adapter, or production execution path.
+This package contains proposal validation, bounded output capture, and a
+cooperative in-process dispatcher for explicitly trusted test handlers. It
+does not provide an OS isolation boundary, authenticated Guardian IPC, a
+production authorization bridge, process launcher, or production adapters.
+The default operation registry remains empty.
 """
