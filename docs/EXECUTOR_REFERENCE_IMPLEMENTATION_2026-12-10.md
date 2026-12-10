@@ -146,3 +146,9 @@ Commit [63029b9](https://github.com/thupra0/JARVIS/commit/63029b9ec69aaeb407f2d4
 `InProcessDispatcher` accepts an optional `terminal_observer` callback. After the authorizer is entered, the observer is invoked for all terminal paths before the serial dispatch lock is released. A bridge should inspect its Guardian reservation: abort a reservation only if it remains RESERVED; complete a STARTED reservation only after the handler or isolated worker has actually stopped; do nothing if no reservation was created. If the observer cannot establish terminal evidence it must raise, preventing a normal `DispatchResult` from being returned as if finalization succeeded.
 
 This is only an extension point. The repository still needs a concrete, trusted Guardian bridge and real worker stop evidence. The in-process callback is not an authenticated Guardian transport or process isolation boundary.
+
+## Guardian dispatch lifecycle adapter
+
+Added `executor/guardian_lifecycle.py`. The one-shot adapter binds one capability and exact Guardian ActionRequest to one validated proposal, checks all security-relevant operation metadata and parameters, consumes and starts through GuardianController, then uses the dispatcher's terminal observer to abort a still-RESERVED action or complete a STARTED action. Failure to record the terminal transition raises rather than being silently converted into a normal dispatch result. Integration tests cover success, handler failure, and a FREEZE-before-start race.
+
+This adapter remains in-process and assumes the synchronous handler has stopped when dispatch returns. It is not suitable as proof that an external worker/process tree or real-world side effect has stopped. Capability issuance and authenticated transport are still external responsibilities.
