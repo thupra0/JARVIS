@@ -459,3 +459,16 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Resolve handle-pinned executable and working-directory validation.
 - [ ] Define explicit environment and resource/argument bounds.
 - [ ] Close creator-death and descendant-completeness blockers before integration.
+
+
+## Core and Executor reference milestone — 2026-12-10
+
+- [x] Add `core/task_graph.py` with bounded DAG validation, operation membership, dependency/cycle checks and deterministic ordering.
+- [x] Add `executor/registry.py` with typed operation metadata, primitive parameter rules and empty-by-default registry.
+- [x] Require human approval for all non-read-only specs and forbid automatic idempotent retry for mutations.
+- [x] Snapshot caller-owned parameter dictionaries before validation.
+- [x] Add architecture/build plan and static review documents.
+- [x] Rename and widen the CI workflow to cover Guardian, Core, Executor, future protocol and test changes.
+- [x] Hosted Windows run 48525858066 passed 202 tests on Python 3.11, 3.12 and 3.13.
+- [ ] Define synthetic-fixture operation schemas and add no-side-effect end-to-end proposal tests.
+- [ ] Keep default Executor registry empty until owner-approved policy, Guardian authorization and Windows validation exist.
