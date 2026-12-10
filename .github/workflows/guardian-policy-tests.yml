@@ -16,6 +16,9 @@ on:
       - main
     paths:
       - "guardian/**"
+      - "core/**"
+      - "executor/**"
+      - "protocol/**"
       - "tests/**"
       - ".github/workflows/guardian-policy-tests.yml"
   workflow_dispatch:
@@ -24,11 +27,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: guardian-policy-${{ github.workflow }}-${{ github.ref }}
+  group: jarvis-safety-core-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  transition-policy:
+  unit-tests:
     name: Python ${{ matrix.python-version }} on Windows
     runs-on: windows-latest
     timeout-minutes: 5
@@ -48,5 +51,5 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Run Guardian transition-policy tests
+      - name: Run full JARVIS unit-test suite
         run: python -m unittest discover -s tests -t . -v
