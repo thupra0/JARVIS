@@ -25,8 +25,8 @@ class TokenBucket:
         if (
             type(rate_per_second) not in (int, float)
             or isinstance(rate_per_second, bool)
-            or not math.isfinite(rate_per_second)
             or not 0 < rate_per_second <= 10_000
+            or not math.isfinite(rate_per_second)
         ):
             raise ValueError("rate_per_second must be finite and in (0, 10000]")
         if type(burst_capacity) is not int or not 1 <= burst_capacity <= 4096:
@@ -43,8 +43,9 @@ class TokenBucket:
         if (
             type(initial) not in (int, float)
             or isinstance(initial, bool)
-            or not math.isfinite(initial)
             or initial < 0
+            or initial > 1_000_000_000_000_000
+            or not math.isfinite(initial)
         ):
             raise ValueError("clock must return a finite non-negative number")
         self._last = float(initial)
@@ -60,8 +61,9 @@ class TokenBucket:
         if (
             type(now) not in (int, float)
             or isinstance(now, bool)
-            or not math.isfinite(now)
             or now < 0
+            or now > 1_000_000_000_000_000
+            or not math.isfinite(now)
         ):
             return False
         with self._lock:
