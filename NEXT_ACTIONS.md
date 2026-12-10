@@ -302,9 +302,9 @@ This section supersedes stale checklist statements above where later commits hav
 
 ## Branch integration status — 2026-12-10
 
-- Current `chatgpt-work` head: `21fc27cfbd73dc1bb93ed37e78dfe166dddebf8f04af4fe4312ef96da05a1dee`.
+- Current `chatgpt-work` head: `99e6fb57420cab6c2788c80f09e4d92f18a8f849de8c5510c9ba6d83c8412940`.
 - Current `main` head: `0ef58f615ca95222ffbeda598be96e4ec9a561df40e9967e9078520a507aac94`.
-- GitHub compare reports `chatgpt-work` is 465 commits ahead and 6 commits behind `main`; the histories are diverged.
+- GitHub compare reports `chatgpt-work` is 480 commits ahead and 6 commits behind `main`; the histories are diverged.
 - Both branches currently report unprotected. No branch protection or repository settings were changed.
 - [ ] Prepare a reviewed, selective integration plan for the six main-side commits and 61 chatgpt-work-side changed files only when the owner requests integration.
 - [ ] Resolve duplicate/parallel file histories and test differences before any PR or merge.
