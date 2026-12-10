@@ -298,3 +298,14 @@ This section supersedes stale checklist statements above where later commits hav
 - [ ] Define the protocol contract and strict parser after owner threat-model/role-identity decisions; no real IPC yet.
 - [ ] Add a Core provider/conversation interface with optional providers and no paid API dependency.
 - [ ] Keep all side effects disabled until Guardian integration, Windows boundary validation and independent review are complete.
+
+
+## Branch integration status — 2026-12-10
+
+- Current `chatgpt-work` head: `21fc27cfbd73dc1bb93ed37e78dfe166dddebf8f04af4fe4312ef96da05a1dee`.
+- Current `main` head: `0ef58f615ca95222ffbeda598be96e4ec9a561df40e9967e9078520a507aac94`.
+- GitHub compare reports `chatgpt-work` is 465 commits ahead and 6 commits behind `main`; the histories are diverged.
+- Both branches currently report unprotected. No branch protection or repository settings were changed.
+- [ ] Prepare a reviewed, selective integration plan for the six main-side commits and 61 chatgpt-work-side changed files only when the owner requests integration.
+- [ ] Resolve duplicate/parallel file histories and test differences before any PR or merge.
+- No merge, rebase, force-push, cherry-pick or history rewrite was performed. `main` remains untouched.
