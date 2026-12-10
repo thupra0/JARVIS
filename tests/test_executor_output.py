@@ -60,5 +60,39 @@ class BoundedOutputBufferTests(unittest.TestCase):
         self.assertEqual(buffer.snapshot(), b"firstsecond")
 
 
+    def test_concurrent_appends_never_exceed_aggregate_limit(self):
+        import threading
+
+        limit = 64
+        writers = 20
+        buffer = BoundedOutputBuffer(limit)
+        start = threading.Barrier(writers)
+        outcomes = []
+        outcomes_lock = threading.Lock()
+
+        def append_chunk():
+            start.wait()
+            try:
+                buffer.append(b"x" * 8)
+                result = "accepted"
+            except OutputLimitExceeded:
+                result = "rejected"
+            with outcomes_lock:
+                outcomes.append(result)
+
+        threads = [threading.Thread(target=append_chunk) for _ in range(writers)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(2)
+
+        self.assertTrue(all(not thread.is_alive() for thread in threads))
+        self.assertEqual(outcomes.count("accepted"), limit // 8)
+        self.assertEqual(outcomes.count("rejected"), writers - limit // 8)
+        self.assertEqual(buffer.size_bytes, limit)
+        self.assertEqual(len(buffer.snapshot()), limit)
+        self.assertTrue(buffer.exceeded)
+
+
 if __name__ == "__main__":
     unittest.main()
