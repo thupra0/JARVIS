@@ -39,7 +39,7 @@ class ExecutorReceiptTests(unittest.TestCase):
         self.assertNotIn(raw.decode(), repr(receipt))
 
     def test_receipt_message_is_protocol_compatible_and_redacted(self):
-        raw = b"password=not-for-hub"
+        raw = b"password=private-fixture"
         message = receipt_message(make_receipt(output=raw))
         frame = encode_frame(message)
         decoded = decode_frame(frame)
