@@ -124,5 +124,5 @@ The Executor registry and its tests were extended after the initial review:
 - Added `executor/admission.py`: per-dispatcher token bucket charged before proposal validation/authorization; fail-closed clock handling and concurrency tests.
 - Hardened registry exact-type and Unicode format-control checks; included authorizer latency in the cooperative deadline.
 - Added a static AST regression guard against process/network/dynamic-code primitives in the current Executor package. This is not a sandbox.
-- Added OWASP/NIST/ACSC/MITRE research mapping and proposed HUB boundary documents. The repository still contains no defined HUB implementation; HUB has no authority in the proposed model.
+- Added OWASP/NIST/ACSC/MITRE research mapping. No user-interface integration or new authority boundary is being introduced in this branch.
 - The default registry remains empty. No production worker, OS role isolation, authenticated IPC, path/handle canonicalizer or real adapter exists.
