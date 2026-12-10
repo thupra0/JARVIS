@@ -72,7 +72,7 @@ The owner-approved Windows harness setup defaults do not approve any local harne
 
 ## 5. Safe next engineering work
 
-Continue with static review and contract consistency, then define authenticated Guardian-to-Executor IPC and OS-enforced worker isolation from the owner-approved threat model. Only after those gates are resolved should operation-specific schemas and disposable-fixture adapters be added. The in-process dispatcher is a test seam, not a production execution path. See `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`, `docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md`, `docs/EXECUTOR_RED_TEAM_2026-12-10.md`, `docs/EXECUTOR_HUB_INTEGRATION_CONTRACT.md` and the static review. Do not invent unresolved security policy, key custody, OS identity, or production allowlists.
+Continue with static review and contract consistency, then define authenticated Guardian-to-Executor IPC and OS-enforced worker isolation from the owner-approved threat model. Only after those gates are resolved should operation-specific schemas and disposable-fixture adapters be added. The in-process dispatcher is a test seam, not a production execution path. See `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`, `docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md`, `docs/EXECUTOR_RED_TEAM_2026-12-10.md` and the static review. Do not invent unresolved security policy, key custody, OS identity, or production allowlists.
 
 ## 6. Operational verdict
 
