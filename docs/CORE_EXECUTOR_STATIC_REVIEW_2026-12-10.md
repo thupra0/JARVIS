@@ -83,17 +83,6 @@ These runs execute the repository's unittest suite on hosted Windows runners. Th
 The new Core and Executor modules increase structural validation and make the future implementation sequence concrete. They do not change the Guardian operational verdict. Keep the default Executor registry empty and the default Guardian assembly disabled.
 
 
-## 9. Executor/Guardian red-team and protocol addendum — 2026-12-10
-
-- Added `executor/canonical.py`: deterministic action digest binds request ID, runtime ID, epoch, operation/schema, timeout/output budgets, risk/retry metadata and sorted typed parameters.
-- Added `guardian/action_canonical.py`: independent implementation with no Executor import. Cross-component tests verify byte-for-byte equality and digest changes on altered action fields. It is not yet wired into Guardian capability issuance.
-- Added `executor/protocol.py`: strict transport-neutral frame codec with a fixed versioned header, 64 KiB payload bound, duplicate-key rejection, strict UTF-8, no floats/non-finite values, bounded nesting/items/strings/integers, exact envelope keys, and immutable decoded data. It is not a pipe/socket or authenticated IPC implementation.
-- Added `executor/admission.py`: process-local token bucket charged before proposal validation/authorization; fail-closed clock handling and concurrency tests.
-- Hardened registry exact-type and Unicode format-control checks; included authorizer latency in the cooperative deadline.
-- Added a static AST regression guard against process/network/dynamic-code primitives in the current Executor package. This is not a sandbox.
-- Added OWASP/NIST/ACSC/MITRE research mapping and proposed HUB boundary documents. The repository still contains no defined HUB implementation; HUB has no authority in the proposed model.
-- The default registry remains empty. No production worker, OS role isolation, authenticated IPC, path/handle canonicalizer or real adapter exists.
-
 ## 7. Branch divergence warning
 
 The current branch comparison reports `chatgpt-work` 480 commits ahead and 6 commits behind `main`. The six main-side commits are not safe to merge blindly. In particular, main contains `tests/test_guardian_runtime_phases.py`, which imports `guardian.runtime`, but the main tree has no `guardian/runtime.py` path. The current `chatgpt-work` tree does contain `guardian/runtime.py` and already has `tests/test_guardian_runtime.py` covering the RESERVED/STARTED/COMPLETED/ABORTED lifecycle against the current method signatures. The main-side test appears to target a different/older code snapshot and must be reconciled, not merged as-is.
@@ -124,3 +113,15 @@ The Executor registry and its tests were extended after the initial review:
 - Each job reports `Ran 298 tests`, for 2,682 successful test executions.
 - The suite includes deterministic Executor and independent Guardian canonicalization, strict frame parsing, 200 randomized protocol round trips, process-local token-bucket admission and static API-boundary checks.
 - This is hosted unit-test evidence only. No local Windows tests, real output producer, hard process cancellation, authenticated IPC or production adapter were exercised.
+
+
+## 9. Executor/Guardian red-team and protocol addendum — 2026-12-10
+
+- Added `executor/canonical.py`: deterministic action digest binds request ID, runtime ID, epoch, operation/schema, timeout/output budgets, risk/retry metadata and sorted typed parameters.
+- Added `guardian/action_canonical.py`: independent implementation with no Executor import. Cross-component tests verify byte-for-byte equality and digest changes on altered action fields. It is not yet wired into Guardian capability issuance.
+- Added `executor/protocol.py`: strict transport-neutral frame codec with a fixed versioned header, 64 KiB payload bound, duplicate-key rejection, strict UTF-8, no floats/non-finite values, bounded nesting/items/strings/integers, exact envelope keys, and immutable decoded data. It is not a pipe/socket or authenticated IPC implementation.
+- Added `executor/admission.py`: process-local token bucket charged before proposal validation/authorization; fail-closed clock handling and concurrency tests.
+- Hardened registry exact-type and Unicode format-control checks; included authorizer latency in the cooperative deadline.
+- Added a static AST regression guard against process/network/dynamic-code primitives in the current Executor package. This is not a sandbox.
+- Added OWASP/NIST/ACSC/MITRE research mapping and proposed HUB boundary documents. The repository still contains no defined HUB implementation; HUB has no authority in the proposed model.
+- The default registry remains empty. No production worker, OS role isolation, authenticated IPC, path/handle canonicalizer or real adapter exists.
