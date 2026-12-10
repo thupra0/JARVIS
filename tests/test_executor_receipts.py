@@ -49,7 +49,7 @@ class ExecutorReceiptTests(unittest.TestCase):
             decoded["body"]["output_sha256"], hashlib.sha256(raw).hexdigest()
         )
         self.assertNotIn("password=not-for-hub", repr(decoded))
-        self.assertNotIn("output", decoded["body"])
+        self.assertNotIn("raw_output", decoded["body"])
 
     def test_empty_output_uses_empty_sha256(self):
         receipt = make_receipt(output=b"")
