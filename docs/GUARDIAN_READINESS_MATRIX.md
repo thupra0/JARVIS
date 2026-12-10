@@ -26,13 +26,13 @@
 | Executor output capture | `executor/output.py`: bounded append-only byte buffer, strict aggregate limit, latched overflow and immutable snapshots | Pure buffer only; no stream attachment, producer termination, adapter or OS containment |
 | Executor reference dispatcher | `executor/dispatcher.py`: proposal revalidation, mandatory fail-closed callback, immutable handler inputs, serial execution, deadline includes authorization/queue/handler, cooperative cancellation, bounded bytes and structured results | Trusted in-process handlers only; callback is not Guardian authentication, timeout/cancellation are cooperative, and there is no OS isolation or production adapter |
 | Executor static boundary | `tests/test_executor_static_boundary.py`: AST regression checks for forbidden process/network/dynamic-code primitives and empty default registry | Regression tripwire only; not a sandbox or proof against malicious code |
-| Executor frame codec | `executor/protocol.py`: versioned 64 KiB bounded frame codec, strict UTF-8 JSON, duplicate-key rejection, depth/item/string/integer limits and immutable decode | Parser only; no pipe/socket, peer authentication, capability validation or message-specific authorization |
+| Executor frame codec and authenticated wrapper | `executor/protocol.py` provides strict bounded frames; `executor/authenticated_protocol.py` adds HMAC-SHA-256, session binding, sender identity binding, exact sequence ordering and replay/tamper rejection | Cryptographic framing only; no pipe/socket transport, trusted key provisioning, Windows token/SID identity, Guardian capability validation or message-specific authorization |
 | Executor admission | `executor/admission.py`: thread-safe per-dispatcher token bucket; dispatcher charges invalid requests before validation/authorization | Per-dispatcher only; no per-client identity, process-wide aggregation, IPC edge rate limit or OS resource enforcement |
 | Executor receipts | `executor/receipts.py`: immutable redacted status receipt with action correlation, outcome, monotonic times, output length/hash and safe reason codes | Unsigned/unauthenticated and in-memory only; not authoritative audit evidence until Guardian verifies/persists it |
 
 ## 2. Not implemented
 
-- Authenticated Guardian IPC transport, endpoint ownership/ACLs, mutual peer authentication and replay-resistant framing (the new codec is transport-neutral only).
+- A real Guardian IPC transport, endpoint ownership/ACLs, trusted session-key bootstrap/rotation, Windows token/SID peer authentication and integration of the authenticated framing with Guardian capability verification.
 - Wire Guardian-side independent canonical action reconstruction/digest verification into the capability issuance/consumption path over authenticated IPC.
 - OS-enforced Core/Executor role identity and the selected same-user attacker/privilege model.
 - Guardian-controlled human authentication and confirmation UI, lockout/recovery and emergency interaction.
