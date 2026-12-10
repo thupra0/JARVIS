@@ -239,5 +239,69 @@ class ExecutorRegistryTests(unittest.TestCase):
             )
 
 
+    def test_parameter_payload_has_aggregate_byte_limit(self):
+        base = spec()
+        bounded = OperationSpec(
+            base.operation_id, base.schema_version, base.description,
+            base.risk, base.retry_policy, base.requires_human_approval,
+            base.max_timeout_ms, base.max_output_bytes, base.parameters,
+            max_parameter_bytes=10,
+        )
+        self.assert_rejected(
+            "PARAMETER_PAYLOAD_TOO_LARGE",
+            OperationRegistry((bounded,)),
+            proposal(parameters={"path_token": "long-value", "limit": 1}),
+        )
+
+    def test_parameter_payload_limit_uses_utf8_bytes(self):
+        base = spec(parameters=(
+            ParameterRule("label", ParameterKind.STRING, min_length=1, max_length=8),
+        ))
+        bounded = OperationSpec(
+            base.operation_id, base.schema_version, base.description,
+            base.risk, base.retry_policy, base.requires_human_approval,
+            base.max_timeout_ms, base.max_output_bytes, base.parameters,
+            max_parameter_bytes=8,
+        )
+        self.assert_rejected(
+            "PARAMETER_PAYLOAD_TOO_LARGE",
+            OperationRegistry((bounded,)),
+            proposal(parameters={"label": "éééé"}),
+        )
+
+    def test_invalid_unicode_surrogate_is_rejected(self):
+        registry = OperationRegistry((spec(),))
+        self.assert_rejected(
+            "STRING_PARAMETER_INVALID",
+            registry,
+            proposal(parameters={"path_token": "\ud800", "limit": 1}),
+        )
+
+    def test_operation_schema_parameter_count_is_bounded(self):
+        base = spec()
+        many = tuple(
+            ParameterRule(f"field_{index}", ParameterKind.STRING)
+            for index in range(65)
+        )
+        with self.assertRaisesRegex(ValueError, "at most 64"):
+            OperationSpec(
+                base.operation_id, base.schema_version, base.description,
+                base.risk, base.retry_policy, base.requires_human_approval,
+                base.max_timeout_ms, base.max_output_bytes, many,
+            )
+
+    def test_parameter_payload_limit_requires_exact_bounded_integer(self):
+        base = spec()
+        for value in (True, -1, 1_048_577, 1.0):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "max_parameter_bytes"):
+                    OperationSpec(
+                        base.operation_id, base.schema_version, base.description,
+                        base.risk, base.retry_policy, base.requires_human_approval,
+                        base.max_timeout_ms, base.max_output_bytes, base.parameters,
+                        max_parameter_bytes=value,
+                    )
+
+
 if __name__ == "__main__":
     unittest.main()
