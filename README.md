@@ -60,3 +60,7 @@ The standalone Windows supervisor harnesses are intentionally outside ordinary u
 - [Executor input/path security boundary](docs/EXECUTOR_INPUT_BOUNDARY.md)
 - [Core/Executor role identity options](docs/IPC_ROLE_IDENTITY_OPTIONS.md)
 - [Gemini three-batch red-team handoff](docs/GEMINI_REVIEW_BATCHES.md)
+
+## Executor status
+
+See `docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md` for the current Executor implementation boundary and verification status.
