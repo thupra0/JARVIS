@@ -88,7 +88,13 @@ The independent helper is now wired into the reference `ActionCapabilityLedger.i
 - Reject Unicode control, format and surrogate categories in descriptions and string parameters, including bidi overrides and zero-width format controls.
 - Preserve strict UTF-8 and bounded aggregate parameter bytes.
 
-### 4. Dispatcher deadline and cancellation ordering
+### 4. Guardian-owned operation allowlist
+
+New `guardian/action_policy.py` independently validates a canonical action against a Guardian-owned, empty-by-default operation registry. It checks operation/schema, trusted risk/retry/approval metadata, parameter names/types/ranges and aggregate bytes, output/time budgets, Guardian state/runtime/epoch, and an explicit Executor principal allowlist. Mutating/external operations cannot be registered without human approval metadata and a non-idempotent retry policy. The policy requires a Guardian-controlled approval verifier for such actions and fails closed on missing/throwing/malformed approval results.
+
+No production operations are registered. The principal value is still only a reference identity assertion until authenticated OS IPC proves it. The approval verifier is an interface, not a working human-authentication UI.
+
+### 5. Dispatcher deadline and cancellation ordering
 
 - Reject invalid cancellation tokens before calling the authorizer.
 - Pre-cancelled requests do not call the authorizer.
@@ -97,7 +103,7 @@ The independent helper is now wired into the reference `ActionCapabilityLedger.i
 
 A synchronous callback that blocks forever still cannot be preempted by this in-process design. Production authorization must use bounded authenticated IPC and a separately supervised worker.
 
-### 5. Transport-neutral frame codec
+### 6. Transport-neutral frame codec
 
 New `executor/protocol.py` provides a versioned fixed-header frame codec:
 - 64 KiB payload cap and exact frame-length enforcement;
@@ -126,6 +132,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 - parameter order changes do not change the canonical digest;
 - request/runtime/epoch changes do change it;
 - independent Guardian canonicalization matches Executor byte-for-byte without importing Executor code;
+- Guardian policy rejects unregistered operations, spoofed risk/approval metadata, stale epochs, untrusted principals, invalid parameters and missing/failed human approval;
 - operation parameters, types, timeout and output budgets are digest-bound;
 - malformed IDs and epochs fail closed;
 - unregistered operations cannot be canonicalized;
@@ -160,7 +167,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 1. Define operation-specific message schemas and fuzz the transport-neutral frame parser; do not mistake parsing for authentication.
 2. Define and test an OS identity strategy that distinguishes Core, Executor and Guardian.
 3. Build a disposable worker supervisor with hard termination, resource limits and retained-handle evidence.
-4. Add a Guardian-owned trusted operation registry/policy validator; the reference ledger already recomputes the digest at issue/consume and atomically reserves the in-flight action.
+4. Populate only owner-approved synthetic operation specs in the Guardian-owned registry, implement a real Guardian-controlled human approval adapter, and bind both to authenticated OS IPC.
 5. Add only synthetic-fixture adapters first; no shell or real ERP/browser action.
 6. Add an external read-only review of the exact commit before any production execution path is enabled.
 
