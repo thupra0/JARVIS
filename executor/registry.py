@@ -1,0 +1,240 @@
+"""Deny-by-default Executor operation registry.
+
+The registry validates proposal metadata and primitive parameters only. It
+contains no dispatcher, IPC client, process launcher, filesystem or browser
+operation. Guardian must independently validate and authorize every request.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+import re
+import unicodedata
+from typing import Mapping
+
+
+_OPERATION_ID = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
+_PARAMETER_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
+
+class OperationRejected(ValueError):
+    """Stable rejection code for a proposal that is not safe to dispatch."""
+
+    def __init__(self, code: str) -> None:
+        if not isinstance(code, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
+            raise ValueError("invalid rejection code")
+        self.code = code
+        super().__init__(code)
+
+
+class ParameterKind(Enum):
+    STRING = "STRING"
+    INTEGER = "INTEGER"
+    BOOLEAN = "BOOLEAN"
+
+
+class OperationRisk(Enum):
+    READ_ONLY = "READ_ONLY"
+    MUTATING = "MUTATING"
+    EXTERNAL_SIDE_EFFECT = "EXTERNAL_SIDE_EFFECT"
+
+
+class RetryPolicy(Enum):
+    NEVER = "NEVER"
+    IDEMPOTENT = "IDEMPOTENT"
+    RECONCILE_BEFORE_RETRY = "RECONCILE_BEFORE_RETRY"
+
+
+@dataclass(frozen=True, slots=True)
+class ParameterRule:
+    name: str
+    kind: ParameterKind
+    required: bool = True
+    min_length: int = 0
+    max_length: int = 1024
+    min_integer: int = -(2**31)
+    max_integer: int = 2**31 - 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _PARAMETER_NAME.fullmatch(self.name):
+            raise ValueError("invalid parameter name")
+        if not isinstance(self.kind, ParameterKind):
+            raise TypeError("kind must be a ParameterKind")
+        if type(self.required) is not bool:
+            raise TypeError("required must be an exact bool")
+        for value, minimum, maximum, field in (
+            (self.min_length, 0, 65_536, "min_length"),
+            (self.max_length, 0, 65_536, "max_length"),
+            (self.min_integer, -(2**63), 2**63 - 1, "min_integer"),
+            (self.max_integer, -(2**63), 2**63 - 1, "max_integer"),
+        ):
+            if type(value) is not int or not minimum <= value <= maximum:
+                raise ValueError(f"{field} is out of range")
+        if self.min_length > self.max_length:
+            raise ValueError("min_length cannot exceed max_length")
+        if self.min_integer > self.max_integer:
+            raise ValueError("min_integer cannot exceed max_integer")
+
+
+@dataclass(frozen=True, slots=True)
+class OperationSpec:
+    operation_id: str
+    schema_version: int
+    description: str
+    risk: OperationRisk
+    retry_policy: RetryPolicy
+    requires_human_approval: bool
+    max_timeout_ms: int
+    max_output_bytes: int
+    parameters: tuple[ParameterRule, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.operation_id, str) or not _OPERATION_ID.fullmatch(self.operation_id):
+            raise ValueError("invalid operation_id")
+        if type(self.schema_version) is not int or not 1 <= self.schema_version <= 65535:
+            raise ValueError("schema_version must be between 1 and 65535")
+        if (
+            not isinstance(self.description, str)
+            or not self.description.strip()
+            or len(self.description) > 256
+            or any(unicodedata.category(char) == "Cc" for char in self.description)
+        ):
+            raise ValueError("description must be bounded plain text")
+        if not isinstance(self.risk, OperationRisk):
+            raise TypeError("risk must be an OperationRisk")
+        if not isinstance(self.retry_policy, RetryPolicy):
+            raise TypeError("retry_policy must be a RetryPolicy")
+        if type(self.requires_human_approval) is not bool:
+            raise TypeError("requires_human_approval must be an exact bool")
+        if type(self.max_timeout_ms) is not int or not 1 <= self.max_timeout_ms <= 3_600_000:
+            raise ValueError("max_timeout_ms is out of range")
+        if type(self.max_output_bytes) is not int or not 0 <= self.max_output_bytes <= 67_108_864:
+            raise ValueError("max_output_bytes is out of range")
+        if type(self.parameters) is not tuple:
+            raise TypeError("parameters must be a tuple")
+        if any(not isinstance(rule, ParameterRule) for rule in self.parameters):
+            raise TypeError("parameters must contain only ParameterRule values")
+        names = [rule.name for rule in self.parameters]
+        if len(names) != len(set(names)):
+            raise ValueError("parameter names must be unique")
+
+
+@dataclass(frozen=True, slots=True)
+class OperationProposal:
+    """Untrusted Core proposal; never a Guardian authorization."""
+
+    operation_id: str
+    schema_version: int
+    parameters: Mapping[str, object]
+    timeout_ms: int
+    max_output_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
+class ValidatedOperationProposal:
+    """Validated primitive proposal, still awaiting Guardian policy and approval."""
+
+    operation_id: str
+    schema_version: int
+    risk: OperationRisk
+    retry_policy: RetryPolicy
+    requires_human_approval: bool
+    timeout_ms: int
+    max_output_bytes: int
+    parameters: tuple[tuple[str, str | int | bool], ...]
+
+
+class OperationRegistry:
+    """Immutable explicit registry. An empty registry rejects every operation."""
+
+    def __init__(self, specs: tuple[OperationSpec, ...] = ()) -> None:
+        if type(specs) is not tuple:
+            raise TypeError("specs must be a tuple")
+        if any(not isinstance(spec, OperationSpec) for spec in specs):
+            raise TypeError("specs must contain only OperationSpec values")
+        by_id: dict[str, OperationSpec] = {}
+        for spec in specs:
+            if spec.operation_id in by_id:
+                raise ValueError("duplicate operation_id")
+            by_id[spec.operation_id] = spec
+        self._specs = by_id
+
+    @property
+    def operation_ids(self) -> frozenset[str]:
+        return frozenset(self._specs)
+
+    def validate(self, proposal: OperationProposal) -> ValidatedOperationProposal:
+        if not isinstance(proposal, OperationProposal):
+            raise OperationRejected("INVALID_PROPOSAL_TYPE")
+        if (
+            not isinstance(proposal.operation_id, str)
+            or not _OPERATION_ID.fullmatch(proposal.operation_id)
+        ):
+            raise OperationRejected("INVALID_OPERATION_ID")
+        spec = self._specs.get(proposal.operation_id)
+        if spec is None:
+            raise OperationRejected("OPERATION_NOT_REGISTERED")
+        if type(proposal.schema_version) is not int or proposal.schema_version != spec.schema_version:
+            raise OperationRejected("SCHEMA_VERSION_MISMATCH")
+        if (
+            type(proposal.timeout_ms) is not int
+            or not 1 <= proposal.timeout_ms <= spec.max_timeout_ms
+        ):
+            raise OperationRejected("TIMEOUT_OUT_OF_RANGE")
+        if (
+            type(proposal.max_output_bytes) is not int
+            or not 0 <= proposal.max_output_bytes <= spec.max_output_bytes
+        ):
+            raise OperationRejected("OUTPUT_LIMIT_OUT_OF_RANGE")
+        if type(proposal.parameters) is not dict:
+            raise OperationRejected("INVALID_PARAMETERS")
+        if any(not isinstance(key, str) for key in proposal.parameters):
+            raise OperationRejected("INVALID_PARAMETER_NAME")
+
+        rules = {rule.name: rule for rule in spec.parameters}
+        if any(key not in rules for key in proposal.parameters):
+            raise OperationRejected("UNKNOWN_PARAMETER")
+        for name, rule in rules.items():
+            if rule.required and name not in proposal.parameters:
+                raise OperationRejected("REQUIRED_PARAMETER_MISSING")
+
+        normalized: list[tuple[str, str | int | bool]] = []
+        for name in sorted(proposal.parameters):
+            rule = rules[name]
+            value = proposal.parameters[name]
+            if rule.kind is ParameterKind.STRING:
+                if (
+                    not isinstance(value, str)
+                    or not rule.min_length <= len(value) <= rule.max_length
+                    or any(unicodedata.category(char) == "Cc" for char in value)
+                ):
+                    raise OperationRejected("STRING_PARAMETER_INVALID")
+            elif rule.kind is ParameterKind.INTEGER:
+                if (
+                    type(value) is not int
+                    or not rule.min_integer <= value <= rule.max_integer
+                ):
+                    raise OperationRejected("INTEGER_PARAMETER_INVALID")
+            elif rule.kind is ParameterKind.BOOLEAN:
+                if type(value) is not bool:
+                    raise OperationRejected("BOOLEAN_PARAMETER_INVALID")
+            else:  # defensive against invalid enum-like objects
+                raise OperationRejected("UNSUPPORTED_PARAMETER_KIND")
+            normalized.append((name, value))
+
+        return ValidatedOperationProposal(
+            operation_id=spec.operation_id,
+            schema_version=spec.schema_version,
+            risk=spec.risk,
+            retry_policy=spec.retry_policy,
+            requires_human_approval=spec.requires_human_approval,
+            timeout_ms=proposal.timeout_ms,
+            max_output_bytes=proposal.max_output_bytes,
+            parameters=tuple(normalized),
+        )
+
+
+# The product's initial Executor registry intentionally contains no operations.
+# Adding an operation requires a reviewed spec, Guardian policy and release gate.
+DEFAULT_OPERATION_REGISTRY = OperationRegistry()
