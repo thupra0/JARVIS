@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 import re
 import unicodedata
+from types import MappingProxyType
 from typing import Callable
 
 from guardian.action_canonical import GuardianActionDescription
@@ -121,7 +122,7 @@ class GuardianOperationRegistry:
             if spec.operation_id in by_id:
                 raise ValueError("duplicate Guardian operation ID")
             by_id[spec.operation_id] = spec
-        self._specs = by_id
+        self._specs = MappingProxyType(by_id)
 
     @property
     def operation_ids(self) -> frozenset[str]:
@@ -180,7 +181,20 @@ class GuardianActionPolicy:
             if type(action) is not GuardianActionDescription:
                 return AuthorizationDecision.DENIED
             if (
-                snapshot.state is not GuardianState.RUNNING
+                not isinstance(snapshot.state, GuardianState)
+                or type(snapshot.epoch) is not int
+                or snapshot.epoch < 0
+                or type(snapshot.action_gate_open) is not bool
+                or type(snapshot.startup_recovery_required) is not bool
+                or type(snapshot.interrupted_shutdown) is not bool
+                or (
+                    snapshot.runtime_id is not None
+                    and (
+                        type(snapshot.runtime_id) is not str
+                        or not _IDENTIFIER.fullmatch(snapshot.runtime_id)
+                    )
+                )
+                or snapshot.state is not GuardianState.RUNNING
                 or snapshot.action_gate_open is not True
                 or snapshot.startup_recovery_required
                 or snapshot.interrupted_shutdown
@@ -209,7 +223,11 @@ class GuardianActionPolicy:
             ):
                 return AuthorizationDecision.DENIED
 
+            if type(action.parameters) is not tuple:
+                return AuthorizationDecision.DENIED
             supplied = dict(action.parameters)
+            if len(supplied) != len(action.parameters):
+                return AuthorizationDecision.DENIED
             rules = {rule.name: rule for rule in spec.parameters}
             if any(name not in rules for name in supplied):
                 return AuthorizationDecision.DENIED
