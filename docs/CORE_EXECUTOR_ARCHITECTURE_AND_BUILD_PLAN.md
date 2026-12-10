@@ -123,7 +123,9 @@ Core's output is a **proposal**, not a command. The proposal should contain:
 
 AI-generated plans are untrusted. A deterministic validator must reject unknown operation IDs, unknown fields, excessive task size, invalid dependency graphs, cycles, duplicate IDs, out-of-range budgets and malformed values before Guardian sees a request.
 
-Core's structural task-graph validator now exists in `core/task_graph.py`. It checks operation registry membership, graph identifiers, dependency integrity, cycles, deterministic topological ordering and aggregate budgets. It does not validate operation-specific parameters, canonicalize targets, contact Guardian or execute nodes.\n\nCore may ask an AI to revise a rejected plan, but it cannot silently broaden an approved operation. A changed target, argument, URL, file identity, environment or dependency is a new proposal and needs a new Guardian decision.
+Core's structural task-graph validator now exists in `core/task_graph.py`. It checks operation registry membership, graph identifiers, dependency integrity, cycles, deterministic topological ordering and aggregate budgets. It does not validate operation-specific parameters, canonicalize targets, contact Guardian or execute nodes.
+
+Core may ask an AI to revise a rejected plan, but it cannot silently broaden an approved operation. A changed target, argument, URL, file identity, environment or dependency is a new proposal and needs a new Guardian decision.
 
 ### 3.1 Task graph rules
 
@@ -420,7 +422,9 @@ Phases 1-3 are the next sensible software work while the laptop is unavailable. 
 | `guardian/runtime.py` | In-flight lifecycle registry | In-memory; no real Executor |
 | `guardian/sqlite_repository.py` | Transactional storage candidate | No anti-rollback, authenticated integrity or approved ACL |
 | `guardian/windows_job.py` | Windows Job Object reference adapter | Standalone; incomplete creator-death/descendant proof |
-| `guardian/unavailable.py` | Safe disabled default assembly | Must remain the default until gates close |\n| `core/task_graph.py` | Pure Core planner DAG validator | No execution or Guardian authority |\n| `executor/registry.py` | Deny-by-default operation metadata, primitive proposal validation and strict Unicode/type checks | Empty registry; no real operation schemas or OS target canonicalization |
+| `guardian/unavailable.py` | Safe disabled default assembly | Must remain the default until gates close |
+| `core/task_graph.py` | Pure Core planner DAG validator | No execution or Guardian authority |
+| `executor/registry.py` | Deny-by-default operation metadata, primitive proposal validation and strict Unicode/type checks | Empty registry; no real operation schemas or OS target canonicalization |
 | `executor/canonical.py` | Deterministic versioned action digest bound to request/runtime/epoch/operation/schema/budgets/typed parameters | Digest builder only; Guardian must independently recompute; not path/URL/handle canonicalization |
 | `executor/output.py` | Bounded append-only output capture | No process stream attachment or producer termination |
 | `executor/dispatcher.py` | Cooperative in-process reference dispatcher with fail-closed callback, cancellation/deadline and bounded output | Trusted test handlers only; not a production security boundary |
