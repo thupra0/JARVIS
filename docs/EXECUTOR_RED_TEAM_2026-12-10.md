@@ -113,7 +113,7 @@ It does not open a pipe/socket, authenticate a peer, validate a capability, or d
 
 New `executor/admission.py` adds a bounded token bucket. The dispatcher consumes a token before proposal validation and before calling the authorizer, so invalid requests cannot bypass the local attempt budget. The bucket is thread-safe, caps bursts, refills at a bounded rate and fails closed on invalid/regressing clocks.
 
-The default reference settings are 5 requests/second with a burst of 10. This is only a per-process admission control. It does not cap CPU/memory consumed before dispatch, does not distinguish users/clients, and does not replace IPC rate limits or OS resource controls.
+The default reference settings are 5 requests/second with a burst of 10. This is only a per-dispatcher-instance admission control. It does not cap CPU/memory consumed before dispatch, does not distinguish users/clients, and does not replace IPC rate limits or OS resource controls.
 
 ### 7. Static security boundary regression
 
