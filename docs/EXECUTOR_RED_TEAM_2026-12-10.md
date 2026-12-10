@@ -80,7 +80,7 @@ Parameter insertion order cannot change the digest. Changing any action paramete
 
 New `guardian/action_canonical.py` independently reconstructs the canonical byte representation and SHA-256 digest without importing Executor code. Cross-component tests verify that the Guardian implementation produces exactly the same bytes/digest for a validated action and that changes to request, runtime, epoch, timeout, output budget or parameters alter the digest.
 
-This closes the pure-code consistency gap, not the authorization gap. The helper is not yet wired into `ActionCapabilityLedger.issue()` or a Guardian IPC receiver. Guardian still needs a trusted operation registry and must validate the full action description before issuing a grant.
+The independent helper is now wired into the reference `ActionCapabilityLedger.issue()` and `consume()` paths. Both recompute the digest and bind the description to the current Guardian runtime and epoch before issuing/consuming a grant. This closes the in-process digest-consistency gap, not the production authorization gap: Guardian still needs a trusted operation registry/policy validator and authenticated IPC identity.
 
 ### 3. Stricter registry input checks
 
