@@ -6,7 +6,7 @@ Phase: Executor reference hardening, canonical action binding, bounded frame par
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest Executor/Guardian red-team matrix run [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137) passed 298 tests in each of nine hosted Windows jobs (2,682 executions total) across Python 3.11, 3.12 and 3.13, repeated three times. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. No Job Object integration experiment is approved or recorded as run.
+Latest Executor/Guardian red-team matrix run [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137) passed 298 tests in each of nine hosted Windows jobs (2,682 executions total) across Python 3.11, 3.12 and 3.13, repeated three times. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. The owner previously reported local passes for the standalone supervisor adapter and failure-path harnesses; rerun both on the current branch after pulling.
 
 ## Collaboration Rules
 
