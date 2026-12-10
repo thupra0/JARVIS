@@ -1,6 +1,7 @@
 import threading
 import unittest
 
+from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
 from guardian.capabilities import ActionCapabilityLedger
 from guardian.contracts import (
     ActionRequest,
@@ -106,6 +107,28 @@ class AllowActionPolicy:
         return AuthorizationDecision.APPROVED
 
 
+def make_action_request(request_id, snapshot, operation_id="files.read"):
+    action = GuardianActionDescription(
+        request_id=request_id,
+        runtime_id=snapshot.runtime_id,
+        state_epoch=snapshot.epoch,
+        operation_id=operation_id,
+        schema_version=1,
+        timeout_ms=1000,
+        max_output_bytes=512,
+        risk="READ_ONLY",
+        retry_policy="IDEMPOTENT",
+        requires_human_approval=False,
+        parameters=(),
+    )
+    return ActionRequest(
+        request_id=request_id,
+        operation_id=operation_id,
+        canonical_action_digest=guardian_action_digest(action),
+        canonical_action=action,
+    )
+
+
 class GuardianCapabilityIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.repository = MemoryRepository()
@@ -133,17 +156,16 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             principal_id="executor-role",
             connection_id="executor-connection-1",
         )
-        self.request = ActionRequest(
-            request_id="capability-integration-1",
-            operation_id="files.read",
-            canonical_action_digest="d" * 64,
-        )
+        self.request = None
 
     def start_running(self):
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
         resumed = self.controller.resume()
         self.assertTrue(resumed.applied, resumed.reason_code)
         self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.request = make_action_request(
+            "capability-integration-1", self.controller.snapshot()
+        )
 
     def test_real_controller_snapshot_provider_issue_and_consume(self):
         self.start_running()
@@ -254,11 +276,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             principal_id="executor-controller-role",
             connection_id="executor-controller-connection",
         )
-        request = ActionRequest(
-            request_id="controller-capability-1",
-            operation_id="files.read",
-            canonical_action_digest="e" * 64,
-        )
+        request = make_action_request("controller-capability-1", controller.snapshot())
         issued = controller.issue_action_capability(executor=executor, request=request)
         self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
         consumed = controller.consume_action_capability(
@@ -288,11 +306,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             principal_id="executor-freeze-role",
             connection_id="executor-freeze-connection",
         )
-        request = ActionRequest(
-            request_id="controller-freeze-capability",
-            operation_id="files.read",
-            canonical_action_digest="f" * 64,
-        )
+        request = make_action_request("controller-freeze-capability", controller.snapshot())
         issued = controller.issue_action_capability(executor=executor, request=request)
         self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
         self.assertTrue(controller.freeze().applied)
@@ -422,11 +436,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             action_authorization_policy=policy,
         )
         self.assertTrue(controller.resume().applied)
-        race_request = ActionRequest(
-            request_id="start-freeze-race-request",
-            operation_id="files.read",
-            canonical_action_digest="e" * 64,
-        )
+        race_request = make_action_request("start-freeze-race-request", controller.snapshot())
         issued = controller.issue_action_capability(
             executor=self.executor, request=race_request
         )
