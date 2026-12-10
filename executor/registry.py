@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 import re
 import unicodedata
+from types import MappingProxyType
 from typing import Mapping
 
 
@@ -158,7 +159,7 @@ class OperationRegistry:
             if spec.operation_id in by_id:
                 raise ValueError("duplicate operation_id")
             by_id[spec.operation_id] = spec
-        self._specs = by_id
+        self._specs = MappingProxyType(by_id)
 
     @property
     def operation_ids(self) -> frozenset[str]:
@@ -189,7 +190,7 @@ class OperationRegistry:
             raise OperationRejected("OUTPUT_LIMIT_OUT_OF_RANGE")
         if type(proposal.parameters) is not dict:
             raise OperationRejected("INVALID_PARAMETERS")
-        if any(not isinstance(key, str) for key in proposal.parameters):
+        if any(type(key) is not str for key in proposal.parameters):
             raise OperationRejected("INVALID_PARAMETER_NAME")
 
         rules = {rule.name: rule for rule in spec.parameters}
@@ -205,7 +206,7 @@ class OperationRegistry:
             value = proposal.parameters[name]
             if rule.kind is ParameterKind.STRING:
                 if (
-                    not isinstance(value, str)
+                    type(value) is not str
                     or not rule.min_length <= len(value) <= rule.max_length
                     or any(unicodedata.category(char) == "Cc" for char in value)
                 ):
