@@ -1,6 +1,6 @@
 # JARVIS — Next Actions
 
-Last updated: 2026-12-08
+Last updated: 2026-12-10
 Working branch: chatgpt-work
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
@@ -270,3 +270,17 @@ This section supersedes stale checklist statements above where later commits hav
 - [x] Verify hosted Windows run 48342178739: 148 tests passed on Python 3.11, 3.12 and 3.13.
 - [ ] Resolve handle-pinned executable/working-directory validation, environment allowlisting and bounded launch policy.
 - [ ] Resolve creator-death and complete descendant-accounting guarantees before any Guardian integration.
+
+
+## Core and Executor architecture work — 2026-12-10
+
+- [x] Define the complete target Core/Guardian/Executor topology, unequal authority model, planner responsibilities and constrained adapter contract.
+- [x] Document the exact action authorization lifecycle, emergency ordering, canonical envelope requirements, Windows boundary, persistence requirements and staged release gates in `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`.
+- [x] Add a pure Core task-graph model and bounded DAG validator in `core/task_graph.py`; it cannot execute actions or contact Guardian.
+- [x] Add adversarial structural tests for operation registry membership, graph cycles, duplicate/unknown dependencies, identifiers, budgets, exact integer bounds and deterministic topological ordering.
+- [ ] Verify the new Core tests in hosted Windows CI on Python 3.11, 3.12 and 3.13; do not claim a pass until the run completes.
+- [ ] Add operation-specific typed proposal schemas and a deny-all Executor registry. Guardian must independently validate all inputs.
+- [ ] Add deterministic canonicalization tests after the operation schemas are fixed; do not invent a wire format or capability secret.
+- [ ] Add a bounded protocol parser/framing layer with no real IPC, OS privileges or execution path until the owner selects the threat model and transport.
+- [ ] Build the Core provider/conversation interface as a separate layer that degrades cleanly without paid APIs or local model hosting.
+- [ ] Keep all real file, process, browser, UI and ERP operations disabled pending the corresponding owner and Windows validation gates.
