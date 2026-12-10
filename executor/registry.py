@@ -89,6 +89,7 @@ class OperationSpec:
     max_timeout_ms: int
     max_output_bytes: int
     parameters: tuple[ParameterRule, ...] = ()
+    max_parameter_bytes: int = 65_536
 
     def __post_init__(self) -> None:
         if not isinstance(self.operation_id, str) or not _OPERATION_ID.fullmatch(self.operation_id):
@@ -102,6 +103,10 @@ class OperationSpec:
             or any(unicodedata.category(char) == "Cc" for char in self.description)
         ):
             raise ValueError("description must be bounded plain text")
+        try:
+            self.description.encode("utf-8", "strict")
+        except UnicodeEncodeError as exc:
+            raise ValueError("description must be valid UTF-8 text") from exc
         if not isinstance(self.risk, OperationRisk):
             raise TypeError("risk must be an OperationRisk")
         if not isinstance(self.retry_policy, RetryPolicy):
@@ -124,8 +129,12 @@ class OperationSpec:
         if any(not isinstance(rule, ParameterRule) for rule in self.parameters):
             raise TypeError("parameters must contain only ParameterRule values")
         names = [rule.name for rule in self.parameters]
+        if len(names) > 64:
+            raise ValueError("an operation may define at most 64 parameters")
         if len(names) != len(set(names)):
             raise ValueError("parameter names must be unique")
+        if type(self.max_parameter_bytes) is not int or not 0 <= self.max_parameter_bytes <= 1_048_576:
+            raise ValueError("max_parameter_bytes must be between 0 and 1,048,576")
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +220,7 @@ class OperationRegistry:
                 raise OperationRejected("REQUIRED_PARAMETER_MISSING")
 
         normalized: list[tuple[str, str | int | bool]] = []
+        parameter_bytes = 0
         for name in sorted(parameters):
             rule = rules[name]
             value = parameters[name]
@@ -221,6 +231,10 @@ class OperationRegistry:
                     or any(unicodedata.category(char) == "Cc" for char in value)
                 ):
                     raise OperationRejected("STRING_PARAMETER_INVALID")
+                try:
+                    value.encode("utf-8", "strict")
+                except UnicodeEncodeError:
+                    raise OperationRejected("STRING_PARAMETER_INVALID") from None
             elif rule.kind is ParameterKind.INTEGER:
                 if (
                     type(value) is not int
@@ -232,6 +246,9 @@ class OperationRegistry:
                     raise OperationRejected("BOOLEAN_PARAMETER_INVALID")
             else:  # defensive against invalid enum-like objects
                 raise OperationRejected("UNSUPPORTED_PARAMETER_KIND")
+            parameter_bytes += len(name.encode("ascii")) + len(str(value).encode("utf-8")) + 2
+            if parameter_bytes > spec.max_parameter_bytes:
+                raise OperationRejected("PARAMETER_PAYLOAD_TOO_LARGE")
             normalized.append((name, value))
 
         return ValidatedOperationProposal(
