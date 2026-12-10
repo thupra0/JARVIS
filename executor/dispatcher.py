@@ -214,38 +214,37 @@ class InProcessDispatcher:
                     rejection_code="AUTHORIZATION_REQUIRED",
                 )
 
-        try:
             output = BoundedOutputBuffer(validated.max_output_bytes)
-            context = ExecutionContext(deadline, cancel_event, output)
-            try:
-                context.checkpoint()
-                parameters = MappingProxyType(dict(validated.parameters))
-                returned = self._handlers[validated.operation_id](context, parameters)
-                context.checkpoint()
-                if type(returned) is not bytes:
-                    raise TypeError("handler must return exact bytes")
-                output.append(returned)
-                context.checkpoint()
-            except ExecutionCancelled:
-                return DispatchResult(
-                    DispatchStatus.CANCELLED, validated.operation_id
-                )
-            except ExecutionTimedOut:
-                return DispatchResult(
-                    DispatchStatus.TIMED_OUT, validated.operation_id
-                )
-            except OutputLimitExceeded:
-                return DispatchResult(
-                    DispatchStatus.OUTPUT_LIMIT_EXCEEDED, validated.operation_id
-                )
-            except Exception as exc:
-                return DispatchResult(
-                    DispatchStatus.HANDLER_FAILED, validated.operation_id,
-                    error_type=type(exc).__name__,
-                )
+        context = ExecutionContext(deadline, cancel_event, output)
+        try:
+            context.checkpoint()
+            parameters = MappingProxyType(dict(validated.parameters))
+            returned = self._handlers[validated.operation_id](context, parameters)
+            context.checkpoint()
+            if type(returned) is not bytes:
+                raise TypeError("handler must return exact bytes")
+            output.append(returned)
+            context.checkpoint()
+        except ExecutionCancelled:
             return DispatchResult(
-                DispatchStatus.SUCCEEDED, validated.operation_id,
-                output=output.snapshot(),
+                DispatchStatus.CANCELLED, validated.operation_id
             )
+        except ExecutionTimedOut:
+            return DispatchResult(
+                DispatchStatus.TIMED_OUT, validated.operation_id
+            )
+        except OutputLimitExceeded:
+            return DispatchResult(
+                DispatchStatus.OUTPUT_LIMIT_EXCEEDED, validated.operation_id
+            )
+        except Exception as exc:
+            return DispatchResult(
+                DispatchStatus.HANDLER_FAILED, validated.operation_id,
+                error_type=type(exc).__name__,
+            )
+        return DispatchResult(
+            DispatchStatus.SUCCEEDED, validated.operation_id,
+            output=output.snapshot(),
+        )
         finally:
             self._lock.release()
