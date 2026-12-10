@@ -15,6 +15,8 @@
 - exact integer checks for time and output budgets;
 - aggregate UTF-8 parameter-payload limits;
 - a maximum of 64 declared parameters per operation;
+- exact-type proposal/spec/rule checks to reject subclassed input objects;
+- rejection of Unicode control, format and surrogate categories, including bidi/zero-width format controls;
 - strict UTF-8 validation, including rejection of unpaired surrogates;
 - immutable registry snapshots and deterministic parameter ordering;
 - mandatory human-approval metadata for mutating and external-side-effect operations;
@@ -22,6 +24,18 @@
 - an empty default registry.
 
 The aggregate parameter-byte budget is a resource bound, not a canonical serialization or action digest. Guardian must independently canonicalize and authorize.
+
+### Action canonicalization
+
+`executor/canonical.py` builds a versioned deterministic binary representation and SHA-256 digest bound to request ID, Guardian runtime ID, state epoch, operation/schema, timeout/output budget, risk/retry/approval metadata and sorted typed parameters. Parameter insertion order does not change the digest; changing a bound field does. The resulting digest fits Guardian's `ActionRequest` contract.
+
+This is a digest builder, not a security decision. Guardian must independently reconstruct the same canonical action and verify the digest. It does not resolve Windows paths, URLs, reparse points, file handles or executable identity.
+
+### Transport-neutral frame codec
+
+`executor/protocol.py` provides a versioned fixed-header frame codec with a 64 KiB payload cap, strict UTF-8 JSON, duplicate-key rejection, exact top-level envelope fields, bounded depth/item/string/integer values, no floats/non-finite numbers, exact frame-length checking, and immutable decoded values.
+
+It opens no pipe or socket, authenticates no peer, defines no operation-specific authority, and verifies no capability. It is a parser/encoder only; transport and role identity remain owner/security decisions.
 
 ### Output capture
 
@@ -42,19 +56,19 @@ It does not attach to stdout/stderr, launch processes, open files, or terminate 
 - an authorizer callback is mandatory and must return the exact boolean `True`;
 - authorization exceptions and malformed proposals fail closed;
 - handlers receive immutable parameter snapshots;
-- dispatch is serialized within this process, with queue wait included in the cooperative request deadline;
+- dispatch is serialized within this process, with synchronous authorization latency and queue wait included in the cooperative request deadline;
 - handlers can check cooperative cancellation and deadlines;
 - output is aggregated under the proposal's strict byte budget;
 - output overflow, timeout, cancellation and handler failure have distinct result statuses;
 - exception messages are not copied into results.
 
-**Critical limits:** this dispatcher is not a security boundary. The authorizer callback is supplied by the same process and is not authenticated Guardian IPC or proof of human approval. A Python handler can ignore cancellation/deadline checkpoints, block forever, mutate process state, or perform side effects. The timeout is cooperative and cannot forcibly stop a handler. The request deadline covers time waiting for the process-local serial slot and handler work, but not proposal validation or the authorizer callback. The serialization lock is process-local. Register only trusted, side-effect-free test handlers. Never register planner-generated code, shell commands, or real-world adapters here.
+**Critical limits:** this dispatcher is not a security boundary. The authorizer callback is supplied by the same process and is not authenticated Guardian IPC or proof of human approval. A Python handler can ignore cancellation/deadline checkpoints, block forever, mutate process state, or perform side effects. The timeout is cooperative and cannot forcibly stop a handler. The request deadline covers authorization callback latency, time waiting for the process-local serial slot and handler work, but cannot preempt a blocked synchronous callback or handler. Proposal validation happens before the request budget begins. The serialization lock is process-local. Register only trusted, side-effect-free test handlers. Never register planner-generated code, shell commands, or real-world adapters here.
 
 ## Intentionally not implemented
 
 The following remain blocked by unresolved Guardian/Windows security requirements and owner decisions:
 - production worker process and OS-enforced isolation;
-- OS-authenticated Core/Executor identity and authenticated IPC;
+- OS-authenticated Core/Executor identity and authenticated IPC transport (the bounded frame codec is not a transport);
 - capability transport and Guardian-owned authorization/approval integration;
 - filesystem, shell, process, browser, UI, network or ERP adapters;
 - hard cancellation, hard timeout enforcement, descendant accounting and crash reconciliation;
@@ -66,10 +80,10 @@ No generic shell or arbitrary-code operation is registered. Do not add one as a 
 
 ## Verification
 
-The repository workflow runs the complete unittest suite three times on each of Python 3.11, 3.12 and 3.13 using hosted Windows runners. Final dispatcher verification: [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290), with all nine jobs passing and 233 tests per job (2,097 successful test executions). The final matrix includes the bounded queue-wait test.
+The repository workflow runs the complete unittest suite three times on each of Python 3.11, 3.12 and 3.13 using hosted Windows runners. Earlier dispatcher verification: [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290), with all nine jobs passing and 233 tests per job (2,097 successful test executions). New canonicalization, protocol and red-team tests require their own current matrix result.
 
 Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/reparse behaviour, or cancellation of real processes. Those remain laptop-only gates. The local Windows harnesses and the full current suite still need to be rerun on the owner's laptop.
 
 ## Verdict
 
-The registry, bounded output capture and cooperative in-process reference dispatcher are implemented. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
+The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder and transport-neutral bounded frame codec are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
