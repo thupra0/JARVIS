@@ -18,6 +18,8 @@ from guardian.action_canonical import GuardianActionDescription
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _OPERATION_ID_RE = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
 _REASON_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_.:-]{0,127}$")
+_MAX_EPOCH = 0x7FFFFFFFFFFFFFFF
+_MAX_EVIDENCE_ITEMS = 4096
 
 
 class AuthorizationDecision(Enum):
@@ -93,10 +95,10 @@ class PersistedGuardianState:
     def __post_init__(self) -> None:
         if type(self.state) is not GuardianState:
             raise TypeError("state must be a GuardianState")
-        if type(self.epoch) is not int or self.epoch < 0:
-            raise ValueError("epoch must be a non-negative integer")
-        if type(self.revision) is not int or self.revision < 0:
-            raise ValueError("revision must be a non-negative integer")
+        if type(self.epoch) is not int or not 0 <= self.epoch <= _MAX_EPOCH:
+            raise ValueError("epoch must be a non-negative signed 64-bit integer")
+        if type(self.revision) is not int or not 0 <= self.revision <= _MAX_EPOCH:
+            raise ValueError("revision must be a non-negative signed 64-bit integer")
         if type(self.schema_version) is not int or self.schema_version != 1:
             raise ValueError("unsupported Guardian state schema version")
         if type(self.runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
@@ -117,8 +119,8 @@ class AuditEvent:
     def __post_init__(self) -> None:
         if type(self.event_type) is not AuditEventType:
             raise TypeError("event_type must be an AuditEventType")
-        if type(self.epoch) is not int or self.epoch < 0:
-            raise ValueError("epoch must be a non-negative integer")
+        if type(self.epoch) is not int or not 0 <= self.epoch <= _MAX_EPOCH:
+            raise ValueError("epoch must be a non-negative signed 64-bit integer")
         if type(self.state) is not GuardianState:
             raise TypeError("state must be a GuardianState")
         if self.request_id is not None and (
@@ -179,10 +181,10 @@ class ProcessIdentity:
     image_identity_digest: str
 
     def __post_init__(self) -> None:
-        if type(self.pid) is not int or self.pid <= 0:
-            raise ValueError("pid must be a positive integer")
-        if type(self.creation_time_ns) is not int or self.creation_time_ns <= 0:
-            raise ValueError("creation_time_ns must be a positive integer")
+        if type(self.pid) is not int or not 1 <= self.pid <= 0xFFFFFFFF:
+            raise ValueError("pid must be a positive unsigned 32-bit integer")
+        if type(self.creation_time_ns) is not int or not 1 <= self.creation_time_ns <= _MAX_EPOCH:
+            raise ValueError("creation_time_ns must be a positive signed 64-bit integer")
         digest = self.image_identity_digest
         if (
             type(digest) is not str
@@ -206,10 +208,10 @@ class GuardianSnapshot:
     def __post_init__(self) -> None:
         if type(self.state) is not GuardianState:
             raise TypeError("state must be an exact GuardianState")
-        if type(self.epoch) is not int or self.epoch < 0:
-            raise ValueError("epoch must be a non-negative integer")
+        if type(self.epoch) is not int or not 0 <= self.epoch <= _MAX_EPOCH:
+            raise ValueError("epoch must be a non-negative signed 64-bit integer")
         if self.revision is not None and (
-            type(self.revision) is not int or self.revision < 0
+            type(self.revision) is not int or not 0 <= self.revision <= _MAX_EPOCH
         ):
             raise ValueError("revision must be None or a non-negative exact integer")
         if self.runtime_id is not None and (
@@ -257,8 +259,8 @@ class ShutdownEvidence:
     process_creation_coverage_complete: bool
 
     def __post_init__(self) -> None:
-        if type(self.captured_epoch) is not int or self.captured_epoch < 0:
-            raise ValueError("captured_epoch must be a non-negative integer")
+        if type(self.captured_epoch) is not int or not 0 <= self.captured_epoch <= _MAX_EPOCH:
+            raise ValueError("captured_epoch must be a non-negative signed 64-bit integer")
         for name in (
             "launch_gate_closed",
             "accepted_launches_reconciled",
@@ -275,6 +277,8 @@ class ShutdownEvidence:
             value = getattr(self, name)
             if type(value) is not frozenset:
                 raise TypeError(f"{name} must be a frozenset")
+            if len(value) > _MAX_EVIDENCE_ITEMS:
+                raise ValueError(f"{name} exceeds the evidence item limit")
             if any(type(item) is not ProcessIdentity for item in value):
                 raise TypeError(f"{name} must contain only ProcessIdentity values")
 
@@ -288,11 +292,15 @@ class ShutdownEvidence:
             value = getattr(self, name)
             if type(value) is not frozenset:
                 raise TypeError(f"{name} must be a frozenset")
+            if len(value) > _MAX_EVIDENCE_ITEMS:
+                raise ValueError(f"{name} exceeds the evidence item limit")
             if any(type(item) is not str or not item for item in value):
                 raise TypeError(f"{name} must contain only non-empty strings")
 
     def is_complete_for(self, epoch: int) -> bool:
         """Return False unless every required shutdown predicate is proven."""
+        if type(epoch) is not int or not 0 <= epoch <= _MAX_EPOCH:
+            return False
         return (
             self.captured_epoch == epoch
             and self.launch_gate_closed is True
