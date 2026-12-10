@@ -68,6 +68,18 @@ class ExecutorProtocolTests(unittest.TestCase):
             with self.subTest(item=item):
                 self.assert_code(code, lambda item=item: validate_message(item))
 
+    def test_rejects_hostile_top_level_string_subclass_keys_before_comparison(self):
+        class HostileKey(str):
+            def __hash__(self):
+                return str.__hash__(self)
+            def __eq__(self, other):
+                raise AssertionError("caller-controlled key equality executed")
+
+        item = message()
+        value = item.pop("schema_version")
+        item[HostileKey("schema_version")] = value
+        self.assert_code("INVALID_OBJECT_KEY", lambda: validate_message(item))
+
     def test_rejects_duplicate_json_object_keys(self):
         payload = b'{"schema_version":1,"message_type":"PING","request_id":"r","body":{"x":1,"x":2}}'
         self.assert_code("DUPLICATE_OBJECT_KEY", lambda: decode_frame(raw_frame(payload)))
