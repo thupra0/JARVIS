@@ -109,7 +109,13 @@ New `executor/protocol.py` provides a versioned fixed-header frame codec:
 
 It does not open a pipe/socket, authenticate a peer, validate a capability, or decide what a message is allowed to do. Message-specific schemas and transport remain separate gates.
 
-### 6. Static security boundary regression
+### 6. Flood and admission controls
+
+New `executor/admission.py` adds a bounded token bucket. The dispatcher consumes a token before proposal validation and before calling the authorizer, so invalid requests cannot bypass the local attempt budget. The bucket is thread-safe, caps bursts, refills at a bounded rate and fails closed on invalid/regressing clocks.
+
+The default reference settings are 5 requests/second with a burst of 10. This is only a per-process admission control. It does not cap CPU/memory consumed before dispatch, does not distinguish users/clients, and does not replace IPC rate limits or OS resource controls.
+
+### 7. Static security boundary regression
 
 New `tests/test_executor_static_boundary.py` scans the Executor package AST and rejects imports/calls associated with process creation, networking, dynamic code execution and direct file opening. It also asserts that the default registry is empty and no shell/script/command operation is registered.
 
@@ -129,6 +135,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 - authorization latency consumes the request budget;
 - frame parser rejects duplicate JSON keys, floats, non-finite values, malformed UTF-8, oversized/deep payloads, invalid headers, truncation and trailing bytes;
 - deterministic randomized protocol round-trips exercise 200 generated envelopes;
+- token-bucket tests cover burst limits, refill, clock rollback/failure, concurrency and denial before authorization;
 - static checks prohibit current Executor package from importing process/network/dynamic-code primitives;
 - output overflow, cancellation, exceptions, immutable parameters and queue timeouts remain tested.
 
