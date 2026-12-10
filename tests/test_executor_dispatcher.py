@@ -1,0 +1,200 @@
+from __future__ import annotations
+
+import threading
+import time
+import unittest
+
+from executor.dispatcher import (
+    DispatchStatus,
+    ExecutionContext,
+    InProcessDispatcher,
+)
+from executor.registry import (
+    OperationProposal,
+    OperationRegistry,
+    OperationRisk,
+    OperationSpec,
+    ParameterKind,
+    ParameterRule,
+    RetryPolicy,
+)
+
+
+def make_registry(*, timeout=1000, output=16):
+    spec = OperationSpec(
+        operation_id="fixture.echo",
+        schema_version=1,
+        description="Echo a bounded fixture",
+        risk=OperationRisk.READ_ONLY,
+        retry_policy=RetryPolicy.IDEMPOTENT,
+        requires_human_approval=False,
+        max_timeout_ms=timeout,
+        max_output_bytes=output,
+        parameters=(ParameterRule("value", ParameterKind.STRING, min_length=1, max_length=32),),
+    )
+    return OperationRegistry((spec,))
+
+
+def make_proposal(*, timeout=500, output=8, value="hello"):
+    return OperationProposal("fixture.echo", 1, {"value": value}, timeout, output)
+
+
+class InProcessDispatcherTests(unittest.TestCase):
+    def dispatcher(self, handler, *, authorize=lambda proposal: True, timeout=1000, output=16):
+        return InProcessDispatcher(
+            make_registry(timeout=timeout, output=output),
+            {"fixture.echo": handler},
+            authorizer=authorize,
+        )
+
+    def test_success_returns_exact_bounded_bytes(self):
+        dispatcher = self.dispatcher(lambda ctx, params: params["value"].encode())
+        result = dispatcher.dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.SUCCEEDED)
+        self.assertEqual(result.output, b"hello")
+
+    def test_handler_can_write_incremental_output(self):
+        def handler(ctx, params):
+            ctx.write(b"he")
+            ctx.write(b"llo")
+            return b""
+        result = self.dispatcher(handler).dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.SUCCEEDED)
+        self.assertEqual(result.output, b"hello")
+
+    def test_registry_rejection_prevents_handler(self):
+        called = []
+        result = self.dispatcher(lambda ctx, params: called.append(True) or b"").dispatch(
+            OperationProposal("not.registered", 1, {}, 1, 0)
+        )
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "OPERATION_NOT_REGISTERED")
+        self.assertEqual(called, [])
+
+    def test_authorization_false_denies_before_handler(self):
+        called = []
+        result = self.dispatcher(
+            lambda ctx, params: called.append(True) or b"",
+            authorize=lambda proposal: False,
+        ).dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "AUTHORIZATION_REQUIRED")
+        self.assertEqual(called, [])
+
+    def test_authorization_exception_fails_closed(self):
+        def broken(_):
+            raise RuntimeError("secret detail")
+        result = self.dispatcher(lambda ctx, params: b"", authorize=broken).dispatch(
+            make_proposal()
+        )
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "AUTHORIZATION_CHECK_FAILED")
+
+    def test_authorizer_must_return_exact_true(self):
+        for value in (1, "true", None):
+            with self.subTest(value=value):
+                result = self.dispatcher(
+                    lambda ctx, params: b"", authorize=lambda _: value
+                ).dispatch(make_proposal())
+                self.assertEqual(result.status, DispatchStatus.DENIED)
+
+    def test_handler_receives_immutable_parameter_snapshot(self):
+        def handler(ctx, params):
+            with self.assertRaises(TypeError):
+                params["value"] = "changed"
+            return b"ok"
+        self.assertEqual(
+            self.dispatcher(handler).dispatch(make_proposal()).status,
+            DispatchStatus.SUCCEEDED,
+        )
+
+    def test_cancellation_before_start(self):
+        event = threading.Event()
+        event.set()
+        called = []
+        result = self.dispatcher(
+            lambda ctx, params: called.append(True) or b""
+        ).dispatch(make_proposal(), cancel_event=event)
+        self.assertEqual(result.status, DispatchStatus.CANCELLED)
+        self.assertEqual(called, [])
+
+    def test_cooperative_cancellation_during_handler(self):
+        event = threading.Event()
+        def handler(ctx, params):
+            event.set()
+            ctx.checkpoint()
+            return b"unreachable"
+        result = self.dispatcher(handler).dispatch(
+            make_proposal(), cancel_event=event
+        )
+        self.assertEqual(result.status, DispatchStatus.CANCELLED)
+        self.assertEqual(result.output, b"")
+
+    def test_deadline_is_checked_after_handler_returns(self):
+        def handler(ctx, params):
+            time.sleep(0.03)
+            return b"late"
+        result = self.dispatcher(handler, timeout=1000).dispatch(
+            make_proposal(timeout=1)
+        )
+        self.assertEqual(result.status, DispatchStatus.TIMED_OUT)
+        self.assertEqual(result.output, b"")
+
+    def test_cooperative_deadline_checkpoint(self):
+        def handler(ctx, params):
+            time.sleep(0.01)
+            ctx.checkpoint()
+            return b"unreachable"
+        result = self.dispatcher(handler).dispatch(make_proposal(timeout=1))
+        self.assertEqual(result.status, DispatchStatus.TIMED_OUT)
+
+    def test_output_overflow_discards_partial_result(self):
+        def handler(ctx, params):
+            ctx.write(b"12345678")
+            return b"x"
+        result = self.dispatcher(handler, output=8).dispatch(
+            make_proposal(output=8)
+        )
+        self.assertEqual(result.status, DispatchStatus.OUTPUT_LIMIT_EXCEEDED)
+        self.assertEqual(result.output, b"")
+
+    def test_non_bytes_return_is_rejected(self):
+        result = self.dispatcher(lambda ctx, params: "not bytes").dispatch(
+            make_proposal()
+        )
+        self.assertEqual(result.status, DispatchStatus.HANDLER_FAILED)
+        self.assertEqual(result.error_type, "TypeError")
+
+    def test_handler_exception_does_not_leak_message(self):
+        def handler(ctx, params):
+            raise RuntimeError("sensitive payload")
+        result = self.dispatcher(handler).dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.HANDLER_FAILED)
+        self.assertEqual(result.error_type, "RuntimeError")
+        self.assertNotIn("sensitive", repr(result))
+
+    def test_handlers_must_exactly_match_registry(self):
+        registry = make_registry()
+        with self.assertRaisesRegex(ValueError, "exactly match"):
+            InProcessDispatcher(registry, {}, authorizer=lambda _: True)
+        with self.assertRaisesRegex(ValueError, "exactly match"):
+            InProcessDispatcher(
+                registry,
+                {"fixture.echo": lambda ctx, params: b"", "shell.run": lambda ctx, params: b""},
+                authorizer=lambda _: True,
+            )
+
+    def test_authorizer_is_mandatory(self):
+        with self.assertRaises(TypeError):
+            InProcessDispatcher(make_registry(), {"fixture.echo": lambda c, p: b""}, authorizer=None)
+
+    def test_invalid_cancellation_token_is_denied(self):
+        result = self.dispatcher(lambda ctx, params: b"").dispatch(
+            make_proposal(), cancel_event=object()
+        )
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "INVALID_CANCELLATION_TOKEN")
+
+
+if __name__ == "__main__":
+    unittest.main()
