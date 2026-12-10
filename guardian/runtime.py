@@ -82,18 +82,18 @@ class InMemoryActionRuntimeRegistry:
         request: ActionRequest,
         snapshot: GuardianSnapshot,
     ) -> ActionReservationDecision:
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an AuthenticatedExecutorConnection")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
-        if not isinstance(snapshot, GuardianSnapshot):
+        if type(snapshot) is not GuardianSnapshot:
             raise TypeError("snapshot must be a GuardianSnapshot")
         if (
             snapshot.state is not GuardianState.RUNNING
             or snapshot.action_gate_open is not True
             or snapshot.startup_recovery_required is not False
             or snapshot.interrupted_shutdown is not False
-            or not isinstance(snapshot.runtime_id, str)
+            or type(snapshot.runtime_id) is not str
             or not snapshot.runtime_id
         ):
             return ActionReservationDecision.ACTION_GATE_CLOSED
@@ -140,13 +140,13 @@ class InMemoryActionRuntimeRegistry:
         snapshot: GuardianSnapshot,
     ) -> ActionStartDecision:
         """Move exactly one RESERVED action to STARTED before side-effect execution."""
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an AuthenticatedExecutorConnection")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
-        if not isinstance(snapshot, GuardianSnapshot):
+        if type(snapshot) is not GuardianSnapshot:
             raise TypeError("snapshot must be a GuardianSnapshot")
         if (
             snapshot.state is not GuardianState.RUNNING
@@ -154,7 +154,7 @@ class InMemoryActionRuntimeRegistry:
             or snapshot.startup_recovery_required is not False
             or snapshot.interrupted_shutdown is not False
             or snapshot.epoch != state_epoch
-            or not isinstance(snapshot.runtime_id, str)
+            or type(snapshot.runtime_id) is not str
             or not snapshot.runtime_id
         ):
             return ActionStartDecision.ACTION_GATE_CLOSED
@@ -201,13 +201,13 @@ class InMemoryActionRuntimeRegistry:
         runtime_id: str,
     ) -> ActionAbortDecision:
         """Remove a RESERVED action that was never allowed to begin."""
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an AuthenticatedExecutorConnection")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
-        if not isinstance(runtime_id, str) or not runtime_id:
+        if type(runtime_id) is not str or not runtime_id:
             raise ValueError("runtime_id must be a non-empty string")
 
         with self._lock:
@@ -243,13 +243,13 @@ class InMemoryActionRuntimeRegistry:
         runtime_id: str,
     ) -> ActionCompletionDecision:
         """Remove a reservation only after trusted adapter confirms termination."""
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an AuthenticatedExecutorConnection")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
-        if not isinstance(runtime_id, str) or not runtime_id:
+        if type(runtime_id) is not str or not runtime_id:
             raise ValueError("runtime_id must be a non-empty string")
 
         with self._lock:
