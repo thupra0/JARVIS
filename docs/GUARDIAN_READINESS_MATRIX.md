@@ -151,3 +151,10 @@ The current Guardian is a tested reference safety core with a disabled default a
 - Concurrent `close()` calls are serialized and cannot close the same retained handle twice.
 - Path-based CreateProcessW still has reparse-point/TOCTOU exposure; child environment is inherited unchanged. Neither is solved by this patch.
 - Hosted Windows CI [48606479678](https://github.com/thupra0/JARVIS/actions/runs/48606479678) passed nine jobs, 391 tests per job (3,519 executions). Real local process-tree/path validation remains required.
+
+## Guardian contract hardening verified
+
+- GuardianSnapshot now validates all fields, bounded epochs/revisions, runtime IDs, exact booleans, and unique bounded queue IDs.
+- ShutdownEvidence requires exact immutable collections and process identity values, safe identifiers, bounded collection sizes, and signed-64-bit epochs.
+- Persisted state, audit events, ActionRequest, ProcessIdentity, AuthenticatedExecutorConnection and SQLite inputs enforce exact contract types.
+- Hosted Windows CI [48607895493](https://github.com/thupra0/JARVIS/actions/runs/48607895493) passed nine jobs, 396 tests per job, 3,564 successful executions. This remains unit/contract verification, not real IPC or OS isolation.
