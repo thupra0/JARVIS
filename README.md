@@ -20,7 +20,7 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs this suite on Windows for Python 3.11, 3.12 and 3.13. Recent successful runs include:
+GitHub Actions runs this suite on Windows for Python 3.11, 3.12 and 3.13. The latest combined Core/Executor/Guardian run [48525858066](https://github.com/thupra0/JARVIS/actions/runs/48525858066) passed 202 tests on each version. Recent successful runs also include:
 - [Run 48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442): all three Windows/Python matrix jobs passed after the capability-race test correction.
 - [Run 48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345): all three matrix jobs passed after the standalone Windows supervisor adapter change.
 
