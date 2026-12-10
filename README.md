@@ -4,9 +4,9 @@ Personal AI desktop assistant — human-led collaborative development project.
 
 ## Current development status
 
-JARVIS is in its safety-foundation stage. The repository contains a pure Guardian state policy, serialized in-process controller, bounded one-use capability and in-flight action reference components, typed FREEZE/RESUME/DISENGAGE handoff contracts, a transactional SQLite candidate repository, a fail-closed disabled assembly, a standalone Windows Job Object supervisor reference adapter, a pure Core task-graph validator, and an empty-by-default Executor operation registry.
+JARVIS is in its safety-foundation stage. The repository contains a pure Guardian state policy, serialized in-process controller, bounded one-use capability and in-flight action reference components, typed FREEZE/RESUME/DISENGAGE handoff contracts, a transactional SQLite candidate repository, a fail-closed disabled assembly, a standalone Windows Job Object supervisor reference adapter, a pure Core task-graph validator, an empty-by-default Executor registry, bounded output capture, and a cooperative in-process reference dispatcher.
 
-These components are **not a production security boundary**. In particular, the Windows supervisor is not integrated into GuardianController and does not establish complete descendant accounting or creator-death recovery. Real authenticated IPC, OS-enforced Core/Executor role separation, human authentication/confirmation UI, authenticated anti-rollback storage, OS-aware canonical action validation, and a trusted Executor dispatcher remain unimplemented. The Core planner and Executor registry are structural reference code only; neither can perform an action.
+These components are **not a production security boundary**. The Windows supervisor is not integrated into GuardianController and does not establish complete descendant accounting or creator-death recovery. Real authenticated IPC, OS-enforced Core/Executor role separation, human authentication/confirmation UI, authenticated anti-rollback storage, OS-aware canonical action validation, and a Guardian-authorized isolated Executor worker remain unimplemented. The in-process dispatcher is only for explicitly trusted test handlers: its authorizer is a same-process callback, its timeouts/cancellation are cooperative, and handlers can ignore them. The default registry is empty; no real-world action adapter is registered.
 
 See [Guardian Readiness Matrix](docs/GUARDIAN_READINESS_MATRIX.md) for the current implemented/not-implemented inventory, verification evidence and remaining gates. The [Core/Executor Architecture and Build Plan](docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md) defines the target process boundaries, action flow, adapter contract, test strategy and staged implementation plan.
 
@@ -20,7 +20,7 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs this suite on Windows for Python 3.11, 3.12 and 3.13. The latest combined Core/Executor/Guardian run [48526524651](https://github.com/thupra0/JARVIS/actions/runs/48526524651) passed 202 tests on each version. Recent successful runs also include:
+GitHub Actions runs this suite on Windows for Python 3.11, 3.12 and 3.13. Latest full matrix: [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290), with 233 tests per job across nine jobs (three repetitions on each Python version), 2,097 successful test executions total. This is hosted Windows CI, not a local Windows 11 or production-integration test. Earlier successful runs include:
 - [Run 48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442): all three Windows/Python matrix jobs passed after the capability-race test correction.
 - [Run 48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345): all three matrix jobs passed after the standalone Windows supervisor adapter change.
 
