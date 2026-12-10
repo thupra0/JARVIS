@@ -431,6 +431,7 @@ Phases 1-3 are the next sensible software work while the laptop is unavailable. 
 | `executor/dispatcher.py` | Cooperative in-process reference dispatcher with fail-closed callback, cancellation/deadline and bounded output | Trusted test handlers only; not a production security boundary |
 | `executor/protocol.py` | Versioned, bounded transport-neutral JSON frame codec with duplicate-key and malformed-frame rejection | No actual IPC transport, peer authentication, capability validation or message-specific policy |
 | `executor/admission.py` | Thread-safe per-dispatcher token bucket; attempts are charged before validation/authorization | No per-client identity, cross-process rate limiting or OS resource enforcement |
+| `executor/receipts.py` | Immutable metadata-only execution receipt and protocol status envelope; hashes output without retaining it | Unsigned/unauthenticated and not durable; Guardian must verify origin and own authoritative audit persistence |
 | `tests/test_executor_static_boundary.py` | AST regression guard against process/network/dynamic-code APIs in current Executor package | Not a sandbox; cannot prove arbitrary future code safe |
 
 No Core planner or production Executor should be wired directly into these modules until the contracts and security decisions above are complete.
