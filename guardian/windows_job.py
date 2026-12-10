@@ -194,10 +194,10 @@ class WindowsJobSupervisor:
             if not exe.is_absolute() or not exe.is_file():
                 raise ValueError("executable must be an absolute path to an existing file")
             exe = exe.resolve(strict=True)
-            if isinstance(args, (str, bytes)) or any(
-                not isinstance(arg, str) or "\x00" in arg for arg in args
+            if type(args) not in (tuple, list) or len(args) > 256 or any(
+                type(arg) is not str or "\x00" in arg for arg in args
             ):
-                raise ValueError("args must be a sequence of NUL-free strings")
+                raise ValueError("args must be a bounded list/tuple of exact NUL-free strings")
             cwd = None
             if working_directory is not None:
                 directory = Path(working_directory)
@@ -206,6 +206,12 @@ class WindowsJobSupervisor:
                 cwd = str(directory)
 
             command = subprocess.list2cmdline([str(exe), *args])
+            try:
+                command_units = len(command.encode("utf-16-le", "strict")) // 2
+            except UnicodeEncodeError:
+                raise ValueError("command line contains invalid UTF-16 text") from None
+            if command_units >= 32767:
+                raise ValueError("command line exceeds the Windows CreateProcessW limit")
             command_buffer = ctypes.create_unicode_buffer(command)
             startup = STARTUPINFO()
             startup.cb = ctypes.sizeof(STARTUPINFO)
@@ -296,19 +302,22 @@ class WindowsJobSupervisor:
     def terminate_all(self, exit_code: int = 1, timeout_ms: int = 10000) -> bool:
         if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
             raise ValueError("exit_code must be an unsigned 32-bit integer")
+        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
+            raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
+        # Keep ownership stable through all waits. close(), wait(), and launch()
+        # cannot close/reuse a retained HANDLE while this method is waiting on it.
         with self._lock:
             self._ensure_open()
             _check(
                 kernel32.TerminateJobObject(self._job, exit_code),
                 "TerminateJobObject",
             )
-            deadline_handles = tuple(self._processes.values())
-        all_exited = True
-        for process in deadline_handles:
-            result = kernel32.WaitForSingleObject(process._handle, timeout_ms)
-            if result != WAIT_OBJECT_0:
-                all_exited = False
-        return all_exited
+            all_exited = True
+            for process in tuple(self._processes.values()):
+                result = kernel32.WaitForSingleObject(process._handle, timeout_ms)
+                if result != WAIT_OBJECT_0:
+                    all_exited = False
+            return all_exited
 
     def close(self) -> None:
         # Closing is one-way even if Windows reports an error. Retain every
@@ -363,8 +372,10 @@ class WindowsJobSupervisor:
 
     def _require_owned(self, process: ManagedProcess) -> None:
         self._ensure_open()
-        if not isinstance(process, ManagedProcess):
-            raise TypeError("process must be a ManagedProcess returned by this supervisor")
+        if type(process) is not ManagedProcess:
+            raise TypeError("process must be an exact ManagedProcess returned by this supervisor")
+        if type(process.process_id) is not int or type(process._handle) is not int:
+            raise TypeError("managed process identity fields must be exact integers")
         if self._processes.get(process._handle) != process:
             raise ValueError("process handle is not owned by this supervisor")
 
