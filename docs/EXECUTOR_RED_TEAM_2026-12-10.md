@@ -76,13 +76,19 @@ Parameter insertion order cannot change the digest. Changing any action paramete
 
 **Important:** Guardian must independently reconstruct and verify the canonical action. This helper is not itself a Guardian authorization decision or a Windows path/URL canonicalizer.
 
-### 2. Stricter registry input checks
+### 2. Independent Guardian digest recomputation
+
+New `guardian/action_canonical.py` independently reconstructs the canonical byte representation and SHA-256 digest without importing Executor code. Cross-component tests verify that the Guardian implementation produces exactly the same bytes/digest for a validated action and that changes to request, runtime, epoch, timeout, output budget or parameters alter the digest.
+
+This closes the pure-code consistency gap, not the authorization gap. The helper is not yet wired into `ActionCapabilityLedger.issue()` or a Guardian IPC receiver. Guardian still needs a trusted operation registry and must validate the full action description before issuing a grant.
+
+### 3. Stricter registry input checks
 
 - Reject subclasses of proposal/spec/rule dataclasses at trust boundaries to reduce surprising overridden accessors.
 - Reject Unicode control, format and surrogate categories in descriptions and string parameters, including bidi overrides and zero-width format controls.
 - Preserve strict UTF-8 and bounded aggregate parameter bytes.
 
-### 3. Dispatcher deadline and cancellation ordering
+### 4. Dispatcher deadline and cancellation ordering
 
 - Reject invalid cancellation tokens before calling the authorizer.
 - Pre-cancelled requests do not call the authorizer.
@@ -91,7 +97,7 @@ Parameter insertion order cannot change the digest. Changing any action paramete
 
 A synchronous callback that blocks forever still cannot be preempted by this in-process design. Production authorization must use bounded authenticated IPC and a separately supervised worker.
 
-### 4. Transport-neutral frame codec
+### 5. Transport-neutral frame codec
 
 New `executor/protocol.py` provides a versioned fixed-header frame codec:
 - 64 KiB payload cap and exact frame-length enforcement;
@@ -103,7 +109,7 @@ New `executor/protocol.py` provides a versioned fixed-header frame codec:
 
 It does not open a pipe/socket, authenticate a peer, validate a capability, or decide what a message is allowed to do. Message-specific schemas and transport remain separate gates.
 
-### 5. Static security boundary regression
+### 6. Static security boundary regression
 
 New `tests/test_executor_static_boundary.py` scans the Executor package AST and rejects imports/calls associated with process creation, networking, dynamic code execution and direct file opening. It also asserts that the default registry is empty and no shell/script/command operation is registered.
 
@@ -113,6 +119,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 
 - parameter order changes do not change the canonical digest;
 - request/runtime/epoch changes do change it;
+- independent Guardian canonicalization matches Executor byte-for-byte without importing Executor code;
 - operation parameters, types, timeout and output budgets are digest-bound;
 - malformed IDs and epochs fail closed;
 - unregistered operations cannot be canonicalized;
@@ -146,7 +153,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 1. Define operation-specific message schemas and fuzz the transport-neutral frame parser; do not mistake parsing for authentication.
 2. Define and test an OS identity strategy that distinguishes Core, Executor and Guardian.
 3. Build a disposable worker supervisor with hard termination, resource limits and retained-handle evidence.
-4. Have Guardian independently recompute canonical action digests and consume its one-use grant atomically with in-flight reservation.
+4. Wire Guardian's independent canonicalizer into its trusted operation policy and capability issuance path; consume the one-use grant atomically with in-flight reservation.
 5. Add only synthetic-fixture adapters first; no shell or real ERP/browser action.
 6. Add an external read-only review of the exact commit before any production execution path is enabled.
 
