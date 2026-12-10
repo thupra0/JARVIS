@@ -140,3 +140,9 @@ Commit [63029b9](https://github.com/thupra0/JARVIS/commit/63029b9ec69aaeb407f2d4
 ## Protocol complexity hardening
 
 `executor/protocol.py` now enforces a total JSON value-node budget of 4,096, not merely a per-container item limit. This bounds aggregate validation work for deeply branching values supplied to the encoder. A regression test covers a branching tree that stays within each container's local limit but exceeds the total-node cap. Hosted Windows CI [48599926871](https://github.com/thupra0/JARVIS/actions/runs/48599926871) passed all nine jobs (364 tests per job). Current code/test commit: [5edb5aa](https://github.com/thupra0/JARVIS/commit/5edb5aa7d2cc4e9b86ddd1459a1bedafee738b11e3de90ff64bb24492f0c4ef7).
+
+## Terminal lifecycle observer
+
+`InProcessDispatcher` accepts an optional `terminal_observer` callback. After the authorizer is entered, the observer is invoked for all terminal paths before the serial dispatch lock is released. A bridge should inspect its Guardian reservation: abort a reservation only if it remains RESERVED; complete a STARTED reservation only after the handler or isolated worker has actually stopped; do nothing if no reservation was created. If the observer cannot establish terminal evidence it must raise, preventing a normal `DispatchResult` from being returned as if finalization succeeded.
+
+This is only an extension point. The repository still needs a concrete, trusted Guardian bridge and real worker stop evidence. The in-process callback is not an authenticated Guardian transport or process isolation boundary.
