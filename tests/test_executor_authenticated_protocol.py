@@ -77,7 +77,7 @@ class AuthenticatedProtocolTests(unittest.TestCase):
 
     def test_wrong_peer_is_rejected_before_payload_decode(self):
         sender = endpoint("guardian", "executor")
-        wrong_peer = endpoint("impostor", "guardian")
+        wrong_peer = endpoint("executor", "impostor")
         self.assert_code("UNEXPECTED_PEER", lambda: wrong_peer.decode(sender.encode(message())))
 
     def test_malformed_and_trailing_frames_are_rejected(self):
