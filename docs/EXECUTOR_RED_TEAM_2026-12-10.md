@@ -143,6 +143,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 - authorization latency consumes the request budget;
 - frame parser rejects duplicate JSON keys, floats, non-finite values, malformed UTF-8, oversized/deep payloads, invalid headers, truncation and trailing bytes;
 - deterministic randomized protocol round-trips exercise 200 generated envelopes;
+- receipt tests prove raw output is omitted from HUB status envelopes and only output length/hash are exposed;
 - token-bucket tests cover burst limits, refill, clock rollback/failure, concurrency and denial before authorization;
 - static checks prohibit current Executor package from importing process/network/dynamic-code primitives;
 - output overflow, cancellation, exceptions, immutable parameters and queue timeouts remain tested.
