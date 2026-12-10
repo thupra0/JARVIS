@@ -90,7 +90,7 @@ The independent helper is now wired into the reference `ActionCapabilityLedger.i
 
 ### 4. Guardian-owned operation allowlist
 
-New `guardian/action_policy.py` independently validates a canonical action against a Guardian-owned, empty-by-default operation registry. It checks operation/schema, trusted risk/retry/approval metadata, parameter names/types/ranges and aggregate bytes, output/time budgets, Guardian state/runtime/epoch, and an explicit Executor principal allowlist. Mutating/external operations cannot be registered without human approval metadata and a non-idempotent retry policy. The policy requires a Guardian-controlled approval verifier for such actions and fails closed on missing/throwing/malformed approval results.
+New `guardian/action_policy.py` independently validates a canonical action against a Guardian-owned, empty-by-default operation registry. It independently recomputes the action digest, then checks operation/schema, trusted risk/retry/approval metadata, parameter names/types/ranges and aggregate bytes, output/time budgets, Guardian state/runtime/epoch, and an explicit Executor principal allowlist. Mutating/external operations cannot be registered without human approval metadata and a non-idempotent retry policy. The policy requires a Guardian-controlled approval verifier for such actions and fails closed on missing/throwing/malformed approval results.
 
 No production operations are registered. The principal value is still only a reference identity assertion until authenticated OS IPC proves it. The approval verifier is an interface, not a working human-authentication UI.
 
