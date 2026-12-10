@@ -133,6 +133,15 @@ class ExecutorProtocolTests(unittest.TestCase):
             body = {"nested": body}
         self.assert_code("NESTING_TOO_DEEP", lambda: encode_frame(message(body=body)))
 
+    def test_rejects_excessive_total_json_nodes_even_when_each_container_is_small(self):
+        value = "leaf"
+        for _ in range(12):
+            value = {"left": value, "right": value}
+        self.assert_code(
+            "TOO_MANY_ITEMS",
+            lambda: encode_frame(message(body={"tree": value})),
+        )
+
     def test_rejects_too_many_items_and_oversized_strings(self):
         self.assert_code("TOO_MANY_ITEMS",
                          lambda: encode_frame(message(body={"items": list(range(257))})))
