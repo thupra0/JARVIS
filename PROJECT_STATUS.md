@@ -7,7 +7,7 @@
 - Added `executor/output.py`, a bounded append-only output buffer. It rejects non-bytes, refuses partial writes on overflow, and latches overflow. It does not supervise or stop a producer.
 - Added adversarial tests for parameter bounds and output-buffer behaviour.
 - The safety-core workflow is configured for three full-suite repetitions on each of Python 3.11, 3.12 and 3.13 (nine hosted Windows jobs total).
-- A temporary validation PR was opened against `chatgpt-work` to request the pull-request workflow. No workflow run record has yet been returned for its head commit, so the latest code is **not yet claimed CI-passing**.
+- Hosted Windows workflow run [48539559815](https://github.com/thupra0/JARVIS/actions/runs/48539559815) passed all nine matrix jobs: three complete suite runs on each of Python 3.11, 3.12 and 3.13. Each job ran 214 tests (1,926 successful test executions total). The temporary validation PR was closed without merging.
 - No production Executor dispatcher, operation handler, IPC client, shell/process/filesystem/browser adapter, or Guardian authorization bridge was added. The default registry remains empty.
 - Current operational verdict remains **NOT READY**. Laptop-only Windows identity, IPC, cancellation, process containment, and target-canonicalization gates remain open.
 
