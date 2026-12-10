@@ -1,5 +1,17 @@
 # JARVIS — Current Project Status
 
+## Current Executor update — 2026-12-10
+
+- The Core task-graph validator and Executor registry remain reference-only components.
+- Executor registry hardening now includes aggregate UTF-8 parameter-byte limits, a 64-parameter schema cap, and strict UTF-8 rejection for invalid surrogate text.
+- Added `executor/output.py`, a bounded append-only output buffer. It rejects non-bytes, refuses partial writes on overflow, and latches overflow. It does not supervise or stop a producer.
+- Added adversarial tests for parameter bounds and output-buffer behaviour.
+- The safety-core workflow is configured for three full-suite repetitions on each of Python 3.11, 3.12 and 3.13 (nine hosted Windows jobs total).
+- A temporary validation PR was opened against `chatgpt-work` to request the pull-request workflow. No workflow run record has yet been returned for its head commit, so the latest code is **not yet claimed CI-passing**.
+- No production Executor dispatcher, operation handler, IPC client, shell/process/filesystem/browser adapter, or Guardian authorization bridge was added. The default registry remains empty.
+- Current operational verdict remains **NOT READY**. Laptop-only Windows identity, IPC, cancellation, process containment, and target-canonicalization gates remain open.
+
+
 Last updated: 2026-12-08
 Maintained on: chatgpt-work
 
