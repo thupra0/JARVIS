@@ -51,6 +51,38 @@ class ExecutorRegistryTests(unittest.TestCase):
             registry.validate(item)
         self.assertEqual(caught.exception.code, code)
 
+    def test_proposal_subclasses_are_rejected(self):
+        class ProposalChild(OperationProposal):
+            pass
+        item = ProposalChild(
+            "fixture.inspect", 1,
+            {"path_token": "fixture-001", "limit": 5}, 1000, 100
+        )
+        self.assert_rejected(
+            "INVALID_PROPOSAL_TYPE", OperationRegistry((spec(),)), item
+        )
+
+    def test_operation_spec_subclasses_are_rejected(self):
+        class SpecChild(OperationSpec):
+            pass
+        child = SpecChild(
+            operation_id="fixture.child", schema_version=1,
+            description="Child fixture", risk=OperationRisk.READ_ONLY,
+            retry_policy=RetryPolicy.IDEMPOTENT, requires_human_approval=False,
+            max_timeout_ms=100, max_output_bytes=100,
+        )
+        with self.assertRaises(TypeError):
+            OperationRegistry((child,))
+
+    def test_format_and_bidi_controls_are_rejected_in_text(self):
+        registry = OperationRegistry((spec(),))
+        for value in ("safe\\u202eevil", "zero\\u200bwidth"):
+            with self.subTest(value=value):
+                self.assert_rejected(
+                    "STRING_PARAMETER_INVALID", registry,
+                    proposal(parameters={"path_token": value, "limit": 1}),
+                )
+
     def test_default_registry_is_empty_and_denies_all_operations(self):
         self.assertEqual(DEFAULT_OPERATION_REGISTRY.operation_ids, frozenset())
         self.assert_rejected(
