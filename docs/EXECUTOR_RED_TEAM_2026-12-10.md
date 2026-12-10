@@ -19,7 +19,7 @@ The 2026 OWASP agentic list identifies goal hijacking, tool misuse, identity/pri
 
 Relevant project mapping:
 
-| OWASP risk | Executor / HUB implication | Current control or gap |
+| OWASP risk | Executor / peer-UI implication | Current control or gap |
 |---|---|---|
 | ASI01 Goal hijack | A prompt or page must not redefine the approved action | Proposal schema is explicit; no untrusted content is executable |
 | ASI02 Tool misuse | Avoid broad shell/URL/file tools | Default registry empty; static tests prohibit process/network APIs in Executor package |
@@ -30,7 +30,7 @@ Relevant project mapping:
 | ASI07 Insecure inter-agent communication | Bind request, operation, digest, epoch and runtime | New canonical digest builder; authenticated transport still missing |
 | ASI08 Cascading failures | Bound queues, outputs, concurrency and time | Proposal/parameter/output limits and one-at-a-time reference dispatcher; hard process containment missing |
 | ASI09 Human-agent trust exploitation | Approval must be explicit and action-specific | Registry marks side effects for approval; Guardian human-auth adapters remain unimplemented |
-| ASI10 Rogue agents | Compromised Core/Hub must not gain Executor authority | Core/Hub are not authorization authorities; OS role separation and authenticated IPC remain missing |
+| ASI10 Rogue agents | Compromised Core or future UI must not gain Executor authority | Core and any future UI are not authorization authorities; OS role separation and authenticated IPC remain missing |
 
 ### OWASP LLM03:2026 Excessive Agency
 
@@ -115,11 +115,11 @@ New `executor/protocol.py` provides a versioned fixed-header frame codec:
 
 It does not open a pipe/socket, authenticate a peer, validate a capability, or decide what a message is allowed to do. Message-specific schemas and transport remain separate gates.
 
-### 7. Redacted receipts and HUB data minimization
+### 7. Redacted receipts and status-data minimization
 
-New `executor/receipts.py` creates immutable status receipts containing action correlation, result status, monotonic timestamps, output byte count and SHA-256, and bounded reason/error-type codes. The HUB-facing protocol envelope deliberately omits raw output, exception messages, credentials, page content and document content.
+New `executor/receipts.py` creates immutable status receipts containing action correlation, result status, monotonic timestamps, output byte count and SHA-256, and bounded reason/error-type codes. The status protocol envelope deliberately omits raw output, exception messages, credentials, page content and document content.
 
-The receipt is unsigned, unauthenticated and not durable. It is only a display payload until Guardian verifies its origin and stores authoritative audit evidence. HUB must never treat a receipt as proof that an operation was authorized or completed successfully without that verification.
+The receipt is unsigned, unauthenticated and not durable. It is only a display payload until Guardian verifies its origin and stores authoritative audit evidence. A status consumer must never treat a receipt as proof that an operation was authorized or completed successfully without that verification.
 
 ### 8. Flood and admission controls
 
@@ -149,7 +149,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 - authorization latency consumes the request budget;
 - frame parser rejects duplicate JSON keys, floats, non-finite values, malformed UTF-8, oversized/deep payloads, invalid headers, truncation and trailing bytes;
 - deterministic randomized protocol round-trips exercise 200 generated envelopes;
-- receipt tests prove raw output is omitted from HUB status envelopes and only output length/hash are exposed;
+- receipt tests prove raw output is omitted from status envelopes and only output length/hash are exposed;
 - token-bucket tests cover burst limits, refill, clock rollback/failure, concurrency and denial before authorization;
 - static checks prohibit current Executor package from importing process/network/dynamic-code primitives;
 - output overflow, cancellation, exceptions, immutable parameters and queue timeouts remain tested.
@@ -159,7 +159,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 | Attack / failure | Required real control | Status |
 |---|---|---|
 | Core impersonates Executor | Distinct OS identity or Guardian-created unforgeable endpoint handles | Open |
-| Hub/peer sends forged approval | Guardian-authenticated, audience-bound IPC; Hub has no approval authority | Open |
+| Untrusted peer sends forged approval | Guardian-authenticated, audience-bound IPC; No peer UI has approval authority | Open |
 | Replay after FREEZE/restart | Guardian epoch/runtime binding, one-use grants and persistent replay protection | Reference ledger only |
 | IPC pipe squatting / ACL weakness | Secure endpoint creation, SDDL/DACL review, client PID/creation-time/image identity | Open |
 | Path traversal / UNC / ADS / reparse point swap | Handle-based Windows path resolution and same-handle operation | Design contract only |
