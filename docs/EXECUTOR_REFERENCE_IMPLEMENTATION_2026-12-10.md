@@ -164,3 +164,11 @@ Terminal observation is exercised for handler success, handler exception, cancel
 The standalone Job Object supervisor now serializes `terminate_all()` waits under the ownership lock so `close()` cannot race and close a HANDLE being waited on. Both termination and close use aggregate deadlines. Argument vectors are exact list/tuple values, bounded to 256 arguments, reject NULs and overlong UTF-16 command lines. Direct process launches are capped; `ResumeThread` must return the expected initial suspend count of exactly one. Failed thread-handle closes remain tracked for retry. `KILL_ON_JOB_CLOSE` is mandatory and cannot be disabled. Managed process tokens require exact types.
 
 Hosted Windows CI [48604934299](https://github.com/thupra0/JARVIS/actions/runs/48604934299) passed all nine jobs, 385 tests per job. The Win32 calls are mocked in these ownership tests; actual process-tree behavior still requires local Windows validation. This standalone adapter is not yet wired into GuardianController and is not a sandbox, identity boundary, or secure IPC transport.
+
+## Explicit start boundary and Job Object process-tree cap
+
+When a dispatcher terminal observer is configured, an explicit `start_callback` is now mandatory. This prevents a lifecycle observer from being wired without the RESERVED -> STARTED boundary. The Guardian bridge uses authorization to consume/reserve, the start callback to cross the boundary after deadline/cancellation checks, and the terminal observer to abort RESERVED or complete STARTED.
+
+The Windows Job Object now sets `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` with a bounded total process-tree cap (default 128), in addition to the direct-launch cap.
+
+Hosted Windows CI [48605561392](https://github.com/thupra0/JARVIS/actions/runs/48605561392) passed nine jobs, 387 tests per job (3,483 successful executions). Win32 API calls remain mocked in the unit harness; real local process-tree testing is still required.
