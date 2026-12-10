@@ -109,6 +109,8 @@ def validate_task_graph(
     if len(graph.nodes) > limits.max_nodes:
         raise TaskGraphValidationError("NODE_LIMIT_EXCEEDED")
 
+    if isinstance(registered_operation_ids, (str, bytes)):
+        raise TaskGraphValidationError("INVALID_OPERATION_REGISTRY")
     try:
         registered = frozenset(registered_operation_ids)
     except TypeError as exc:
