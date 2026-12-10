@@ -179,5 +179,20 @@ class CanonicalActionTests(unittest.TestCase):
         )
 
 
+    def test_registry_subclass_rejected_before_overridden_validation(self):
+        calls = []
+
+        class HostileRegistry(OperationRegistry):
+            def validate(self, proposal):
+                calls.append(proposal)
+                raise AssertionError("hostile override must never execute")
+
+        item = envelope()
+        with self.assertRaises(CanonicalizationRejected) as caught:
+            canonical_action_bytes(HostileRegistry(), item)
+        self.assertEqual(caught.exception.code, "INVALID_REGISTRY")
+        self.assertEqual(calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()
