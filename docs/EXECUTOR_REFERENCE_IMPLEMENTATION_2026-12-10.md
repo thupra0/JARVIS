@@ -49,9 +49,16 @@ No generic shell or arbitrary-code operation is registered. Do not add one as a 
 
 ## Verification plan
 
-The repository workflow now has a three-repetition matrix across Python 3.11, 3.12 and 3.13 on hosted Windows runners. Each repetition runs the complete unittest discovery command. The expected matrix is nine jobs; each job independently runs the complete suite.
+The repository workflow has a three-repetition matrix across Python 3.11, 3.12 and 3.13 on hosted Windows runners. Each repetition runs the complete unittest discovery command. The successful validation used nine jobs: three repetitions for each Python version.
 
-This workflow change is committed, but this session has not yet obtained a workflow-run result for the new commit. The connector did not return a run record for the commit SHA. Therefore no claim is made that the latest changes passed CI.
+- Successful run: [48539559815](https://github.com/thupra0/JARVIS/actions/runs/48539559815).
+- All nine jobs completed successfully.
+- Each job ran **214 tests**. This is 1,926 successful test executions across the nine jobs.
+- Representative logs confirm 214 tests on Python 3.11, 3.12 and 3.13; the job matrix confirms all three repetitions passed for each version.
+- The first validation attempt caught a faulty test fixture budget in the new output-buffer snapshot test. The fixture was corrected, and the final three-pass run passed.
+- The workflow concurrency configuration was also corrected so one workflow run is not cancelled by unrelated runs on the same ref.
+
+This is hosted Windows CI evidence for the repository unit suite, not local laptop validation.
 
 Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/reparse behaviour, or cancellation of real processes. Those remain laptop-only gates.
 
