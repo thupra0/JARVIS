@@ -1,6 +1,13 @@
 import threading
 import unittest
 
+from executor.dispatcher import DispatchStatus, InProcessDispatcher
+from executor.guardian_lifecycle import GuardianDispatchLifecycle
+from executor.registry import (
+    OperationProposal, OperationRegistry, OperationRisk, OperationSpec,
+    RetryPolicy,
+)
+
 from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
 from guardian.capabilities import ActionCapabilityLedger
 from guardian.contracts import (
@@ -621,6 +628,74 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         self.assertTrue(completed.applied)
         final = self.controller.verify_shutdown()
         self.assertEqual(final.decision, ShutdownDecision.DISENGAGED)
+
+    def _run_dispatch_through_guardian_lifecycle(self, handler):
+        self.start_running()
+        proposal = OperationProposal("files.read", 1, {}, 500, 64)
+        registry = OperationRegistry((OperationSpec(
+            operation_id="files.read",
+            schema_version=1,
+            description="Synthetic lifecycle test",
+            risk=OperationRisk.READ_ONLY,
+            retry_policy=RetryPolicy.IDEMPOTENT,
+            requires_human_approval=False,
+            max_timeout_ms=1000,
+            max_output_bytes=128,
+            parameters=(),
+        ),))
+        validated = registry.validate(proposal)
+        action = GuardianActionDescription(
+            request_id="dispatch-lifecycle-" + str(len(self.repository.events)),
+            runtime_id=self.controller.snapshot().runtime_id,
+            state_epoch=self.controller.snapshot().epoch,
+            operation_id=validated.operation_id,
+            schema_version=validated.schema_version,
+            timeout_ms=validated.timeout_ms,
+            max_output_bytes=validated.max_output_bytes,
+            risk=validated.risk.value,
+            retry_policy=validated.retry_policy.value,
+            requires_human_approval=validated.requires_human_approval,
+            parameters=validated.parameters,
+        )
+        request = ActionRequest(
+            request_id=action.request_id,
+            operation_id=action.operation_id,
+            canonical_action_digest=guardian_action_digest(action),
+            canonical_action=action,
+        )
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=request
+        )
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        bridge = GuardianDispatchLifecycle(
+            controller=self.controller,
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=request,
+        )
+        dispatcher = InProcessDispatcher(
+            registry,
+            {"files.read": handler},
+            authorizer=bridge,
+            terminal_observer=bridge.finalize,
+        )
+        result = dispatcher.dispatch(proposal)
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        return result
+
+    def test_dispatch_bridge_completes_guardian_reservation_after_success(self):
+        result = self._run_dispatch_through_guardian_lifecycle(
+            lambda context, parameters: b"verified-output"
+        )
+        self.assertEqual(result.status, DispatchStatus.SUCCEEDED)
+        self.assertEqual(result.output, b"verified-output")
+
+    def test_dispatch_bridge_completes_guardian_reservation_after_handler_failure(self):
+        def broken(context, parameters):
+            raise RuntimeError("synthetic failure")
+        result = self._run_dispatch_through_guardian_lifecycle(broken)
+        self.assertEqual(result.status, DispatchStatus.HANDLER_FAILED)
 
 if __name__ == "__main__":
     unittest.main()
