@@ -9,6 +9,7 @@ import os
 import sys
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 if os.name != "nt":
@@ -279,16 +280,17 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
 
     def test_launch_rejects_unc_executable_and_working_directory(self):
         supervisor = self.make_supervisor()
+        unc_share = chr(92) * 2 + "server" + chr(92) + "share"
         try:
             with patch.object(
                 windows_job.kernel32, "CreateProcessW"
             ) as create_process:
                 with self.assertRaisesRegex(ValueError, "UNC"):
-                    supervisor.launch(r"\\\\server\\share\\tool.exe")
+                    supervisor.launch(unc_share + chr(92) + "tool.exe")
                 with self.assertRaisesRegex(ValueError, "UNC"):
                     supervisor.launch(
                         sys.executable, ["-c", "pass"],
-                        working_directory=r"\\\\server\\share",
+                        working_directory=unc_share,
                     )
                 create_process.assert_not_called()
         finally:
@@ -316,7 +318,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             windows_job.kernel32, "CloseHandle", return_value=1
         ):
             supervisor.launch(sys.executable, ["-c", "pass"])
-        self.assertEqual(captured, [str(__import__("pathlib").Path(sys.executable).resolve().parent)])
+        self.assertEqual(captured, [str(Path(sys.executable).resolve().parent)])
         with patch.object(
             windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
         ), patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
