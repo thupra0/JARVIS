@@ -230,30 +230,29 @@ class InProcessDispatcher:
                     rejection_code="AUTHORIZATION_REQUIRED",
                 )
 
-            # Capability consumption/reservation happens during authorization.
-            # Cross the Guardian RESERVED -> STARTED boundary only after the
-            # deadline/cancellation checks above, immediately before handler
-            # entry. If the request expired while authorization ran, the
-            # terminal observer can safely abort the still-RESERVED action.
-            if self._start_callback is not None:
-                try:
-                    started = self._start_callback(validated)
-                except Exception:
-                    return DispatchResult(
-                        DispatchStatus.DENIED, validated.operation_id,
-                        rejection_code="ACTION_START_FAILED",
-                    )
-                if started is not True:
-                    return DispatchResult(
-                        DispatchStatus.DENIED, validated.operation_id,
-                        rejection_code="ACTION_START_REQUIRED",
-                    )
-
             output = BoundedOutputBuffer(validated.max_output_bytes)
             context = ExecutionContext(deadline, cancel_event, output)
+            parameters = MappingProxyType(dict(validated.parameters))
             try:
+                # Perform the final pre-start checkpoint before Guardian crosses
+                # RESERVED -> STARTED. After the start callback returns, invoke
+                # the handler directly: a post-start checkpoint here would
+                # falsely finalize STARTED work even though the handler never
+                # entered. Trusted handlers must checkpoint before side effects.
                 context.checkpoint()
-                parameters = MappingProxyType(dict(validated.parameters))
+                if self._start_callback is not None:
+                    try:
+                        started = self._start_callback(validated)
+                    except Exception:
+                        return DispatchResult(
+                            DispatchStatus.DENIED, validated.operation_id,
+                            rejection_code="ACTION_START_FAILED",
+                        )
+                    if started is not True:
+                        return DispatchResult(
+                            DispatchStatus.DENIED, validated.operation_id,
+                            rejection_code="ACTION_START_REQUIRED",
+                        )
                 returned = self._handlers[validated.operation_id](context, parameters)
                 context.checkpoint()
                 if type(returned) is not bytes:
