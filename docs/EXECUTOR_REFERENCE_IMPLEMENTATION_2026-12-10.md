@@ -111,3 +111,10 @@ Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/
 ## Verdict
 
 The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, empty-by-default Guardian operation policy, bounded transport-neutral frame codec, HMAC-authenticated replay-resistant session framing, redacted receipt contract and per-dispatcher admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
+
+
+## Additional in-process boundary hardening
+
+The registry now rejects string subclasses for operation IDs, parameter names, descriptions and rejection codes. The dispatcher requires the exact registry class, exact string handler IDs, exact cancellation-event type, and exact proposal type before reading proposal fields. This avoids executing caller-overridden Python methods during trust-boundary validation. These checks reduce surprising behavior at the reference boundary but do not make same-process Python callbacks an authentication or isolation mechanism.
+
+The deterministic protocol fuzz regression suite is in `tests/test_executor_protocol_fuzz.py`. It covers arbitrary byte inputs, single-byte authenticated-frame mutation, receive-sequence preservation after rejection, valid-frame recovery and generated round trips. The hosted run for the latest test commit is [48596455377](https://github.com/thupra0/JARVIS/actions/runs/48596455377); consult its final status before treating the newest tests as verified.
