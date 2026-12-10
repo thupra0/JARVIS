@@ -114,6 +114,10 @@ class InProcessDispatcher:
             raise TypeError("terminal_observer must be callable when provided")
         if start_callback is not None and not callable(start_callback):
             raise TypeError("start_callback must be callable when provided")
+        if terminal_observer is not None and start_callback is None:
+            raise ValueError(
+                "terminal_observer requires an explicit start_callback boundary"
+            )
         if any(type(key) is not str or not callable(value)
                for key, value in handlers.items()):
             raise TypeError("every handler must be callable and have an exact string ID")
