@@ -144,3 +144,10 @@ The current Guardian is a tested reference safety core with a disabled default a
 - Guardian bridge phases: consume/reserve during authorization; start after deadline/cancellation checks; abort RESERVED or complete STARTED on terminal observation.
 - Windows Job Object now caps total process-tree size with `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` (default 128), in addition to direct launch count.
 - Hosted Windows CI [48605561392](https://github.com/thupra0/JARVIS/actions/runs/48605561392) passed nine jobs, 387 tests per job, 3,483 executions. Real local Windows process-tree and Guardian integration remain open.
+
+## Latest Windows supervisor checks
+
+- Reject UNC/device-namespace executable and working-directory paths; default working directory is the resolved executable parent.
+- Concurrent `close()` calls are serialized and cannot close the same retained handle twice.
+- Path-based CreateProcessW still has reparse-point/TOCTOU exposure; child environment is inherited unchanged. Neither is solved by this patch.
+- Hosted Windows CI [48606479678](https://github.com/thupra0/JARVIS/actions/runs/48606479678) passed nine jobs, 391 tests per job (3,519 executions). Real local process-tree/path validation remains required.
