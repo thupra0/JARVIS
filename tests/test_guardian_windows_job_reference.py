@@ -277,6 +277,51 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             self.assertEqual(supervisor._processes, {})
             self.assertEqual(supervisor._pending_cleanup, {})
 
+    def test_launch_rejects_unc_executable_and_working_directory(self):
+        supervisor = self.make_supervisor()
+        try:
+            with patch.object(
+                windows_job.kernel32, "CreateProcessW"
+            ) as create_process:
+                with self.assertRaisesRegex(ValueError, "UNC"):
+                    supervisor.launch(r"\\\\server\\share\\tool.exe")
+                with self.assertRaisesRegex(ValueError, "UNC"):
+                    supervisor.launch(
+                        sys.executable, ["-c", "pass"],
+                        working_directory=r"\\\\server\\share",
+                    )
+                create_process.assert_not_called()
+        finally:
+            with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+                supervisor.close()
+
+    def test_default_working_directory_is_executable_parent(self):
+        supervisor = self.make_supervisor()
+        captured = []
+        def fake_create_process(*args):
+            captured.append(args[7])
+            info = args[-1]._obj
+            info.hProcess = 730
+            info.hThread = 1730
+            info.dwProcessId = 780
+            info.dwThreadId = 1780
+            return 1
+        with patch.object(
+            windows_job.kernel32, "CreateProcessW", side_effect=fake_create_process
+        ), patch.object(
+            windows_job.kernel32, "AssignProcessToJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "ResumeThread", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
+            supervisor.launch(sys.executable, ["-c", "pass"])
+        self.assertEqual(captured, [str(__import__("pathlib").Path(sys.executable).resolve().parent)])
+        with patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+            supervisor.close()
+
     def test_supervisor_enforces_process_capacity_before_create(self):
         supervisor = self.make_supervisor(max_processes=1)
         process = self.launch_mocked_processes(supervisor, 1)[0]
