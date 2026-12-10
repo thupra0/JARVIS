@@ -629,7 +629,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         final = self.controller.verify_shutdown()
         self.assertEqual(final.decision, ShutdownDecision.DISENGAGED)
 
-    def _run_dispatch_through_guardian_lifecycle(self, handler):
+    def _run_dispatch_through_guardian_lifecycle(self, handler, *, freeze_before_start=False):
         self.start_running()
         proposal = OperationProposal("files.read", 1, {}, 500, 64)
         registry = OperationRegistry((OperationSpec(
@@ -667,6 +667,12 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             executor=self.executor, request=request
         )
         self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        if freeze_before_start:
+            original_start = self.controller.start_authorized_action
+            def freeze_then_start(**kwargs):
+                self.controller.freeze()
+                return original_start(**kwargs)
+            self.controller.start_authorized_action = freeze_then_start
         bridge = GuardianDispatchLifecycle(
             controller=self.controller,
             executor=self.executor,
@@ -690,6 +696,17 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(result.status, DispatchStatus.SUCCEEDED)
         self.assertEqual(result.output, b"verified-output")
+
+    def test_dispatch_bridge_aborts_reserved_action_when_freeze_wins_start_race(self):
+        handler_calls = []
+        result = self._run_dispatch_through_guardian_lifecycle(
+            lambda context, parameters: handler_calls.append(True) or b"must-not-run",
+            freeze_before_start=True,
+        )
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(handler_calls, [])
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
 
     def test_dispatch_bridge_completes_guardian_reservation_after_handler_failure(self):
         def broken(context, parameters):
