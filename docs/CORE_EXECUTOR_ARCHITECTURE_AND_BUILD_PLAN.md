@@ -418,7 +418,7 @@ Phases 1-3 are the next sensible software work while the laptop is unavailable. 
 | `guardian/controller.py` | Guardian in-process state/authorization orchestration | No authenticated IPC or production assembly |
 | `guardian/contracts.py` | Typed records and dependency ports | Not a wire protocol |
 | `guardian/capabilities.py` | One-use in-memory capability ledger | No production key custody/transport |
-| `guardian/action_canonical.py` | Independent Guardian-side action digest reconstruction, no Executor import | Wired into the in-memory capability ledger for digest recomputation on issue/consume; trusted operation registry/policy and authenticated IPC remain open |
+| `guardian/action_canonical.py` | Independent Guardian-side action digest reconstruction, no Executor import | Wired into the in-memory capability ledger for digest recomputation on issue/consume; owner-approved operation specs, a real human-approval adapter and authenticated IPC remain open |
 | `guardian/action_policy.py` | Guardian-owned empty-by-default operation allowlist and independent schema/risk/parameter/approval policy | No production allowlist or human approval adapter; not connected to authenticated IPC/OS identity |
 | `guardian/runtime.py` | In-flight lifecycle registry | In-memory; no real Executor |
 | `guardian/sqlite_repository.py` | Transactional storage candidate | No anti-rollback, authenticated integrity or approved ACL |
