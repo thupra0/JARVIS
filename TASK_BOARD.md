@@ -486,7 +486,8 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Research/map risks against OWASP Agentic Top 10 2026, OWASP Excessive Agency, NIST agent identity guidance, ACSC secure AI testing guidance and MITRE ATLAS.
 - [x] Document the proposed HUB boundary: HUB can coordinate/observe but cannot authorize, mint capabilities or become a dependency for Guardian FREEZE.
 - [x] Hosted Windows run [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137) passed 298 tests per job across nine jobs (2,682 executions).
-- [ ] Wire Guardian's independent digest recomputation into its trusted operation policy and capability issuance/consumption path.
+- [x] Wire independent Guardian digest recomputation into the in-memory capability ledger on both issue and consume, including runtime/epoch binding.
+- [ ] Add a trusted Guardian operation registry/policy validator; never rely on caller-supplied risk or approval metadata.
 - [ ] Implement authenticated Guardian↔Executor IPC after OS role identity/transport decisions are approved.
 - [ ] Build an isolated, killable worker and hard cancellation/resource controls.
 - [ ] Define HUB's actual role and interfaces with the human owner before adding any HUB package/process.
