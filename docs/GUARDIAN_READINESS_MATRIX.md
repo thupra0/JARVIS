@@ -28,6 +28,7 @@
 | Executor static boundary | `tests/test_executor_static_boundary.py`: AST regression checks for forbidden process/network/dynamic-code primitives and empty default registry | Regression tripwire only; not a sandbox or proof against malicious code |
 | Executor frame codec | `executor/protocol.py`: versioned 64 KiB bounded frame codec, strict UTF-8 JSON, duplicate-key rejection, depth/item/string/integer limits and immutable decode | Parser only; no pipe/socket, peer authentication, capability validation or message-specific authorization |
 | Executor admission | `executor/admission.py`: thread-safe per-dispatcher token bucket; dispatcher charges invalid requests before validation/authorization | Per-dispatcher only; no per-client identity, process-wide aggregation, IPC edge rate limit or OS resource enforcement |
+| Executor receipts | `executor/receipts.py`: immutable redacted status receipt with action correlation, outcome, monotonic times, output length/hash and safe reason codes | Unsigned/unauthenticated and in-memory only; not authoritative audit evidence until Guardian verifies/persists it |
 
 ## 2. Not implemented
 
