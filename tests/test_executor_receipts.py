@@ -69,7 +69,14 @@ class ExecutorReceiptTests(unittest.TestCase):
 
     def test_output_limit_is_enforced_before_hashing(self):
         with self.assertRaises(ValueError):
-            make_receipt(output=b"x" * (67_108_864 + 1))
+            ExecutionReceipt(
+                request_id="receipt-1", runtime_id="runtime-1", state_epoch=7,
+                operation_id="fixture.inspect", action_digest="a" * 64,
+                status=ReceiptStatus.SUCCEEDED, started_monotonic_ns=100,
+                finished_monotonic_ns=150, output_bytes=67_108_865,
+                output_sha256=hashlib.sha256(b"").hexdigest(),
+                evidence_complete=True,
+            )
 
     def test_invalid_identity_epoch_and_digest_rejected(self):
         for changes in (
