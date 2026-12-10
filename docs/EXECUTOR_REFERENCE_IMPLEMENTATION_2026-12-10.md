@@ -25,6 +25,12 @@
 
 The aggregate parameter-byte budget is a resource bound, not a canonical serialization or action digest. Guardian must independently canonicalize and authorize.
 
+### Redacted execution receipts
+
+`executor/receipts.py` defines an immutable metadata-only receipt for a correlated action: request/runtime/epoch, operation and action digest, result status, monotonic start/finish values, output byte count and SHA-256, evidence-completeness flag, and bounded reason/error-type codes. `receipt_message()` creates the protocol envelope used for a read-only status view.
+
+Raw output is never retained in the receipt. Exception messages, secrets and page/document content are not fields. The receipt is not signed, authenticated or durable; Guardian must verify its source and persist authoritative audit evidence before HUB treats it as trusted.
+
 ### Admission control
 
 `executor/admission.py` provides a thread-safe per-dispatcher token bucket with a fixed burst capacity, bounded refill rate and fail-closed clock handling. The dispatcher consumes admission budget before proposal validation and authorization, so malformed requests also consume budget. The default reference dispatcher allows a burst of 10 and refills at 5 requests/second.
@@ -98,4 +104,4 @@ Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/
 
 ## Verdict
 
-The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, empty-by-default Guardian operation policy, bounded transport-neutral frame codec and per-dispatcher admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
+The registry, bounded output capture, cooperative in-process reference dispatcher, deterministic action digest builder, independent Guardian digest helper, empty-by-default Guardian operation policy, bounded transport-neutral frame codec, redacted receipt contract and per-dispatcher admission limiter are implemented as reference components. The Executor is **not complete for operational use** and must not execute real-world side effects. The missing Guardian authorization bridge and OS-enforced worker boundary are deliberate release blockers, not optional polish.
