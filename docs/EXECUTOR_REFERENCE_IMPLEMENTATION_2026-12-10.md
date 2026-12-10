@@ -158,3 +158,9 @@ This adapter remains in-process and assumes the synchronous handler has stopped 
 The Guardian bridge no longer crosses RESERVED -> STARTED inside the authorizer. Authorization consumes the one-use capability and leaves a RESERVED action. The dispatcher then performs cancellation/deadline checks and invokes a dedicated `start_callback` immediately before handler entry. If authorization exceeds the deadline, the handler is skipped and the terminal observer safely aborts the still-RESERVED action. A regression test covers this exact overrun.
 
 Terminal observation is exercised for handler success, handler exception, cancellation, timeout and output overflow. The bridge completes STARTED work only after the synchronous handler returns; it aborts only RESERVED work. This remains in-process and does not establish external process-tree or real-world side-effect termination.
+
+## Windows supervisor lifecycle hardening
+
+The standalone Job Object supervisor now serializes `terminate_all()` waits under the ownership lock so `close()` cannot race and close a HANDLE being waited on. Both termination and close use aggregate deadlines. Argument vectors are exact list/tuple values, bounded to 256 arguments, reject NULs and overlong UTF-16 command lines. Direct process launches are capped; `ResumeThread` must return the expected initial suspend count of exactly one. Failed thread-handle closes remain tracked for retry. `KILL_ON_JOB_CLOSE` is mandatory and cannot be disabled. Managed process tokens require exact types.
+
+Hosted Windows CI [48604934299](https://github.com/thupra0/JARVIS/actions/runs/48604934299) passed all nine jobs, 385 tests per job. The Win32 calls are mocked in these ownership tests; actual process-tree behavior still requires local Windows validation. This standalone adapter is not yet wired into GuardianController and is not a sandbox, identity boundary, or secure IPC transport.
