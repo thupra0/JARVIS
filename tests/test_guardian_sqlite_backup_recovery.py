@@ -1,0 +1,106 @@
+import sqlite3
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+from guardian.sqlite_backup import create_verified_backup, restore_verified_backup
+from guardian.sqlite_repository import SQLiteGuardianRepository
+from guardian.state import GuardianState
+
+
+class SQLiteBackupRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.database = self.root / "guardian.sqlite"
+        self.backup = self.root / "backup.sqlite"
+        self.repository = SQLiteGuardianRepository(self.database)
+        self.initial = self.repository.initialize_frozen(runtime_id="backup-test-runtime")
+
+    def test_backup_and_restore_preserve_state_and_audit(self):
+        updated = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=1,
+            runtime_id=self.initial.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.ACTION_QUEUED, epoch=0,
+            state=GuardianState.FROZEN, request_id="backup-rq-1",
+            operation_id="files.read",
+        )
+        self.repository.commit(expected_revision=0, new_state=updated, event=event)
+        expected_audit = self.repository.read_audit_events()
+
+        create_verified_backup(self.database, self.backup)
+
+        changed = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=2,
+            runtime_id=self.initial.runtime_id,
+        )
+        later_event = AuditEvent(
+            event_type=AuditEventType.ACTION_QUEUED, epoch=0,
+            state=GuardianState.FROZEN, request_id="backup-rq-2",
+            operation_id="files.read",
+        )
+        self.repository.commit(expected_revision=1, new_state=changed, event=later_event)
+        restore_verified_backup(self.backup, self.database)
+
+        restored = SQLiteGuardianRepository(self.database)
+        self.assertEqual(restored.load_state(), updated)
+        self.assertEqual(restored.read_audit_events(), expected_audit)
+
+    def test_corrupt_backup_is_rejected_without_changing_destination(self):
+        before = self.repository.load_state()
+        self.backup.write_bytes(b"not a sqlite database")
+        with self.assertRaises(sqlite3.DatabaseError):
+            restore_verified_backup(self.backup, self.database)
+        self.assertEqual(self.repository.load_state(), before)
+
+    def test_unrelated_sqlite_file_is_not_accepted_as_guardian_backup(self):
+        connection = sqlite3.connect(self.backup)
+        try:
+            connection.execute("CREATE TABLE unrelated (value TEXT)")
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaises(ValueError):
+            restore_verified_backup(self.backup, self.database)
+        self.assertEqual(self.repository.load_state(), self.initial)
+
+    def test_backup_refuses_source_overwrite(self):
+        with self.assertRaises(ValueError):
+            create_verified_backup(self.database, self.database)
+
+    def test_concurrent_writers_have_one_compare_and_swap_winner(self):
+        contender_count = 16
+
+        def attempt(index):
+            repository = SQLiteGuardianRepository(self.database, busy_timeout_ms=10000)
+            candidate = PersistedGuardianState(
+                state=GuardianState.FROZEN, epoch=0, revision=1,
+                runtime_id=self.initial.runtime_id,
+            )
+            event = AuditEvent(
+                event_type=AuditEventType.ACTION_QUEUED, epoch=0,
+                state=GuardianState.FROZEN, request_id=f"stress-rq-{index}",
+                operation_id="files.read",
+            )
+            try:
+                repository.commit(expected_revision=0, new_state=candidate, event=event)
+                return "won"
+            except RuntimeError:
+                return "conflict"
+
+        with ThreadPoolExecutor(max_workers=contender_count) as pool:
+            results = list(pool.map(attempt, range(contender_count)))
+
+        self.assertEqual(results.count("won"), 1)
+        self.assertEqual(results.count("conflict"), contender_count - 1)
+        self.assertEqual(self.repository.load_state().revision, 1)
+        self.assertEqual(len(self.repository.read_audit_events()), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
