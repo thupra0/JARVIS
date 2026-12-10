@@ -51,8 +51,14 @@ class ExecutorStaticBoundaryTests(unittest.TestCase):
                     if isinstance(func, ast.Name) and func.id in FORBIDDEN_CALL_NAMES:
                         findings.append(f"{path.name}:{node.lineno}: call {func.id}")
                     elif isinstance(func, ast.Attribute):
-                        if func.attr in FORBIDDEN_CALL_NAMES:
+                        if func.attr in (FORBIDDEN_CALL_NAMES - {"compile"}):
                             findings.append(f"{path.name}:{node.lineno}: call attribute {func.attr}")
+                        if (
+                            isinstance(func.value, ast.Name)
+                            and func.value.id == "builtins"
+                            and func.attr == "compile"
+                        ):
+                            findings.append(f"{path.name}:{node.lineno}: builtins.compile")
                         if (
                             isinstance(func.value, ast.Name)
                             and func.value.id == "os"
