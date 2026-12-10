@@ -25,9 +25,10 @@ class GuardianLifecycleError(RuntimeError):
 class GuardianDispatchLifecycle:
     """Callable authorizer plus terminal observer for exactly one dispatch.
 
-    Pass this instance as both authorizer and terminal_observer to
-    InProcessDispatcher. It consumes and starts through GuardianController,
-    then aborts RESERVED or completes STARTED work after dispatch terminates.
+    Pass this instance as authorizer and terminal_observer, and pass its
+    start method as start_callback. It consumes/reserves first, crosses the
+    STARTED boundary immediately before handler entry, then aborts RESERVED
+    or completes STARTED work after dispatch terminates.
     """
 
     def __init__(
@@ -89,10 +90,21 @@ class GuardianDispatchLifecycle:
             self._consumed = True
             self._state_epoch = consumed.state_epoch
             self._runtime_id = consumed.runtime_id
+            return True
+
+    def start(self, proposal: ValidatedOperationProposal) -> bool:
+        """Cross RESERVED -> STARTED immediately before the dispatcher handler."""
+        if type(proposal) is not ValidatedOperationProposal:
+            return False
+        with self._lock:
+            if not self._consumed or self._terminal or self._started:
+                return False
+            if self._state_epoch is None:
+                raise GuardianLifecycleError("reserved action has no recorded epoch")
             started = self._controller.start_authorized_action(
                 executor=self._executor,
                 request=self._request,
-                state_epoch=consumed.state_epoch,
+                state_epoch=self._state_epoch,
             )
             self._started = started.applied
             return started.applied
