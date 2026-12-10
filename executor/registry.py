@@ -100,7 +100,7 @@ class OperationSpec:
             not isinstance(self.description, str)
             or not self.description.strip()
             or len(self.description) > 256
-            or any(unicodedata.category(char) == "Cc" for char in self.description)
+            or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in self.description)
         ):
             raise ValueError("description must be bounded plain text")
         try:
@@ -126,8 +126,8 @@ class OperationSpec:
             raise ValueError("max_output_bytes is out of range")
         if type(self.parameters) is not tuple:
             raise TypeError("parameters must be a tuple")
-        if any(not isinstance(rule, ParameterRule) for rule in self.parameters):
-            raise TypeError("parameters must contain only ParameterRule values")
+        if any(type(rule) is not ParameterRule for rule in self.parameters):
+            raise TypeError("parameters must contain only exact ParameterRule values")
         names = [rule.name for rule in self.parameters]
         if len(names) > 64:
             raise ValueError("an operation may define at most 64 parameters")
@@ -168,8 +168,8 @@ class OperationRegistry:
     def __init__(self, specs: tuple[OperationSpec, ...] = ()) -> None:
         if type(specs) is not tuple:
             raise TypeError("specs must be a tuple")
-        if any(not isinstance(spec, OperationSpec) for spec in specs):
-            raise TypeError("specs must contain only OperationSpec values")
+        if any(type(spec) is not OperationSpec for spec in specs):
+            raise TypeError("specs must contain only exact OperationSpec values")
         by_id: dict[str, OperationSpec] = {}
         for spec in specs:
             if spec.operation_id in by_id:
@@ -182,7 +182,7 @@ class OperationRegistry:
         return frozenset(self._specs)
 
     def validate(self, proposal: OperationProposal) -> ValidatedOperationProposal:
-        if not isinstance(proposal, OperationProposal):
+        if type(proposal) is not OperationProposal:
             raise OperationRejected("INVALID_PROPOSAL_TYPE")
         if (
             not isinstance(proposal.operation_id, str)
@@ -228,7 +228,7 @@ class OperationRegistry:
                 if (
                     type(value) is not str
                     or not rule.min_length <= len(value) <= rule.max_length
-                    or any(unicodedata.category(char) == "Cc" for char in value)
+                    or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in value)
                 ):
                     raise OperationRejected("STRING_PARAMETER_INVALID")
                 try:
