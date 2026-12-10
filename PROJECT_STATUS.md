@@ -2,17 +2,17 @@
 
 ## Current Executor update — 2026-12-10
 
-- The Core task-graph validator and Executor registry remain reference-only components.
-- Executor registry hardening now includes aggregate UTF-8 parameter-byte limits, a 64-parameter schema cap, and strict UTF-8 rejection for invalid surrogate text.
-- Added `executor/output.py`, a bounded append-only output buffer. It rejects non-bytes, refuses partial writes on overflow, and latches overflow. It does not supervise or stop a producer.
-- Added adversarial tests for parameter bounds and output-buffer behaviour.
-- The safety-core workflow is configured for three full-suite repetitions on each of Python 3.11, 3.12 and 3.13 (nine hosted Windows jobs total).
-- Hosted Windows workflow run [48539559815](https://github.com/thupra0/JARVIS/actions/runs/48539559815) passed all nine matrix jobs: three complete suite runs on each of Python 3.11, 3.12 and 3.13. Each job ran 214 tests (1,926 successful test executions total). The temporary validation PR was closed without merging.
-- No production Executor dispatcher, operation handler, IPC client, shell/process/filesystem/browser adapter, or Guardian authorization bridge was added. The default registry remains empty.
-- Current operational verdict remains **NOT READY**. Laptop-only Windows identity, IPC, cancellation, process containment, and target-canonicalization gates remain open.
+- Core task-graph validation, Executor operation metadata, bounded output capture, and a cooperative in-process reference dispatcher are implemented on `chatgpt-work`.
+- Registry hardening includes aggregate UTF-8 parameter-byte limits, a 64-parameter schema cap, strict UTF-8 rejection, and conservative risk/retry metadata checks.
+- `executor/output.py` enforces a bounded append-only byte capture with latched overflow and immutable snapshots.
+- `executor/dispatcher.py` revalidates proposals, requires a fail-closed authorizer callback, serializes trusted handlers, bounds queue wait and cooperative execution time, supports cooperative cancellation, and returns structured outcomes.
+- The dispatcher authorizer is only a same-process test seam, not authenticated Guardian approval. Python handlers can ignore checkpoints or perform side effects; there is no OS isolation or hard preemption. The default registry remains empty and no real operation adapter is registered.
+- Hosted Windows run [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290) passed all nine jobs: Python 3.11, 3.12 and 3.13, each repeated three times. Each job ran 233 tests (2,097 successful test executions).
+- This is hosted unit-test evidence, not local laptop or production integration evidence. Authenticated IPC, OS role separation, hard process cancellation/containment, canonical target validation, and real adapter verification remain open.
+- Operational verdict remains **NOT READY** for real desktop automation or ERP access.
 
 
-Last updated: 2026-12-08
+Last updated: 2026-12-10
 Maintained on: chatgpt-work
 
 ## Purpose
