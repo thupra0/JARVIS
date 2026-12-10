@@ -214,6 +214,8 @@ class WindowsJobSupervisor:
             if len(self._processes) + len(self._pending_cleanup) >= self._max_processes:
                 raise RuntimeError("supervisor process capacity is exhausted")
             exe = Path(executable)
+            if str(exe).startswith(("\\\\", "//")):
+                raise ValueError("UNC and device-namespace executables are not permitted")
             if not exe.is_absolute() or not exe.is_file():
                 raise ValueError("executable must be an absolute path to an existing file")
             exe = exe.resolve(strict=True)
@@ -221,12 +223,14 @@ class WindowsJobSupervisor:
                 type(arg) is not str or "\x00" in arg for arg in args
             ):
                 raise ValueError("args must be a bounded list/tuple of exact NUL-free strings")
-            cwd = None
+            cwd = str(exe.parent)
             if working_directory is not None:
                 directory = Path(working_directory)
+                if str(directory).startswith(("\\\\", "//")):
+                    raise ValueError("UNC and device-namespace working directories are not permitted")
                 if not directory.is_absolute() or not directory.is_dir():
                     raise ValueError("working_directory must be an existing absolute directory")
-                cwd = str(directory)
+                cwd = str(directory.resolve(strict=True))
 
             command = subprocess.list2cmdline([str(exe), *args])
             try:
