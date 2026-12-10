@@ -5,8 +5,17 @@ from guardian.contracts import (
     AuditEvent,
     AuditEventType,
     PersistedGuardianState,
+    GuardianSnapshot,
+    ProcessIdentity,
+    ShutdownEvidence,
+    AuthenticatedExecutorConnection,
 )
 from guardian.state import GuardianState
+
+
+class HostileQueueID(str):
+    def __eq__(self, other):
+        raise AssertionError("overridden queue ID equality executed")
 
 
 class GuardianContractValidationTests(unittest.TestCase):
@@ -70,6 +79,72 @@ class GuardianContractValidationTests(unittest.TestCase):
                         state=GuardianState.FROZEN,
                         reason_code=reason_code,
                     )
+
+    def test_contracts_reject_string_subclasses_at_trust_boundaries(self):
+        class HostileString(str):
+            def __eq__(self, other):
+                raise AssertionError("overridden string equality executed")
+        hostile = HostileString("request-1")
+        with self.assertRaises(ValueError):
+            ActionRequest(hostile, "files.read", "a" * 64)
+        with self.assertRaises(ValueError):
+            PersistedGuardianState(
+                state=GuardianState.FROZEN, epoch=0, revision=0,
+                runtime_id=HostileString("runtime-1"),
+            )
+        with self.assertRaises(ValueError):
+            AuthenticatedExecutorConnection(
+                principal_id=HostileString("executor-1"),
+                connection_id="connection-1",
+            )
+
+    def test_guardian_snapshot_validates_all_fields_and_queue(self):
+        valid = GuardianSnapshot(
+            state=GuardianState.RUNNING, epoch=1, revision=2,
+            runtime_id="runtime-1", action_gate_open=True,
+            startup_recovery_required=False, interrupted_shutdown=False,
+            queued_request_ids=("request-1",),
+        )
+        self.assertEqual(valid.queued_request_ids, ("request-1",))
+        invalid = (
+            {"epoch": True},
+            {"revision": True},
+            {"runtime_id": ""},
+            {"action_gate_open": 1},
+            {"queued_request_ids": ["request-1"]},
+            {"queued_request_ids": ("request-1", "request-1")},
+            {"queued_request_ids": (HostileQueueID("request-1"),)},
+        )
+        for overrides in invalid:
+            with self.subTest(overrides=overrides):
+                fields = dict(
+                    state=GuardianState.RUNNING, epoch=1, revision=2,
+                    runtime_id="runtime-1", action_gate_open=True,
+                    startup_recovery_required=False, interrupted_shutdown=False,
+                    queued_request_ids=(),
+                )
+                fields.update(overrides)
+                with self.assertRaises((TypeError, ValueError)):
+                    GuardianSnapshot(**fields)
+
+    def test_shutdown_evidence_requires_exact_immutable_collections(self):
+        class HostileProcessIdentity(ProcessIdentity):
+            def __eq__(self, other):
+                raise AssertionError("overridden process equality executed")
+        with self.assertRaises(TypeError):
+            ShutdownEvidence(
+                captured_epoch=1,
+                expected_processes=frozenset({HostileProcessIdentity(1, 1, "a" * 64)}),
+                terminated_processes=frozenset(),
+                unresolved_processes=frozenset(),
+                required_resources=frozenset(),
+                released_resources=frozenset(),
+                unresolved_launch_ids=frozenset(),
+                unresolved_action_ids=frozenset(),
+                launch_gate_closed=True,
+                accepted_launches_reconciled=True,
+                process_creation_coverage_complete=True,
+            )
 
     def test_runtime_id_is_validated_as_a_safe_identifier(self):
         PersistedGuardianState(
