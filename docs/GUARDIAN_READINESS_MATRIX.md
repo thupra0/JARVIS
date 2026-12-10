@@ -85,3 +85,11 @@ The current Guardian is a tested reference safety core with a disabled default a
 
 - Added `tests/test_executor_protocol_fuzz.py`: deterministic arbitrary-input parser checks, authenticated-frame mutation checks, receive-sequence invariance after rejection, valid-frame recovery, and generated round trips.
 - This is hosted-testable parser regression coverage only. It does not close any Windows IPC, OS identity, key provisioning, isolated-worker, hard-cancellation, or production-adapter gate.
+
+
+### Executor follow-up hardening
+
+- Exact-type validation now rejects caller-defined subclasses at registry and dispatcher trust boundaries, including string fields, the registry object, handler IDs, cancellation events and proposals.
+- Added deterministic parser fuzz regressions and hostile-subclass regression tests.
+- These remain reference-code and hosted-test improvements. No real IPC transport, OS identity separation, trusted key provisioning, Guardian authorization bridge, hard worker cancellation or production adapter has been implemented.
+- The latest regression test commit is [8b5598d](https://github.com/thupra0/JARVIS/commit/8b5598de6d1f2774e907648f307c3d5f87bc933d576d28323eb6ffeb60d708ef); its CI run is [48596455377](https://github.com/thupra0/JARVIS/actions/runs/48596455377).
