@@ -11,6 +11,7 @@ import ctypes
 import os
 import subprocess
 import threading
+import time
 from ctypes import wintypes
 from dataclasses import dataclass
 from pathlib import Path
@@ -327,8 +328,10 @@ class WindowsJobSupervisor:
                 "TerminateJobObject",
             )
             all_exited = True
+            deadline = time.monotonic() + timeout_ms / 1000
             for process in tuple(self._processes.values()):
-                result = kernel32.WaitForSingleObject(process._handle, timeout_ms)
+                remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
+                result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
                 if result != WAIT_OBJECT_0:
                     all_exited = False
             return all_exited
@@ -346,9 +349,13 @@ class WindowsJobSupervisor:
             pending_cleanup = tuple(self._pending_cleanup.values())
             pending_threads = tuple(self._pending_thread_handles)
 
+        # Use one total cleanup budget rather than multiplying ten seconds by
+        # every retained handle in a large supervisor.
+        cleanup_deadline = time.monotonic() + 10.0
         unresolved = []
         for process in processes:
-            result = kernel32.WaitForSingleObject(process._handle, 10000)
+            remaining_ms = max(0, int((cleanup_deadline - time.monotonic()) * 1000))
+            result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
             if result != WAIT_OBJECT_0:
                 unresolved.append(process.process_id)
                 continue
