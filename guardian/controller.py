@@ -138,7 +138,7 @@ class GuardianController:
 
         try:
             record = repository.load_state()
-            if not isinstance(record, PersistedGuardianState):
+            if type(record) is not PersistedGuardianState:
                 raise ValueError("missing or invalid persisted Guardian state")
             self._record = record
             self._runtime_id = record.runtime_id
@@ -254,9 +254,9 @@ class GuardianController:
         """
         if self._capability_ledger is None:
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an authenticated connection identity")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
         # Record the authorization attempt before handing a grant to the
         # transport. A stale state after this point is a denied attempt, not
@@ -368,7 +368,7 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "ACTION_START_UNAVAILABLE", self._snapshot_locked()
                 )
-            if not isinstance(decision, ActionStartDecision):
+            if type(decision) is not ActionStartDecision:
                 return ControllerOperationResult(
                     False, "ACTION_START_UNAVAILABLE", self._snapshot_locked()
                 )
@@ -457,7 +457,7 @@ class GuardianController:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
-        if not isinstance(runtime_id, str) or not runtime_id:
+        if type(runtime_id) is not str or not runtime_id:
             raise ValueError("runtime_id must be a non-empty string")
 
         with self._lock:
@@ -814,7 +814,7 @@ class GuardianController:
 
     def request_disengage(self, *, request_id: str) -> ControllerOperationResult:
         """Begin irreversible shutdown only after Guardian-owned confirmation."""
-        if not isinstance(request_id, str) or not _REQUEST_ID_PATTERN.fullmatch(request_id):
+        if type(request_id) is not str or not _REQUEST_ID_PATTERN.fullmatch(request_id):
             raise ValueError("request_id contains invalid characters or length")
 
         with self._lock:
@@ -1015,8 +1015,8 @@ class GuardianController:
 
         try:
             in_flight = self._action_registry.in_flight_action_ids()
-            if not isinstance(in_flight, frozenset) or any(
-                not isinstance(item, str) or not item for item in in_flight
+            if type(in_flight) is not frozenset or any(
+                type(item) is not str or not item for item in in_flight
             ):
                 raise TypeError("action registry returned invalid evidence")
         except Exception:
@@ -1033,7 +1033,7 @@ class GuardianController:
             evidence = self._shutdown_evidence.collect_evidence(
                 snapshot, in_flight_action_ids=in_flight
             )
-            if not isinstance(evidence, ShutdownEvidence) or not evidence.is_complete_for(
+            if type(evidence) is not ShutdownEvidence or not evidence.is_complete_for(
                 snapshot.epoch
             ):
                 return self._record_shutdown_incomplete(
@@ -1054,7 +1054,7 @@ class GuardianController:
                 )
             try:
                 final_in_flight = self._action_registry.in_flight_action_ids()
-                if not isinstance(final_in_flight, frozenset) or any(
+                if type(final_in_flight) is not frozenset or any(
                     not isinstance(item, str) or not item for item in final_in_flight
                 ):
                     raise TypeError("action registry returned invalid evidence")
