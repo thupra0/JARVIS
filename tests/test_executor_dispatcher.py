@@ -151,6 +151,27 @@ class InProcessDispatcherTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].status, DispatchStatus.SUCCEEDED)
 
+    def test_start_callback_overrun_enters_handler_before_timeout_checkpoint(self):
+        events = []
+        def start(proposal):
+            events.append("start")
+            time.sleep(0.03)
+            return True
+        def handler(context, parameters):
+            events.append("handler-entered")
+            context.checkpoint()
+            return b"unreachable"
+        dispatcher = InProcessDispatcher(
+            make_registry(timeout=1000),
+            {"fixture.echo": handler},
+            authorizer=lambda proposal: True,
+            start_callback=start,
+            terminal_observer=lambda proposal: events.append("terminal"),
+        )
+        result = dispatcher.dispatch(make_proposal(timeout=10))
+        self.assertEqual(result.status, DispatchStatus.TIMED_OUT)
+        self.assertEqual(events, ["start", "handler-entered", "terminal"])
+
     def test_terminal_observer_runs_after_successful_handler(self):
         events = []
         dispatcher = InProcessDispatcher(
