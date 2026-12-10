@@ -318,6 +318,9 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
 
     def test_shutdown_waits_for_reserved_action_then_completes_after_verified_end(self):
         self.assertTrue(self.controller.resume().applied)
+        self.request = make_action_request(
+            "capability-integration-1", self.controller.snapshot()
+        )
         self.assertIsNotNone(self.controller._capability_ledger)
         self.assertTrue(self.controller.action_gate_open)
         issued = self.controller.issue_action_capability(
@@ -376,6 +379,9 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
 
     def test_freeze_does_not_erase_inflight_reservation_and_allows_verified_completion(self):
         self.assertTrue(self.controller.resume().applied)
+        self.request = make_action_request(
+            "capability-integration-1", self.controller.snapshot()
+        )
         issued = self.controller.issue_action_capability(
             executor=self.executor, request=self.request
         )
