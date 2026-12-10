@@ -136,3 +136,7 @@ Important remaining limitation: the synthetic Guardian integration demonstrates 
 ## Latest hosted verification
 
 Commit [63029b9](https://github.com/thupra0/JARVIS/commit/63029b9ec69aaeb407f2d4856e17c0ac4edcc9db0f5de9da70769819a1efbac0) passed hosted Windows workflow [48599383518](https://github.com/thupra0/JARVIS/actions/runs/48599383518): all nine jobs passed, 364 tests per job, 3,276 successful test executions across Python 3.11, 3.12 and 3.13 (three repetitions each). This is not local laptop verification.
+
+## Protocol complexity hardening
+
+`executor/protocol.py` now enforces a total JSON value-node budget of 4,096, not merely a per-container item limit. This bounds aggregate validation work for deeply branching values supplied to the encoder. A regression test covers a branching tree that stays within each container's local limit but exceeds the total-node cap. Hosted Windows CI [48599926871](https://github.com/thupra0/JARVIS/actions/runs/48599926871) passed all nine jobs (364 tests per job). Current code/test commit: [5edb5aa](https://github.com/thupra0/JARVIS/commit/5edb5aa7d2cc4e9b86ddd1459a1bedafee738b11e3de90ff64bb24492f0c4ef7).
