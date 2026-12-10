@@ -22,8 +22,9 @@ def node(node_id: str, *, operation: str = "file.read", depends: tuple[str, ...]
 
 class TaskGraphValidationTests(unittest.TestCase):
     def assert_code(self, code: str, graph, **kwargs) -> None:
+        registry = kwargs.pop("registered_operation_ids", REGISTERED)
         with self.assertRaises(TaskGraphValidationError) as caught:
-            validate_task_graph(graph, registered_operation_ids=REGISTERED, **kwargs)
+            validate_task_graph(graph, registered_operation_ids=registry, **kwargs)
         self.assertEqual(caught.exception.code, code)
 
     def test_valid_single_node(self):
