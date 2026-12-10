@@ -240,7 +240,7 @@ This section supersedes earlier historical statements above that say the action-
 - Added `executor/registry.py`: typed operation metadata, bounded primitive parameter rules and empty-by-default registry. Non-read-only specs require human approval and cannot use automatic idempotent retry. It has no dispatcher or side effects.
 - Added the Core/Executor target architecture and staged build plan in `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`.
 - Added static review and residual findings in `docs/CORE_EXECUTOR_STATIC_REVIEW_2026-12-10.md`.
-- Hosted Windows CI run [48525858066](https://github.com/thupra0/JARVIS/actions/runs/48525858066) passed 202 tests on Python 3.11, 3.12 and 3.13.
+- Hosted Windows CI run [48526524651](https://github.com/thupra0/JARVIS/actions/runs/48526524651) passed 202 tests on Python 3.11, 3.12 and 3.13.
 - Current limitations remain: no authenticated IPC, OS role separation, human authentication UI, production storage integrity/anti-rollback, operation-specific target canonicalization, Executor dispatcher, process integration or browser/ERP adapter.
 - The default Guardian assembly remains disabled and the default Executor registry remains empty. No laptop-dependent tests were run in this work session.
 
