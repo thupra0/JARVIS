@@ -48,7 +48,7 @@ class ExecutorReceiptTests(unittest.TestCase):
         self.assertEqual(
             decoded["body"]["output_sha256"], hashlib.sha256(raw).hexdigest()
         )
-        self.assertNotIn("password=not-for-hub", repr(decoded))
+        self.assertNotIn("password=private-fixture", repr(decoded))
         self.assertNotIn("raw_output", decoded["body"])
 
     def test_empty_output_uses_empty_sha256(self):
