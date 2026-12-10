@@ -213,7 +213,7 @@ class GuardianSnapshot:
         if self.revision is not None and (
             type(self.revision) is not int or not 0 <= self.revision <= _MAX_EPOCH
         ):
-            raise ValueError("revision must be None or a non-negative exact integer")
+            raise ValueError("revision must be None or a non-negative signed 64-bit integer")
         if self.runtime_id is not None and (
             type(self.runtime_id) is not str
             or not _IDENTIFIER_RE.fullmatch(self.runtime_id)
