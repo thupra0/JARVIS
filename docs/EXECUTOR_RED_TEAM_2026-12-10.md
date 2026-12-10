@@ -1,0 +1,150 @@
+# Executor Red-Team Review and Hardening Record
+
+- Date: 2026-12-10
+- Reviewed branch: `chatgpt-work`
+- Scope: Executor registry, canonical action binding, in-process dispatcher, bounded output, Guardian handoff boundary
+- Status: iterative internal review; **not an independent audit or penetration test**
+
+## Executive result
+
+The Executor remains non-operational for real computer actions. This review adds a deterministic action digest builder, stricter Unicode/type handling, authorization-deadline accounting, and static regression checks that keep process/network/dynamic-code primitives out of the current Executor package.
+
+These controls improve proposal integrity and reduce accidental expansion of authority. They do not authenticate a process, isolate Python handlers, stop malicious code, or replace Guardian's independent policy and authorization.
+
+## Research basis
+
+### OWASP Top 10 for Agentic Applications 2026
+
+The 2026 OWASP agentic list identifies goal hijacking, tool misuse, identity/privilege abuse, agent supply-chain vulnerabilities, unexpected code execution, memory/context poisoning, insecure inter-agent communication, cascading failures, human-agent trust exploitation and rogue agents.
+
+Relevant project mapping:
+
+| OWASP risk | Executor / HUB implication | Current control or gap |
+|---|---|---|
+| ASI01 Goal hijack | A prompt or page must not redefine the approved action | Proposal schema is explicit; no untrusted content is executable |
+| ASI02 Tool misuse | Avoid broad shell/URL/file tools | Default registry empty; static tests prohibit process/network APIs in Executor package |
+| ASI03 Identity and privilege abuse | Bind every action to authenticated Executor identity and Guardian grant | Guardian has a reference capability ledger; real OS identity and IPC are missing |
+| ASI04 Supply chain | Pin and review adapters/dependencies | No production adapters or third-party runtime dependencies added |
+| ASI05 Unexpected code execution | Never run model-generated code | No generic shell/Python/script operation; static boundary test |
+| ASI06 Memory/context poisoning | Memory is data, never authority | No memory-to-action authorization path |
+| ASI07 Insecure inter-agent communication | Bind request, operation, digest, epoch and runtime | New canonical digest builder; authenticated transport still missing |
+| ASI08 Cascading failures | Bound queues, outputs, concurrency and time | Proposal/parameter/output limits and one-at-a-time reference dispatcher; hard process containment missing |
+| ASI09 Human-agent trust exploitation | Approval must be explicit and action-specific | Registry marks side effects for approval; Guardian human-auth adapters remain unimplemented |
+| ASI10 Rogue agents | Compromised Core/Hub must not gain Executor authority | Core/Hub are not authorization authorities; OS role separation and authenticated IPC remain missing |
+
+### OWASP LLM03:2026 Excessive Agency
+
+OWASP recommends minimizing tools, minimizing each tool's functionality, avoiding open-ended tools, executing in the user's own authorization context, requiring human approval for high-impact actions, complete mediation, monitoring and rate limiting.
+
+JARVIS implications:
+- no generic `shell.run`, `python.exec`, `browser.navigate_anywhere`, or arbitrary command tool;
+- split read, create, overwrite, rename and delete into distinct operation IDs if/when file adapters are approved;
+- require Guardian to re-evaluate every request and the exact canonical digest;
+- bind authorization to one request, one operation, one runtime and one state epoch;
+- no automatic retries for mutating operations without explicit reconciliation;
+- record safe metadata and outcomes without secrets or raw sensitive content.
+
+### NIST software and AI-agent identity/authorization work
+
+NIST's 2026 concept paper raises agent identification, authentication, authorization, delegation, human binding, auditing/non-repudiation and prompt-injection impact reduction. Its identity-management tenets emphasize short-lived, audience-specific, revocable grants and runtime verification.
+
+JARVIS already has a Guardian reference capability ledger with one-use grants bound to request, operation, digest, Executor connection assertion, runtime, epoch and short TTL. This is the correct direction, but the connection assertion is not OS proof and the ledger is not yet connected to a real IPC channel.
+
+### Australian Cyber Security Centre: Securing AI testing environments (12 Nov 2026)
+
+The guidance warns that prompts and model safeguards are not containment. It recommends isolated environments, least privilege, restricted networking, short-lived credentials, independent monitoring, tested emergency stop, explicit scope, and review of near misses.
+
+JARVIS implication: never treat a Python callback, an instruction prompt, or a green unit-test suite as an execution sandbox. Production Executor work must be isolated outside the agent process and monitored by a Guardian-controlled path.
+
+### MITRE ATLAS
+
+ATLAS tracks AI-specific adversary behaviours such as prompt infiltration, tool invocation, context poisoning, tool poisoning, credential harvesting, supply-chain compromise, escape to host, and data exfiltration. The table above is a design mapping, not a claim that every technique has been reproduced in a live JARVIS runtime.
+
+## New hardening in this review
+
+### 1. Deterministic action canonicalization
+
+New `executor/canonical.py` creates a versioned, typed binary representation and SHA-256 digest for:
+- request ID;
+- Guardian runtime ID and state epoch;
+- operation ID and schema version;
+- timeout and output budget;
+- risk/retry/approval metadata;
+- sorted, typed parameter names and values.
+
+Parameter insertion order cannot change the digest. Changing any action parameter, request, runtime, epoch or resource budget changes the digest. Unicode is encoded strictly and is not silently normalized. The digest can populate Guardian's `ActionRequest.canonical_action_digest`.
+
+**Important:** Guardian must independently reconstruct and verify the canonical action. This helper is not itself a Guardian authorization decision or a Windows path/URL canonicalizer.
+
+### 2. Stricter registry input checks
+
+- Reject subclasses of proposal/spec/rule dataclasses at trust boundaries to reduce surprising overridden accessors.
+- Reject Unicode control, format and surrogate categories in descriptions and string parameters, including bidi overrides and zero-width format controls.
+- Preserve strict UTF-8 and bounded aggregate parameter bytes.
+
+### 3. Dispatcher deadline and cancellation ordering
+
+- Reject invalid cancellation tokens before calling the authorizer.
+- Pre-cancelled requests do not call the authorizer.
+- The cooperative request deadline now starts before the authorizer and covers authorization latency, serial queue wait and handler work.
+- If a synchronous authorizer returns after the deadline, the handler is never invoked.
+
+A synchronous callback that blocks forever still cannot be preempted by this in-process design. Production authorization must use bounded authenticated IPC and a separately supervised worker.
+
+### 4. Static security boundary regression
+
+New `tests/test_executor_static_boundary.py` scans the Executor package AST and rejects imports/calls associated with process creation, networking, dynamic code execution and direct file opening. It also asserts that the default registry is empty and no shell/script/command operation is registered.
+
+This is a regression tripwire, not a sandbox: malicious code in a future adapter could evade static checks. The primary control remains process isolation and Guardian authorization.
+
+## Red-team cases now covered by automated tests
+
+- parameter order changes do not change the canonical digest;
+- request/runtime/epoch changes do change it;
+- operation parameters, types, timeout and output budgets are digest-bound;
+- malformed IDs and epochs fail closed;
+- unregistered operations cannot be canonicalized;
+- bidi and zero-width format controls are rejected;
+- subclassed proposals/specs are rejected;
+- invalid/pre-cancelled requests do not reach the authorizer;
+- authorization latency consumes the request budget;
+- static checks prohibit current Executor package from importing process/network/dynamic-code primitives;
+- output overflow, cancellation, exceptions, immutable parameters and queue timeouts remain tested.
+
+## Attack scenarios still requiring the owner-controlled Windows environment
+
+| Attack / failure | Required real control | Status |
+|---|---|---|
+| Core impersonates Executor | Distinct OS identity or Guardian-created unforgeable endpoint handles | Open |
+| Hub/peer sends forged approval | Guardian-authenticated, audience-bound IPC; Hub has no approval authority | Open |
+| Replay after FREEZE/restart | Guardian epoch/runtime binding, one-use grants and persistent replay protection | Reference ledger only |
+| IPC pipe squatting / ACL weakness | Secure endpoint creation, SDDL/DACL review, client PID/creation-time/image identity | Open |
+| Path traversal / UNC / ADS / reparse point swap | Handle-based Windows path resolution and same-handle operation | Design contract only |
+| Parent exits while child survives | Job Object lifecycle, creator-death handling and retained-handle verification | Reference adapter only |
+| Handler ignores timeout/cancel | Killable isolated worker with Guardian-owned supervisor | Open |
+| Output flood / queue flood | OS-level memory/CPU limits, bounded queues, circuit breaker | Partial in-process bounds |
+| Malicious document or webpage prompt injection | Treat content as data; no tool authority; per-action Guardian mediation | Design-only browser contract |
+| Dependency or adapter compromise | Pinned dependencies, provenance, hashes, review, minimal permissions | No adapters yet |
+| Audit tampering | Guardian-owned append-only authenticated persistence, ACLs and anti-rollback | Open |
+
+## Required next milestones
+
+1. Implement an authenticated, versioned, bounded Guardian↔Executor IPC frame parser and fuzz it offline; do not mistake parsing for authentication.
+2. Define and test an OS identity strategy that distinguishes Core, Executor and Guardian.
+3. Build a disposable worker supervisor with hard termination, resource limits and retained-handle evidence.
+4. Have Guardian independently recompute canonical action digests and consume its one-use grant atomically with in-flight reservation.
+5. Add only synthetic-fixture adapters first; no shell or real ERP/browser action.
+6. Add an external read-only review of the exact commit before any production execution path is enabled.
+
+## Sources
+
+- [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
+- [OWASP LLM03:2026 Excessive Agency](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)
+- [NIST: Design Tenets for Agent Identity Management Systems](https://www.nist.gov/comment/167791)
+- [NIST NCCoE: Software and AI Agent Identity and Authorization concept paper](https://www.nccoe.nist.gov/sites/default/files/2026-02/accelerating-the-adoption-of-software-and-ai-agent-identity-and-authorization-concept-paper.pdf)
+- [Australian Cyber Security Centre: Securing AI testing environments (12 Nov 2026)](https://www.cyber.gov.au/publication/securing-ai-testing-environments)
+- [MITRE ATLAS](https://atlas.mitre.org/)
+
+## Verdict
+
+Executor integrity and regression coverage have improved. The code remains a non-production reference. No real computer action is enabled, no external target was tested, and no claim of exploit resistance is made.
