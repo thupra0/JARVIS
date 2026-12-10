@@ -22,10 +22,11 @@
 | Executor output capture | `executor/output.py`: bounded append-only byte buffer, strict aggregate limit, latched overflow and immutable snapshots | Pure buffer only; no stream attachment, producer termination, adapter or OS containment |
 | Executor reference dispatcher | `executor/dispatcher.py`: proposal revalidation, mandatory fail-closed callback, immutable handler inputs, serial execution, deadline includes authorization/queue/handler, cooperative cancellation, bounded bytes and structured results | Trusted in-process handlers only; callback is not Guardian authentication, timeout/cancellation are cooperative, and there is no OS isolation or production adapter |
 | Executor static boundary | `tests/test_executor_static_boundary.py`: AST regression checks for forbidden process/network/dynamic-code primitives and empty default registry | Regression tripwire only; not a sandbox or proof against malicious code |
+| Executor frame codec | `executor/protocol.py`: versioned 64 KiB bounded frame codec, strict UTF-8 JSON, duplicate-key rejection, depth/item/string/integer limits and immutable decode | Parser only; no pipe/socket, peer authentication, capability validation or message-specific authorization |
 
 ## 2. Not implemented
 
-- Authenticated Guardian IPC transport, endpoint ownership/ACLs, mutual peer authentication and replay-resistant framing.
+- Authenticated Guardian IPC transport, endpoint ownership/ACLs, mutual peer authentication and replay-resistant framing (the new codec is transport-neutral only).
 - Guardian-side independent canonical action reconstruction/digest verification and capability consumption over the authenticated channel.
 - OS-enforced Core/Executor role identity and the selected same-user attacker/privilege model.
 - Guardian-controlled human authentication and confirmation UI, lockout/recovery and emergency interaction.
