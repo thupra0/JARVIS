@@ -1,0 +1,86 @@
+# Core and Executor Reference Implementation: Static Review
+
+- Date: 2026-12-10
+- Branch: `chatgpt-work`
+- Scope: `core/task_graph.py`, `executor/registry.py`, and their unit tests
+- Review type: same-session static engineering review plus hosted Windows CI
+- Independence: **not an independent third-party security review**
+- Operational approval: none
+
+## 1. Summary
+
+Two deliberately non-operational foundations now exist:
+
+- Core has a bounded task-graph model and deterministic DAG validator.
+- Executor has typed operation metadata, primitive parameter rules and an explicit operation registry whose default instance contains zero operations.
+
+Neither component has an IPC connection, filesystem/process/browser/UI capability, Guardian authorization path or side-effect dispatcher. This is the intended safe scope while the owner is away from the Windows laptop and the OS security decisions remain open.
+
+## 2. Implemented and tested
+
+### Core task graph
+
+`core/task_graph.py` validates:
+- task and node identifiers;
+- exact tuple-based graph/node/dependency structure;
+- registered operation membership from an explicit caller-supplied snapshot;
+- duplicate node IDs and duplicate/self/unknown dependencies;
+- per-node dependency, node-count and edge-count limits;
+- timeout and per-node/aggregate output budgets using exact integer checks;
+- dependency cycles;
+- deterministic topological ordering.
+
+The result is a structural validation record only. It is not a schedule, authorization or execution instruction. The validator does not parse operation parameters or claim to know whether an operation is safe.
+
+### Executor operation registry
+
+`executor/registry.py` provides:
+- explicit `OperationSpec` metadata and schema versions;
+- `ParameterRule` types for bounded strings, exact integers and exact booleans;
+- exact parameter-key validation, unknown-field rejection and required-field checks;
+- bounded timeout/output requests;
+- deterministic sorted primitive parameter output;
+- empty-by-default registry semantics;
+- conservative construction rules: mutating/external-side-effect specs must require human approval and cannot claim automatic idempotent retry;
+- a one-time snapshot of the caller-owned parameter dictionary before validation.
+
+The registry returns metadata plus validated primitive parameters. It does not create a canonical action digest and does not authorize or execute anything.
+
+## 3. Review findings and disposition
+
+| ID | Finding | Disposition |
+|---|---|---|
+| CEX-01 | Re-reading a caller-owned mutable parameter dictionary at multiple validation stages could observe inconsistent contents if another thread changed it. | Fixed: copy the exact built-in dictionary once and validate the snapshot. |
+| CEX-02 | A future mutating operation could be accidentally registered with human approval disabled. | Fixed: non-read-only specs now reject that configuration. |
+| CEX-03 | A future mutating operation could be marked safe for automatic idempotent retry without a reconciliation step. | Fixed: non-read-only specs reject the generic IDEMPOTENT retry policy. |
+| CEX-04 | Task-graph operation membership is supplied by the caller and is not authoritative. | By design: Guardian must independently apply its own registry and policy. |
+| CEX-05 | Primitive string/integer/boolean validation is not path, URL, process-argument or filesystem-object canonicalization. | Open: no real operation schemas or target identity rules have been approved. |
+| CEX-06 | Risk and human-approval fields are developer-authored metadata, not human authentication or Guardian authorization. | Open: Guardian must enforce policy using a trusted registry and authenticated human/Executor identities. |
+| CEX-07 | No IPC framing, peer authentication, replay resistance, OS role separation or capability transport exists. | Open: owner must select threat model, privilege model and transport before implementation. |
+| CEX-08 | No Executor dispatcher or operation adapter exists. | Intentionally absent: do not add a generic shell or arbitrary-code escape hatch. |
+| CEX-09 | No runtime scheduler, cancellation manager, process containment integration or crash reconciliation exists for Core task graphs. | Open: design after operation contracts and Guardian protocol are stable. |
+
+## 4. Verification evidence
+
+- Core task-graph validator: hosted Windows run [48525222272](https://github.com/thupra0/JARVIS/actions/runs/48525222272), 174 tests passed on Python 3.11, 3.12 and 3.13.
+- Executor registry before the final parameter-snapshot hardening: hosted Windows run [48525788768](https://github.com/thupra0/JARVIS/actions/runs/48525788768), 202 tests passed on each Python version.
+- Latest combined state including parameter-snapshot hardening: hosted Windows run [48525858066](https://github.com/thupra0/JARVIS/actions/runs/48525858066), 202 tests passed on Python 3.11, 3.12 and 3.13.
+- The latest run therefore executed 606 successful test cases across the three hosted Windows/Python jobs (202 per job).
+
+These runs execute the repository's unittest suite on hosted Windows runners. They do not prove the user's local Windows environment, real IPC, role isolation, file/path security, process containment, persistence ACLs, DPAPI, or any production action.
+
+## 5. Required next work
+
+1. Define operation-specific schemas for synthetic fixture operations only.
+2. Keep the default registry empty; register no file/process/browser/UI operations yet.
+3. Define a transport-neutral typed protocol contract only after the owner selects the threat model and role-binding requirements.
+4. Implement a strict parser/framing layer with size/depth/duplicate-field limits, but no real OS IPC until transport selection.
+5. Define Guardian's independent canonicalization and authorization contract; do not trust Core's digest or Executor's risk label.
+6. Add a no-side-effect diagnostic flow, then a disposable-fixture-only Executor adapter after the Windows boundary is approved.
+7. Run laptop-only tests and independent review before any protected operation is enabled.
+
+## 6. Verdict
+
+**Reference scaffolding only. Not ready for operational automation.**
+
+The new Core and Executor modules increase structural validation and make the future implementation sequence concrete. They do not change the Guardian operational verdict. Keep the default Executor registry empty and the default Guardian assembly disabled.
