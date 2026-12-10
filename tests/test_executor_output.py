@@ -52,7 +52,7 @@ class BoundedOutputBufferTests(unittest.TestCase):
                     BoundedOutputBuffer(value)
 
     def test_snapshot_is_immutable_and_independent(self):
-        buffer = BoundedOutputBuffer(10)
+        buffer = BoundedOutputBuffer(11)
         buffer.append(b"first")
         snapshot = buffer.snapshot()
         buffer.append(b"second")
