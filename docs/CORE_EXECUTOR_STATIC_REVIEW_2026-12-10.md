@@ -88,6 +88,6 @@ The new Core and Executor modules increase structural validation and make the fu
 
 ## 7. Branch divergence warning
 
-The current branch comparison reports `chatgpt-work` 465 commits ahead and 6 commits behind `main`. The six main-side commits are not safe to merge blindly. In particular, main contains `tests/test_guardian_runtime_phases.py`, which imports `guardian.runtime`, but the main tree has no `guardian/runtime.py` path. The current `chatgpt-work` tree does contain `guardian/runtime.py` and already has `tests/test_guardian_runtime.py` covering the RESERVED/STARTED/COMPLETED/ABORTED lifecycle against the current method signatures. The main-side test appears to target a different/older code snapshot and must be reconciled, not merged as-is.
+The current branch comparison reports `chatgpt-work` 480 commits ahead and 6 commits behind `main`. The six main-side commits are not safe to merge blindly. In particular, main contains `tests/test_guardian_runtime_phases.py`, which imports `guardian.runtime`, but the main tree has no `guardian/runtime.py` path. The current `chatgpt-work` tree does contain `guardian/runtime.py` and already has `tests/test_guardian_runtime.py` covering the RESERVED/STARTED/COMPLETED/ABORTED lifecycle against the current method signatures. The main-side test appears to target a different/older code snapshot and must be reconciled, not merged as-is.
 
 No merge, rebase, cherry-pick, force-push or history rewrite was performed. Main remains untouched.
