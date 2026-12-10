@@ -285,9 +285,9 @@ class GuardianController:
             return CapabilityConsumeResult(
                 CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
             )
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an authenticated connection identity")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
         # Hold the controller state lock across audit + one-use consumption +
         # in-flight reservation. This is the single linearization boundary:
@@ -327,9 +327,9 @@ class GuardianController:
         side effect must not begin. A STARTED reservation remains visible to
         shutdown until complete_authorized_action() records trusted completion.
         """
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an AuthenticatedExecutorConnection")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
@@ -392,9 +392,9 @@ class GuardianController:
         This is safe after FREEZE/DISENGAGE because the registry refuses to
         remove a reservation whose side-effect start boundary was crossed.
         """
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an AuthenticatedExecutorConnection")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
@@ -451,9 +451,9 @@ class GuardianController:
         condition is satisfied. The consumed capability's original epoch is
         supplied so a completion after FREEZE is still attributable correctly.
         """
-        if not isinstance(executor, AuthenticatedExecutorConnection):
+        if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an authenticated connection identity")
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
         if type(state_epoch) is not int or state_epoch < 0:
             raise ValueError("state_epoch must be a non-negative integer")
@@ -504,7 +504,7 @@ class GuardianController:
         No dequeue/dispatch API is exposed until authenticated Executor IPC and
         one-use action capabilities are implemented.
         """
-        if not isinstance(request, ActionRequest):
+        if type(request) is not ActionRequest:
             raise TypeError("request must be an ActionRequest")
 
         with self._lock:
@@ -1055,7 +1055,7 @@ class GuardianController:
             try:
                 final_in_flight = self._action_registry.in_flight_action_ids()
                 if type(final_in_flight) is not frozenset or any(
-                    not isinstance(item, str) or not item for item in final_in_flight
+                    type(item) is not str or not item for item in final_in_flight
                 ):
                     raise TypeError("action registry returned invalid evidence")
             except Exception:
