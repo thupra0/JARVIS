@@ -107,6 +107,43 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             ), patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
 
+    def test_concurrent_close_calls_never_close_same_handle_twice(self):
+        supervisor = self.make_supervisor()
+        self.launch_mocked_processes(supervisor, 1)
+        wait_entered = threading.Event()
+        release_wait = threading.Event()
+        finished = []
+        def fake_wait(handle, timeout_ms):
+            if threading.current_thread().name == "first-close-test":
+                wait_entered.set()
+                if not release_wait.wait(timeout=3):
+                    return WAIT_TIMEOUT
+            return WAIT_OBJECT_0
+        def close_worker(label):
+            supervisor.close()
+            finished.append(label)
+        with patch.object(
+            windows_job.kernel32, "WaitForSingleObject", side_effect=fake_wait
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ) as close_handle:
+            first = threading.Thread(
+                name="first-close-test", target=lambda: close_worker("first")
+            )
+            second = threading.Thread(
+                name="second-close-test", target=lambda: close_worker("second")
+            )
+            first.start()
+            self.assertTrue(wait_entered.wait(timeout=2))
+            second.start()
+            release_wait.set()
+            first.join(timeout=3)
+            second.join(timeout=3)
+            self.assertFalse(first.is_alive())
+            self.assertFalse(second.is_alive())
+            self.assertCountEqual(finished, ["first", "second"])
+            self.assertEqual(close_handle.call_count, 2)  # Job and process exactly once
+
     def test_close_retains_process_handle_after_wait_timeout_and_retries(self):
         supervisor = self.make_supervisor()
         process = self.launch_mocked_processes(supervisor, 1)[0]
