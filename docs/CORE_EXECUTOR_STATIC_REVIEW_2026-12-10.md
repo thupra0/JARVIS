@@ -2,19 +2,16 @@
 
 - Date: 2026-12-10
 - Branch: `chatgpt-work`
-- Scope: `core/task_graph.py`, `executor/registry.py`, and their unit tests
+- Scope: `core/task_graph.py`, `executor/registry.py`, `executor/output.py`, `executor/dispatcher.py`, and their unit tests
 - Review type: same-session static engineering review plus hosted Windows CI
 - Independence: **not an independent third-party security review**
 - Operational approval: none
 
 ## 1. Summary
 
-Two deliberately non-operational foundations now exist:
+Core has a bounded task-graph model and deterministic DAG validator. Executor now has typed operation metadata, bounded output capture, and a cooperative in-process reference dispatcher for explicitly trusted handlers. The default operation registry still contains zero operations.
 
-- Core has a bounded task-graph model and deterministic DAG validator.
-- Executor has typed operation metadata, primitive parameter rules and an explicit operation registry whose default instance contains zero operations.
-
-Neither component has an IPC connection, filesystem/process/browser/UI capability, Guardian authorization path or side-effect dispatcher. This is the intended safe scope while the owner is away from the Windows laptop and the OS security decisions remain open.
+The dispatcher is not a production security boundary: its authorizer is a same-process callback, it has no authenticated Guardian connection, and Python handlers can ignore cancellation/deadline checkpoints or perform side effects. There is no OS-isolated worker, process adapter, filesystem/browser/UI capability, or production action path. This is the intended safe scope while the owner-controlled Windows security decisions remain open.
 
 ## 2. Implemented and tested
 
@@ -57,7 +54,7 @@ The registry returns metadata plus validated primitive parameters. It does not c
 | CEX-05 | Primitive string/integer/boolean validation is not path, URL, process-argument or filesystem-object canonicalization. | Open: no real operation schemas or target identity rules have been approved. |
 | CEX-06 | Risk and human-approval fields are developer-authored metadata, not human authentication or Guardian authorization. | Open: Guardian must enforce policy using a trusted registry and authenticated human/Executor identities. |
 | CEX-07 | No IPC framing, peer authentication, replay resistance, OS role separation or capability transport exists. | Open: owner must select threat model, privilege model and transport before implementation. |
-| CEX-08 | No Executor dispatcher or operation adapter exists. | Intentionally absent: do not add a generic shell or arbitrary-code escape hatch. |
+| CEX-08 | No production Guardian-authorized dispatcher, isolated worker or operation adapter exists. | Open: the in-process reference dispatcher is only a trusted-handler test seam, not a production execution boundary. Do not add a generic shell or arbitrary-code escape hatch. |
 | CEX-09 | No runtime scheduler, cancellation manager, process containment integration or crash reconciliation exists for Core task graphs. | Open: design after operation contracts and Guardian protocol are stable. |
 
 ## 4. Verification evidence
@@ -65,7 +62,7 @@ The registry returns metadata plus validated primitive parameters. It does not c
 - Core task-graph validator: hosted Windows run [48525222272](https://github.com/thupra0/JARVIS/actions/runs/48525222272), 174 tests passed on Python 3.11, 3.12 and 3.13.
 - Executor registry before the final parameter-snapshot hardening: hosted Windows run [48525788768](https://github.com/thupra0/JARVIS/actions/runs/48525788768), 202 tests passed on each Python version.
 - Latest combined state including parameter-snapshot hardening and corrected push/PR path filters: hosted Windows run [48526524651](https://github.com/thupra0/JARVIS/actions/runs/48526524651), 202 tests passed on Python 3.11, 3.12 and 3.13. The preceding run [48525858066](https://github.com/thupra0/JARVIS/actions/runs/48525858066) also passed the same 202-test matrix.
-- The latest run therefore executed 606 successful test cases across the three hosted Windows/Python jobs (202 per job).
+- The earlier run executed 606 successful test cases across its three hosted Windows/Python jobs (202 per job).
 
 These runs execute the repository's unittest suite on hosted Windows runners. They do not prove the user's local Windows environment, real IPC, role isolation, file/path security, process containment, persistence ACLs, DPAPI, or any production action.
 
@@ -101,7 +98,7 @@ The Executor registry and its tests were extended after the initial review:
 - Strict UTF-8 validation for operation descriptions and parameter strings; unpaired surrogate values are rejected.
 - Stable rejection code `PARAMETER_PAYLOAD_TOO_LARGE`.
 - Added `executor/output.py`: a pure append-only byte buffer with an aggregate output cap, no partial write on overflow, latched overflow and immutable snapshots.
-- No stream/process attachment, producer termination, adapter, dispatcher, IPC or Guardian bridge was added.
+- Added `executor/dispatcher.py`: proposal revalidation, mandatory fail-closed authorizer callback, immutable handler parameters, serialized dispatch, bounded queue wait, cooperative deadline/cancellation checkpoints, strict byte output, and structured result statuses. This is a same-process reference seam only, not authenticated Guardian authorization or OS-enforced isolation.
 
 ### New finding
 
@@ -111,8 +108,8 @@ The Executor registry and its tests were extended after the initial review:
 
 ### Latest hosted verification
 
-- Run [48539559815](https://github.com/thupra0/JARVIS/actions/runs/48539559815): all nine hosted Windows jobs passed.
+- Final Executor dispatcher run [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290): all nine hosted Windows jobs passed.
 - Matrix: Python 3.11, 3.12 and 3.13, each repeated three times.
-- Each job reports `Ran 214 tests`, for 1,926 successful test executions.
-- The first validation run exposed a test-fixture budget mismatch in the output-buffer snapshot test; the fixture was corrected before the successful run.
-- This is hosted unit-test evidence only. No local Windows tests, real output producer, process cancellation, IPC or production adapter were exercised.
+- Each job reports `Ran 233 tests`, for 2,097 successful test executions.
+- Earlier dispatcher test attempts exposed a constructor assertion mismatch and a scheduler-sensitive 1 ms timeout test. Both were corrected; the final matrix includes the bounded queue-wait test and passed all nine jobs.
+- This is hosted unit-test evidence only. No local Windows tests, real output producer, hard process cancellation, authenticated IPC or production adapter were exercised.
