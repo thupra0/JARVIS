@@ -487,7 +487,8 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Document the proposed HUB boundary: HUB can coordinate/observe but cannot authorize, mint capabilities or become a dependency for Guardian FREEZE.
 - [x] Hosted Windows run [48556481367](https://github.com/thupra0/JARVIS/actions/runs/48556481367) passed 302 tests per job across nine jobs (2,718 executions).
 - [x] Wire independent Guardian digest recomputation into the in-memory capability ledger on both issue and consume, including runtime/epoch binding.
-- [ ] Add a trusted Guardian operation registry/policy validator; never rely on caller-supplied risk or approval metadata.
+- [x] Add an independent Guardian-owned empty-by-default operation registry/policy validator; never rely on caller-supplied risk or approval metadata.
+- [ ] Populate only owner-approved synthetic operation specs and implement a real Guardian-controlled human-approval adapter.
 - [ ] Implement authenticated Guardian↔Executor IPC after OS role identity/transport decisions are approved.
 - [ ] Build an isolated, killable worker and hard cancellation/resource controls.
 - [ ] Define HUB's actual role and interfaces with the human owner before adding any HUB package/process.
