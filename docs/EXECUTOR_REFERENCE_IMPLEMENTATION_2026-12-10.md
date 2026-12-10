@@ -29,7 +29,7 @@ The aggregate parameter-byte budget is a resource bound, not a canonical seriali
 
 `executor/receipts.py` defines an immutable metadata-only receipt for a correlated action: request/runtime/epoch, operation and action digest, result status, monotonic start/finish values, output byte count and SHA-256, evidence-completeness flag, and bounded reason/error-type codes. `receipt_message()` creates the protocol envelope used for a read-only status view.
 
-Raw output is never retained in the receipt. Exception messages, secrets and page/document content are not fields. The receipt is not signed, authenticated or durable; Guardian must verify its source and persist authoritative audit evidence before HUB treats it as trusted.
+Raw output is never retained in the receipt. Exception messages, secrets and page/document content are not fields. The receipt is not signed, authenticated or durable; Guardian must verify its source and persist authoritative audit evidence before a status consumer treats it as trusted.
 
 ### Admission control
 
