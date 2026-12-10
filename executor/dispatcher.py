@@ -15,6 +15,7 @@ import time
 from types import MappingProxyType
 from typing import Callable, Mapping
 
+from .admission import TokenBucket
 from .output import BoundedOutputBuffer, OutputLimitExceeded
 from .registry import (
     OperationProposal,
@@ -95,6 +96,9 @@ class InProcessDispatcher:
         handlers: Mapping[str, Handler],
         *,
         authorizer: Authorizer,
+        rate_per_second: float = 5.0,
+        burst_capacity: int = 10,
+        admission_clock=time.monotonic,
     ) -> None:
         if not isinstance(registry, OperationRegistry):
             raise TypeError("registry must be an OperationRegistry")
@@ -110,6 +114,11 @@ class InProcessDispatcher:
         self._registry = registry
         self._handlers = MappingProxyType(dict(handlers))
         self._authorizer = authorizer
+        self._admission = TokenBucket(
+            rate_per_second=rate_per_second,
+            burst_capacity=burst_capacity,
+            clock=admission_clock,
+        )
         self._lock = threading.Lock()
 
     def dispatch(
@@ -124,6 +133,12 @@ class InProcessDispatcher:
             and isinstance(proposal.operation_id, str)
             else ""
         )
+        if not self._admission.try_acquire():
+            return DispatchResult(
+                DispatchStatus.DENIED, operation_id,
+                rejection_code="RATE_LIMITED",
+            )
+
         try:
             validated = self._registry.validate(proposal)
         except OperationRejected as exc:
