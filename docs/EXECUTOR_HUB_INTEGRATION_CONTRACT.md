@@ -93,7 +93,7 @@ No HUB-supplied approval, boolean, signature claim or role label is accepted as 
 - evidence completeness flag;
 - redaction/sensitivity label.
 
-Do not include passwords, cookies, tokens, raw page content, private document contents, full command lines or arbitrary exception text. HUB must not be able to modify the authoritative Guardian audit record by replaying status events.
+Do not include passwords, cookies, tokens, raw page content, private document contents, full command lines or arbitrary exception text. HUB must not be able to modify the authoritative Guardian audit record by replaying status events. The reference `executor/receipts.py` now produces a matching metadata-only `EXECUTION_RECEIPT` envelope with output length/hash and safe reason codes. It deliberately omits raw output. The receipt is unsigned and unauthenticated until a future Guardian-owned channel verifies its origin; HUB must treat it as untrusted display data until then.
 
 ## 5. HUB event and control rules
 
