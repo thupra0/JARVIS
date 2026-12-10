@@ -19,13 +19,13 @@ from guardian.windows_job import WAIT_OBJECT_0, WAIT_TIMEOUT, WindowsJobSupervis
 
 
 class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
-    def make_supervisor(self) -> WindowsJobSupervisor:
+    def make_supervisor(self, *, max_processes: int = 64) -> WindowsJobSupervisor:
         with patch.object(
             windows_job.kernel32, "CreateJobObjectW", return_value=101
         ), patch.object(
             windows_job.kernel32, "SetInformationJobObject", return_value=1
         ):
-            return WindowsJobSupervisor()
+            return WindowsJobSupervisor(max_processes=max_processes)
 
     def launch_mocked_processes(
         self, supervisor: WindowsJobSupervisor, count: int
@@ -214,6 +214,79 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                 windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
             ), patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
+
+    def test_launch_rejects_unexpected_initial_suspend_count(self):
+        supervisor = self.make_supervisor()
+        def fake_create_process(*args):
+            info = args[-1]._obj
+            info.hProcess = 710
+            info.hThread = 1710
+            info.dwProcessId = 778
+            info.dwThreadId = 1778
+            return 1
+        with patch.object(
+            windows_job.kernel32, "CreateProcessW", side_effect=fake_create_process
+        ), patch.object(
+            windows_job.kernel32, "AssignProcessToJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "ResumeThread", return_value=2
+        ), patch.object(
+            windows_job.kernel32, "TerminateProcess", return_value=1
+        ) as terminate, patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
+            with self.assertRaisesRegex(RuntimeError, "suspend count"):
+                supervisor.launch(sys.executable, ["-c", "pass"])
+            terminate.assert_called_once_with(710, 1)
+            self.assertEqual(supervisor._processes, {})
+            self.assertEqual(supervisor._pending_cleanup, {})
+
+    def test_supervisor_enforces_process_capacity_before_create(self):
+        supervisor = self.make_supervisor(max_processes=1)
+        process = self.launch_mocked_processes(supervisor, 1)[0]
+        try:
+            with patch.object(windows_job.kernel32, "CreateProcessW") as create_process:
+                with self.assertRaisesRegex(RuntimeError, "capacity"):
+                    supervisor.launch(sys.executable, ["-c", "pass"])
+                create_process.assert_not_called()
+        finally:
+            with patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+            ), patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+                supervisor.close()
+        self.assertNotIn(process._handle, supervisor._processes)
+
+    def test_failed_thread_handle_close_is_retained_for_retry(self):
+        supervisor = self.make_supervisor()
+        def fake_create_process(*args):
+            info = args[-1]._obj
+            info.hProcess = 720
+            info.hThread = 1720
+            info.dwProcessId = 779
+            info.dwThreadId = 1779
+            return 1
+        with patch.object(
+            windows_job.kernel32, "CreateProcessW", side_effect=fake_create_process
+        ), patch.object(
+            windows_job.kernel32, "AssignProcessToJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "ResumeThread", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=0
+        ):
+            process = supervisor.launch(sys.executable, ["-c", "pass"])
+        self.assertIn(1720, supervisor._pending_thread_handles)
+        with patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", side_effect=[1, 1, 1]
+        ) as close_handle:
+            supervisor.close()
+        self.assertNotIn(1720, supervisor._pending_thread_handles)
+        self.assertEqual(close_handle.call_count, 3)
+        self.assertNotIn(process._handle, supervisor._processes)
 
     def test_failed_launch_retains_unresolved_suspended_process_for_close_retry(self):
         supervisor = self.make_supervisor()
