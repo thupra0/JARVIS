@@ -26,6 +26,7 @@
 | Executor reference dispatcher | `executor/dispatcher.py`: proposal revalidation, mandatory fail-closed callback, immutable handler inputs, serial execution, deadline includes authorization/queue/handler, cooperative cancellation, bounded bytes and structured results | Trusted in-process handlers only; callback is not Guardian authentication, timeout/cancellation are cooperative, and there is no OS isolation or production adapter |
 | Executor static boundary | `tests/test_executor_static_boundary.py`: AST regression checks for forbidden process/network/dynamic-code primitives and empty default registry | Regression tripwire only; not a sandbox or proof against malicious code |
 | Executor frame codec | `executor/protocol.py`: versioned 64 KiB bounded frame codec, strict UTF-8 JSON, duplicate-key rejection, depth/item/string/integer limits and immutable decode | Parser only; no pipe/socket, peer authentication, capability validation or message-specific authorization |
+| Executor admission | `executor/admission.py`: thread-safe process-local token bucket; dispatcher charges invalid requests before validation/authorization | Process-local only; no per-client identity, IPC edge rate limit or OS resource enforcement |
 
 ## 2. Not implemented
 
