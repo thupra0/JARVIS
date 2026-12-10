@@ -146,6 +146,39 @@ class GuardianContractValidationTests(unittest.TestCase):
                 process_creation_coverage_complete=True,
             )
 
+    def test_snapshot_and_evidence_integer_and_collection_bounds(self):
+        base = dict(
+            state=GuardianState.RUNNING, epoch=1, revision=2,
+            runtime_id="runtime-1", action_gate_open=True,
+            startup_recovery_required=False, interrupted_shutdown=False,
+            queued_request_ids=(),
+        )
+        with self.assertRaises(ValueError):
+            GuardianSnapshot(**{**base, "epoch": 0x8000000000000000})
+        with self.assertRaises(ValueError):
+            PersistedGuardianState(
+                state=GuardianState.RUNNING,
+                epoch=0x8000000000000000,
+                revision=1,
+                runtime_id="runtime-1",
+            )
+        with self.assertRaises(ValueError):
+            ProcessIdentity(0x1_0000_0000, 1, "a" * 64)
+        with self.assertRaises(ValueError):
+            ShutdownEvidence(
+                captured_epoch=1,
+                expected_processes=frozenset(),
+                terminated_processes=frozenset(),
+                unresolved_processes=frozenset(),
+                required_resources=frozenset(f"resource-{i}" for i in range(4097)),
+                released_resources=frozenset(),
+                unresolved_launch_ids=frozenset(),
+                unresolved_action_ids=frozenset(),
+                launch_gate_closed=True,
+                accepted_launches_reconciled=True,
+                process_creation_coverage_complete=True,
+            )
+
     def test_runtime_id_is_validated_as_a_safe_identifier(self):
         PersistedGuardianState(
             state=GuardianState.FROZEN,
