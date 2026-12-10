@@ -8,7 +8,7 @@ JARVIS is in its safety-foundation stage. The repository contains a pure Guardia
 
 These components are **not a production security boundary**. In particular, the Windows supervisor is not integrated into GuardianController and does not establish complete descendant accounting or creator-death recovery. Real authenticated IPC, OS-enforced Core/Executor role separation, human authentication/confirmation UI, authenticated anti-rollback storage, canonical action validation, and a trusted Executor dispatcher remain unimplemented.
 
-See [Guardian Readiness Matrix](docs/GUARDIAN_READINESS_MATRIX.md) for the current implemented/not-implemented inventory, verification evidence and remaining gates.
+See [Guardian Readiness Matrix](docs/GUARDIAN_READINESS_MATRIX.md) for the current implemented/not-implemented inventory, verification evidence and remaining gates. The [Core/Executor Architecture and Build Plan](docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md) defines the target process boundaries, action flow, adapter contract, test strategy and staged implementation plan.
 
 ## Run the unit tests
 
