@@ -257,6 +257,58 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         )
         self.assertEqual(result.decision, CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
 
+    def test_issue_recomputes_digest_and_rejects_tampered_action(self):
+        tampered = make_action_request(
+            "tampered-digest", digest_override="a" * 64
+        )
+        result = self.ledger.issue(executor=self.executor, request=tampered)
+        self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
+        self.assertEqual(self.policy.calls, 0)
+
+    def test_issue_requires_a_canonical_action_description(self):
+        legacy = ActionRequest("legacy-request", "files.read", "a" * 64)
+        result = self.ledger.issue(executor=self.executor, request=legacy)
+        self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
+        self.assertEqual(self.policy.calls, 0)
+
+    def test_issue_rejects_stale_runtime_or_epoch_binding(self):
+        stale_epoch = make_action_request("stale-epoch", epoch=9)
+        stale_runtime = make_action_request("stale-runtime", runtime_id="runtime-old")
+        for request in (stale_epoch, stale_runtime):
+            with self.subTest(request=request.request_id):
+                result = self.ledger.issue(executor=self.executor, request=request)
+                self.assertEqual(result.decision, CapabilityIssueDecision.STALE_STATE)
+
+    def test_consume_recomputes_digest_and_keeps_valid_grant_unconsumed(self):
+        token = self.issue()
+        changed_action = GuardianActionDescription(
+            request_id=self.request.request_id,
+            runtime_id="runtime-cap-1",
+            state_epoch=10,
+            operation_id="files.read",
+            schema_version=1,
+            timeout_ms=1000,
+            max_output_bytes=511,
+            risk="READ_ONLY",
+            retry_policy="IDEMPOTENT",
+            requires_human_approval=False,
+            parameters=(),
+        )
+        forged = ActionRequest(
+            self.request.request_id,
+            self.request.operation_id,
+            self.request.canonical_action_digest,
+            changed_action,
+        )
+        rejected = self.ledger.consume(
+            executor=self.executor, opaque_token=token, request=forged
+        )
+        self.assertEqual(rejected.decision, CapabilityConsumeDecision.ACTION_MISMATCH)
+        accepted = self.ledger.consume(
+            executor=self.executor, opaque_token=token, request=self.request
+        )
+        self.assertEqual(accepted.decision, CapabilityConsumeDecision.CONSUMED)
+
     def test_issue_is_denied_when_policy_denies_or_throws(self):
         self.policy.decision = AuthorizationDecision.DENIED
         denied = self.ledger.issue(executor=self.executor, request=self.request)
