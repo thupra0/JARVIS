@@ -243,3 +243,8 @@ This section supersedes earlier historical statements above that say the action-
 - Hosted Windows CI run [48525858066](https://github.com/thupra0/JARVIS/actions/runs/48525858066) passed 202 tests on Python 3.11, 3.12 and 3.13.
 - Current limitations remain: no authenticated IPC, OS role separation, human authentication UI, production storage integrity/anti-rollback, operation-specific target canonicalization, Executor dispatcher, process integration or browser/ERP adapter.
 - The default Guardian assembly remains disabled and the default Executor registry remains empty. No laptop-dependent tests were run in this work session.
+
+
+## Branch divergence and integration gate — 2026-12-10
+
+GitHub's compare API reports `chatgpt-work` is 465 commits ahead and 6 commits behind `main`. The branch histories have diverged. The current `main` head remains `0ef58f615ca95222ffbeda598be96e4ec9a561df40e9967e9078520a507aac94`; the current `chatgpt-work` head at this check was `21fc27cfbd73dc1bb93ed37e78dfe166dddebf8f04af4fe4312ef96da05a1dee`. Both branches report unprotected. No repository settings were changed. Do not merge, rebase, force-push or rewrite history until the owner requests a selective integration review. The current Core/Executor implementation and hosted test evidence are on `chatgpt-work` only.
