@@ -98,8 +98,8 @@ class InProcessDispatcher:
     ) -> None:
         if not isinstance(registry, OperationRegistry):
             raise TypeError("registry must be an OperationRegistry")
-        if type(handlers) is not dict or not handlers:
-            raise ValueError("handlers must be a non-empty exact dict")
+        if type(handlers) is not dict:
+            raise ValueError("handlers must be an exact dict")
         if not callable(authorizer):
             raise TypeError("authorizer must be callable")
         if set(handlers) != set(registry.operation_ids):
