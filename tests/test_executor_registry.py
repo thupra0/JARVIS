@@ -76,7 +76,7 @@ class ExecutorRegistryTests(unittest.TestCase):
 
     def test_format_and_bidi_controls_are_rejected_in_text(self):
         registry = OperationRegistry((spec(),))
-        for value in ("safe\\u202eevil", "zero\\u200bwidth"):
+        for value in ("safe\u202eevil", "zero\u200bwidth"):
             with self.subTest(value=value):
                 self.assert_rejected(
                     "STRING_PARAMETER_INVALID", registry,
