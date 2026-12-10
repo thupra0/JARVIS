@@ -157,14 +157,25 @@ class InProcessDispatcher:
                 rejection_code="INVALID_CANCELLATION_TOKEN",
             )
 
-        # One handler at a time. This lock is not a cross-process control.
-        with self._lock:
+        # Include time spent waiting for the process-local serial slot in the
+        # cooperative budget. Poll so queued requests can observe cancellation.
+        deadline = time.monotonic() + validated.timeout_ms / 1000
+        while True:
+            if cancel_event.is_set():
+                return DispatchResult(
+                    DispatchStatus.CANCELLED, validated.operation_id
+                )
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return DispatchResult(
+                    DispatchStatus.TIMED_OUT, validated.operation_id
+                )
+            if self._lock.acquire(timeout=min(remaining, 0.05)):
+                break
+
+        try:
             output = BoundedOutputBuffer(validated.max_output_bytes)
-            context = ExecutionContext(
-                time.monotonic() + validated.timeout_ms / 1000,
-                cancel_event,
-                output,
-            )
+            context = ExecutionContext(deadline, cancel_event, output)
             try:
                 context.checkpoint()
                 parameters = MappingProxyType(dict(validated.parameters))
@@ -195,3 +206,5 @@ class InProcessDispatcher:
                 DispatchStatus.SUCCEEDED, validated.operation_id,
                 output=output.snapshot(),
             )
+        finally:
+            self._lock.release()
