@@ -36,7 +36,7 @@ class ExecutorStaticBoundaryTests(unittest.TestCase):
         findings = []
         for path in sorted(ROOT.glob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            module_aliases = {}
+            module_aliases = set()
             imported_dangerous_names = set()
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
