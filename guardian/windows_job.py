@@ -34,6 +34,7 @@ CREATE_NO_WINDOW = 0x08000000
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
 JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x00000400
+JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 0x00000008
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 SYNCHRONIZE = 0x00100000
 WAIT_OBJECT_0 = 0
@@ -153,11 +154,21 @@ class WindowsJobSupervisor:
     and treat a failed termination/wait as unresolved, never as success.
     """
 
-    def __init__(self, *, kill_on_close: bool = True, max_processes: int = 64) -> None:
+    def __init__(
+        self, *, kill_on_close: bool = True, max_processes: int = 64,
+        max_job_processes: int = 128,
+    ) -> None:
         if type(kill_on_close) is not bool or not kill_on_close:
             raise ValueError("KILL_ON_JOB_CLOSE must remain enabled for this supervisor")
         if type(max_processes) is not int or not 1 <= max_processes <= 256:
             raise ValueError("max_processes must be an exact integer from 1 to 256")
+        if (
+            type(max_job_processes) is not int
+            or not max_processes <= max_job_processes <= 4096
+        ):
+            raise ValueError(
+                "max_job_processes must be an exact integer >= max_processes and <= 4096"
+            )
         _configure_api()
         self._lock = threading.RLock()
         self._processes: dict[int, ManagedProcess] = {}  # keyed by retained HANDLE, not reusable PID
@@ -169,9 +180,13 @@ class WindowsJobSupervisor:
             kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
         )
         limits = EXTENDED_LIMIT_INFORMATION()
-        flags = JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
-        flags |= JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        flags = (
+            JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
+            | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            | JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+        )
         limits.BasicLimitInformation.LimitFlags = flags
+        limits.BasicLimitInformation.ActiveProcessLimit = max_job_processes
         try:
             _check(
                 kernel32.SetInformationJobObject(
