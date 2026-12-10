@@ -10,8 +10,8 @@ from typing import Callable
 class TokenBucket:
     """Thread-safe bounded token bucket with fail-closed clock handling.
 
-    This limits request admission within one process only. It is not a
-    per-user quota, cross-process rate limit, denial-of-service boundary, or
+    This limits request admission within one dispatcher instance only. It is not a
+    process-wide/per-user quota, cross-process rate limit, denial-of-service boundary, or
     substitute for OS resource controls.
     """
 
