@@ -2,7 +2,7 @@
 
 - Date: 2026-12-10
 - Branch: `chatgpt-work`
-- Scope: `core/task_graph.py`, Executor registry/canonicalizer/protocol/admission/output/dispatcher, `guardian/action_canonical.py`, and their unit tests
+- Scope: `core/task_graph.py`, Executor registry/canonicalizer/protocol/admission/output/dispatcher, `guardian/action_canonical.py`, `guardian/action_policy.py`, and their unit tests
 - Review type: same-session static engineering review plus hosted Windows CI
 - Independence: **not an independent third-party security review**
 - Operational approval: none
@@ -119,6 +119,7 @@ The Executor registry and its tests were extended after the initial review:
 
 - Added `executor/canonical.py`: deterministic action digest binds request ID, runtime ID, epoch, operation/schema, timeout/output budgets, risk/retry metadata and sorted typed parameters.
 - Added `guardian/action_canonical.py`: independent implementation with no Executor import. Cross-component tests verify byte-for-byte equality and digest changes on altered action fields. It is wired into the in-memory Guardian capability ledger's issue/consume path; trusted operation policy validation and authenticated IPC remain open.
+- Added `guardian/action_policy.py`: empty-by-default Guardian-owned operation allowlist with independent schema/risk/retry/approval/parameter/state/epoch/principal checks. It has no production operation registrations or real human-approval adapter.
 - Added `executor/protocol.py`: strict transport-neutral frame codec with a fixed versioned header, 64 KiB payload bound, duplicate-key rejection, strict UTF-8, no floats/non-finite values, bounded nesting/items/strings/integers, exact envelope keys, and immutable decoded data. It is not a pipe/socket or authenticated IPC implementation.
 - Added `executor/admission.py`: process-local token bucket charged before proposal validation/authorization; fail-closed clock handling and concurrency tests.
 - Hardened registry exact-type and Unicode format-control checks; included authorizer latency in the cooperative deadline.
