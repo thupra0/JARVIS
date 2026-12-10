@@ -20,6 +20,7 @@ import threading
 import time
 from dataclasses import dataclass
 
+from guardian.action_canonical import guardian_action_digest
 from guardian.contracts import (
     ActionAuthorizationPolicy,
     ActionRequest,
@@ -146,8 +147,19 @@ class ActionCapabilityLedger:
         """Evaluate policy and atomically issue one exact action grant."""
         if not isinstance(executor, AuthenticatedExecutorConnection):
             raise TypeError("executor must be an authenticated connection identity")
-        if not isinstance(request, ActionRequest):
-            raise TypeError("request must be an ActionRequest")
+        if type(request) is not ActionRequest:
+            raise TypeError("request must be an exact ActionRequest")
+        action = request.canonical_action
+        if action is None:
+            return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
+        try:
+            computed_digest = guardian_action_digest(action)
+        except Exception:
+            return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
+        if not hmac.compare_digest(
+            computed_digest, request.canonical_action_digest
+        ):
+            return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
 
         try:
             snapshot = self._safe_snapshot()
@@ -158,6 +170,11 @@ class ActionCapabilityLedger:
             self._sync_epoch_locked(snapshot)
             if not self._snapshot_allows_actions(snapshot):
                 return CapabilityIssueResult(CapabilityIssueDecision.ACTION_GATE_CLOSED)
+            if (
+                action.state_epoch != snapshot.epoch
+                or action.runtime_id != (snapshot.runtime_id or "")
+            ):
+                return CapabilityIssueResult(CapabilityIssueDecision.STALE_STATE)
             self._purge_expired_locked(self._clock())
             if request.request_id in self._seen_request_ids:
                 return CapabilityIssueResult(CapabilityIssueDecision.DUPLICATE_REQUEST)
@@ -262,8 +279,19 @@ class ActionCapabilityLedger:
         """
         if not isinstance(executor, AuthenticatedExecutorConnection):
             raise TypeError("executor must be an authenticated connection identity")
-        if not isinstance(request, ActionRequest):
-            raise TypeError("request must be an ActionRequest")
+        if type(request) is not ActionRequest:
+            raise TypeError("request must be an exact ActionRequest")
+        action = request.canonical_action
+        if action is None:
+            return CapabilityConsumeResult(CapabilityConsumeDecision.ACTION_MISMATCH)
+        try:
+            computed_digest = guardian_action_digest(action)
+        except Exception:
+            return CapabilityConsumeResult(CapabilityConsumeDecision.ACTION_MISMATCH)
+        if not hmac.compare_digest(
+            computed_digest, request.canonical_action_digest
+        ):
+            return CapabilityConsumeResult(CapabilityConsumeDecision.ACTION_MISMATCH)
         if not isinstance(opaque_token, str) or not 32 <= len(opaque_token) <= 256:
             return CapabilityConsumeResult(CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
 
@@ -320,6 +348,8 @@ class ActionCapabilityLedger:
                     )
                     and grant.runtime_id == (current.runtime_id or "")
                     and grant.state_epoch == current.epoch
+                    and action.runtime_id == (current.runtime_id or "")
+                    and action.state_epoch == current.epoch
                 )
                 if not same_action:
                     return CapabilityConsumeResult(
