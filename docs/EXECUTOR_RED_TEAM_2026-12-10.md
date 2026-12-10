@@ -236,3 +236,17 @@ Workflow [48596455377](https://github.com/thupra0/JARVIS/actions/runs/4859645537
 - Latest code/test commit: [66ffc4b](https://github.com/thupra0/JARVIS/commit/66ffc4b333c80c6329f6e63b6dcc677c8ed10a1b5aaec98b39ac0ba1b6293811). It additionally makes bounded output capture thread-safe and adds a concurrent aggregate-budget regression test.
 - Workflow [48596832027](https://github.com/thupra0/JARVIS/actions/runs/48596832027) checked the 361-test suite on all nine Windows/Python matrix jobs. All nine test steps report success; the workflow was still completing runner cleanup when this note was written. A full terminal workflow conclusion is not claimed here.
 - The test suite is hosted Windows CI, not execution on the owner's Windows 11 laptop. No real IPC, OS identity separation, key provisioning, worker isolation, hard cancellation, path/handle security or production action adapter has been validated.
+
+## Follow-up: authorization and queue linearization
+
+A deeper lifecycle review found a capability-consumption race in the in-process dispatcher: authorization previously ran before acquiring the serial execution lock. A request could consume a one-use Guardian capability, then expire while waiting for the handler slot. The dispatcher now reserves the serial slot before invoking the authorizer. Queue wait, authorization latency and handler work share one deadline. A new regression test holds the first handler, queues a short-deadline second request, and proves the second request times out without invoking the authorizer or consuming another capability.
+
+This closes that specific queue-after-authorization gap in the reference dispatcher. It does **not** close the broader Guardian action lifecycle gap: the reference integration still needs a trusted adapter contract for every terminal path (handler success, handler exception, cancellation, timeout, output overflow, and failure before handler entry) so RESERVED/STARTED reservations are only aborted/completed with truthful evidence. The current synthetic happy-path flow manually reports completion after dispatch. Do not infer that all terminal paths are wired to Guardian completion.
+
+The change does not make the callback authenticated or preemptible, and does not supply OS process isolation. It is still a same-process test seam.
+
+## Verification addendum: authorization linearization and protocol hardening
+
+- Current code/test commit: [63029b9](https://github.com/thupra0/JARVIS/commit/63029b9ec69aaeb407f2d4856e17c0ac4edcc9db0f5de9da70769819a1efbac0).
+- Hosted Windows workflow [48599383518](https://github.com/thupra0/JARVIS/actions/runs/48599383518) completed successfully across all nine jobs: Python 3.11, 3.12 and 3.13, each repeated three times. Each job ran 364 tests, for 3,276 successful test executions.
+- This is hosted Windows CI, not a run on the owner's Windows 11 laptop. IPC, process identity, Job Object integration, real side-effect adapters and local path/handle safety remain unverified.
