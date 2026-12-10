@@ -161,6 +161,19 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         )
         self.assertEqual(result.decision, CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED)
 
+    def test_capability_ttl_rejects_numeric_subclasses(self):
+        class HostileFloat(float):
+            def __lt__(self, other):
+                raise AssertionError("overridden numeric comparison executed")
+        with self.assertRaises(ValueError):
+            ActionCapabilityLedger(
+                snapshot_provider=self.provider,
+                authorization_policy=self.policy,
+                action_registry=self.registry,
+                ttl_seconds=HostileFloat(5.0),
+                clock=self.clock,
+            )
+
     def test_exact_action_grant_is_consumed_once(self):
         token = self.issue()
         result = self.ledger.consume(
