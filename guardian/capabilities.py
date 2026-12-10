@@ -89,13 +89,11 @@ class ActionCapabilityLedger:
             )
         if (
             type(ttl_seconds) not in (int, float)
-            
             or not 0 < ttl_seconds <= 30
         ):
             raise ValueError("ttl_seconds must be greater than 0 and at most 30")
         if (
             type(maximum_ttl_seconds) not in (int, float)
-            
             or not 0 < maximum_ttl_seconds <= 60
         ):
             raise ValueError("maximum_ttl_seconds must be greater than 0 and at most 60")
