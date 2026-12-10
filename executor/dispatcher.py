@@ -163,41 +163,10 @@ class InProcessDispatcher:
         # handler work. A synchronous authorizer cannot be forcibly preempted;
         # an over-budget return is rejected before any handler can run.
         deadline = time.monotonic() + validated.timeout_ms / 1000
-        if cancel_event.is_set():
-            return DispatchResult(
-                DispatchStatus.CANCELLED, validated.operation_id
-            )
-        try:
-            authorized = self._authorizer(validated)
-        except Exception:
-            if cancel_event.is_set():
-                return DispatchResult(
-                    DispatchStatus.CANCELLED, validated.operation_id
-                )
-            if time.monotonic() >= deadline:
-                return DispatchResult(
-                    DispatchStatus.TIMED_OUT, validated.operation_id
-                )
-            return DispatchResult(
-                DispatchStatus.DENIED, validated.operation_id,
-                rejection_code="AUTHORIZATION_CHECK_FAILED",
-            )
-        if cancel_event.is_set():
-            return DispatchResult(
-                DispatchStatus.CANCELLED, validated.operation_id
-            )
-        if time.monotonic() >= deadline:
-            return DispatchResult(
-                DispatchStatus.TIMED_OUT, validated.operation_id
-            )
-        if authorized is not True:
-            return DispatchResult(
-                DispatchStatus.DENIED, validated.operation_id,
-                rejection_code="AUTHORIZATION_REQUIRED",
-            )
-
-        # Include time spent waiting for the process-local serial slot in the
-        # same request budget. Poll so queued requests can observe cancellation.
+        # Reserve the serial execution slot BEFORE asking Guardian to consume
+        # an authorization capability. Otherwise a request could be approved,
+        # then time out while queued, leaving a consumed/in-flight capability
+        # for an operation whose handler never starts.
         while True:
             if cancel_event.is_set():
                 return DispatchResult(
@@ -210,6 +179,40 @@ class InProcessDispatcher:
                 )
             if self._lock.acquire(timeout=min(remaining, 0.05)):
                 break
+
+        try:
+            if cancel_event.is_set():
+                return DispatchResult(
+                    DispatchStatus.CANCELLED, validated.operation_id
+                )
+            try:
+                authorized = self._authorizer(validated)
+            except Exception:
+                if cancel_event.is_set():
+                    return DispatchResult(
+                        DispatchStatus.CANCELLED, validated.operation_id
+                    )
+                if time.monotonic() >= deadline:
+                    return DispatchResult(
+                        DispatchStatus.TIMED_OUT, validated.operation_id
+                    )
+                return DispatchResult(
+                    DispatchStatus.DENIED, validated.operation_id,
+                    rejection_code="AUTHORIZATION_CHECK_FAILED",
+                )
+            if cancel_event.is_set():
+                return DispatchResult(
+                    DispatchStatus.CANCELLED, validated.operation_id
+                )
+            if time.monotonic() >= deadline:
+                return DispatchResult(
+                    DispatchStatus.TIMED_OUT, validated.operation_id
+                )
+            if authorized is not True:
+                return DispatchResult(
+                    DispatchStatus.DENIED, validated.operation_id,
+                    rejection_code="AUTHORIZATION_REQUIRED",
+                )
 
         try:
             output = BoundedOutputBuffer(validated.max_output_bytes)
