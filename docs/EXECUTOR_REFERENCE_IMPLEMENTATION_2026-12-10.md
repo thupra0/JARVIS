@@ -98,7 +98,7 @@ No generic shell or arbitrary-code operation is registered. Do not add one as a 
 
 ## Verification
 
-The repository workflow runs the complete unittest suite three times on each of Python 3.11, 3.12 and 3.13 using hosted Windows runners. Final current code verification: [48558568189](https://github.com/thupra0/JARVIS/actions/runs/48558568189), with all nine hosted Windows jobs passing and 327 tests per job (2,943 successful test executions). Matrix: Python 3.11, 3.12 and 3.13, each repeated three times. This includes the independent Guardian digest recomputation, Guardian-owned policy, protocol parser and flood/admission tests.
+The repository workflow runs the complete unittest suite three times on each of Python 3.11, 3.12 and 3.13 using hosted Windows runners. Final current code verification: [48559492069](https://github.com/thupra0/JARVIS/actions/runs/48559492069), with all nine hosted Windows jobs passing and 339 tests per job (3,051 successful test executions). Matrix: Python 3.11, 3.12 and 3.13, each repeated three times. This includes the independent Guardian digest recomputation, Guardian-owned policy, protocol parser and flood/admission tests.
 
 Hosted tests cannot certify local Windows IPC, process containment, DACLs, path/reparse behaviour, or cancellation of real processes. Those remain laptop-only gates. The local Windows harnesses and the full current suite still need to be rerun on the owner's laptop.
 
