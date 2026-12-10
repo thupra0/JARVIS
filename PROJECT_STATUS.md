@@ -3,12 +3,15 @@
 ## Current Executor update — 2026-12-10
 
 - Core task-graph validation, Executor operation metadata, bounded output capture, and a cooperative in-process reference dispatcher are implemented on `chatgpt-work`.
-- Registry hardening includes aggregate UTF-8 parameter-byte limits, a 64-parameter schema cap, strict UTF-8 rejection, and conservative risk/retry metadata checks.
-- `executor/output.py` enforces a bounded append-only byte capture with latched overflow and immutable snapshots.
-- `executor/dispatcher.py` revalidates proposals, requires a fail-closed authorizer callback, serializes trusted handlers, bounds queue wait and cooperative execution time, supports cooperative cancellation, and returns structured outcomes.
-- The dispatcher authorizer is only a same-process test seam, not authenticated Guardian approval. Python handlers can ignore checkpoints or perform side effects; there is no OS isolation or hard preemption. The default registry remains empty and no real operation adapter is registered.
-- Hosted Windows run [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290) passed all nine jobs: Python 3.11, 3.12 and 3.13, each repeated three times. Each job ran 233 tests (2,097 successful test executions).
-- This is hosted unit-test evidence, not local laptop or production integration evidence. Authenticated IPC, OS role separation, hard process cancellation/containment, canonical target validation, and real adapter verification remain open.
+- `executor/canonical.py` now creates a deterministic, versioned, typed action digest bound to request ID, Guardian runtime ID, state epoch, operation/schema, timeout/output budget, risk/retry metadata and sorted typed parameters. It produces the digest shape accepted by Guardian's `ActionRequest`; Guardian-side independent recomputation remains required.
+- Registry hardening includes aggregate UTF-8 parameter-byte limits, a 64-parameter schema cap, strict UTF-8 checks, rejection of Unicode format/bidi controls, and exact-type checks for proposal/spec/rule inputs.
+- `executor/dispatcher.py` revalidates proposals, requires a fail-closed authorizer callback, validates cancellation before authorization, includes authorization latency in its cooperative deadline, serializes trusted handlers, bounds queue wait, and returns structured outcomes.
+- Added static AST boundary tests that prevent current Executor modules from importing process/network/dynamic-code primitives or exposing a generic shell/script operation. This is a regression tripwire, not a sandbox.
+- Added `docs/EXECUTOR_RED_TEAM_2026-12-10.md`, mapping current controls and open attack paths to OWASP Agentic Top 10 2026, OWASP Excessive Agency, NIST agent identity guidance, Australian Cyber Security Centre testing-environment guidance, and MITRE ATLAS.
+- Added `docs/EXECUTOR_HUB_INTEGRATION_CONTRACT.md`. The current repository has no HUB implementation or owner-defined HUB interface; the document proposes a non-authoritative integration boundary and does not add a fourth process.
+- The in-process dispatcher remains a trusted-handler test seam. Its callback is not authenticated Guardian approval; synchronous callbacks and handlers cannot be forcibly preempted. The default registry remains empty and no real operation adapter is registered.
+- Latest new red-team CI is still being verified. Earlier passing run [48547959290](https://github.com/thupra0/JARVIS/actions/runs/48547959290) predates these additions and does not verify them.
+- Hosted CI is not local laptop or production integration evidence. Authenticated IPC, OS role separation, hard process cancellation/containment, Windows path/handle canonicalization, Guardian digest recomputation, and real adapter verification remain open.
 - Operational verdict remains **NOT READY** for real desktop automation or ERP access.
 
 
