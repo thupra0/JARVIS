@@ -1,4 +1,4 @@
-name: Guardian policy tests
+name: JARVIS safety-core tests
 
 on:
   push:
@@ -6,6 +6,9 @@ on:
       - chatgpt-work
     paths:
       - "guardian/**"
+      - "core/**"
+      - "executor/**"
+      - "protocol/**"
       - "tests/**"
       - ".github/workflows/guardian-policy-tests.yml"
   pull_request:
