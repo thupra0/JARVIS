@@ -91,7 +91,19 @@ Parameter insertion order cannot change the digest. Changing any action paramete
 
 A synchronous callback that blocks forever still cannot be preempted by this in-process design. Production authorization must use bounded authenticated IPC and a separately supervised worker.
 
-### 4. Static security boundary regression
+### 4. Transport-neutral frame codec
+
+New `executor/protocol.py` provides a versioned fixed-header frame codec:
+- 64 KiB payload cap and exact frame-length enforcement;
+- strict UTF-8 JSON parsing and deterministic serialization;
+- duplicate object-key rejection;
+- no floats or non-finite numeric values;
+- bounded depth, item count, string size and signed integer range;
+- exact top-level envelope keys and immutable decoded mappings/sequences.
+
+It does not open a pipe/socket, authenticate a peer, validate a capability, or decide what a message is allowed to do. Message-specific schemas and transport remain separate gates.
+
+### 5. Static security boundary regression
 
 New `tests/test_executor_static_boundary.py` scans the Executor package AST and rejects imports/calls associated with process creation, networking, dynamic code execution and direct file opening. It also asserts that the default registry is empty and no shell/script/command operation is registered.
 
@@ -108,6 +120,8 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 - subclassed proposals/specs are rejected;
 - invalid/pre-cancelled requests do not reach the authorizer;
 - authorization latency consumes the request budget;
+- frame parser rejects duplicate JSON keys, floats, non-finite values, malformed UTF-8, oversized/deep payloads, invalid headers, truncation and trailing bytes;
+- deterministic randomized protocol round-trips exercise 200 generated envelopes;
 - static checks prohibit current Executor package from importing process/network/dynamic-code primitives;
 - output overflow, cancellation, exceptions, immutable parameters and queue timeouts remain tested.
 
@@ -129,7 +143,7 @@ This is a regression tripwire, not a sandbox: malicious code in a future adapter
 
 ## Required next milestones
 
-1. Implement an authenticated, versioned, bounded Guardian↔Executor IPC frame parser and fuzz it offline; do not mistake parsing for authentication.
+1. Define operation-specific message schemas and fuzz the transport-neutral frame parser; do not mistake parsing for authentication.
 2. Define and test an OS identity strategy that distinguishes Core, Executor and Guardian.
 3. Build a disposable worker supervisor with hard termination, resource limits and retained-handle evidence.
 4. Have Guardian independently recompute canonical action digests and consume its one-use grant atomically with in-flight reservation.
