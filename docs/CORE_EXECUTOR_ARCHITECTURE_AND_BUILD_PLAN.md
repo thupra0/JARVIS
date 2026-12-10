@@ -416,6 +416,7 @@ Phases 1-3 are the next sensible software work while the laptop is unavailable. 
 | `guardian/controller.py` | Guardian in-process state/authorization orchestration | No authenticated IPC or production assembly |
 | `guardian/contracts.py` | Typed records and dependency ports | Not a wire protocol |
 | `guardian/capabilities.py` | One-use in-memory capability ledger | No production key custody/transport |
+| `guardian/action_canonical.py` | Independent Guardian-side action digest reconstruction, no Executor import | Not wired into Guardian policy/ledger or authenticated IPC |
 | `guardian/runtime.py` | In-flight lifecycle registry | In-memory; no real Executor |
 | `guardian/sqlite_repository.py` | Transactional storage candidate | No anti-rollback, authenticated integrity or approved ACL |
 | `guardian/windows_job.py` | Windows Job Object reference adapter | Standalone; incomplete creator-death/descendant proof |
@@ -430,7 +431,7 @@ No Core planner or production Executor should be wired directly into these modul
 
 ## 12.1 Executor reference hardening and red-team status
 
-The current reference code now includes a deterministic, versioned action digest builder in `executor/canonical.py`. It binds the exact request ID, Guardian runtime ID, state epoch, operation ID/schema version, timeout/output budgets, risk/retry/approval metadata and typed parameters. It is intended to produce the digest passed to Guardian's existing `ActionRequest` contract. Guardian must independently reconstruct and verify the digest; trusting a digest supplied by Core or Executor would defeat complete mediation.
+The current reference code now includes a deterministic, versioned action digest builder in `executor/canonical.py`. It binds the exact request ID, Guardian runtime ID, state epoch, operation ID/schema version, timeout/output budgets, risk/retry/approval metadata and typed parameters. It is intended to produce the digest passed to Guardian's existing `ActionRequest` contract. Guardian must independently reconstruct and verify the digest; trusting a digest supplied by Core or Executor would defeat complete mediation. The independent pure helper exists in `guardian/action_canonical.py`, with cross-component tests, but is not yet connected to capability issuance/consumption.
 
 The registry rejects subclassed proposal/spec/rule objects and Unicode control/format/surrogate characters in free-form strings. The in-process dispatcher validates cancellation tokens before authorization and includes synchronous authorization latency in the cooperative request deadline. It cannot preempt a blocked callback or handler.
 
