@@ -110,18 +110,24 @@ class InMemoryActionRuntimeRegistryTests(unittest.TestCase):
             )
 
         self.assertEqual(self.reserve(), ActionReservationDecision.RESERVED)
-        for method in (self.registry.start_authorized_action,
-                       self.registry.abort_unstarted_action,
-                       self.registry.complete_authorized_action):
-            with self.subTest(method=method.__name__):
-                with self.assertRaises(TypeError):
-                    method(
-                        executor=hostile_executor,
-                        request=self.request,
-                        state_epoch=5,
-                        runtime_id="runtime-1",
-                        **({"snapshot": self.snapshot} if method is self.registry.start_authorized_action else {}),
-                    )
+        calls = (
+            lambda: self.registry.start_authorized_action(
+                executor=hostile_executor, request=self.request,
+                state_epoch=5, snapshot=self.snapshot,
+            ),
+            lambda: self.registry.abort_unstarted_action(
+                executor=hostile_executor, request=self.request,
+                state_epoch=5, runtime_id="runtime-1",
+            ),
+            lambda: self.registry.complete_authorized_action(
+                executor=hostile_executor, request=self.request,
+                state_epoch=5, runtime_id="runtime-1",
+            ),
+        )
+        for call in calls:
+            with self.assertRaises(TypeError):
+                call()
+
 
     def test_reserved_action_cannot_complete_before_start_boundary(self):
         self.assertEqual(self.reserve(), ActionReservationDecision.RESERVED)
