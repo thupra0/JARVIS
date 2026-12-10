@@ -36,19 +36,36 @@ class ExecutorStaticBoundaryTests(unittest.TestCase):
         findings = []
         for path in sorted(ROOT.glob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            module_aliases = {}
+            imported_dangerous_names = set()
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
                         root = alias.name.split(".", 1)[0]
                         if root in FORBIDDEN_IMPORT_ROOTS:
                             findings.append(f"{path.name}:{node.lineno}: import {alias.name}")
+                        if root == "os":
+                            module_aliases.add(alias.asname or "os")
                 elif isinstance(node, ast.ImportFrom):
                     module = (node.module or "").split(".", 1)[0]
                     if module in FORBIDDEN_IMPORT_ROOTS:
                         findings.append(f"{path.name}:{node.lineno}: from {module} import")
-                elif isinstance(node, ast.Call):
+                    if module == "os":
+                        for alias in node.names:
+                            if alias.name in FORBIDDEN_OS_ATTRIBUTES:
+                                imported_dangerous_names.add(alias.asname or alias.name)
+                    if module == "builtins":
+                        for alias in node.names:
+                            if alias.name in FORBIDDEN_CALL_NAMES:
+                                imported_dangerous_names.add(alias.asname or alias.name)
+
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call):
                     func = node.func
-                    if isinstance(func, ast.Name) and func.id in FORBIDDEN_CALL_NAMES:
+                    if isinstance(func, ast.Name) and (
+                        func.id in FORBIDDEN_CALL_NAMES
+                        or func.id in imported_dangerous_names
+                    ):
                         findings.append(f"{path.name}:{node.lineno}: call {func.id}")
                     elif isinstance(func, ast.Attribute):
                         if func.attr in (FORBIDDEN_CALL_NAMES - {"compile"}):
@@ -56,12 +73,12 @@ class ExecutorStaticBoundaryTests(unittest.TestCase):
                         if (
                             isinstance(func.value, ast.Name)
                             and func.value.id == "builtins"
-                            and func.attr == "compile"
+                            and func.attr in FORBIDDEN_CALL_NAMES
                         ):
-                            findings.append(f"{path.name}:{node.lineno}: builtins.compile")
+                            findings.append(f"{path.name}:{node.lineno}: builtins.{func.attr}")
                         if (
                             isinstance(func.value, ast.Name)
-                            and func.value.id == "os"
+                            and func.value.id in module_aliases
                             and func.attr in FORBIDDEN_OS_ATTRIBUTES
                         ):
                             findings.append(f"{path.name}:{node.lineno}: os.{func.attr}")
