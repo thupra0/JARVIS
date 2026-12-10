@@ -220,6 +220,24 @@ class ExecutorRegistryTests(unittest.TestCase):
         self.assertEqual(result.risk, OperationRisk.MUTATING)
         self.assertEqual(result.retry_policy, RetryPolicy.RECONCILE_BEFORE_RETRY)
 
+    def test_mutating_operations_must_require_human_approval(self):
+        base = spec()
+        with self.assertRaisesRegex(ValueError, "require human approval"):
+            OperationSpec(
+                base.operation_id, base.schema_version, base.description,
+                OperationRisk.MUTATING, RetryPolicy.NEVER,
+                False, base.max_timeout_ms, base.max_output_bytes, base.parameters,
+            )
+
+    def test_mutating_operations_cannot_use_automatic_idempotent_retry(self):
+        base = spec()
+        with self.assertRaisesRegex(ValueError, "automatic idempotent retry"):
+            OperationSpec(
+                base.operation_id, base.schema_version, base.description,
+                OperationRisk.EXTERNAL_SIDE_EFFECT, RetryPolicy.IDEMPOTENT,
+                True, base.max_timeout_ms, base.max_output_bytes, base.parameters,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
