@@ -9,11 +9,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import re
+import hmac
 import unicodedata
 from types import MappingProxyType
 from typing import Callable
 
-from guardian.action_canonical import GuardianActionDescription
+from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
 from guardian.contracts import (
     ActionRequest,
     AuthenticatedExecutorConnection,
@@ -207,6 +208,10 @@ class GuardianActionPolicy:
                 or action.operation_id != request.operation_id
                 or action.runtime_id != (snapshot.runtime_id or "")
                 or action.state_epoch != snapshot.epoch
+            ):
+                return AuthorizationDecision.DENIED
+            if not hmac.compare_digest(
+                guardian_action_digest(action), request.canonical_action_digest
             ):
                 return AuthorizationDecision.DENIED
 
