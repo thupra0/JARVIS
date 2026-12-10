@@ -101,8 +101,8 @@ class CanonicalActionTests(unittest.TestCase):
         ),))
         a = ActionEnvelope("r", "rt", 1, OperationProposal("fixture.value", 1, {"value": "1"}, 10, 10))
         b = canonical_action_bytes(reg, a)
-        self.assertIn(b"\x01S", b)
-        self.assertNotEqual(b, b.replace(b"\x01S", b"\x01I", 1))
+        self.assertIn(b"\x00\x05valueS", b)
+        self.assertNotEqual(b, b.replace(b"\x00\x05valueS", b"\x00\x05valueI", 1))
 
     def test_digest_fits_guardian_action_request_contract(self):
         from guardian.contracts import ActionRequest
