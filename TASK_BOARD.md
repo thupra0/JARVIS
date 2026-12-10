@@ -6,7 +6,7 @@ Phase: Executor reference hardening, canonical action binding, bounded frame par
 Budget: ₹0  
 Main branch: main  
 Active development branch for ChatGPT: chatgpt-work  
-Latest Executor/Guardian red-team matrix run [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137) passed 298 tests in each of nine hosted Windows jobs (2,682 executions total) across Python 3.11, 3.12 and 3.13, repeated three times. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. The owner previously reported local passes for the standalone supervisor adapter and failure-path harnesses; rerun both on the current branch after pulling.
+Latest Executor/Guardian red-team matrix run [48556481367](https://github.com/thupra0/JARVIS/actions/runs/48556481367) passed 302 tests in each of nine hosted Windows jobs (2,718 executions total) across Python 3.11, 3.12 and 3.13, repeated three times. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. The owner previously reported local passes for the standalone supervisor adapter and failure-path harnesses; rerun both on the current branch after pulling.
 
 ## Collaboration Rules
 
@@ -485,7 +485,7 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [x] Add static AST checks against process/network/dynamic-code primitives in the current Executor package.
 - [x] Research/map risks against OWASP Agentic Top 10 2026, OWASP Excessive Agency, NIST agent identity guidance, ACSC secure AI testing guidance and MITRE ATLAS.
 - [x] Document the proposed HUB boundary: HUB can coordinate/observe but cannot authorize, mint capabilities or become a dependency for Guardian FREEZE.
-- [x] Hosted Windows run [48555124137](https://github.com/thupra0/JARVIS/actions/runs/48555124137) passed 298 tests per job across nine jobs (2,682 executions).
+- [x] Hosted Windows run [48556481367](https://github.com/thupra0/JARVIS/actions/runs/48556481367) passed 302 tests per job across nine jobs (2,718 executions).
 - [x] Wire independent Guardian digest recomputation into the in-memory capability ledger on both issue and consume, including runtime/epoch binding.
 - [ ] Add a trusted Guardian operation registry/policy validator; never rely on caller-supplied risk or approval metadata.
 - [ ] Implement authenticated Guardian↔Executor IPC after OS role identity/transport decisions are approved.
