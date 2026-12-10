@@ -118,3 +118,11 @@ The registry, bounded output capture, cooperative in-process reference dispatche
 The registry now rejects string subclasses for operation IDs, parameter names, descriptions and rejection codes. The dispatcher requires the exact registry class, exact string handler IDs, exact cancellation-event type, and exact proposal type before reading proposal fields. This avoids executing caller-overridden Python methods during trust-boundary validation. These checks reduce surprising behavior at the reference boundary but do not make same-process Python callbacks an authentication or isolation mechanism.
 
 The deterministic protocol fuzz regression suite is in `tests/test_executor_protocol_fuzz.py`. It covers arbitrary byte inputs, single-byte authenticated-frame mutation, receive-sequence preservation after rejection, valid-frame recovery and generated round trips. The hosted run for the latest test commit is [48596455377](https://github.com/thupra0/JARVIS/actions/runs/48596455377); consult its final status before treating the newest tests as verified.
+
+
+## Verification addendum: latest Executor hardening
+
+- Hosted Windows workflow [48596455377](https://github.com/thupra0/JARVIS/actions/runs/48596455377) completed successfully across all nine jobs. Each job ran 360 tests (3,240 successful test executions total), including the strict-type registry and dispatcher regression cases.
+- Latest code/test commit: [66ffc4b](https://github.com/thupra0/JARVIS/commit/66ffc4b333c80c6329f6e63b6dcc677c8ed10a1b5aaec98b39ac0ba1b6293811). It additionally makes bounded output capture thread-safe and adds a concurrent aggregate-budget regression test.
+- Workflow [48596832027](https://github.com/thupra0/JARVIS/actions/runs/48596832027) checked the 361-test suite on all nine Windows/Python matrix jobs. All nine test steps report success; the workflow was still completing runner cleanup when this note was written. A full terminal workflow conclusion is not claimed here.
+- The test suite is hosted Windows CI, not execution on the owner's Windows 11 laptop. No real IPC, OS identity separation, key provisioning, worker isolation, hard cancellation, path/handle security or production action adapter has been validated.
