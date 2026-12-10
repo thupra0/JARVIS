@@ -151,6 +151,60 @@ class InProcessDispatcherTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].status, DispatchStatus.SUCCEEDED)
 
+    def test_terminal_observer_runs_after_successful_handler(self):
+        events = []
+        dispatcher = InProcessDispatcher(
+            make_registry(),
+            {"fixture.echo": lambda ctx, params: events.append("handler") or b"ok"},
+            authorizer=lambda proposal: events.append("authorize") or True,
+            terminal_observer=lambda proposal: events.append("terminal"),
+        )
+        result = dispatcher.dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.SUCCEEDED)
+        self.assertEqual(events, ["authorize", "handler", "terminal"])
+
+    def test_terminal_observer_runs_after_handler_failure(self):
+        events = []
+        def broken(ctx, params):
+            events.append("handler")
+            raise RuntimeError("synthetic")
+        dispatcher = InProcessDispatcher(
+            make_registry(),
+            {"fixture.echo": broken},
+            authorizer=lambda proposal: events.append("authorize") or True,
+            terminal_observer=lambda proposal: events.append("terminal"),
+        )
+        result = dispatcher.dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.HANDLER_FAILED)
+        self.assertEqual(events, ["authorize", "handler", "terminal"])
+
+    def test_terminal_observer_runs_when_authorizer_raises(self):
+        events = []
+        def broken(proposal):
+            events.append("authorize")
+            raise RuntimeError("synthetic")
+        dispatcher = InProcessDispatcher(
+            make_registry(),
+            {"fixture.echo": lambda ctx, params: b"never"},
+            authorizer=broken,
+            terminal_observer=lambda proposal: events.append("terminal"),
+        )
+        result = dispatcher.dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(events, ["authorize", "terminal"])
+
+    def test_terminal_observer_failure_is_not_silently_reported_as_dispatch_success(self):
+        def failed_observer(proposal):
+            raise RuntimeError("terminal evidence unavailable")
+        dispatcher = InProcessDispatcher(
+            make_registry(),
+            {"fixture.echo": lambda ctx, params: b"side-effect"},
+            authorizer=lambda proposal: True,
+            terminal_observer=failed_observer,
+        )
+        with self.assertRaisesRegex(RuntimeError, "terminal evidence unavailable"):
+            dispatcher.dispatch(make_proposal())
+
     def test_authorization_exception_fails_closed(self):
         def broken(_):
             raise RuntimeError("secret detail")
