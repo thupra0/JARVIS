@@ -684,6 +684,7 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             {"files.read": handler},
             authorizer=bridge,
             terminal_observer=bridge.finalize,
+            start_callback=bridge.start,
         )
         result = dispatcher.dispatch(proposal)
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
