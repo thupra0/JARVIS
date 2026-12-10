@@ -126,3 +126,13 @@ The deterministic protocol fuzz regression suite is in `tests/test_executor_prot
 - Latest code/test commit: [66ffc4b](https://github.com/thupra0/JARVIS/commit/66ffc4b333c80c6329f6e63b6dcc677c8ed10a1b5aaec98b39ac0ba1b6293811). It additionally makes bounded output capture thread-safe and adds a concurrent aggregate-budget regression test.
 - Workflow [48596832027](https://github.com/thupra0/JARVIS/actions/runs/48596832027) checked the 361-test suite on all nine Windows/Python matrix jobs. All nine test steps report success; the workflow was still completing runner cleanup when this note was written. A full terminal workflow conclusion is not claimed here.
 - The test suite is hosted Windows CI, not execution on the owner's Windows 11 laptop. No real IPC, OS identity separation, key provisioning, worker isolation, hard cancellation, path/handle security or production action adapter has been validated.
+
+## Follow-up: authorization ordering and lifecycle limitation
+
+The dispatcher now acquires its process-local serial execution slot before invoking the authorizer. This prevents a request from consuming a Guardian one-use capability and then timing out while queued behind another handler. Queue wait, authorization and handler execution remain inside the same cooperative deadline. A regression test verifies that a queued request which expires does not call the authorizer.
+
+Important remaining limitation: the synthetic Guardian integration demonstrates only the happy path and manually calls `complete_authorized_action()` after dispatch. It does not yet provide a trusted, unified terminal-path adapter for handler failure, cancellation, timeout, output overflow, or a capability/start transition followed by failure before handler entry. In-flight reservations must remain visible until truthful completion/abort evidence exists. This lifecycle adapter is still open work; do not treat the reference flow as production completion handling.
+
+## Latest hosted verification
+
+Commit [63029b9](https://github.com/thupra0/JARVIS/commit/63029b9ec69aaeb407f2d4856e17c0ac4edcc9db0f5de9da70769819a1efbac0) passed hosted Windows workflow [48599383518](https://github.com/thupra0/JARVIS/actions/runs/48599383518): all nine jobs passed, 364 tests per job, 3,276 successful test executions across Python 3.11, 3.12 and 3.13 (three repetitions each). This is not local laptop verification.
