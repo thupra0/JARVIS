@@ -176,6 +176,29 @@ class InProcessDispatcherTests(unittest.TestCase):
         self.assertEqual(result.error_type, "RuntimeError")
         self.assertNotIn("sensitive", repr(result))
 
+    def test_queue_wait_is_bounded_by_request_deadline(self):
+        started = threading.Event()
+        release = threading.Event()
+        first_result = []
+
+        def handler(ctx, params):
+            started.set()
+            release.wait(1)
+            return b"first"
+
+        dispatcher = self.dispatcher(handler)
+        worker = threading.Thread(
+            target=lambda: first_result.append(dispatcher.dispatch(make_proposal(timeout=500)))
+        )
+        worker.start()
+        self.assertTrue(started.wait(1))
+        queued = dispatcher.dispatch(make_proposal(timeout=20))
+        self.assertEqual(queued.status, DispatchStatus.TIMED_OUT)
+        release.set()
+        worker.join(1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(first_result[0].status, DispatchStatus.SUCCEEDED)
+
     def test_handlers_must_exactly_match_registry(self):
         registry = make_registry()
         with self.assertRaisesRegex(ValueError, "exactly match"):
