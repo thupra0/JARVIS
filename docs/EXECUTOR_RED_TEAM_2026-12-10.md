@@ -94,7 +94,15 @@ New `guardian/action_policy.py` independently validates a canonical action again
 
 No production operations are registered. The principal value is still only a reference identity assertion until authenticated OS IPC proves it. The approval verifier is an interface, not a working human-authentication UI.
 
-### 5. Dispatcher deadline and cancellation ordering
+### 6. Authenticated session framing and replay checks
+
+New `executor/authenticated_protocol.py` wraps the bounded frame codec with HMAC-SHA-256 authentication. The MAC covers a domain separator, session identifier, sender identity, monotonically increasing sequence, exact inner-frame length and complete inner frame. The receiver requires the configured peer identity and exact next sequence, compares MACs in constant time, and does not advance receive state on failed verification.
+
+Regression tests cover two-way traffic, wrong peer, wrong key, wrong session, tampering, replay, out-of-order delivery, malformed/trailing frames and sequential message handling.
+
+**Boundary:** this is not a named-pipe/socket transport, Windows token/SID authentication, key exchange, secure bootstrap or key custody. A compromised process that obtains the shared key can impersonate that endpoint. Do not describe this module as production authenticated IPC until Guardian provisions session keys through a trusted mechanism, Windows endpoint ACLs and process identity are verified, and the transport is integrated and locally tested.
+
+### 7. Dispatcher deadline and cancellation ordering
 
 - Reject invalid cancellation tokens before calling the authorizer.
 - Pre-cancelled requests do not call the authorizer.
