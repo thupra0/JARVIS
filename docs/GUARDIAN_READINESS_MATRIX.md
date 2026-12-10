@@ -17,7 +17,7 @@
 | SQLite repository | Transactional state + audit append, revision CAS, schema checks, quick integrity check, explicit FROZEN initialization | Candidate adapter only; no authenticated integrity, anti-rollback, approved ACL/key custody or recovery policy |
 | Disabled assembly | Default composition has no persistence/authentication/IPC/evidence providers and remains fail-closed | Unit-tested; this is the only built-in assembly and is intentionally non-operational |
 | Windows Job Object adapter | Standalone `guardian/windows_job.py`: create suspended, assign, resume; retained process handles; membership, wait, terminate and close operations | Reference adapter only; not wired into GuardianController, no creator-death/complete-descendant proof, no authenticated process identity |
-| Windows harnesses | Standalone adapter and failure-path harnesses under `tools/windows_job_harness/` | Owner reports both harnesses passed locally on Windows 11 before the latest handle-cleanup hardening; rerun is still required on the current branch |\n| Core planner | Pure bounded task-graph schema and DAG validator in `core/task_graph.py` | Structural validation only; no task execution, parameter canonicalization, Guardian authorization or Executor integration |
+| Windows harnesses | Standalone adapter and failure-path harnesses under `tools/windows_job_harness/` | Owner reports both harnesses passed locally on Windows 11 before the latest handle-cleanup hardening; rerun is still required on the current branch |\n| Core planner | Pure bounded task-graph schema and DAG validator in `core/task_graph.py` | Structural validation only; no task execution, parameter canonicalization, Guardian authorization or Executor integration |\n| Executor registry | Typed operation metadata, primitive parameter rules and proposal validator in `executor/registry.py`; empty default registry | Deny-by-default metadata only; no configured operations, OS-aware canonicalization, IPC, dispatcher or side effects |
 
 ## 2. Not implemented
 
@@ -25,7 +25,7 @@
 - OS-enforced Core/Executor role identity and the selected same-user attacker/privilege model.
 - Guardian-controlled human authentication and confirmation UI, lockout/recovery and emergency interaction.
 - Authenticated, anti-rollback durable state/audit storage and approved Windows ACL/key custody.
-- Executor action schema, canonicalizer, per-operation allowlists, handle-based file access and side-effect dispatcher.
+- Operation-specific schemas for real file/process/browser/UI operations, OS-aware canonicalizer, handle-based target validation and side-effect dispatcher. The current Executor registry is empty by default and validates only primitive proposal metadata.
 - A trusted Executor adapter that owns operations and reports actual termination/completion.
 - A Guardian-owned production launch coordinator, complete process-creation accounting, creator-death recovery and independently verified descendant containment.
 - Core conversation/provider runtime and task-planner orchestration beyond the pure task-graph validator.\n- Executor operation registry, canonical operation schema, canonicalizer, IPC client and side-effect dispatcher.\n- Browser adapter, credential handling, real ERP access or school-data processing.
@@ -57,7 +57,7 @@ The owner-approved Windows harness setup defaults do not approve any local harne
 
 ## 5. Safe next engineering work
 
-Continue with static review, contract consistency, deterministic tests for platform-independent policy, documentation and CI integrity. The next implementation sequence is the pure Core planner and Executor operation contract, followed by a protocol parser that has no OS IPC or execution authority. See `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`. Do not invent unresolved security policy, wire formats, key custody, OS identity, cancellation semantics or production allowlists merely to make the implementation appear complete.
+Continue with static review, contract consistency, deterministic tests for platform-independent policy, documentation and CI integrity. The pure Core task-graph validator and deny-by-default Executor metadata registry now exist. Next is the protocol parser with no OS IPC or execution authority, followed by operation-specific schemas only after their security properties are specified. See `docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md`. Do not invent unresolved security policy, wire formats, key custody, OS identity, cancellation semantics or production allowlists merely to make the implementation appear complete.
 
 ## 6. Operational verdict
 
