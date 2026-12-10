@@ -124,3 +124,9 @@ The current Guardian is a tested reference safety core with a disabled default a
 - Added a one-shot in-process bridge that binds a validated proposal to one Guardian ActionRequest/capability, consumes and starts through GuardianController, and resolves the reservation on every dispatcher exit: abort RESERVED or complete STARTED. Observer failures propagate.
 - Integration tests cover successful execution, handler exception, and FREEZE winning before action start.
 - Limitation: this is synchronous in-process evidence only. It does not establish that an external process tree, browser, or real-world side effect has stopped. It does not implement IPC identity/authentication or capability issuance.
+
+## Lifecycle boundary correction
+
+- Capability consumption now leaves the Guardian action RESERVED. A dedicated dispatcher start callback crosses to STARTED only after cancellation/deadline checks and immediately before handler entry.
+- Authorization-overrun regression test verifies the handler is never called and the RESERVED action is aborted, not falsely completed.
+- Terminal observer tests cover success, handler failure, cancellation, timeout and output overflow. The concrete one-shot Guardian bridge is still in-process only; it is not evidence that external processes or real-world effects have stopped.
