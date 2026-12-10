@@ -104,6 +104,14 @@ class CanonicalActionTests(unittest.TestCase):
         self.assertIn(b"\x01S", b)
         self.assertNotEqual(b, b.replace(b"\x01S", b"\x01I", 1))
 
+    def test_digest_fits_guardian_action_request_contract(self):
+        from guardian.contracts import ActionRequest
+        digest = canonical_action_digest(registry(), envelope())
+        request = ActionRequest("req-001", "fixture.inspect", digest)
+        self.assertEqual(request.request_id, "req-001")
+        self.assertEqual(request.operation_id, "fixture.inspect")
+        self.assertEqual(request.canonical_action_digest, digest)
+
     def test_digest_is_sha256_hex(self):
         digest = canonical_action_digest(registry(), envelope())
         self.assertEqual(len(digest), 64)
