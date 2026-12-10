@@ -294,8 +294,11 @@ class ShutdownEvidence:
                 raise TypeError(f"{name} must be a frozenset")
             if len(value) > _MAX_EVIDENCE_ITEMS:
                 raise ValueError(f"{name} exceeds the evidence item limit")
-            if any(type(item) is not str or not item for item in value):
-                raise TypeError(f"{name} must contain only non-empty strings")
+            if any(
+                type(item) is not str or not _IDENTIFIER_RE.fullmatch(item)
+                for item in value
+            ):
+                raise TypeError(f"{name} must contain only safe identifier strings")
 
     def is_complete_for(self, epoch: int) -> bool:
         """Return False unless every required shutdown predicate is proven."""
