@@ -21,7 +21,7 @@ The central invariant is:
 
 A fourth conceptual layer, **operation adapters**, lives inside the Executor boundary. File, process, browser, UI and other adapters each expose narrow capabilities. They are not independent agents and do not receive broad generic powers.
 
-The existing repository has meaningful reference implementations for state policy, the in-process Guardian controller, one-use capabilities, an in-flight action registry, a SQLite candidate repository, and a standalone Windows Job Object adapter. It does not yet have the authenticated cross-process boundary or a production Executor. This document is the target and sequence, not a claim that those missing pieces exist.
+The existing repository has meaningful reference implementations for state policy, the in-process Guardian controller, one-use capabilities, an in-flight action registry, a SQLite candidate repository, a standalone Windows Job Object adapter, a pure Core task-graph validator and an empty-by-default Executor operation registry. It does not yet have the authenticated cross-process boundary or a production Executor. This document is the target and sequence, not a claim that those missing pieces exist.
 
 ## 2. Process topology and authority
 
@@ -123,7 +123,7 @@ Core's output is a **proposal**, not a command. The proposal should contain:
 
 AI-generated plans are untrusted. A deterministic validator must reject unknown operation IDs, unknown fields, excessive task size, invalid dependency graphs, cycles, duplicate IDs, out-of-range budgets and malformed values before Guardian sees a request.
 
-Core may ask an AI to revise a rejected plan, but it cannot silently broaden an approved operation. A changed target, argument, URL, file identity, environment or dependency is a new proposal and needs a new Guardian decision.
+Core's structural task-graph validator now exists in `core/task_graph.py`. It checks operation registry membership, graph identifiers, dependency integrity, cycles, deterministic topological ordering and aggregate budgets. It does not validate operation-specific parameters, canonicalize targets, contact Guardian or execute nodes.\n\nCore may ask an AI to revise a rejected plan, but it cannot silently broaden an approved operation. A changed target, argument, URL, file identity, environment or dependency is a new proposal and needs a new Guardian decision.
 
 ### 3.1 Task graph rules
 
@@ -200,7 +200,7 @@ The existing controller and capability/runtime reference code cover parts of ste
 
 ## 5. Executor: constrained operation engine
 
-Executor should be deliberately boring. It is a typed dispatcher, not a second AI agent.
+Executor should be deliberately boring. It is a typed dispatcher, not a second AI agent. The initial `executor/registry.py` reference is implemented: it defines operation risk/retry metadata, typed primitive parameter rules and an explicit registry whose default instance contains zero operations. It has no dispatcher, IPC client or side-effect functions. This is a proposal-validation layer, not a security boundary.
 
 ### 5.1 Internal structure
 
@@ -419,7 +419,7 @@ Phases 1-3 are the next sensible software work while the laptop is unavailable. 
 | `guardian/runtime.py` | In-flight lifecycle registry | In-memory; no real Executor |
 | `guardian/sqlite_repository.py` | Transactional storage candidate | No anti-rollback, authenticated integrity or approved ACL |
 | `guardian/windows_job.py` | Windows Job Object reference adapter | Standalone; incomplete creator-death/descendant proof |
-| `guardian/unavailable.py` | Safe disabled default assembly | Must remain the default until gates close |
+| `guardian/unavailable.py` | Safe disabled default assembly | Must remain the default until gates close |\n| `core/task_graph.py` | Pure Core planner DAG validator | No execution or Guardian authority |\n| `executor/registry.py` | Deny-by-default operation metadata and primitive proposal validation | Empty registry; no OS target canonicalization or dispatcher |
 
 No Core planner or production Executor should be wired directly into these modules until the contracts and security decisions above are complete.
 
