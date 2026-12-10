@@ -292,3 +292,9 @@ The Guardian dispatch adapter now requires an explicit dispatcher `start_callbac
 The Windows Job Object now also applies `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` with a configurable bounded total process-tree cap (default 128), in addition to the direct-launch cap. This limits descendants inside the Job Object, not merely processes launched directly through the supervisor.
 
 Hosted Windows workflow [48605561392](https://github.com/thupra0/JARVIS/actions/runs/48605561392) passed all nine jobs across Python 3.11/3.12/3.13, three repetitions each: 387 tests per job, 3,483 successful test executions. This is still mocked Win32 API testing, not a real local process-tree integration run. The Windows adapter remains standalone and is not yet wired into GuardianController.
+
+## Additional Windows launch-path and cleanup hardening
+
+The supervisor now rejects UNC and device-namespace executable/working-directory paths by default. When no working directory is supplied, it uses the resolved executable's parent directory instead of inheriting the caller's ambient current directory. The path is still resolved by name and then passed to `CreateProcessW`; this does not pin file identity or eliminate reparse-point/TOCTOU replacement races. The child still inherits the parent environment because no reviewed environment allowlist exists yet.
+
+A concurrent-close regression test also verifies that two close callers cannot release the same retained process handle twice. The complete hosted Windows workflow [48606479678](https://github.com/thupra0/JARVIS/actions/runs/48606479678) passed all nine jobs (Python 3.11/3.12/3.13, three repetitions each), 391 tests per job, 3,519 successful test executions. This suite mocks Win32 API calls; actual process-tree behavior and path security remain local Windows validation work.
