@@ -141,10 +141,9 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
 
     def test_executor_identity_subclasses_are_rejected_at_ledger_boundary(self):
         class ForgedExecutor(AuthenticatedExecutorConnection):
-            @property
-            def principal_id(self):
-                raise AssertionError("overridden identity accessor executed")
-        forged = object.__new__(ForgedExecutor)
+            def __eq__(self, other):
+                raise AssertionError("overridden equality executed")
+        forged = ForgedExecutor("executor-role-1", "pipe-connection-1")
         with self.assertRaises(TypeError):
             self.ledger.issue(executor=forged, request=self.request)
         with self.assertRaises(TypeError):
