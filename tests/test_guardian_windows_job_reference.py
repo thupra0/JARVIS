@@ -182,7 +182,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             "not-an-argument-vector",
             b"not-an-argument-vector",
             [HostileString("hostile")],
-            ["contains\\x00nul"],
+            ["contains" + chr(0) + "nul"],
             ["x" * 32768],
             ["ok"] * 257,
         )
