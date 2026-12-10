@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -109,6 +110,110 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             self.assertNotIn(process._handle, supervisor._processes)
             self.assertEqual(close_handle.call_count, 3)
 
+
+    def test_terminate_all_rejects_invalid_timeout_before_job_termination(self):
+        supervisor = self.make_supervisor()
+        try:
+            with patch.object(
+                windows_job.kernel32, "TerminateJobObject", return_value=1
+            ) as terminate:
+                for invalid in (-1, 0xFFFFFFFF, True, 1.5):
+                    with self.subTest(timeout_ms=invalid):
+                        with self.assertRaises(ValueError):
+                            supervisor.terminate_all(timeout_ms=invalid)
+                terminate.assert_not_called()
+        finally:
+            with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+                supervisor.close()
+
+    def test_terminate_all_holds_ownership_lock_until_waits_finish(self):
+        supervisor = self.make_supervisor()
+        process = self.launch_mocked_processes(supervisor, 1)[0]
+        wait_entered = threading.Event()
+        release_wait = threading.Event()
+        close_started = threading.Event()
+        close_finished = threading.Event()
+        terminate_results = []
+
+        def fake_wait(handle, timeout_ms):
+            if threading.current_thread().name == "terminate-all-test":
+                wait_entered.set()
+                if not release_wait.wait(timeout=3):
+                    return WAIT_TIMEOUT
+            return WAIT_OBJECT_0
+
+        def close_supervisor():
+            close_started.set()
+            supervisor.close()
+            close_finished.set()
+
+        with patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "WaitForSingleObject", side_effect=fake_wait
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
+            terminate_thread = threading.Thread(
+                name="terminate-all-test",
+                target=lambda: terminate_results.append(supervisor.terminate_all()),
+            )
+            close_thread = threading.Thread(target=close_supervisor)
+            terminate_thread.start()
+            self.assertTrue(wait_entered.wait(timeout=2))
+            close_thread.start()
+            self.assertTrue(close_started.wait(timeout=2))
+            self.assertFalse(close_finished.wait(timeout=0.05))
+            release_wait.set()
+            terminate_thread.join(timeout=3)
+            close_thread.join(timeout=3)
+
+        self.assertFalse(terminate_thread.is_alive())
+        self.assertFalse(close_thread.is_alive())
+        self.assertEqual(terminate_results, [True])
+        self.assertTrue(close_finished.is_set())
+        self.assertNotIn(process._handle, supervisor._processes)
+
+    def test_launch_rejects_unbounded_or_hostile_argument_sequences(self):
+        supervisor = self.make_supervisor()
+        class HostileString(str):
+            pass
+        invalid_arguments = (
+            "not-an-argument-vector",
+            b"not-an-argument-vector",
+            [HostileString("hostile")],
+            ["contains\\x00nul"],
+            ["x" * 32768],
+            ["ok"] * 257,
+        )
+        try:
+            with patch.object(
+                windows_job.kernel32, "CreateProcessW"
+            ) as create_process:
+                for arguments in invalid_arguments:
+                    with self.subTest(arguments_type=type(arguments).__name__):
+                        with self.assertRaises(ValueError):
+                            supervisor.launch(sys.executable, arguments)
+                create_process.assert_not_called()
+        finally:
+            with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+                supervisor.close()
+
+    def test_require_owned_rejects_managed_process_subclasses(self):
+        supervisor = self.make_supervisor()
+        process = self.launch_mocked_processes(supervisor, 1)[0]
+        class HostileManagedProcess(windows_job.ManagedProcess):
+            def __eq__(self, other):
+                raise AssertionError("overridden equality executed")
+        forged = HostileManagedProcess(process.process_id, process._handle)
+        try:
+            with self.assertRaises(TypeError):
+                supervisor.is_member(forged)
+        finally:
+            with patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+            ), patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+                supervisor.close()
 
     def test_failed_launch_retains_unresolved_suspended_process_for_close_retry(self):
         supervisor = self.make_supervisor()
