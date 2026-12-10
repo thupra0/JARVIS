@@ -19,6 +19,7 @@ _HEADER = struct.Struct(">4sBBI")
 _MAX_FRAME_BYTES = 65_536
 _MAX_DEPTH = 16
 _MAX_ITEMS = 256
+_MAX_TOTAL_NODES = 4_096
 _MAX_STRING_CHARS = 8_192
 _MAX_INTEGER = 0x7FFFFFFFFFFFFFFF
 _MIN_INTEGER = -0x8000000000000000
@@ -59,7 +60,12 @@ def _pairs_no_duplicates(pairs):
     return result
 
 
-def _validate_json_value(value, *, depth: int = 0) -> None:
+def _validate_json_value(value, *, depth: int = 0, budget: list[int] | None = None) -> None:
+    if budget is None:
+        budget = [0]
+    budget[0] += 1
+    if budget[0] > _MAX_TOTAL_NODES:
+        raise FrameRejected("TOO_MANY_ITEMS")
     if depth > _MAX_DEPTH:
         raise FrameRejected("NESTING_TOO_DEEP")
     if value is None or type(value) is bool:
@@ -82,7 +88,7 @@ def _validate_json_value(value, *, depth: int = 0) -> None:
         if len(value) > _MAX_ITEMS:
             raise FrameRejected("TOO_MANY_ITEMS")
         for item in value:
-            _validate_json_value(item, depth=depth + 1)
+            _validate_json_value(item, depth=depth + 1, budget=budget)
         return
     if type(value) is dict:
         if len(value) > _MAX_ITEMS:
