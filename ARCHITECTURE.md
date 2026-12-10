@@ -102,3 +102,16 @@ Store logs locally and redact secrets.
 ## 10. Safety Principle
 
 No AI model may override the guardian, authentication system, permission enforcement or emergency controls.
+
+
+## 11. Future HUD (not yet designed)
+
+JARVIS may include a HUD as a future user-interface layer. Its purpose, appearance, interaction model, platform, and technical boundaries have not been decided.
+
+For now, the HUD is only an architectural placeholder:
+- It may eventually present JARVIS status and information to the human operator.
+- It does not receive Guardian authority or bypass permission checks.
+- It must not independently authorize actions, mint capabilities, or weaken FREEZE/DISENGAGE.
+- Its data access, controls, and communication path must be designed and reviewed before implementation.
+
+No HUD process, package, API, or implementation is approved by this placeholder. The owner will define the HUD separately before development begins.
