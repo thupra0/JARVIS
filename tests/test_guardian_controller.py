@@ -954,5 +954,25 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
         self.assertEqual(self.action_registry.in_flight, frozenset({"already-running"}))
         self.assertEqual(self.freeze_coordinator.calls, 2)
+    def test_emergency_freeze_latch_closes_gate_without_waiting_for_state_lock(self):
+        self.start_running()
+        self.controller._lock.acquire()
+        results = []
+        thread = threading.Thread(target=lambda: results.append(self.controller.freeze()))
+        try:
+            thread.start()
+            self.assertTrue(self.controller._emergency_freeze_latch.wait(timeout=2))
+            # The state lock is deliberately held. The public gate query must
+            # still return immediately and deny new action starts.
+            self.assertFalse(self.controller.action_gate_open)
+        finally:
+            self.controller._lock.release()
+        thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
+
 if __name__ == "__main__":
     unittest.main()
