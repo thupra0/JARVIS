@@ -46,7 +46,7 @@ def validate_windows_path_syntax(value: str | os.PathLike[str], *, purpose: str)
         not path.is_absolute()
         or len(path.drive) != 2
         or path.drive[1] != ":"
-        or path.drive[0].upper() not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        or not ("A" <= path.drive[0] <= "Z" or "a" <= path.drive[0] <= "z")
         or not path.root
     ):
         raise ValueError("path must be an absolute drive-qualified local path")
