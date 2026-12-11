@@ -3,6 +3,8 @@ import unittest
 
 from guardian.contracts import (
     ActionRequest,
+    ActionStartDecision,
+    AuthenticatedExecutorConnection,
     AuditEvent,
     AuditEventType,
     AuthorizationDecision,
@@ -235,6 +237,56 @@ class GuardianControllerTests(unittest.TestCase):
             operation_id=operation_id,
             canonical_action_digest=digest,
         )
+
+    def test_run_if_current_rejects_capability_reservation_after_freeze_signal(self):
+        self.start_running()
+        self.controller._emergency_freeze_latch.set()
+        snapshot = self.controller.snapshot()
+        called = []
+        unchanged, result = self.controller.run_if_current(
+            snapshot, lambda current: called.append(current)
+        )
+        self.assertFalse(unchanged)
+        self.assertIsNone(result)
+        self.assertEqual(called, [])
+
+    def test_action_start_rechecks_freeze_signal_at_final_start_boundary(self):
+        self.start_running()
+        controller = self.controller
+        registry = type(
+            "NeverStartRegistry",
+            (),
+            {
+                "called": False,
+                "start_authorized_action": lambda self, **kwargs: (
+                    setattr(self, "called", True) or ActionStartDecision.STARTED
+                ),
+            },
+        )()
+        controller._action_registry = registry
+
+        class FreezeBeforeStartLock:
+            def __enter__(self):
+                controller._emergency_freeze_latch.set()
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+
+        controller._emergency_signal_lock = FreezeBeforeStartLock()
+        request = self.action("freeze-races-start")
+        result = controller.start_authorized_action(
+            executor=AuthenticatedExecutorConnection(
+                principal_id="executor-test",
+                connection_id="executor-test-connection",
+            ),
+            request=request,
+            state_epoch=controller.snapshot().epoch,
+        )
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "ACTION_GATE_CLOSED")
+        self.assertFalse(registry.called)
+        self.assertIn("freeze-races-start", controller.recovery_pending_action_ids)
 
     def test_action_gate_property_rechecks_emergency_latch_under_lock(self):
         self.start_running()
