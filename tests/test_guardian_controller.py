@@ -986,5 +986,30 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertTrue(self.controller.action_gate_open)
 
 
+    def test_freeze_during_resume_authentication_invalidates_approval(self):
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.authorization.block_resume = True
+        results = []
+        thread = threading.Thread(target=lambda: results.append(self.controller.resume()))
+        thread.start()
+        self.assertTrue(self.authorization.resume_entered.wait(timeout=2))
+
+        # A FREEZE request while RESUME authentication is outstanding must
+        # invalidate that challenge even though the persisted state is FROZEN.
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        self.authorization.resume_release.set()
+        thread.join(timeout=3)
+
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertFalse(results[0].applied)
+        self.assertEqual(
+            results[0].reason_code, "EMERGENCY_FREEZE_SUPERSEDED_RESUME"
+        )
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
+
 if __name__ == "__main__":
     unittest.main()
