@@ -170,6 +170,55 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         self.assertFalse(controller.resume().applied)
 
 
+    def test_restart_with_unresolved_persisted_action_blocks_resume_and_shutdown(self):
+        path = Path(self.temp_dir.name) / "recovery-unresolved.sqlite3"
+        repository = SQLiteGuardianRepository(path)
+        initial = repository.initialize_frozen(runtime_id="runtime-recovery-unresolved")
+        unresolved = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=1,
+            runtime_id=initial.runtime_id,
+        )
+        repository.commit(
+            expected_revision=0,
+            new_state=unresolved,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id="crashed-action-001",
+                operation_id="files.read",
+            ),
+        )
+
+        controller = GuardianController(
+            repository=repository,
+            authorization=ApprovedAuthorization(),
+            action_registry=InMemoryActionRuntimeRegistry(),
+            shutdown_evidence=CompleteEmptyShutdownEvidence(),
+            shutdown_coordinator=AcceptingShutdownCoordinator(),
+            freeze_coordinator=AcceptingFreezeCoordinator(),
+            resume_coordinator=AcceptingResumeCoordinator(),
+            max_queued_actions=4,
+        )
+        self.assertEqual(
+            controller.recovery_pending_action_ids,
+            frozenset({"crashed-action-001"}),
+        )
+        resume = controller.resume()
+        self.assertFalse(resume.applied)
+        self.assertEqual(
+            resume.reason_code,
+            "UNRESOLVED_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION",
+        )
+
+        disengage = controller.request_disengage(
+            request_id="shutdown-after-crash-recovery"
+        )
+        self.assertTrue(disengage.applied)
+        shutdown = controller.verify_shutdown()
+        self.assertEqual(shutdown.decision, ShutdownDecision.INCOMPLETE)
+        self.assertEqual(shutdown.reason_code, "PERSISTED_ACTIONS_UNRESOLVED")
+
     def test_sqlite_shutdown_waits_for_capability_reserved_action_completion(self):
         self.assertTrue(self.controller.resume().applied)
         snapshot = self.controller.snapshot()
