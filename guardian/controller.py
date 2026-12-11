@@ -82,9 +82,12 @@ class GuardianController:
     - A persisted DISENGAGED record remains terminal.
 
     A repository implementation must provide atomic compare-and-swap state
-    commits and durable audit append in one transaction. No concrete
-    filesystem implementation is supplied because the owner has not selected
-    the persistence/recovery format and guarantees.
+    commits, durable audit append and unresolved-action recovery history. The
+    repository contract is implemented by the SQLite reference adapter, but
+    its local database is not tamper-evident or anti-rollback protected and
+    does not establish production Windows ACLs or key custody. Those storage
+    guarantees remain deployment/security work, not properties of this
+    controller.
     """
 
     def __init__(
