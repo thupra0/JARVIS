@@ -551,4 +551,5 @@ The older status entries above are historical snapshots. The following later imp
 
 - Second-pass static review found that an unexpected wait result could release a pending `ConnectNamedPipe()` OVERLAPPED/event before kernel completion.
 - Cancellation and completion drain are now performed before event release; a mocked regression test asserts the cleanup order.
-- Hosted Windows verification is pending. RT-38 remains OPEN because completion drain is still unbounded. Production readiness remains **NOT READY**.
+- Workflow [48842795540](https://github.com/thupra0/JARVIS/actions/runs/48842795540) passed 12/12 Windows jobs (Python 3.11–3.14 x three repetitions); all 502 full-suite tests passed in every job (6,024 executions), plus all focused stages and native Job Object/AppContainer probes.
+- RT-38 remains OPEN because completion drain is still unbounded. Hosted CI is not owner-laptop or deployed-service validation. Production readiness remains **NOT READY**.
