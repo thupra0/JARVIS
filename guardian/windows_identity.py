@@ -356,24 +356,24 @@ def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
     """Build a protected DACL: SYSTEM/service full access, one AppContainer read/write."""
     for value, name in (
         (service_sid, "service_sid"),
-        (client_appcontainer_sid, "client_appcontainer_sid"),
+        (client_role_sid, "client_role_sid"),
     ):
         if type(value) is not str or len(value) > 184 or re.fullmatch(
             r"S-1-(?:[0-9]+-)*[0-9]+", value
         ) is None:
             raise ValueError(f"{name} must be a bounded Windows SID string")
-    if service_sid == client_appcontainer_sid:
+    if service_sid == client_role_sid:
         raise ValueError("service and client identities must be distinct")
     # D:P protects the DACL from inheriting permissive ACEs. No interactive
     # user/group ACE is present. The AppContainer gets only generic read/write.
-    return f"D:P(A;;GA;;;SY)(A;;GA;;;{service_sid})(A;;0x{PIPE_CLIENT_ACCESS:08X};;;{client_appcontainer_sid})"
+    return f"D:P(A;;GA;;;SY)(A;;GA;;;{service_sid})(A;;0x{PIPE_CLIENT_ACCESS:08X};;;{client_role_sid})"
 
 
 def create_guardian_named_pipe(
     pipe_name: str,
     *,
     service_sid: str,
-    client_appcontainer_sid: str,
+    client_role_sid: str,
     input_buffer_bytes: int = 65536,
     output_buffer_bytes: int = 65536,
 ) -> int:
@@ -393,7 +393,7 @@ def create_guardian_named_pipe(
     ):
         if type(value) is not int or not 1024 <= value <= 1024 * 1024:
             raise ValueError(f"{name} must be between 1 KiB and 1 MiB")
-    sddl = build_guardian_pipe_sddl(service_sid, client_appcontainer_sid)
+    sddl = build_guardian_pipe_sddl(service_sid, client_role_sid)
     kernel32, advapi32 = _windows_api()
     security_descriptor = ctypes.c_void_p()
     if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -638,6 +638,7 @@ def receive_guardian_hello_and_verify(
     )
     if message != PIPE_HELLO:
         _disconnect_after_protocol_error(pipe_handle, "UNEXPECTED_PIPE_HELLO")
+        raise WindowsPeerIdentityError("UNEXPECTED_PIPE_HELLO")
     return verify_named_pipe_client(pipe_handle, expected)
 
 
