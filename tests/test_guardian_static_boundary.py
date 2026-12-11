@@ -143,6 +143,11 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("CancelIoEx", source)
         self.assertIn("GetOverlappedResult", source)
         self.assertIn("PIPE_CONNECT_TIMEOUT", source)
+        self.assertIn("ReadFile", source)
+        self.assertIn("MAX_PIPE_MESSAGE_BYTES", source)
+        self.assertIn("PIPE_MESSAGE_TOO_LARGE", source)
+        self.assertIn("PIPE_HELLO", source)
+        self.assertIn("receive_guardian_hello_and_verify", source)
 
     def test_default_guardian_assembly_remains_non_operational(self):
         controller = create_disabled_guardian_controller()
