@@ -106,6 +106,8 @@ class GuardianController:
         if type(max_queued_actions) is not int or not 0 <= max_queued_actions <= 4096:
             raise ValueError("max_queued_actions must be between 0 and 4096")
 
+        # Lock-free emergency latch: FREEZE closes the observable gate before waiting for state serialization.
+        self._emergency_freeze_latch = threading.Event()
         self._lock = threading.RLock()
         self._repository = repository
         self._authorization = authorization
@@ -214,6 +216,9 @@ class GuardianController:
 
     @property
     def action_gate_open(self) -> bool:
+        # Never wait behind repository I/O to report an emergency gate closure.
+        if self._emergency_freeze_latch.is_set():
+            return False
         with self._lock:
             return (
                 self._state is GuardianState.RUNNING
@@ -598,6 +603,8 @@ class GuardianController:
         does not claim that in-flight operations were cancelled or rolled back.
         Repeated calls are idempotent and retry a previously failed notification.
         """
+        # Set before acquiring the state lock so a slow commit cannot keep the public gate open.
+        self._emergency_freeze_latch.set()
         with self._lock:
             if self._state is GuardianState.DISENGAGED:
                 return ControllerOperationResult(
@@ -721,6 +728,9 @@ class GuardianController:
         closed, notifies peers of the authenticated resume, and opens its local
         gate only after the peer coordinator acknowledges the handoff.
         """
+        # An explicit later resume acknowledges the previous FREEZE. Any new
+        # FREEZE after this point sets the latch again and wins the race.
+        self._emergency_freeze_latch.clear()
         with self._lock:
             if self._state is not GuardianState.FROZEN:
                 return ControllerOperationResult(
@@ -1202,6 +1212,7 @@ class GuardianController:
             and self._resume_notification_ready
             and not self._startup_recovery_required
             and not self._interrupted_shutdown
+            and not self._emergency_freeze_latch.is_set()
         )
 
     def _snapshot_locked(self) -> GuardianSnapshot:
