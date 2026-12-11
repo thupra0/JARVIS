@@ -80,3 +80,18 @@ Two Windows API details changed the prototype:
 2. ImpersonateNamedPipeClient uses the security context of the last message read. The server must read the fixed bounded HELLO first, then inspect the peer token, before any other request is processed.
 
 Both are covered by regression checks. Effective DACL access denial and end-to-end AppContainer-to-service IPC remain unverified.
+
+## Architecture correction: service identities are primary — 2026-12-11
+
+The earlier proposal to use distinct AppContainer package SIDs as the primary Core/Executor role identities is superseded. An AppContainer SID is an identity label, not a secret credential inaccessible to same-user software. A same-user attacker may be able to create or launch a process under the same AppContainer profile. Do not treat package SID equality as proof of an exclusive trusted role.
+
+The revised prototype direction is three separate Windows services under distinct virtual service accounts:
+- Guardian: NT SERVICE\JARVISGuardian
+- Core: NT SERVICE\JARVISCore
+- Executor: NT SERVICE\JARVISExecutor
+
+Each service must be configured with SERVICE_SID_TYPE_RESTRICTED (value 3), run without broad administrator/LocalSystem rights, and receive only its own service/object/IPC permissions. AppContainer may additionally sandbox child workers, but it is not the primary role identity. Desktop/UI operations remain behind a narrow untrusted per-user broker; the broker does not become an authorization authority.
+
+The named-pipe service-peer verifier now checks the connected client's impersonation token: TokenUser must equal the provisioned service SID, the SID must appear in TokenGroups, and it must appear in TokenRestrictedSids. This is a contract-level implementation only; native service installation, real service-token inspection, service/process DACL tests and same-user attack denial remain unimplemented.
+
+This direction requires one-time administrator installation/configuration. OWNER_REVIEW.md §F2 is still OPEN; no service is installed and no privilege/deployment policy is approved by implication.
