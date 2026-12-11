@@ -311,3 +311,14 @@ Per job: 11 backup/recovery tests, 124 Guardian smoke tests, 17 authenticated pr
 Aggregate: 132 backup/recovery, 1,488 smoke, 204 authenticated framing/fuzz, 36 static-boundary, 5,316 full-suite, 12 adapter and 72 failure-path executions. The full suite includes the new parallel send sequence and concurrent replay-race regressions.
 
 Tested code/workflow SHA: `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f`. Documentation-only commits followed. Hosted Windows only; no claim of local Windows 11 validation or production IPC/OS security readiness.
+
+
+## Owner-approved same-user attacker threat model — 2026-12-11
+
+- Owner explicitly answered **yes**: JARVIS must defend against malicious software already running under the same standard Windows user account.
+- Updated `OWNER_REVIEW.md §F1` from OPEN to an accepted owner decision.
+- Recorded the decision in `DECISIONS.md §9`, including explicit limitations: local administrator, kernel compromise and arbitrary code execution inside Guardian remain out of scope for this initial user-mode threat model.
+- Updated the Guardian IPC threat model and role-identity options. A shared SID, PID, path, claimed role, shared secret known to Core, or inherited handles alone are not sufficient.
+- OS-enforced role isolation is now a hard precondition for protected automation. AppContainer identities or a separate restricted identity plus narrow interactive broker remain candidates; no candidate is declared implemented or production-ready.
+- No elevated Guardian by default. Any elevated broker must be narrowly scoped and separately reviewed.
+- **Status:** owner decision recorded; implementation and adversarial proof remain outstanding.
