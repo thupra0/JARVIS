@@ -501,6 +501,8 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Code correction: worker launches now pass an explicit Unicode environment block and set CREATE_UNICODE_ENVIRONMENT. Omitting the environment passes an empty block, not the supervisor's environment.
 - Callers must explicitly select every variable a worker needs; secrets and debug variables are not silently inherited.
 - Validation rejects non-dict input, empty/invalid names, '=' in names, NULs, invalid UTF-16, case-insensitive duplicate names and blocks exceeding the Windows limit.
-- Regression coverage added for sorting/termination, empty default, malformed values, duplicate casing, invalid Unicode and size limits. Hosted Windows CI is pending; no pass is claimed yet.
-- Explicit caller-provided values can still be unsafe or secret-bearing. A role-specific allowlist and service identity policy remain required before production.
+- Regression coverage added for sorting/termination, empty default, malformed values, duplicate casing, invalid Unicode, size limits and the actual CreateProcessW environment pointer/flag.
+- Hosted Windows workflow [48804139680](https://github.com/thupra0/JARVIS/actions/runs/48804139680) passed **12/12 jobs** on tested source/test SHA `185065af6cf8b41d9b7503166265ced19047037fed575d311200b347544ef118`.
+- Python 3.11–3.14, three repetitions each; 478 full-suite tests passed in every job (5,736 full-suite executions total), along with compileall, Job Object adapter, six supervisor failure-path tests and AppContainer identity probe.
+- Explicit caller-provided values can still be unsafe or secret-bearing. A role-specific allowlist and service identity policy remain required before production. Hosted CI does not test the actual deployed JARVIS service or the owner's Windows 11 machine.
 - RT-35 is partially mitigated; production readiness remains NOT READY.
