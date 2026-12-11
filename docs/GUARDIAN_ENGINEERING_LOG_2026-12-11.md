@@ -494,3 +494,13 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Hosted Windows workflow [48799890237](https://github.com/thupra0/JARVIS/actions/runs/48799890237) passed **12/12 jobs** on code/documentation commit `962cc94600b7cc5668157ddcaa0fa3ee6bb32281e44d448bdffdb1a54cf65fcd`.
 - This run repeated the 474-test full suite and all focused stages across Python 3.11–3.14, three repetitions each. It is a regression/compile confirmation only; it does not implement process-fatal handling in a production service host.
 - RT-37, RT-38 and RT-39 remain open. No production service host or restore coordinator exists. Default assembly remains disabled.
+
+
+## 16. Worker environment inheritance removed — RT-35 — 2026-12-11
+
+- Code correction: worker launches now pass an explicit Unicode environment block and set CREATE_UNICODE_ENVIRONMENT. Omitting the environment passes an empty block, not the supervisor's environment.
+- Callers must explicitly select every variable a worker needs; secrets and debug variables are not silently inherited.
+- Validation rejects non-dict input, empty/invalid names, '=' in names, NULs, invalid UTF-16, case-insensitive duplicate names and blocks exceeding the Windows limit.
+- Regression coverage added for sorting/termination, empty default, malformed values, duplicate casing, invalid Unicode and size limits. Hosted Windows CI is pending; no pass is claimed yet.
+- Explicit caller-provided values can still be unsafe or secret-bearing. A role-specific allowlist and service identity policy remain required before production.
+- RT-35 is partially mitigated; production readiness remains NOT READY.
