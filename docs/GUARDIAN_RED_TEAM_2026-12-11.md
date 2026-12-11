@@ -553,3 +553,17 @@ Static review found that the unexpected-wait-result branches in `read_guardian_p
 **Residual:** cancellation drains still use unbounded `GetOverlappedResult(..., TRUE)`; RT-38 remains OPEN. Native Windows delayed-cancellation and ERROR_MORE_DATA fault injection on the owner's laptop remain necessary.
 
 **Operational verdict: NOT READY.**
+
+## RT-43 — RevertToSelf failure was recoverable at the Python boundary
+
+**Severity: Critical. Status: Code change and regression tests committed; hosted CI pending.**
+
+Both peer-inspection functions impersonate the connected named-pipe peer, inspect its token, and then call RevertToSelf() in finally. The prior implementation raised WindowsPeerIdentityError when RevertToSelf() failed. That is insufficient: a request loop or caller that catches ordinary exceptions could continue running on a thread still carrying the client's impersonation token.
+
+**Fix:** failure to revert now calls os._exit(0xC0000001) immediately. This intentionally terminates the hosting process without running Python cleanup or allowing the thread to process another request. The token handle is still closed before the revert attempt. A defensive exception remains after os._exit() only for test doubles or unexpected replacement of the primitive.
+
+**Regression:** new mocked tests exercise both client-token and service-token inspection and assert that a failed revert invokes the process-termination primitive with STATUS_UNSUCCESSFUL.
+
+**Limit:** hosted CI can validate control flow with a mocked termination primitive; it cannot validate the actual process termination behavior or the state of a deployed service. A native Windows subprocess test should confirm the host exits with the expected status. The service host must also treat process death as a failed worker and restart only into a FROZEN state.
+
+**Operational verdict: NOT READY.**
