@@ -457,3 +457,16 @@ Both named-pipe token inspection functions call `RevertToSelf()` in `finally`. I
 **Evidence:** [Microsoft RevertToSelf](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-reverttoself) explicitly requires process shutdown on failure.
 
 **Current scope:** no production pipe server or service host is integrated yet, so the fatal process policy is not currently wired. RT-31 and RT-32 remain open as well.
+
+
+## RT-38 — Pipe I/O timeout does not bound cancellation completion
+
+**Severity: High availability / shutdown-reliability risk. Status: Open; bounded cancellation completion and fail-stop policy required.**
+
+The pipe read/write/connect helpers wait for an event up to the caller timeout, request cancellation with `CancelIoEx`, then call `GetOverlappedResult(..., bWait=True)`. That final call waits until the I/O operation actually completes. Microsoft documents that `CancelIoEx` only marks an operation for cancellation, does not wait for completion, and cannot guarantee cancellation for every underlying driver. Therefore the configured timeout bounds the initial event wait, but not necessarily the cancellation-completion wait. A stuck completion can hold the calling thread indefinitely and delay emergency coordination.
+
+**Required:** use a bounded completion wait (for example `GetOverlappedResultEx` on supported Windows versions) after cancellation. If the operation remains pending at the hard deadline, retain the OVERLAPPED/event/buffer until completion or fail-stop the hosting process; never free/reuse them while the kernel may still reference them. Add fault-injection tests for cancel failure, ERROR_NOT_FOUND races, delayed cancellation completion and operation completion racing the deadline. The production service host must not reuse a blocked/poisoned I/O worker.
+
+**Evidence:** [Microsoft CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex), [Canceling Pending I/O Operations](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations), and [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex).
+
+**Limit:** current hosted tests verify ordinary cancellation paths, not a deliberately stuck Windows I/O completion. Do not describe the current timeout as a proven hard upper bound.
