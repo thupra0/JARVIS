@@ -1070,13 +1070,18 @@ def receive_guardian_service_hello_and_verify(
     _receive_fixed_pipe_hello(pipe_handle, timeout_ms=timeout_ms)
     try:
         return verify_named_pipe_service_client(pipe_handle, expected)
-    except Exception:
+    except Exception as authentication_error:
         # Never leave an unauthenticated service peer attached to a reusable
-        # server handle after token inspection or role validation fails.
-        _disconnect_after_protocol_error(
-            pipe_handle, "PIPE_PEER_AUTHENTICATION_FAILED"
-        )
-        raise  # Defensive: the disconnect helper always raises.
+        # server handle. Preserve the identity failure when disconnect succeeds;
+        # surface a teardown failure if the pipe cannot be disconnected.
+        try:
+            _disconnect_after_protocol_error(
+                pipe_handle, "PIPE_PEER_AUTHENTICATION_FAILED"
+            )
+        except WindowsPeerIdentityError as disconnect_result:
+            if disconnect_result.code == "PIPE_PEER_AUTHENTICATION_FAILED":
+                raise authentication_error
+            raise disconnect_result from authentication_error
 
 
 def receive_guardian_hello_and_verify(
@@ -1096,13 +1101,17 @@ def receive_guardian_hello_and_verify(
     _receive_fixed_pipe_hello(pipe_handle, timeout_ms=timeout_ms)
     try:
         return verify_named_pipe_client(pipe_handle, expected)
-    except Exception:
-        # A failed peer identity check poisons this session. Disconnect before
-        # returning control to any caller/request loop.
-        _disconnect_after_protocol_error(
-            pipe_handle, "PIPE_PEER_AUTHENTICATION_FAILED"
-        )
-        raise  # Defensive: the disconnect helper always raises.
+    except Exception as authentication_error:
+        # A failed peer identity check poisons this session. Preserve the
+        # identity error if teardown succeeds; never hide a teardown failure.
+        try:
+            _disconnect_after_protocol_error(
+                pipe_handle, "PIPE_PEER_AUTHENTICATION_FAILED"
+            )
+        except WindowsPeerIdentityError as disconnect_result:
+            if disconnect_result.code == "PIPE_PEER_AUTHENTICATION_FAILED":
+                raise authentication_error
+            raise disconnect_result from authentication_error
 
 
 def inspect_named_pipe_service_client(pipe_handle: int) -> WindowsServicePeerIdentity:
