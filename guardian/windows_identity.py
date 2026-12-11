@@ -775,12 +775,22 @@ def write_guardian_pipe_message(
                         f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
                     )
             elif wait_result != WAIT_OBJECT_0:
-                kernel32.CancelIoEx(wintypes.HANDLE(pipe_handle), ctypes.byref(operation))
-                kernel32.GetOverlappedResult(
+                cancelled = kernel32.CancelIoEx(
+                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
+                )
+                cancel_error = 0 if cancelled else ctypes.get_last_error()
+                drained = kernel32.GetOverlappedResult(
                     wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
                     ctypes.byref(transferred), True,
                 )
-                raise WindowsPeerIdentityError(f"PIPE_WRITE_WAIT_FAILED:{wait_result}")
+                if not drained:
+                    completion_error = ctypes.get_last_error()
+                    reason = f"PIPE_WRITE_WAIT_FAILED_COMPLETION:{completion_error}"
+                elif not cancelled and cancel_error != ERROR_NOT_FOUND:
+                    reason = f"PIPE_WRITE_WAIT_FAILED_CANCEL:{cancel_error}"
+                else:
+                    reason = f"PIPE_WRITE_WAIT_FAILED:{wait_result}"
+                _disconnect_after_protocol_error(pipe_handle, reason)
             elif not kernel32.GetOverlappedResult(
                 wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
                 ctypes.byref(transferred), False,
@@ -862,12 +872,26 @@ def read_guardian_pipe_message(
                         f"PIPE_READ_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
                     )
             elif wait_result != WAIT_OBJECT_0:
-                kernel32.CancelIoEx(wintypes.HANDLE(pipe_handle), ctypes.byref(operation))
-                kernel32.GetOverlappedResult(
+                cancelled = kernel32.CancelIoEx(
+                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
+                )
+                cancel_error = 0 if cancelled else ctypes.get_last_error()
+                drained = kernel32.GetOverlappedResult(
                     wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
                     ctypes.byref(transferred), True,
                 )
-                raise WindowsPeerIdentityError(f"PIPE_READ_WAIT_FAILED:{wait_result}")
+                if not drained:
+                    completion_error = ctypes.get_last_error()
+                    if completion_error == ERROR_MORE_DATA:
+                        _disconnect_after_protocol_error(
+                            pipe_handle, "PIPE_MESSAGE_TOO_LARGE"
+                        )
+                    reason = f"PIPE_READ_WAIT_FAILED_COMPLETION:{completion_error}"
+                elif not cancelled and cancel_error != ERROR_NOT_FOUND:
+                    reason = f"PIPE_READ_WAIT_FAILED_CANCEL:{cancel_error}"
+                else:
+                    reason = f"PIPE_READ_WAIT_FAILED:{wait_result}"
+                _disconnect_after_protocol_error(pipe_handle, reason)
             elif not kernel32.GetOverlappedResult(
                 wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
                 ctypes.byref(transferred), False,
