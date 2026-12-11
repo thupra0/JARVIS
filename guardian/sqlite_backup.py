@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import stat
 import tempfile
 from pathlib import Path
 
@@ -22,12 +23,28 @@ def _validated_path(value: str | Path, label: str) -> Path:
     path = Path(value)
     if not path.is_absolute():
         raise ValueError(f"{label} path must be absolute")
-    if path.is_symlink():
-        raise ValueError(f"{label} path must not be a symbolic link")
     if path.suffix.lower() not in (".sqlite", ".sqlite3", ".db"):
         raise ValueError(f"{label} path must use .sqlite, .sqlite3 or .db")
     if not path.parent.is_dir():
         raise ValueError(f"{label} parent directory must already exist")
+
+    # Check every existing parent component without following it. Checking
+    # only Path.is_symlink() on the leaf misses junctions/symlinks in parents.
+    current = Path(path.anchor)
+    for component in path.parts[1:-1]:
+        current = current / component
+        metadata = current.lstat()
+        attributes = int(getattr(metadata, "st_file_attributes", 0) or 0)
+        if stat.S_ISLNK(metadata.st_mode) or attributes & 0x400:
+            raise ValueError(f"{label} parent contains a symbolic link or reparse point")
+
+    # An existing destination can itself be a junction/reparse point on
+    # Windows even when pathlib does not report it as a POSIX-style symlink.
+    if path.exists() or path.is_symlink():
+        metadata = path.lstat()
+        attributes = int(getattr(metadata, "st_file_attributes", 0) or 0)
+        if stat.S_ISLNK(metadata.st_mode) or attributes & 0x400:
+            raise ValueError(f"{label} path must not be a symbolic link or reparse point")
     return path
 
 
