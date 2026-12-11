@@ -1003,6 +1003,16 @@ def close_guardian_named_pipe(pipe_handle: int) -> None:
         raise _last_error("PIPE_CLOSE_FAILED")
 
 
+def _fail_stop_after_revert_failure() -> None:
+    """Terminate the hosting process if Windows cannot remove impersonation.
+
+    Continuing after this failure could execute later requests under the
+    previous client's thread token. This is intentionally process-fatal.
+    """
+    os._exit(0xC0000001)  # STATUS_UNSUCCESSFUL; no Python cleanup is safe here.
+    raise WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")  # defensive if replaced
+
+
 def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
     """Inspect the peer token after at least one client message was read.
 
@@ -1031,9 +1041,9 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
         if token:
             kernel32.CloseHandle(token)
         if impersonated and not advapi32.RevertToSelf():
-            # Windows leaves the process in the client's context on failure.
-            # The service host must treat this as process-fatal, not recoverable.
-            raise WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")
+            # Reverting impersonation is a security boundary. Raising a normal
+            # Exception would let a request loop continue as the client token.
+            _fail_stop_after_revert_failure()
 
 
 def _receive_fixed_pipe_hello(pipe_handle: int, *, timeout_ms: int) -> None:
@@ -1096,7 +1106,7 @@ def inspect_named_pipe_service_client(pipe_handle: int) -> WindowsServicePeerIde
         if token:
             kernel32.CloseHandle(token)
         if impersonated and not advapi32.RevertToSelf():
-            raise WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")
+            _fail_stop_after_revert_failure()
 
 
 def verify_named_pipe_service_client(
