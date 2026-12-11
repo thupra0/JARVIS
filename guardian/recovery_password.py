@@ -139,3 +139,45 @@ class ScryptMasterRecoveryVerifier:
         finally:
             # Strings are immutable; callers/UI must minimize lifetime/copies.
             master_password = ""
+
+
+class NormalHumanAuthorizationProvider(Protocol):
+    """Existing UI/provider for normal resume and deliberate disengage confirmation."""
+
+    def verify_resume(self, snapshot: GuardianSnapshot, *, recovery_required: bool) -> AuthorizationDecision:
+        ...
+
+    def confirm_disengage(self, snapshot: GuardianSnapshot, *, request_id: str) -> AuthorizationDecision:
+        ...
+
+
+class CompositeHumanAuthorizationVerifier:
+    """Wires ordinary human auth and the separate master recovery verifier."""
+
+    def __init__(
+        self,
+        *,
+        normal_authorization: NormalHumanAuthorizationProvider,
+        recovery_authorization: ScryptMasterRecoveryVerifier,
+    ) -> None:
+        self._normal = normal_authorization
+        self._recovery = recovery_authorization
+
+    def verify_resume(
+        self, snapshot: GuardianSnapshot, *, recovery_required: bool
+    ) -> AuthorizationDecision:
+        return self._normal.verify_resume(
+            snapshot, recovery_required=recovery_required
+        )
+
+    def confirm_disengage(
+        self, snapshot: GuardianSnapshot, *, request_id: str
+    ) -> AuthorizationDecision:
+        return self._normal.confirm_disengage(snapshot, request_id=request_id)
+
+    def verify_disengaged_recovery(
+        self, snapshot: GuardianSnapshot, *, master_password: str
+    ) -> AuthorizationDecision:
+        return self._recovery.verify_disengaged_recovery(
+            snapshot, master_password=master_password
+        )
