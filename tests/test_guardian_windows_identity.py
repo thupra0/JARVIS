@@ -130,7 +130,9 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         group.GroupCount = 1
         group.Groups[0].Sid = ctypes.c_void_p(0x1234)
         group.Groups[0].Attributes = 0x10  # SE_GROUP_USE_FOR_DENY_ONLY
-        token_buffer.return_value = group
+        token_buffer.return_value = ctypes.create_string_buffer(
+            ctypes.string_at(ctypes.addressof(group), ctypes.sizeof(group))
+        )
         sid_string.return_value = "S-1-5-80-111-222-333-444-555"
         self.assertEqual(
             _token_group_sid_strings(None, 1, 2, enabled_only=True),
@@ -146,7 +148,9 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         group.GroupCount = 1
         group.Groups[0].Sid = ctypes.c_void_p(0x1234)
         group.Groups[0].Attributes = 0x04  # SE_GROUP_ENABLED
-        token_buffer.return_value = group
+        token_buffer.return_value = ctypes.create_string_buffer(
+            ctypes.string_at(ctypes.addressof(group), ctypes.sizeof(group))
+        )
         sid_string.return_value = "S-1-5-80-111-222-333-444-555"
         self.assertEqual(
             _token_group_sid_strings(None, 1, 2, enabled_only=True),
