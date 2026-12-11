@@ -334,3 +334,13 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - PID/path checks, same-user SID equality, role labels, shared secrets known to Core, and inherited handles alone are insufficient.
 - Local administrator, kernel compromise and arbitrary code execution inside Guardian remain outside the initial user-mode threat model.
 - Production verdict remains **NOT READY** until implementation and adversarial same-user tests pass.
+
+
+## Same-user identity architecture direction — 2026-12-11
+
+- Engineering prototype direction: restricted virtual-account Guardian service + distinct Core/Executor AppContainer identities + narrow untrusted interactive broker.
+- Status: DESIGN DIRECTION ONLY. No service, AppContainer launcher, role token verifier, pipe ACL, or broker implementation exists yet.
+- Owner approval of the service installation/runtime privilege model remains open in OWNER_REVIEW.md §F2.
+- Same-user threat gate remains OPEN / NOT SATISFIED. No protected automation, credentials, user-file access or ERP actions.
+- Required proof: Windows token inspection, service/process/pipe ACL inspection, cross-role and same-user negative access tests, broker abuse tests, restart/replay tests, compatibility testing and local Windows 11 validation.
+- Last passing hosted CI remains run 48779785398 on tested code/workflow SHA ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f. It does not test this design direction or the current docs-only HEAD.
