@@ -506,3 +506,13 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Python 3.11–3.14, three repetitions each; 478 full-suite tests passed in every job (5,736 full-suite executions total), along with compileall, Job Object adapter, six supervisor failure-path tests and AppContainer identity probe.
 - Explicit caller-provided values can still be unsafe or secret-bearing. A role-specific allowlist and service identity policy remain required before production. Hosted CI does not test the actual deployed JARVIS service or the owner's Windows 11 machine.
 - RT-35 is partially mitigated; production readiness remains NOT READY.
+
+
+## 17. Native worker environment-isolation verification — RT-35 — 2026-12-11
+
+- Extended the real Windows Job Object harness to set a secret-like sentinel in the parent environment, launch a child with only explicit JARVIS_ALLOWED and SystemRoot values, and require the child to confirm the allowed value is present and the parent sentinel is absent.
+- The harness restores the parent's sentinel value even if supervisor cleanup raises.
+- Workflow [48804651525](https://github.com/thupra0/JARVIS/actions/runs/48804651525) passed **12/12 Windows jobs** on tested code/workflow SHA `81914e85edf0225e51345ec2feffc1039d6f92fff38755f7df9c03a100751aa2`.
+- Matrix: Python 3.11–3.14, three repetitions each; 478 full-suite tests passed per job (5,736 full-suite executions), compileall passed, the real Job Object adapter passed, six supervisor failure-path tests passed, and the AppContainer identity probe passed.
+- This is hosted Windows evidence for explicit child environment behavior. It is not a deployed JARVIS service test, not a proof of role-specific secret policy, and not local validation on the owner's Windows 11 laptop.
+- RT-35 remains partially mitigated; production readiness remains NOT READY.
