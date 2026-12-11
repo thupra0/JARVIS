@@ -615,3 +615,10 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Python 3.11, 3.12, 3.13 and 3.14 were each repeated three times. Both mocked RevertToSelf fail-stop tests passed, and the native Windows subprocess test confirmed the child process exits with NTSTATUS 0xC0000001.
 - RT-37's code-level process-fatal behavior is verified. Production service host behavior, SCM restart into FROZEN, and proof that no later request is handled remain open.
 - This verification does not imply the overall Guardian is production-ready. Operational readiness remains **NOT READY**.
+
+## 30. Bounded cancellation matrix verification passed — 2026-12-11
+
+- Hosted workflow [48847522379](https://github.com/thupra0/JARVIS/actions/runs/48847522379) passed 12/12 Windows jobs across Python 3.11, 3.12, 3.13 and 3.14, three repetitions each.
+- Each job passed the 509-test full suite, the 129-test Guardian smoke suite, 37 focused Windows identity/pipe tests, compileall, the real Job Object adapter and the six-case supervisor failure-path harness.
+- The focused pipe tests include GetOverlappedResultEx cancellation drain, injected WAIT_TIMEOUT fail-stop, cancellation race handling, and native Windows subprocess verification of the process exit code.
+- This is hosted Windows verification. Driver-level stuck I/O, system-sleep timing behavior, actual service-host SCM restart into FROZEN, and local Windows 11 owner-laptop validation remain outstanding. RT-38 implementation is verified but production integration remains open. Operational readiness remains **NOT READY**.
