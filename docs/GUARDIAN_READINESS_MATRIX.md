@@ -512,5 +512,6 @@ The older status entries above are historical snapshots. The following later imp
 
 - Prototype fix implemented: Job Object launches now pass an explicit Unicode environment block; None means an empty environment rather than inheriting the caller's environment.
 - Case-insensitive duplicate names, malformed keys/values, NULs, invalid UTF-16 and oversized blocks fail closed.
-- Hosted Windows CI pending. This is not a role-specific environment allowlist or production service integration.
-- RT-35 partially mitigated; production gate remains OPEN.
+- Hosted Windows workflow 48804139680 passed 12/12 jobs on tested code/test SHA 185065af6cf8b41d9b7503166265ced19047037fed575d311200b347544ef118 (Python 3.11–3.14, three repetitions; 478 full-suite tests per job).
+- Verification includes CreateProcessW argument capture in mocks and hosted Windows regression execution, but does not prove a deployed service's actual environment or secrets policy.
+- This is not a role-specific environment allowlist or production service integration. RT-35 partially mitigated; production gate remains OPEN.
