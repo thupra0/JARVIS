@@ -18,6 +18,7 @@ from guardian.contracts import (
     CapabilityConsumeDecision,
     CapabilityIssueDecision,
     AuditEvent,
+    AuditEventType,
     AuthenticatedExecutorConnection,
     AuthorizationDecision,
     FreezeNotificationDecision,
