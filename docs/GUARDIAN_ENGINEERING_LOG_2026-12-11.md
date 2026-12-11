@@ -341,3 +341,9 @@ Tested code/workflow SHA: `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121
 - Added a dedicated Windows CI step in guardian-policy-tests.yml. The first hosted run is queued; no pass is claimed yet.
 - The probe does not test Guardian service identity, process-object DACL denial, cross-AppContainer OpenProcess/handle-duplication denial, named-pipe ACLs, or broker security. It is only the first OS-token proof point.
 - No production process launch path uses this probe. No protected automation is enabled.
+
+## AppContainer identity probe hosted verification — 2026-12-11
+
+Workflow 48783930240 completed successfully: **12/12 Windows jobs passed** across Python 3.11, 3.12, 3.13 and 3.14, three repetitions each. The new AppContainer probe step passed in all 12 jobs. Tested code/workflow SHA: 3f51e7a6909d0908fa2c891418855e1d9821e1bba09239bd68b3298c8b0e5a84.
+
+This confirms that on the hosted Windows runner the probe can create/derive two distinct AppContainer profiles, launch harmless child processes with the AppContainer security-capabilities attribute, and observe distinct package SIDs plus Low integrity. It does **not** prove process-object ACL denial, same-user malware resistance, Guardian service isolation, IPC ACLs, or broker safety. Local Windows 11 validation remains outstanding. Later commits after this tested SHA are documentation-only.
