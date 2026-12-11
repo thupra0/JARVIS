@@ -540,18 +540,23 @@ Static review found a distinct cleanup defect in `connect_guardian_named_pipe()`
 
 **Operational verdict: NOT READY.**
 
-## RT-42 — Read/write wait failures left an ambiguous message pipe reusable
+## RT-42 — Invalid or ambiguous message I/O left a named pipe reusable
 
-**Severity: High. Status: Fix and regression tests passed hosted Windows matrix; RT-38 remains OPEN.**
+**Severity: High. Status: Disconnect-on-protocol-error fixes and regression tests passed hosted Windows matrix; native owner-laptop validation remains OPEN.**
 
-Static review found that the unexpected-wait-result branches in `read_guardian_pipe_message()` and `write_guardian_pipe_message()` cancelled and drained the pending I/O, but then raised while leaving the named-pipe connection open. A failed wait can coincide with a partial/oversized message or a write whose delivery outcome is ambiguous. Reusing that message-mode connection risks protocol desynchronization or treating an uncertain write as a clean channel.
+Static review found that unexpected wait failures in named-pipe read/write paths could leave the message-mode connection open after an ambiguous operation. Follow-up review found two more channel-poisoning cases: a short write raised PIPE_WRITE_SHORT without disconnecting, and an empty read raised PIPE_EMPTY_MESSAGE while keeping the peer connected. Oversized messages also require teardown whether ERROR_MORE_DATA is returned immediately or after a pending read is cancelled.
 
-**Fix:** after the operation is drained, both unexpected-wait-result branches now disconnect the pipe before returning an error. Cancellation and completion failures are included in the stable error reason; oversized read completion is reported as a protocol-size failure.
+**Fixes:**
+- Unexpected read/write wait failures cancel and drain the operation, then disconnect the pipe before returning an error.
+- A short write disconnects the pipe because the peer may have received only a partial protocol message.
+- An empty message is rejected and the peer is disconnected.
+- Oversized reads disconnect both on immediate ERROR_MORE_DATA and when that status is reported by the bounded cancellation-completion call.
 
-**Regression:** mocked API tests force `WAIT_FAILED` for both read and write and assert cancellation -> drain -> disconnect -> event close ordering.
+**Regression:** mocked API tests assert cancel -> bounded drain -> disconnect -> event close for wait failures and cancellation-time oversized messages; separate tests cover immediate oversized messages, short writes and empty messages.
 
-**Verification:** workflow [48843311691](https://github.com/thupra0/JARVIS/actions/runs/48843311691) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. The 504-test full suite passed in every job (6,048 full-suite executions); focused recovery, smoke, IPC, pipe identity, compileall, real Job Object adapter, supervisor failure-path and AppContainer identity stages also passed.
+**Verification:** workflow [48847690276](https://github.com/thupra0/JARVIS/actions/runs/48847690276) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Every job passed 511 full-suite tests and 39 focused Windows identity/pipe tests, including short-write, empty-message and bounded-cancellation cases. The subsequent immediate/cancelled oversized-message tests are running in workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724).
 
-**Residual:** cancellation drains still use unbounded `GetOverlappedResult(..., TRUE)`; RT-38 remains OPEN. Native Windows delayed-cancellation and ERROR_MORE_DATA fault injection on the owner's laptop remain necessary.
+**Residual:** RT-38 now uses GetOverlappedResultEx with a 5-second completion deadline and fail-stops the process if cancellation remains pending; native stuck-driver fault injection and local Windows 11 owner-laptop validation remain open. Production authenticated IPC integration is also not complete.
+
 
 **Operational verdict: NOT READY.**
