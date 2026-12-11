@@ -498,3 +498,11 @@ The older status entries above are historical snapshots. The following later imp
 - Require SCM STOPPED, Guardian process exit, no active writers, exclusive restore lock, post-restore integrity/schema validation, protected anti-rollback epoch advancement and restart in FROZEN/recovery-required.
 - Add Windows concurrent-writer and service-restart integration tests. Existing SQLite integrity/atomic-replace tests are not enough.
 - **Operational verdict: NOT READY.**
+
+
+## 15. Verification after fail-stop contract clarification — 2026-12-11
+
+- Workflow [48799890237](https://github.com/thupra0/JARVIS/actions/runs/48799890237) passed **12/12 hosted Windows jobs** on `962cc94600b7cc5668157ddcaa0fa3ee6bb32281e44d448bdffdb1a54cf65fcd`.
+- Python 3.11–3.14, three repetitions each; the 474-test full suite and all focused stages passed. This was documentation/contract clarification and regression verification, not implementation of a production fail-stop service host.
+- RT-37 process-fatal impersonation revert, RT-38 bounded cancellation completion, and RT-39 offline restore coordination remain open.
+- **Operational verdict: NOT READY.**
