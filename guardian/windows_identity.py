@@ -1,14 +1,16 @@
-"""Windows named-pipe client token inspection for Guardian.
+"""Windows identity, named-pipe, and service-object security primitives.
 
-This module is deliberately a narrow OS adapter. It inspects the impersonation
-token obtained from an already-connected named-pipe client; it does not create
-the pipe, set its DACL, authenticate Guardian to clients, provision profiles,
-or prove process-object isolation. Callers must create a local-only pipe with
-an explicit reviewed DACL and must fail closed on every exception.
+This module resolves and inspects Windows service SIDs, configures restricted
+service SID type for an allowlisted stopped JARVIS service, reads/applies a
+service-object DACL, creates a protected local named pipe, and inspects the
+connected peer's impersonation token. It does not install services, provision
+or protect role credentials, authenticate Guardian to clients, implement a
+request dispatcher, or prove process-object isolation. These primitives are
+not a production IPC boundary until integrated and attacked on Windows.
 
 No caller-supplied PID, SID string, role label, or Core message is accepted as
-identity evidence. The peer token is obtained by impersonating the connected
-pipe client and querying that thread token.
+identity evidence. Peer identity is obtained from the connected pipe client's
+OS token, not from protocol claims.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ from dataclasses import dataclass
 
 TOKEN_QUERY = 0x0008
 TOKEN_USER_CLASS = 1
+SE_GROUP_ENABLED = 0x00000004
 TOKEN_GROUPS_CLASS = 2
 TOKEN_RESTRICTED_SIDS_CLASS = 11
 TOKEN_INTEGRITY_LEVEL_CLASS = 25
@@ -522,7 +525,18 @@ def _sid_string(advapi32, sid: ctypes.c_void_p) -> str:
         kernel32.LocalFree(ctypes.cast(result, ctypes.c_void_p))
 
 
-def _token_group_sid_strings(advapi32, token, info_class: int) -> frozenset[str]:
+def _token_group_sid_strings(
+    advapi32, token, info_class: int, *, enabled_only: bool = False
+) -> frozenset[str]:
+    """Read token group SIDs, optionally retaining only access-enabled groups.
+
+    TokenGroups entries without SE_GROUP_ENABLED are ignored for allow checks;
+    deny-only SIDs must never satisfy a required service-role membership.
+    TokenRestrictedSids are handled separately because restricting SIDs are
+    evaluated by Windows' second access check and are not ordinary groups.
+    """
+    if type(enabled_only) is not bool:
+        raise TypeError("enabled_only must be an exact bool")
     buffer = _token_buffer(advapi32, token, info_class)
     groups = ctypes.cast(buffer, ctypes.POINTER(_TOKEN_GROUPS)).contents
     count = groups.GroupCount
@@ -533,10 +547,15 @@ def _token_group_sid_strings(advapi32, token, info_class: int) -> frozenset[str]
     first = ctypes.addressof(buffer) + _TOKEN_GROUPS.Groups.offset
     array_type = _SID_AND_ATTRIBUTES * count
     entries = ctypes.cast(first, ctypes.POINTER(array_type)).contents
-    values = frozenset(_sid_string(advapi32, entry.Sid) for entry in entries)
-    if len(values) != count:
+    all_values = tuple(_sid_string(advapi32, entry.Sid) for entry in entries)
+    if len(set(all_values)) != count:
         raise WindowsPeerIdentityError("TOKEN_GROUPS_DUPLICATED")
-    return values
+    if enabled_only:
+        return frozenset(
+            sid for sid, entry in zip(all_values, entries)
+            if int(entry.Attributes) & SE_GROUP_ENABLED
+        )
+    return frozenset(all_values)
 
 
 def _inspect_service_token(advapi32, token) -> WindowsServicePeerIdentity:
@@ -546,7 +565,9 @@ def _inspect_service_token(advapi32, token) -> WindowsServicePeerIdentity:
     ).contents.Sid
     return WindowsServicePeerIdentity(
         user_sid=_sid_string(advapi32, user_sid_ptr),
-        group_sids=_token_group_sid_strings(advapi32, token, TOKEN_GROUPS_CLASS),
+        group_sids=_token_group_sid_strings(
+            advapi32, token, TOKEN_GROUPS_CLASS, enabled_only=True
+        ),
         restricted_sids=_token_group_sid_strings(
             advapi32, token, TOKEN_RESTRICTED_SIDS_CLASS
         ),
