@@ -824,7 +824,7 @@ def write_guardian_pipe_message(
             ):
                 raise _last_error("PIPE_WRITE_COMPLETION_FAILED")
         if transferred.value != len(message):
-            raise WindowsPeerIdentityError("PIPE_WRITE_SHORT")
+            _disconnect_after_protocol_error(pipe_handle, "PIPE_WRITE_SHORT")
     finally:
         kernel32.CloseHandle(event)
 
@@ -918,7 +918,7 @@ def read_guardian_pipe_message(
                     f"PIPE_READ_COMPLETION_FAILED:WIN32_{completion_error}"
                 )
         if transferred.value == 0:
-            raise WindowsPeerIdentityError("PIPE_EMPTY_MESSAGE")
+            _disconnect_after_protocol_error(pipe_handle, "PIPE_EMPTY_MESSAGE")
         if transferred.value > max_bytes:
             _disconnect_after_protocol_error(pipe_handle, "PIPE_MESSAGE_TOO_LARGE")
         return buffer.raw[:transferred.value]
