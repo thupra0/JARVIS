@@ -15,6 +15,9 @@ from guardian.windows_identity import (
     create_guardian_named_pipe,
     close_guardian_named_pipe,
     connect_guardian_named_pipe,
+    read_guardian_pipe_message,
+    receive_guardian_hello_and_verify,
+    PIPE_HELLO,
 )
 
 
@@ -145,6 +148,39 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             with self.subTest(timeout=timeout):
                 with self.assertRaises(ValueError):
                     connect_guardian_named_pipe(1, timeout_ms=timeout)
+
+
+    def test_pipe_read_arguments_are_strict_and_bounded(self):
+        for handle in (0, -1, True, "12", None):
+            with self.subTest(handle=handle):
+                with self.assertRaises(ValueError):
+                    read_guardian_pipe_message(handle)
+        for size in (0, 1024 * 1024 + 1, True):
+            with self.subTest(size=size):
+                with self.assertRaises(ValueError):
+                    read_guardian_pipe_message(1, max_bytes=size)
+        for timeout in (0, 120001, True):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    read_guardian_pipe_message(1, timeout_ms=timeout)
+
+    @patch("guardian.windows_identity.verify_named_pipe_client")
+    @patch("guardian.windows_identity.read_guardian_pipe_message")
+    def test_fixed_hello_is_read_before_peer_token_verification(self, read_message, verify):
+        read_message.return_value = PIPE_HELLO
+        verify.return_value = self.identity
+        result = receive_guardian_hello_and_verify(123, self.expected, timeout_ms=250)
+        self.assertEqual(result, self.identity)
+        read_message.assert_called_once_with(123, max_bytes=len(PIPE_HELLO), timeout_ms=250)
+        verify.assert_called_once_with(123, self.expected)
+
+    @patch("guardian.windows_identity._disconnect_after_protocol_error")
+    @patch("guardian.windows_identity.read_guardian_pipe_message")
+    def test_wrong_hello_disconnects_before_peer_verification(self, read_message, disconnect):
+        read_message.return_value = b"not-the-hello"
+        with self.assertRaisesRegex(WindowsPeerIdentityError, "UNEXPECTED_PIPE_HELLO"):
+            receive_guardian_hello_and_verify(123, self.expected)
+        disconnect.assert_called_once_with(123, "UNEXPECTED_PIPE_HELLO")
 
     def test_expectation_type_is_not_duck_typed(self):
         with self.assertRaises(TypeError):
