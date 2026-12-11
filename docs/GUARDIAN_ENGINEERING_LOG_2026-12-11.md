@@ -486,3 +486,11 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Recorded RT-39 as a High production blocker. A production restore coordinator must stop the service, verify process exit, acquire an exclusive restore lock, restore and revalidate the database, advance protected anti-rollback state, and restart FROZEN/recovery-required.
 - Existing atomic-replacement and integrity tests do not establish safe restore while a live Guardian or another writer exists.
 - Production readiness remains NOT READY.
+
+
+## Verification after impersonation fail-stop contract clarification — 2026-12-11
+
+- Updated the Windows identity adapter docstring/comment to state the actual Microsoft requirement: if `RevertToSelf()` fails, the process continues in the client context and the hosting process must shut down.
+- Hosted Windows workflow [48799890237](https://github.com/thupra0/JARVIS/actions/runs/48799890237) passed **12/12 jobs** on code/documentation commit `962cc94600b7cc5668157ddcaa0fa3ee6bb32281e44d448bdffdb1a54cf65fcd`.
+- This run repeated the 474-test full suite and all focused stages across Python 3.11–3.14, three repetitions each. It is a regression/compile confirmation only; it does not implement process-fatal handling in a production service host.
+- RT-37, RT-38 and RT-39 remain open. No production service host or restore coordinator exists. Default assembly remains disabled.
