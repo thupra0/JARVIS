@@ -1009,7 +1009,10 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
             wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
             ctypes.byref(transferred), False,
         ):
-            raise _last_error("PIPE_CONNECT_COMPLETION_FAILED")
+            error = ctypes.get_last_error()
+            _disconnect_after_protocol_error(
+                pipe_handle, f"PIPE_CONNECT_COMPLETION_FAILED:WIN32_{error}"
+            )
     finally:
         kernel32.CloseHandle(event)
 
