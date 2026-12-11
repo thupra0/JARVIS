@@ -107,6 +107,23 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "symbolic link or reparse point"):
                 _validated_path(self.backup, "backup")
 
+    def test_backup_path_checks_lstat_even_when_leaf_appears_missing(self):
+        real_lstat = Path.lstat
+
+        def fake_lstat(candidate):
+            if Path(candidate) == self.backup:
+                return SimpleNamespace(
+                    st_mode=stat.S_IFREG,
+                    st_file_attributes=0x400,
+                )
+            return real_lstat(candidate)
+
+        with patch.object(Path, "lstat", new=fake_lstat), \
+             patch.object(Path, "exists", return_value=False), \
+             patch.object(Path, "is_symlink", return_value=False):
+            with self.assertRaisesRegex(ValueError, "symbolic link or reparse point"):
+                _validated_path(self.backup, "backup")
+
     def test_backup_refuses_source_overwrite(self):
         with self.assertRaises(ValueError):
             create_verified_backup(self.database, self.database)
