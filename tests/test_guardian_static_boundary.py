@@ -150,6 +150,9 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("PIPE_MESSAGE_TOO_LARGE", source)
         self.assertIn("PIPE_HELLO", source)
         self.assertIn("receive_guardian_hello_and_verify", source)
+        self.assertIn("TOKEN_RESTRICTED_SIDS_CLASS", source)
+        self.assertIn("SERVICE_SID_NOT_RESTRICTED", source)
+        self.assertIn("verify_named_pipe_service_client", source)
 
     def test_default_guardian_assembly_remains_non_operational(self):
         controller = create_disabled_guardian_controller()
