@@ -40,8 +40,13 @@ def _validated_path(value: str | Path, label: str) -> Path:
 
     # An existing destination can itself be a junction/reparse point on
     # Windows even when pathlib does not report it as a POSIX-style symlink.
-    if path.exists() or path.is_symlink():
+    try:
+        # lstat also detects dangling links/junctions that exists() follows
+        # and may report as absent.
         metadata = path.lstat()
+    except FileNotFoundError:
+        metadata = None
+    if metadata is not None:
         attributes = int(getattr(metadata, "st_file_attributes", 0) or 0)
         if stat.S_ISLNK(metadata.st_mode) or attributes & 0x400:
             raise ValueError(f"{label} path must not be a symbolic link or reparse point")
