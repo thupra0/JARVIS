@@ -73,6 +73,26 @@ The disabled ActionRuntimeRegistry adapter referenced ActionStartDecision and Ac
 
 Counter exhaustion during persistence-record construction could raise before the normal storage-failure handler and leave an out-of-range in-memory epoch. Record/event construction now fails closed, marks storage unavailable and clamps the in-memory epoch to the supported signed-64-bit range so snapshots remain valid.
 
+### RT-19 — Terminal action audit records could not close a start from an earlier Guardian epoch
+**Severity: High recovery-integrity/liveness concern. Status: Fixed with schema migration and regression coverage.**
+
+A STARTED action is recorded in its original RUNNING epoch. If FREEZE or DISENGAGE advances Guardian's state epoch before the action terminates, the terminal audit event must describe the new committed Guardian state epoch. The SQLite recovery scan previously correlated terminal events only by their event epoch, so a truthful completion after FREEZE could leave the old start permanently unresolved after restart.
+
+The AuditEvent action_epoch field now carries the original action epoch separately from the committed state epoch. SQLite schema version 2 persists it, and the recovery scan correlates lifecycle records using (action_epoch, request_id). A v1-to-v2 migration adds the nullable column. Legacy v1 rows without enough information remain unresolved rather than being guessed complete. Tests cover cross-epoch completion, migration, and fail-closed handling of ambiguous legacy history. Hosted Windows CI passed the updated suite.
+
+### RT-20 — Public action-gate query had a FREEZE latch observation race
+**Severity: Medium. Status: Fixed and regression-tested.**
+
+The lock-free fast path could observe the emergency latch as clear, then FREEZE could set it before the property acquired the controller lock. The property previously returned the remaining state flags without checking the latch again. It now uses the serialized action-gate predicate under the lock, which rechecks the latch. A deterministic regression test forces the latch to change between the two checks.
+
+This fixes the observable property race; it does not make freeze() return bounded while repository I/O holds the controller lock, and it does not provide cross-process FREEZE delivery.
+
+### RT-21 — SQLite backup validation ignored parent-directory reparse points
+**Severity: Medium. Status: Partially fixed; replacement race remains open.**
+
+Backup/restore path validation previously rejected a symlink at the leaf but did not inspect existing parent components. It now walks parent components with lstat and rejects symlinks or Windows reparse points, and checks an existing destination leaf for the same condition. Regression tests simulate both parent and leaf reparse points.
+
+This remains a path-based preflight. It does not pin source/destination file identity through open handles or eliminate replacement races between validation and use.
 ## Open production blockers
 
 ### RT-09 — No authenticated Windows IPC or OS-enforced Core/Executor role identity
@@ -107,6 +127,8 @@ The adapter has transactional consistency, schema/application identifiers and co
 **Severity: High. Status: Partially implemented.**
 
 The new helper performs SQLite online backup, full integrity/schema/application checks and same-directory atomic replacement. Tests cover restore round-trips, corruption, unresolved actions, reserved URI characters and concurrent writers.
+
+Backup and restore path validation now rejects existing symbolic-link/reparse-point components in parent directories and an existing destination leaf, in addition to the earlier leaf-symlink check. This is a path-based preflight and does not pin file identity or remove replacement races.
 
 It does not provide encryption, authenticity, anti-rollback, off-device/offline storage, retention, scheduled backups, directory-entry durability guarantees after power loss, or a tested recovery-time/recovery-point objective. A copy on the same laptop does not protect against disk loss, theft or ransomware.
 
