@@ -204,7 +204,7 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(
             controller.recovery_pending_action_ids,
-            frozenset({"crashed-action-001"}),
+            frozenset({"0:crashed-action-001"}),
         )
         resume = controller.resume()
         self.assertFalse(resume.applied)
