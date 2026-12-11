@@ -9,6 +9,9 @@ from guardian.windows_identity import (
     WindowsPeerIdentityError,
     WindowsPipePeerExpectation,
     WindowsPipePeerIdentity,
+    WindowsServicePeerExpectation,
+    WindowsServicePeerIdentity,
+    verify_named_pipe_service_client,
     inspect_named_pipe_client,
     verify_named_pipe_client,
     build_guardian_pipe_sddl,
@@ -78,6 +81,57 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             verify_named_pipe_client(123, self.expected)
 
 
+
+    def test_service_peer_expectation_requires_virtual_service_sid(self):
+        for sid in ("S-1-5-21-1-2-3-1001", "S-1-5-80-1-2", "S-1-5-80-1-2-3-4-5-extra"):
+            with self.subTest(sid=sid):
+                with self.assertRaises(ValueError):
+                    WindowsServicePeerExpectation(sid)
+
+    @patch("guardian.windows_identity.inspect_named_pipe_service_client")
+    def test_accepts_expected_restricted_service_identity(self, inspect):
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        identity = WindowsServicePeerIdentity(
+            user_sid=expected.service_sid,
+            group_sids=frozenset({expected.service_sid}),
+            restricted_sids=frozenset({expected.service_sid, "S-1-5-33"}),
+        )
+        inspect.return_value = identity
+        self.assertEqual(verify_named_pipe_service_client(456, expected), identity)
+
+    @patch("guardian.windows_identity.inspect_named_pipe_service_client")
+    def test_rejects_service_sid_missing_from_restricted_list(self, inspect):
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        inspect.return_value = WindowsServicePeerIdentity(
+            user_sid=expected.service_sid,
+            group_sids=frozenset({expected.service_sid}),
+            restricted_sids=frozenset({"S-1-5-33"}),
+        )
+        with self.assertRaisesRegex(WindowsPeerIdentityError, "SERVICE_SID_NOT_RESTRICTED"):
+            verify_named_pipe_service_client(456, expected)
+
+    @patch("guardian.windows_identity.inspect_named_pipe_service_client")
+    def test_rejects_same_user_or_other_role_service(self, inspect):
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        inspect.return_value = WindowsServicePeerIdentity(
+            user_sid="S-1-5-21-111-222-333-1001",
+            group_sids=frozenset({expected.service_sid}),
+            restricted_sids=frozenset({expected.service_sid}),
+        )
+        with self.assertRaisesRegex(WindowsPeerIdentityError, "UNEXPECTED_SERVICE_USER_SID"):
+            verify_named_pipe_service_client(456, expected)
+
+    @patch("guardian.windows_identity.inspect_named_pipe_service_client")
+    def test_rejects_service_sid_not_enabled_in_normal_groups(self, inspect):
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        inspect.return_value = WindowsServicePeerIdentity(
+            user_sid=expected.service_sid,
+            group_sids=frozenset(),
+            restricted_sids=frozenset({expected.service_sid}),
+        )
+        with self.assertRaisesRegex(WindowsPeerIdentityError, "SERVICE_SID_NOT_ENABLED"):
+            verify_named_pipe_service_client(456, expected)
+
     def test_pipe_dacl_is_protected_and_grants_only_system_service_and_role(self):
         sddl = build_guardian_pipe_sddl(
             "S-1-5-80-111-222-333-444-555",
@@ -108,7 +162,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                     create_guardian_named_pipe(
                         name,
                         service_sid="S-1-5-80-111-222-333-444-555",
-                        client_appcontainer_sid=self.expected.appcontainer_sid,
+                        client_role_sid=self.expected.appcontainer_sid,
                     )
 
     def test_pipe_creation_rejects_unbounded_buffers(self):
@@ -116,7 +170,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             create_guardian_named_pipe(
                 r"\\.\pipe\JARVIS.Guardian.v1",
                 service_sid="S-1-5-80-111-222-333-444-555",
-                client_appcontainer_sid=self.expected.appcontainer_sid,
+                client_role_sid=self.expected.appcontainer_sid,
                 input_buffer_bytes=2 * 1024 * 1024,
             )
 
@@ -128,7 +182,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         handle = create_guardian_named_pipe(
             pipe_name,
             service_sid=service_sid,
-            client_appcontainer_sid=self.expected.appcontainer_sid,
+            client_role_sid=self.expected.appcontainer_sid,
         )
         self.assertGreater(handle, 0)
         try:
@@ -138,7 +192,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 create_guardian_named_pipe(
                     pipe_name,
                     service_sid=service_sid,
-                    client_appcontainer_sid=self.expected.appcontainer_sid,
+                    client_role_sid=self.expected.appcontainer_sid,
                 )
         finally:
             close_guardian_named_pipe(handle)
