@@ -36,6 +36,9 @@ PIPE_READMODE_MESSAGE = 0x00000002
 PIPE_WAIT = 0x00000000
 PIPE_REJECT_REMOTE_CLIENTS = 0x00000008
 FILE_FLAG_OVERLAPPED = 0x40000000
+SECURITY_SQOS_PRESENT = 0x00100000
+SECURITY_IDENTIFICATION = 0x00010000
+OPEN_EXISTING = 3
 ERROR_IO_PENDING = 997
 ERROR_PIPE_CONNECTED = 535
 ERROR_OPERATION_ABORTED = 995
@@ -170,6 +173,18 @@ def _windows_api():
         ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(_OVERLAPPED),
     ]
     kernel32.ReadFile.restype = wintypes.BOOL
+    kernel32.WriteFile.argtypes = [
+        wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(_OVERLAPPED),
+    ]
+    kernel32.WriteFile.restype = wintypes.BOOL
+    kernel32.WaitNamedPipeW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD]
+    kernel32.WaitNamedPipeW.restype = wintypes.BOOL
+    kernel32.CreateFileW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    kernel32.CreateFileW.restype = wintypes.HANDLE
     kernel32.DisconnectNamedPipe.argtypes = [wintypes.HANDLE]
     kernel32.DisconnectNamedPipe.restype = wintypes.BOOL
 
@@ -538,6 +553,109 @@ def create_guardian_named_pipe(
         kernel32.LocalFree.argtypes = [ctypes.c_void_p]
         kernel32.LocalFree.restype = ctypes.c_void_p
         kernel32.LocalFree(security_descriptor)
+
+
+def open_guardian_named_pipe_client(
+    pipe_name: str,
+    *,
+    timeout_ms: int = 5000,
+) -> int:
+    """Open a role-authorized local pipe with data-I/O-only rights.
+
+    SECURITY_IDENTIFICATION limits the server to inspecting the client's token;
+    it does not permit the server to impersonate the client for arbitrary
+    resource access. The server uses OpenThreadToken(OpenAsSelf=True).
+    """
+    if type(pipe_name) is not str or re.fullmatch(
+        r"\\\\\.\\pipe\\JARVIS\.Guardian\.[A-Za-z0-9._-]{1,64}", pipe_name
+    ) is None:
+        raise ValueError("pipe_name must use the reserved local JARVIS Guardian namespace")
+    if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
+        raise ValueError("timeout_ms must be between 1 and 120000")
+    kernel32, _ = _windows_api()
+    if not kernel32.WaitNamedPipeW(pipe_name, timeout_ms):
+        raise _last_error("PIPE_WAIT_FAILED")
+    handle = kernel32.CreateFileW(
+        pipe_name,
+        PIPE_CLIENT_ACCESS,
+        0,
+        None,
+        OPEN_EXISTING,
+        FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
+        None,
+    )
+    if not handle or handle == INVALID_HANDLE_VALUE:
+        raise _last_error("PIPE_CLIENT_OPEN_FAILED")
+    return int(handle)
+
+
+def write_guardian_pipe_message(
+    pipe_handle: int,
+    message: bytes,
+    *,
+    timeout_ms: int = 5000,
+) -> None:
+    """Write one bounded message using overlapped I/O and a hard timeout."""
+    if type(pipe_handle) is not int or pipe_handle <= 0:
+        raise ValueError("pipe_handle must be a positive native handle")
+    if type(message) is not bytes or not 1 <= len(message) <= MAX_PIPE_MESSAGE_BYTES:
+        raise ValueError("message must be 1 byte to 1 MiB of exact bytes")
+    if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
+        raise ValueError("timeout_ms must be between 1 and 120000")
+    kernel32, _ = _windows_api()
+    event = kernel32.CreateEventW(None, True, False, None)
+    if not event:
+        raise _last_error("PIPE_WRITE_EVENT_FAILED")
+    operation = _OVERLAPPED()
+    operation.hEvent = event
+    buffer = ctypes.create_string_buffer(message)
+    transferred = wintypes.DWORD()
+    try:
+        completed = kernel32.WriteFile(
+            wintypes.HANDLE(pipe_handle), buffer, len(message),
+            ctypes.byref(transferred), ctypes.byref(operation),
+        )
+        if not completed:
+            error = ctypes.get_last_error()
+            if error != ERROR_IO_PENDING:
+                raise WindowsPeerIdentityError(f"PIPE_WRITE_FAILED:WIN32_{error}")
+            wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
+            if wait_result == WAIT_TIMEOUT:
+                cancelled = kernel32.CancelIoEx(
+                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
+                )
+                cancel_error = 0 if cancelled else ctypes.get_last_error()
+                completed = kernel32.GetOverlappedResult(
+                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+                    ctypes.byref(transferred), True,
+                )
+                if not completed:
+                    completion_error = ctypes.get_last_error()
+                    if not cancelled and cancel_error != ERROR_NOT_FOUND:
+                        raise WindowsPeerIdentityError(
+                            f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}"
+                        )
+                    if completion_error == ERROR_OPERATION_ABORTED:
+                        raise WindowsPeerIdentityError("PIPE_WRITE_TIMEOUT")
+                    raise WindowsPeerIdentityError(
+                        f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
+                    )
+            elif wait_result != WAIT_OBJECT_0:
+                kernel32.CancelIoEx(wintypes.HANDLE(pipe_handle), ctypes.byref(operation))
+                kernel32.GetOverlappedResult(
+                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+                    ctypes.byref(transferred), True,
+                )
+                raise WindowsPeerIdentityError(f"PIPE_WRITE_WAIT_FAILED:{wait_result}")
+            elif not kernel32.GetOverlappedResult(
+                wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+                ctypes.byref(transferred), False,
+            ):
+                raise _last_error("PIPE_WRITE_COMPLETION_FAILED")
+        if transferred.value != len(message):
+            raise WindowsPeerIdentityError("PIPE_WRITE_SHORT")
+    finally:
+        kernel32.CloseHandle(event)
 
 
 def _disconnect_after_protocol_error(pipe_handle: int, reason: str) -> None:
