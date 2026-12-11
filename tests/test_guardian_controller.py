@@ -974,5 +974,17 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertFalse(self.controller.action_gate_open)
 
 
+    def test_completed_freeze_latch_does_not_block_explicit_resume(self):
+        self.start_running()
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller._emergency_freeze_latch.is_set())
+        resumed = self.controller.resume()
+        self.assertTrue(resumed.applied, resumed.reason_code)
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.assertTrue(self.controller.action_gate_open)
+
+
 if __name__ == "__main__":
     unittest.main()
