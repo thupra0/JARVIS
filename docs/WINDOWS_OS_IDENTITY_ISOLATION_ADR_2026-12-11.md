@@ -47,3 +47,6 @@ A per-user broker may present UI and relay a small set of typed requests. It is 
 ## Explicit non-claims
 
 This ADR does not implement the service, AppContainer launcher, IPC, ACLs, peer authentication, broker, or authorization bridge. It does not establish that AppContainer supports the required desktop automation. It does not protect against a local administrator, kernel compromise, or arbitrary code execution inside Guardian. No protected automation is enabled by this document. The same-user attacker requirement remains unsatisfied until the negative tests pass.
+## Implementation progress — 2026-12-11
+
+The first disposable AppContainer identity probe now exists at tools/windows_identity_harness/appcontainer_probe.py and is wired into the Windows safety workflow. It verifies two different package SIDs and Low integrity on harmless launched children. The initial hosted run is pending. This is not the service identity or same-user process-access proof required for acceptance.
