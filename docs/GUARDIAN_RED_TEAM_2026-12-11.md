@@ -340,3 +340,15 @@ On 2026-12-11 the owner explicitly approved protection against malicious softwar
 The architecture must demonstrate OS-enforced role identities and resource boundaries, with negative tests for unauthorized same-user process access, process inspection/injection attempts, capability theft, endpoint impersonation, stale handles and restart races. Distinct AppContainer identities or a separate restricted account/service identity with a narrowly scoped interactive broker remain candidate designs, not selected or implemented solutions.
 
 Local administrator, kernel compromise and arbitrary code execution inside Guardian remain explicit limitations of the initial user-mode threat model. No protected automation may be enabled until the selected boundary is implemented and adversarially verified.
+
+
+### RT-27 — Role separation had no selected implementation direction
+**Severity: Critical architectural gate. Status: Engineering prototype direction recorded; implementation and owner deployment approval remain open.**
+
+The prior options document listed AppContainer, a separate account/service identity, and inherited handles without a concrete build sequence. The owner-approved same-user threat model requires protection of Guardian itself as well as Core/Executor role separation. AppContainer for Core/Executor alone would not establish that the Guardian process object and service endpoint are protected from an ordinary same-user process.
+
+**Direction:** prototype Guardian as a Windows service under a dedicated virtual service account with a restricted service SID; prototype Core and Executor under distinct AppContainer SIDs; keep interactive UI/file operations behind a narrow untrusted broker. Guardian must not run as LocalSystem or as an administrator at runtime. One-time service installation may require administrator consent and remains subject to owner approval.
+
+**Attack cases to prove denied:** same-user OpenProcess requests for VM read/write, thread creation, handle duplication and termination; service stop/configuration; named-pipe squatting and remote connection; cross-AppContainer process/handle access; Core obtaining Executor-only capabilities; broker command/path/handle injection; stale handles, PID reuse, restart races and service replacement.
+
+**Important:** this is a design direction, not a passing test. Do not infer denial from the API choice. Inspect actual token SIDs, restricted SID lists, integrity labels, process/service DACLs and pipe DACLs on Windows. If desktop automation cannot fit the capability boundary, keep it disabled rather than weakening the boundary.
