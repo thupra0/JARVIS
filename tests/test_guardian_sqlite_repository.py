@@ -48,6 +48,68 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertIn("action_epoch", columns)
         self.assertEqual(version, 2)
 
+    def test_v1_migration_keeps_ambiguous_cross_epoch_completion_unresolved(self):
+        initial = self.initialize()
+        started = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=1,
+            runtime_id=initial.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id="legacy-cross-epoch",
+                operation_id="files.read",
+                action_epoch=0,
+            ),
+        )
+        running = PersistedGuardianState(
+            state=GuardianState.RUNNING, epoch=1, revision=2,
+            runtime_id=initial.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=1,
+            new_state=running,
+            event=AuditEvent(
+                event_type=AuditEventType.RESUME_AUTHORIZED,
+                epoch=1,
+                state=GuardianState.RUNNING,
+            ),
+        )
+        completed = PersistedGuardianState(
+            state=GuardianState.RUNNING, epoch=1, revision=3,
+            runtime_id=initial.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=2,
+            new_state=completed,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_COMPLETED,
+                epoch=1,
+                state=GuardianState.RUNNING,
+                request_id="legacy-cross-epoch",
+                operation_id="files.read",
+                action_epoch=0,
+            ),
+        )
+
+        connection = sqlite3.connect(self.database_path)
+        try:
+            connection.execute("ALTER TABLE guardian_audit DROP COLUMN action_epoch")
+            connection.execute("PRAGMA user_version = 1")
+            connection.commit()
+        finally:
+            connection.close()
+
+        migrated = SQLiteGuardianRepository(self.database_path)
+        self.assertEqual(
+            migrated.unresolved_action_ids(),
+            frozenset({"0:legacy-cross-epoch"}),
+        )
+
     def test_new_database_has_no_implicit_active_or_frozen_state(self):
         self.assertIsNone(self.repository.load_state())
         self.assertEqual(self.repository.read_audit_events(), ())
