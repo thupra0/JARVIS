@@ -1,6 +1,6 @@
 # JARVIS — Core/Executor Role Identity Options
 
-- Status: design options only; no mechanism selected or implemented
+- Status: design options only; same-user attacker scope owner-approved 2026-12-11; no mechanism selected or implemented
 - Branch: `chatgpt-work`
 - Date: 2026-12-08
 - Authority: `PROJECT_RULES.md`, `DECISIONS.md` and `OWNER_REVIEW.md`
@@ -11,7 +11,7 @@ Core and Executor are separate processes, but separate process IDs do not automa
 
 A PID, executable path, command line or claimed role string is not sufficient authentication. PIDs are reused, paths can be replaced or redirected, and a client can lie about its role. Giving Core a shared secret that also authorizes Executor would let Core impersonate Executor if Core is compromised.
 
-The owner must first decide whether malicious software already running as the same Windows user is in scope (OWNER_REVIEW.md §F1). The required mechanism depends on that decision.
+The owner decided on 2026-12-11 that malicious software already running as the same standard Windows user is in scope (OWNER_REVIEW.md §F1 and DECISIONS.md §9). The required mechanism must therefore provide a demonstrated OS-enforced boundary; Option C alone is insufficient.
 
 ## Candidate mechanisms
 
