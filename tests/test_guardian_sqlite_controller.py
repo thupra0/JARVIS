@@ -5,6 +5,8 @@ from pathlib import Path
 from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
 from guardian.contracts import (
     ActionRequest,
+    AuditEvent,
+    PersistedGuardianState,
     AuthenticatedExecutorConnection,
     CapabilityConsumeDecision,
     CapabilityIssueDecision,
