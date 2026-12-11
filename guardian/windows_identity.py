@@ -493,10 +493,12 @@ def close_guardian_named_pipe(pipe_handle: int) -> None:
 
 
 def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
-    """Inspect the connected client token via named-pipe impersonation.
+    """Inspect the peer token after at least one client message was read.
 
-    The caller must serialize use of the impersonating server thread. The
-    function always calls RevertToSelf before returning or raising.
+    Windows associates ImpersonateNamedPipeClient with the last message read
+    from the pipe. Prefer receive_guardian_hello_and_verify() so this ordering
+    cannot be accidentally skipped. Serialize use of the impersonating server
+    thread. RevertToSelf is mandatory; failure poisons the service thread.
     """
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
@@ -520,12 +522,36 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
             raise WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")
 
 
+def receive_guardian_hello_and_verify(
+    pipe_handle: int,
+    expected: WindowsPipePeerExpectation,
+    *,
+    timeout_ms: int = 5000,
+) -> WindowsPipePeerIdentity:
+    """Read the fixed first message, then verify its sender's OS token.
+
+    ImpersonateNamedPipeClient uses the security context associated with the
+    last message read from the pipe. This helper enforces that ordering: no
+    peer token is inspected until the bounded fixed HELLO has been received.
+    """
+    if type(expected) is not WindowsPipePeerExpectation:
+        raise TypeError("expected must be a WindowsPipePeerExpectation")
+    message = read_guardian_pipe_message(
+        pipe_handle, max_bytes=len(PIPE_HELLO), timeout_ms=timeout_ms
+    )
+    if message != PIPE_HELLO:
+        _disconnect_after_protocol_error(pipe_handle, "UNEXPECTED_PIPE_HELLO")
+    return verify_named_pipe_client(pipe_handle, expected)
+
+
 def verify_named_pipe_client(
     pipe_handle: int,
     expected: WindowsPipePeerExpectation,
 ) -> WindowsPipePeerIdentity:
     """Return verified peer identity or fail closed.
 
+    A client message must have been read first. Prefer
+    receive_guardian_hello_and_verify() to enforce the fixed initial HELLO.
     Expected SIDs must come from Guardian's protected provisioning/configuration
     store, not from the request or the connecting client.
     """
