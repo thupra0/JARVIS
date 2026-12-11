@@ -640,3 +640,26 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - One intermediate hosted run caught a test-decorator placement mistake (the new test inherited decorators intended for the following wrong-HELLO test). Another intermediate run caught an assertion that masked the underlying identity error. Both were corrected; the final run is the evidence below.
 - Workflow [48856994971](https://github.com/thupra0/JARVIS/actions/runs/48856994971) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Each job passed 515 full-suite tests and 43 focused Windows identity/pipe tests. The native wrong-service-identity handshake test and both new disconnect-on-authentication-failure tests passed.
 - This patch does not add Guardian-to-client server authentication, session key establishment, production request dispatch, or GuardianController transport integration. Service-loop handling and local Windows 11 validation remain OPEN. Operational readiness remains **NOT READY**.
+
+## 33. Disconnect failed pipe accept completion races — 2026-12-11
+
+- If ConnectNamedPipe completes successfully after WaitForSingleObject returns an unexpected result, the server now disconnects the newly connected client before reporting the wait failure. This prevents a caller from accidentally retaining an accepted but unauthenticated peer on a handle whose accept operation was reported as failed.
+- If the accept event is signaled but GetOverlappedResult reports a completion error, the pipe is disconnected before the error is surfaced.
+- Added regression coverage for successful completion after WAIT_FAILED, the CancelIoEx ERROR_NOT_FOUND race, and event-signaled completion error.
+- The latest comprehensive Windows workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 jobs across Python 3.11–3.14, three repetitions each; each job passed 522 full-suite tests and 49 focused Windows identity/pipe tests.
+
+## 34. Disconnect ambiguous read/write failures — 2026-12-11
+
+- Read and write helpers now disconnect after immediate non-pending I/O errors, cancelled I/O timeouts, and completion errors. A timed-out or failed write can leave uncertainty about whether a partial protocol message reached the peer; the message-mode pipe is not reused.
+- Successful writes still require the exact requested byte count. Short writes disconnect. Successful reads still reject empty and oversized messages.
+- Added regression tests for immediate ReadFile/WriteFile failure and cancelled read/write timeout. Existing tests cover wait failure, oversized message, empty message, short write and cancellation races.
+- Workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 hosted Windows jobs. Every job passed 522 full-suite tests and 49 focused Windows identity/pipe tests; all new read/write and connect completion teardown cases passed.
+- This is hosted Windows verification only. Native driver-level delayed cancellation, local Windows 11 owner-laptop testing and service-loop integration remain outstanding.
+
+## 35. Serialize DISENGAGED recovery KDF work — 2026-12-11
+
+- Added a process-wide nonblocking lock around scrypt verification in ScryptMasterRecoveryVerifier. One Guardian process performs at most one memory-hard KDF at a time; concurrent requests are denied before durable attempt reservation or credential-store access.
+- The lock releases in finally on success, denial, or exceptions. Cross-process lockout remains the responsibility of the required durable atomic attempt guard.
+- Added a concurrency test using two verifier instances in one process and a store-failure retry test proving the lock is not stranded after exceptions.
+- Workflow [48857935682](https://github.com/thupra0/JARVIS/actions/runs/48857935682) passed 12/12 Windows jobs with 517 full-suite tests per job. The later comprehensive workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 with 522 full-suite tests and 49 focused pipe tests per job.
+- No production protected credential store, enrollment workflow, durable cross-process attempt guard, or audit provider is implemented. Python cannot guarantee zeroization of immutable password strings. Operational readiness remains **NOT READY**.
