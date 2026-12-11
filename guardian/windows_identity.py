@@ -31,6 +31,13 @@ PIPE_TYPE_MESSAGE = 0x00000004
 PIPE_READMODE_MESSAGE = 0x00000002
 PIPE_WAIT = 0x00000000
 PIPE_REJECT_REMOTE_CLIENTS = 0x00000008
+FILE_FLAG_OVERLAPPED = 0x40000000
+ERROR_IO_PENDING = 997
+ERROR_PIPE_CONNECTED = 535
+ERROR_OPERATION_ABORTED = 995
+ERROR_NOT_FOUND = 1168
+WAIT_OBJECT_0 = 0
+WAIT_TIMEOUT = 258
 SDDL_REVISION_1 = 1
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
@@ -40,6 +47,16 @@ class _SECURITY_ATTRIBUTES(ctypes.Structure):
         ("nLength", wintypes.DWORD),
         ("lpSecurityDescriptor", ctypes.c_void_p),
         ("bInheritHandle", wintypes.BOOL),
+    ]
+
+
+class _OVERLAPPED(ctypes.Structure):
+    _fields_ = [
+        ("Internal", ctypes.c_size_t),
+        ("InternalHigh", ctypes.c_size_t),
+        ("Offset", wintypes.DWORD),
+        ("OffsetHigh", wintypes.DWORD),
+        ("hEvent", wintypes.HANDLE),
     ]
 
 
@@ -106,6 +123,21 @@ def _windows_api():
         ctypes.POINTER(_SECURITY_ATTRIBUTES),
     ]
     kernel32.CreateNamedPipeW.restype = wintypes.HANDLE
+    kernel32.CreateEventW.argtypes = [
+        ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR,
+    ]
+    kernel32.CreateEventW.restype = wintypes.HANDLE
+    kernel32.ConnectNamedPipe.argtypes = [wintypes.HANDLE, ctypes.POINTER(_OVERLAPPED)]
+    kernel32.ConnectNamedPipe.restype = wintypes.BOOL
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.GetOverlappedResult.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(_OVERLAPPED),
+        ctypes.POINTER(wintypes.DWORD), wintypes.BOOL,
+    ]
+    kernel32.GetOverlappedResult.restype = wintypes.BOOL
+    kernel32.CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.POINTER(_OVERLAPPED)]
+    kernel32.CancelIoEx.restype = wintypes.BOOL
     advapi32.ImpersonateNamedPipeClient.argtypes = [wintypes.HANDLE]
     advapi32.ImpersonateNamedPipeClient.restype = wintypes.BOOL
     advapi32.OpenThreadToken.argtypes = [
@@ -265,7 +297,7 @@ def create_guardian_named_pipe(
         )
         handle = kernel32.CreateNamedPipeW(
             pipe_name,
-            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE | FILE_FLAG_OVERLAPPED,
             PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
             1,
             output_buffer_bytes,
@@ -280,6 +312,55 @@ def create_guardian_named_pipe(
         kernel32.LocalFree.argtypes = [ctypes.c_void_p]
         kernel32.LocalFree.restype = ctypes.c_void_p
         kernel32.LocalFree(security_descriptor)
+
+
+def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> None:
+    """Accept one local client with overlapped I/O and a hard connection timeout."""
+    if type(pipe_handle) is not int or pipe_handle <= 0:
+        raise ValueError("pipe_handle must be a positive native handle")
+    if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
+        raise ValueError("timeout_ms must be between 1 and 120000")
+    kernel32, _ = _windows_api()
+    event = kernel32.CreateEventW(None, True, False, None)
+    if not event:
+        raise _last_error("PIPE_CONNECT_EVENT_FAILED")
+    operation = _OVERLAPPED()
+    operation.hEvent = event
+    try:
+        connected = kernel32.ConnectNamedPipe(
+            wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
+        )
+        if connected:
+            return
+        error = ctypes.get_last_error()
+        if error == ERROR_PIPE_CONNECTED:
+            return
+        if error != ERROR_IO_PENDING:
+            raise WindowsPeerIdentityError(f"PIPE_CONNECT_FAILED:WIN32_{error}")
+        wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
+        if wait_result == WAIT_TIMEOUT:
+            if not kernel32.CancelIoEx(wintypes.HANDLE(pipe_handle), ctypes.byref(operation)):
+                cancel_error = ctypes.get_last_error()
+                if cancel_error != ERROR_NOT_FOUND:
+                    raise WindowsPeerIdentityError(
+                        f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
+                    )
+            transferred = wintypes.DWORD()
+            kernel32.GetOverlappedResult(
+                wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+                ctypes.byref(transferred), True,
+            )
+            raise WindowsPeerIdentityError("PIPE_CONNECT_TIMEOUT")
+        if wait_result != WAIT_OBJECT_0:
+            raise WindowsPeerIdentityError(f"PIPE_CONNECT_WAIT_FAILED:{wait_result}")
+        transferred = wintypes.DWORD()
+        if not kernel32.GetOverlappedResult(
+            wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+            ctypes.byref(transferred), False,
+        ):
+            raise _last_error("PIPE_CONNECT_COMPLETION_FAILED")
+    finally:
+        kernel32.CloseHandle(event)
 
 
 def close_guardian_named_pipe(pipe_handle: int) -> None:
