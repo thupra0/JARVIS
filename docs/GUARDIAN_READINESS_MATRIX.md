@@ -1,7 +1,7 @@
 # Guardian Readiness Matrix
 
 - Branch: `chatgpt-work`
-- Updated: 2026-12-10
+- Updated: 2026-12-11
 - Purpose: distinguish implemented reference code from production security boundaries and owner-controlled gates.
 - This is an engineering status record, not a certification or authorization to run JARVIS automation.
 
@@ -10,7 +10,7 @@
 | Area | Current implementation | Evidence and limitation |
 |---|---|---|
 | State policy | Pure state model and transition graph | Unit-tested; policy predicates are not authentication |
-| Controller | Serialized in-process `GuardianController`, epochs, fail-closed startup, FREEZE, verifier-gated RESUME/DISENGAGE, bounded queue | Unit-tested with injected adapters; not an OS isolation boundary |
+| Controller | Serialized in-process `GuardianController`, epochs, fail-closed startup, lock-independent emergency FREEZE latch, freeze-generation invalidation of pending RESUME, verifier-gated RESUME/DISENGAGE, bounded queue | Regression-tested for lock contention and RESUME races; FREEZE call completion and peer notification can still wait on controller/persistence locks; not an OS isolation boundary |
 | Capabilities | Bounded, one-use, short-lived, epoch/runtime/action/connection-bound in-memory grants | Unit-tested; not durable, not a wire protocol, and depends on a trusted IPC adapter that does not exist |
 | Guardian action canonicalizer | `guardian/action_canonical.py` independently rebuilds the versioned action digest without importing Executor code; cross-component tests compare bytes/digests | Integrated into the in-memory capability ledger for issue/consume digest recomputation and epoch/runtime binding; no trusted operation registry/policy adapter or authenticated IPC |
 | Guardian operation policy | `guardian/action_policy.py`: independent empty-by-default operation allowlist, schema/risk/retry/approval/parameter validation, state/runtime/epoch and Executor-principal checks | No production operation allowlist or human-approval adapter; principal assertion is not OS identity proof |
@@ -252,3 +252,11 @@ All tests ran on hosted Windows runners. This does not constitute execution on t
 The smoke suite remains an in-process/reference integration suite, not a real Core/Guardian/Executor IPC test. The supervisor is still standalone and not a sandbox or production Guardian enforcement boundary.
 
 **Operational verdict remains NOT READY for real desktop automation, process launch or ERP access.** Authenticated Windows IPC and OS role identity, trusted authorization/shutdown providers, bounded emergency FREEZE latency, authenticated anti-rollback storage, production worker isolation, manual interrupted-shutdown reconciliation and local Windows 11 validation remain open.
+
+
+## Emergency FREEZE remediation — 2026-12-11
+
+- The local observable action gate now closes through a lock-independent latch before FREEZE waits for the controller lock. Action authorization/start paths recheck the latch under the serialized controller boundary.
+- FREEZE generation invalidates a RESUME approval that was already being authenticated when a new FREEZE request arrives.
+- Hosted Windows workflow [48765443597](https://github.com/thupra0/JARVIS/actions/runs/48765443597): 12/12 jobs passed across Python 3.11–3.14, three repetitions each. Per job: 8 backup/recovery, 118 smoke, 415 full-suite tests, Windows supervisor adapter pass and 6 supervisor failure-path tests.
+- Remaining limitation: `freeze()` completion and peer notification are not bounded while synchronous persistence holds the controller lock. The latch does not terminate in-flight processes and is not cross-process IPC. Operational verdict remains NOT READY.
