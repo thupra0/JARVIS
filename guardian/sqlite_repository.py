@@ -313,7 +313,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                 ).fetchone()
                 if row is None:
                     raise RuntimeError("Guardian state has not been initialized")
-                if row["schema_version"] != _SCHEMA_VERSION:
+                if row["schema_version"] != _RECORD_SCHEMA_VERSION:
                     raise ValueError("unsupported current Guardian state schema")
                 if row["revision"] != expected_revision:
                     raise RuntimeError("Guardian state revision conflict")
