@@ -1233,20 +1233,29 @@ class GuardianController:
             return False
 
         current = self._record
-        candidate = PersistedGuardianState(
-            state=next_state,
-            epoch=next_epoch,
-            revision=current.revision + 1,
-            runtime_id=current.runtime_id,
-        )
-        event = AuditEvent(
-            event_type=event_type,
-            epoch=next_epoch,
-            state=next_state,
-            request_id=request_id,
-            operation_id=operation_id,
-            reason_code=reason_code,
-        )
+        try:
+            candidate = PersistedGuardianState(
+                state=next_state,
+                epoch=next_epoch,
+                revision=current.revision + 1,
+                runtime_id=current.runtime_id,
+            )
+            event = AuditEvent(
+                event_type=event_type,
+                epoch=next_epoch,
+                state=next_state,
+                request_id=request_id,
+                operation_id=operation_id,
+                reason_code=reason_code,
+            )
+        except Exception:
+            # Exhausted epoch/revision counters must fail closed without leaving
+            # an out-of-range in-memory epoch that makes snapshots unusable.
+            self._storage_healthy = False
+            if fail_closed_state is not None:
+                self._state = fail_closed_state
+                self._epoch = min(max(self._epoch, 0), 0x7FFFFFFFFFFFFFFF)
+            return False
 
         try:
             saved = self._repository.commit(
