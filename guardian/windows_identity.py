@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 from ctypes import wintypes
 from dataclasses import dataclass
 
@@ -46,7 +47,7 @@ class WindowsPipePeerExpectation:
             (self.user_sid, "user_sid"),
             (self.appcontainer_sid, "appcontainer_sid"),
         ):
-            if type(value) is not str or not value.startswith("S-1-") or len(value) > 184:
+            if type(value) is not str or len(value) > 184 or re.fullmatch(r"S-1-(?:[0-9]+-)*[0-9]+", value) is None:
                 raise ValueError(f"{name} must be a bounded Windows SID string")
 
 
