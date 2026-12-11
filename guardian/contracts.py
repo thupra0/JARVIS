@@ -115,6 +115,9 @@ class AuditEvent:
     request_id: str | None = None
     operation_id: str | None = None
     reason_code: str | None = None
+    # Original action epoch survives a later FREEZE/DISENGAGE epoch change.
+    # The event's own epoch always remains the committed Guardian state epoch.
+    action_epoch: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.event_type) is not AuditEventType:
@@ -138,6 +141,18 @@ class AuditEvent:
             or not _REASON_CODE_RE.fullmatch(self.reason_code)
         ):
             raise ValueError("reason_code must be an uppercase safe code of 1 to 128 characters")
+        if self.action_epoch is not None and (
+            type(self.action_epoch) is not int
+            or not 0 <= self.action_epoch <= _MAX_EPOCH
+        ):
+            raise ValueError("action_epoch must be None or a non-negative signed 64-bit integer")
+        if self.action_epoch is not None and self.event_type not in (
+            AuditEventType.ACTION_START_REQUESTED,
+            AuditEventType.ACTION_ABORT_REQUESTED,
+            AuditEventType.ACTION_ABORTED,
+            AuditEventType.ACTION_COMPLETED,
+        ):
+            raise ValueError("action_epoch is only valid on action lifecycle events")
 
 
 @dataclass(frozen=True, slots=True)
