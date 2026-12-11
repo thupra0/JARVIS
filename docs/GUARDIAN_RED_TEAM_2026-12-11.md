@@ -540,7 +540,7 @@ Static review found a distinct cleanup defect in `connect_guardian_named_pipe()`
 
 ## RT-42 — Read/write wait failures left an ambiguous message pipe reusable
 
-**Severity: High. Status: Fix and regression tests added; hosted Windows verification pending.**
+**Severity: High. Status: Fix and regression tests passed hosted Windows matrix; RT-38 remains OPEN.**
 
 Static review found that the unexpected-wait-result branches in `read_guardian_pipe_message()` and `write_guardian_pipe_message()` cancelled and drained the pending I/O, but then raised while leaving the named-pipe connection open. A failed wait can coincide with a partial/oversized message or a write whose delivery outcome is ambiguous. Reusing that message-mode connection risks protocol desynchronization or treating an uncertain write as a clean channel.
 
@@ -548,6 +548,8 @@ Static review found that the unexpected-wait-result branches in `read_guardian_p
 
 **Regression:** mocked API tests force `WAIT_FAILED` for both read and write and assert cancellation -> drain -> disconnect -> event close ordering.
 
-**Residual:** cancellation drains still use unbounded `GetOverlappedResult(..., TRUE)`; RT-38 remains OPEN. Native Windows delayed-cancellation and ERROR_MORE_DATA fault injection remain necessary.
+**Verification:** workflow [48843311691](https://github.com/thupra0/JARVIS/actions/runs/48843311691) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. The 504-test full suite passed in every job (6,048 full-suite executions); focused recovery, smoke, IPC, pipe identity, compileall, real Job Object adapter, supervisor failure-path and AppContainer identity stages also passed.
+
+**Residual:** cancellation drains still use unbounded `GetOverlappedResult(..., TRUE)`; RT-38 remains OPEN. Native Windows delayed-cancellation and ERROR_MORE_DATA fault injection on the owner's laptop remain necessary.
 
 **Operational verdict: NOT READY.**
