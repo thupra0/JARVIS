@@ -347,3 +347,11 @@ Tested code/workflow SHA: `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121
 Workflow 48783930240 completed successfully: **12/12 Windows jobs passed** across Python 3.11, 3.12, 3.13 and 3.14, three repetitions each. The new AppContainer probe step passed in all 12 jobs. Tested code/workflow SHA: 3f51e7a6909d0908fa2c891418855e1d9821e1bba09239bd68b3298c8b0e5a84.
 
 This confirms that on the hosted Windows runner the probe can create/derive two distinct AppContainer profiles, launch harmless child processes with the AppContainer security-capabilities attribute, and observe distinct package SIDs plus Low integrity. It does **not** prove process-object ACL denial, same-user malware resistance, Guardian service isolation, IPC ACLs, or broker safety. Local Windows 11 validation remains outstanding. Later commits after this tested SHA are documentation-only.
+
+## Windows named-pipe peer-token verifier prototype — 2026-12-11
+
+- Added guardian/windows_identity.py. It obtains the connected named-pipe client's impersonation token using ImpersonateNamedPipeClient + OpenThreadToken, reads the token's user SID, AppContainer package SID, AppContainer flag and integrity RID, and always attempts RevertToSelf before returning.
+- Added strict comparison against Guardian-provisioned expected user/package SIDs and requires Low integrity. Caller-supplied PID, role label, path or SID is not used as identity evidence.
+- Added tests/test_guardian_windows_identity.py for fail-closed contracts and wrong-user, wrong-package, non-Low-integrity and invalid-handle cases. Added a static boundary check and a focused Windows CI step.
+- This is a peer-token inspection primitive, not a complete named-pipe server. Pipe creation, explicit DACL, local-only enforcement, server authentication to clients, session key provisioning, connection lifecycle, and process/service DACL isolation remain unimplemented. It is not yet wired to GuardianController and must not be treated as production IPC.
+- Initial CI status is pending. The API path must be validated on hosted Windows and on the owner's Windows 11 machine before integration.
