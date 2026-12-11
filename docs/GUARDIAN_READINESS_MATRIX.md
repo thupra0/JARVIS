@@ -581,3 +581,10 @@ The older status entries above are historical snapshots. The following later imp
 - If completion is still pending at the deadline, the hosting process fail-stops rather than freeing kernel-owned OVERLAPPED/event/buffer state.
 - Added mocked WAIT_TIMEOUT fault injection and updated cancellation-race tests. Workflow [48847522379](https://github.com/thupra0/JARVIS/actions/runs/48847522379) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions; each job passed 509 full-suite tests and 37 Windows identity/pipe tests.
 - Windows 8+ API support includes Windows 11; timeout excludes low-power time. Native stuck-driver testing and service-host restart/FROZEN integration remain OPEN. RT-38 bounded-completion implementation is hosted-CI verified. Native stuck-driver fault injection and service-host restart/FROZEN integration remain OPEN.
+
+## RT-42 additional protocol-channel teardown
+
+- Short writes and empty messages now disconnect the pipe rather than leaving a potentially desynchronized message channel reusable.
+- Oversized reads disconnect on both immediate ERROR_MORE_DATA and cancellation-completion ERROR_MORE_DATA.
+- Short-write and empty-message tests passed in workflow [48847690276](https://github.com/thupra0/JARVIS/actions/runs/48847690276): 12/12 hosted Windows jobs, 511 full-suite and 39 focused pipe tests per job.
+- Immediate and cancellation-time oversized-message tests are pending workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724). Production IPC integration and local Windows 11 validation remain OPEN.
