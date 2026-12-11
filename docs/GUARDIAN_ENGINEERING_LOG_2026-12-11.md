@@ -663,3 +663,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Added a concurrency test using two verifier instances in one process and a store-failure retry test proving the lock is not stranded after exceptions.
 - Workflow [48857935682](https://github.com/thupra0/JARVIS/actions/runs/48857935682) passed 12/12 Windows jobs with 517 full-suite tests per job. The later comprehensive workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 with 522 full-suite tests and 49 focused pipe tests per job.
 - No production protected credential store, enrollment workflow, durable cross-process attempt guard, or audit provider is implemented. Python cannot guarantee zeroization of immutable password strings. Operational readiness remains **NOT READY**.
+
+## 36. Harden Core task-graph validation against hostile objects — 2026-12-11
+
+- Replaced permissive isinstance checks with exact dataclass type checks for TaskGraph, TaskNode and TaskGraphLimits, before reading caller-controlled fields.
+- Registry input is now restricted to immutable built-in tuple/frozenset snapshots containing exact strings. Custom iterators, mutable list/set inputs, and str subclasses are rejected before custom iteration/hash/equality/string methods can execute.
+- Purpose strings now reject Unicode Cc/Cf/Cs categories, including DEL/C1 controls, bidi formatting controls and surrogate code points. Task IDs, node IDs, operation IDs and dependency IDs already use bounded ASCII patterns.
+- Added hostile dataclass subclasses with raising attribute access, a hostile iterator, a str subclass with an overridden method, mutable registry containers, and Unicode control/bidi/surrogate tests.
+- Hosted workflow [48859339991](https://github.com/thupra0/JARVIS/actions/runs/48859339991) passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each. Each job passed 526 full-suite tests and 49 focused Windows identity/pipe tests (6,312 full-suite executions total).
+- Core graph validation remains planner hygiene only. Guardian must independently validate and authorize every operation; no production action authority is granted by a ValidatedTaskGraph. Operational readiness remains **NOT READY**.
