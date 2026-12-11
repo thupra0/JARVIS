@@ -441,3 +441,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Added a mocked Windows regression test covering timeout (must return false) and subsequent signaled exit (may return true).
 - Commits: supervisor source `0fa1bea`; regression test `ddf67d1`. Hosted Windows CI is pending; no passing result is claimed yet.
 - Production readiness remains NOT READY; the supervisor is still standalone and is not integrated into Guardian authorization.
+
+
+## Worker launch environment and object-DACL red-team blockers — 2026-12-11
+
+- **RT-35:** `WindowsJobSupervisor.launch()` passes a NULL `lpEnvironment` to CreateProcessW, inheriting the entire supervisor environment. This may disclose parent-only secrets and runtime/debug configuration to workers. A versioned role-specific environment allowlist and explicit Unicode environment block are required.
+- **RT-36:** process and thread SECURITY_ATTRIBUTES are both NULL. Windows supplies default security descriptors based on the creator token; the adapter does not inspect or set resulting process/thread DACLs. The same-user threat model requires actual ACL capture and adversarial OpenProcess/thread-access tests before claiming isolation.
+- Microsoft references: [CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw) and its documented default security descriptor/environment behavior.
+- These are recorded as open architecture/deployment blockers, not silently papered over with guessed ACLs or an unreviewed environment allowlist. The service identity that owns worker creation must be resolved first.
+- Production verdict remains NOT READY; no automation gate was opened.
