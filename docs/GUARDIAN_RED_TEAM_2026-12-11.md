@@ -392,3 +392,16 @@ The Windows adapter now creates a protected local-only message pipe, rejects rem
 The adapter can resolve NT SERVICE SIDs, query/configure SERVICE_SID_TYPE_RESTRICTED for allowlisted stopped JARVIS service names, inspect a service object's DACL, and apply a restrictive SYSTEM/Administrators service-object DACL. No JARVIS service has been installed or modified. Service-object ACLs are not process-object ACLs.
 
 **Required:** owner approval under F2; install each service under its own virtual account; verify actual TokenUser, TokenGroups, TokenRestrictedSids and privileges; set and inspect service and process DACLs; from a same-user standard process attempt sensitive OpenProcess rights, handle duplication, thread creation, termination, service stop/reconfigure and binary replacement. Capture granted/denied masks. A single unexpected sensitive access blocks acceptance. Do not infer protection from helper code or a green CI run.
+
+
+## RT-33 — Service-role SID presence was mistaken for enabled group membership
+
+**Severity: High. Status: Code corrected; hosted and native Windows verification pending.**
+
+The service-peer verifier previously converted every TokenGroups SID to a string and accepted the expected service SID if it was merely present. Windows access checks do not grant access from an ordinary group SID unless its `SE_GROUP_ENABLED` attribute is set; a SID marked `SE_GROUP_USE_FOR_DENY_ONLY` cannot grant access. The old implementation therefore overstated what its token inspection proved.
+
+**Correction:** the service-token parser now includes a TokenGroups SID in its grant-capable group set only when `SE_GROUP_ENABLED (0x00000004)` is present. The TokenRestrictedSids list remains checked separately: restricting SIDs participate in the restricted token's second access check and must not be incorrectly filtered using ordinary TokenGroups semantics. Added regression tests for enabled and deny-only service group entries.
+
+**Evidence:** [Microsoft TOKEN_GROUPS](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-token_groups) documents the SID attributes; [SID Attributes in an Access Token](https://learn.microsoft.com/en-us/windows/win32/SecAuthZ/sid-attributes-in-an-access-token) explains that disabled and deny-only groups do not grant access.
+
+**Residual:** this verifies the interpretation of token data in code. It does not prove a real JARVIS service receives the expected token, that its process/service DACLs resist same-user attacks, or that the named-pipe transport is production-authenticated. All RT-31/RT-32 gates remain open.
