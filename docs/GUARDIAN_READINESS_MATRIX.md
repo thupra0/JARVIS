@@ -572,7 +572,8 @@ The older status entries above are historical snapshots. The following later imp
 
 - Mocked fail-stop tests passed in workflow 48846100907.
 - The first native Windows subprocess test failed in workflow [48846591197](https://github.com/thupra0/JARVIS/actions/runs/48846591197): os._exit() received unsigned 0xC0000001 and the child exited with status 1. Corrected to signed -1073741823 (same 32-bit NTSTATUS bit pattern).
-- Corrected code/test SHA: `c77d8a779556d007eab995ab74d5552c32c30ba99e4f28f7ad27e652b30b0704`. Verification [48846833717](https://github.com/thupra0/JARVIS/actions/runs/48846833717) pending. RT-37 remains open until it passes and production service restart behavior is validated.
+- Corrected code/test verification: workflow [48846839061](https://github.com/thupra0/JARVIS/actions/runs/48846839061) passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each. The native subprocess test verified the process exit code.
+- RT-37 code-level fail-stop is verified. Production service-host restart into FROZEN and no-further-request handling remain OPEN.
 
 ## RT-38 bounded pipe-cancellation completion implementation
 
