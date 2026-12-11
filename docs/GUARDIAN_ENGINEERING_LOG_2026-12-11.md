@@ -322,3 +322,15 @@ Tested code/workflow SHA: `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121
 - OS-enforced role isolation is now a hard precondition for protected automation. AppContainer identities or a separate restricted identity plus narrow interactive broker remain candidates; no candidate is declared implemented or production-ready.
 - No elevated Guardian by default. Any elevated broker must be narrowly scoped and separately reviewed.
 - **Status:** owner decision recorded; implementation and adversarial proof remain outstanding.
+
+
+## OS-enforced identity architecture spike — 2026-12-11
+
+- Inspected the current role-identity options, Guardian IPC threat model, controller, process-supervision contract, Windows Job Object adapter, project rules and CI workflow at 2a73777d48a87032baf5602b89e1e7f8489cc30171b336341423e919478bfa88.
+- Confirmed there is no Windows IPC server/client, service host, AppContainer launcher, peer-token verifier, or role-specific OS identity implementation in the current tree.
+- Chose a concrete engineering direction for prototyping: Guardian as a restricted virtual-account Windows service; Core and Executor as distinct AppContainer principals; a narrow untrusted per-user broker for interactive operations.
+- This is not production implementation and does not close the same-user threat requirement. The owner must still approve the one-time service installation/runtime privilege model in OWNER_REVIEW.md §F2.
+- Microsoft platform references reviewed: AppContainer process launch via SECURITY_CAPABILITIES / PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES; restricted service SID configuration; named-pipe explicit DACL requirements; process object access rights.
+- No code or runtime behavior was changed in this spike. No Windows identity claims or tests are reported as passing.
+- Next implementation task: build a disposable native Windows identity/ACL probe and service/AppContainer launcher spike, then test denial cases before wiring any production Guardian IPC.
+- CI status is unchanged: the last passing code/workflow run is 48779785398 on SHA ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f; the current docs-only HEAD is not newly tested.
