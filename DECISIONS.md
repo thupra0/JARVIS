@@ -135,3 +135,22 @@ The owner has not appointed an ongoing independent reviewer. A prior one-off Gem
 - Same-user malware operating with an ordinary standard-user token is in scope. Local administrator compromise, kernel compromise, and arbitrary code execution inside Guardian itself remain outside this initial user-mode threat model and must be stated as limitations.
 - No protected desktop action, file access, credential access, or ERP operation may be enabled until the chosen boundary passes adversarial tests demonstrating that an unapproved same-user process cannot impersonate Core/Executor, obtain protected capabilities, inspect or alter Guardian, or bypass the action gate.
 - This decision raises the security bar; it does not mean the current implementation already meets it.
+
+
+## 10. Guardian OS identity architecture — engineering direction, 2026-12-11
+
+**Selected engineering direction for the next prototype (not production approval):**
+
+1. Guardian should run as a Windows service under its own virtual service identity (NT SERVICE\\JARVISGuardian) with a restricted service SID. It must not run as LocalSystem or receive broad administrator rights at runtime.
+2. Core and Executor must not share a Windows security principal. Prototype distinct AppContainer identities with minimal, separately reviewed capability sets. AppContainer is a candidate boundary for those untrusted roles, not a substitute for protecting Guardian's service identity.
+3. A per-user interactive broker is a separate, untrusted component. It may relay narrowly typed user interaction requests, but must never accept arbitrary commands, paths, scripts, process handles, or caller-selected service operations.
+4. Guardian's service endpoint must use an explicit DACL granting only the required broker/service principals, reject remote clients, authenticate the peer token, and bind every request to a role-specific OS identity. Default named-pipe ACLs are forbidden.
+5. Any UI automation or user-file operation that cannot run inside the AppContainer must be mediated by a narrow broker API with exact-action authorization. Broad filesystem or desktop access is not granted to Executor merely for convenience.
+
+**Why this direction:** a separate service identity is the primary protection for Guardian against ordinary same-user processes. Distinct AppContainer identities are the proposed Core/Executor separation. Inherited handles and authenticated framing remain defense-in-depth only. AppContainer feasibility for desktop automation, browser control, file dialogs, child processes and networking must be proven before accepting it.
+
+**Deployment consequence:** installing/configuring the service and its ACLs may require one-time administrator consent. Runtime Guardian must not be an administrator. If the owner declines the installation requirement, the same-user-malware security objective cannot be claimed with a same-user desktop process.
+
+**Hard implementation gates:** native Windows prototype; verify actual token SIDs and integrity levels; negative tests for same-user process open/read/write/thread creation/handle duplication; pipe squatting and remote access; Core-to-Executor capability theft; restart/stale-handle races; service stop/config tampering; and interactive broker abuse. All tests must run on supported Windows versions. No protected automation is enabled by this ADR.
+
+This is an engineering direction for a prototype, not an owner-approved change to the product's privilege/deployment policy. OWNER_REVIEW.md §F2 remains open until the owner approves the service installation/runtime model.
