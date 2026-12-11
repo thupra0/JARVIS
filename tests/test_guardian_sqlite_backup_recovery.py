@@ -114,6 +114,67 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
             frozenset({"crash-window-action"}),
         )
 
+    def test_later_epoch_completion_cannot_clear_older_unresolved_action(self):
+        request_id = "reused-after-restart"
+        frozen_started = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=1,
+            runtime_id=self.initial.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=frozen_started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED, epoch=0,
+                state=GuardianState.FROZEN, request_id=request_id,
+                operation_id="files.read",
+            ),
+        )
+
+        running = PersistedGuardianState(
+            state=GuardianState.RUNNING, epoch=1, revision=2,
+            runtime_id=self.initial.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=1,
+            new_state=running,
+            event=AuditEvent(
+                event_type=AuditEventType.RESUME_AUTHORIZED, epoch=1,
+                state=GuardianState.RUNNING,
+                reason_code="TEST_NEW_EPOCH",
+            ),
+        )
+        later_started = PersistedGuardianState(
+            state=GuardianState.RUNNING, epoch=1, revision=3,
+            runtime_id=self.initial.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=2,
+            new_state=later_started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED, epoch=1,
+                state=GuardianState.RUNNING, request_id=request_id,
+                operation_id="files.read",
+            ),
+        )
+        later_completed = PersistedGuardianState(
+            state=GuardianState.RUNNING, epoch=1, revision=4,
+            runtime_id=self.initial.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=3,
+            new_state=later_completed,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_COMPLETED, epoch=1,
+                state=GuardianState.RUNNING, request_id=request_id,
+                operation_id="files.read",
+            ),
+        )
+
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({request_id}),
+        )
+
     def test_backup_supports_reserved_characters_in_windows_style_names(self):
         source = self.root / "guardian snapshot #1.sqlite"
         destination = self.root / "backup snapshot #1.sqlite"
