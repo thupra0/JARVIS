@@ -27,6 +27,7 @@ TOKEN_APPCONTAINER_SID_CLASS = 31
 ERROR_INSUFFICIENT_BUFFER = 122
 ERROR_MORE_DATA = 234
 PIPE_ACCESS_DUPLEX = 0x00000003
+PIPE_CLIENT_ACCESS = 0x00100003  # SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA
 FILE_FLAG_FIRST_PIPE_INSTANCE = 0x00080000
 PIPE_TYPE_MESSAGE = 0x00000004
 PIPE_READMODE_MESSAGE = 0x00000002
@@ -269,7 +270,7 @@ def build_guardian_pipe_sddl(service_sid: str, client_appcontainer_sid: str) -> 
         raise ValueError("service and client identities must be distinct")
     # D:P protects the DACL from inheriting permissive ACEs. No interactive
     # user/group ACE is present. The AppContainer gets only generic read/write.
-    return f"D:P(A;;GA;;;SY)(A;;GA;;;{service_sid})(A;;GRGW;;;{client_appcontainer_sid})"
+    return f"D:P(A;;GA;;;SY)(A;;GA;;;{service_sid})(A;;0x{PIPE_CLIENT_ACCESS:08X};;;{client_appcontainer_sid})"
 
 
 def create_guardian_named_pipe(
