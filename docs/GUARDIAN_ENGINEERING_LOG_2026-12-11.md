@@ -461,3 +461,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Aggregate: 5,688 full-suite executions (474 × 12), 132 backup/recovery, 1,500 smoke, 204 authenticated framing/fuzz, 48 static-boundary, 348 Windows identity/pipe, 72 supervisor failure-path, 12 Job Object adapter passes and 12 AppContainer probe passes. Focused stages overlap full discovery.
 - This hosted run verifies the enabled TokenGroups filter and pending-launch termination accounting. It does not validate real JARVIS service identities, same-user process/service ACL denial, sanitized environment inheritance, server authentication, production IPC/controller integration or local Windows 11 behavior.
 - Documentation-only commits after the tested code SHA record RT-35/RT-36. Main remains untouched. Default assembly remains disabled; production verdict remains NOT READY.
+
+
+## Impersonation revert fail-stop review — 2026-12-11
+
+- Microsoft documentation states that if `RevertToSelf()` fails, the application continues running in the client's security context and should shut down.
+- Current `inspect_named_pipe_client()` and `inspect_named_pipe_service_client()` raise `REVERT_TO_SELF_FAILED`, but do not terminate the hosting process. A caller that catches the exception could reuse an impersonating thread or continue service operation under the client context.
+- Recorded RT-37 as a Critical open blocker. Production host must fail-stop the entire service process and rely on SCM recovery; no subsequent request may be dispatched.
+- Reference: [Microsoft RevertToSelf](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-reverttoself).
+- No unsafe process-exit behavior was inserted into this low-level library without the production service-host design. The fail-stop contract must be implemented and integration-tested with the service host.
