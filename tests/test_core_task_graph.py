@@ -184,6 +184,64 @@ class TaskGraphValidationTests(unittest.TestCase):
             limits=object(),
         )
 
+    def test_hostile_dataclass_subclasses_are_rejected_before_field_access(self):
+        class HostileGraph(TaskGraph):
+            def __getattribute__(self, name):
+                if name == "task_id":
+                    raise AssertionError("hostile graph attribute access executed")
+                return super().__getattribute__(name)
+
+        class HostileNode(TaskNode):
+            def __getattribute__(self, name):
+                if name == "node_id":
+                    raise AssertionError("hostile node attribute access executed")
+                return super().__getattribute__(name)
+
+        class HostileLimits(TaskGraphLimits):
+            def __getattribute__(self, name):
+                if name == "max_nodes":
+                    raise AssertionError("hostile limits attribute access executed")
+                return super().__getattribute__(name)
+
+        hostile_graph = HostileGraph("task", (node("a"),))
+        self.assert_code("INVALID_GRAPH_TYPE", hostile_graph)
+        hostile_node_graph = TaskGraph(
+            "task", (HostileNode("a", "file.read", "Read"),)
+        )
+        self.assert_code("INVALID_NODE_TYPE", hostile_node_graph)
+        self.assert_code(
+            "INVALID_LIMITS_TYPE",
+            TaskGraph("task", (node("a"),)),
+            limits=HostileLimits(),
+        )
+
+    def test_registry_rejects_custom_iterators_without_executing_them(self):
+        class HostileRegistry:
+            def __iter__(self):
+                raise AssertionError("caller-defined registry iterator executed")
+
+        self.assert_code(
+            "INVALID_OPERATION_REGISTRY",
+            TaskGraph("task", (node("a"),)),
+            registered_operation_ids=HostileRegistry(),
+        )
+
+    def test_registry_and_text_fields_require_exact_strings(self):
+        class HostileString(str):
+            def strip(self):
+                raise AssertionError("caller-defined string method executed")
+
+        graph = TaskGraph(
+            "task",
+            (node("a", purpose=HostileString("Read a test fixture")),),
+        )
+        self.assert_code("INVALID_PURPOSE", graph)
+        self.assert_code(
+            "INVALID_OPERATION_REGISTRY",
+            TaskGraph("task", (node("a"),)),
+            registered_operation_ids=(HostileString("file.read"),),
+        )
+
     def test_graph_validation_does_not_execute_or_mutate(self):
         graph = TaskGraph("task", (node("a"), node("b", depends=("a",))))
         original = graph.nodes
