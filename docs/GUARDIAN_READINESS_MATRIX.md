@@ -389,3 +389,5 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Contract/static tests exist; actual Windows service provisioning, service/process DACLs, token inspection and same-user access-denial tests are not yet implemented or passed. F2 owner deployment approval remains open.
 
 - Added OS-backed NT SERVICE name-to-SID lookup via LookupAccountNameW and Windows CI coverage using the built-in EventLog service. JARVIS service installation and SERVICE_SID_TYPE_RESTRICTED token verification remain unproven on a real JARVIS service.
+
+- Added service SID type query/configuration helpers. Configuration is allowlisted to the three JARVIS service names, requires each service to be stopped, sets SERVICE_SID_TYPE_RESTRICTED, and verifies the setting. It does not create/start services or alter unrelated services.
