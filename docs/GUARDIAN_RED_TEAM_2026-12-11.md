@@ -559,4 +559,18 @@ Static review found that unexpected wait failures in named-pipe read/write paths
 **Residual:** RT-38 now uses GetOverlappedResultEx with a 5-second completion deadline and fail-stops the process if cancellation remains pending; native stuck-driver fault injection and local Windows 11 owner-laptop validation remain open. Production authenticated IPC integration is also not complete.
 
 
+## RT-43 — Failed peer identity verification left a connected pipe reusable
+
+**Severity: High. Status: Disconnect-on-authentication-failure implemented and passed hosted Windows CI; service-loop integration remains OPEN.**
+
+The fixed HELLO was read before inspecting the connected client's OS token, as required by the named-pipe impersonation model. However, if token inspection or role validation rejected the peer, the wrapper propagated the identity error without disconnecting the pipe. A caller that caught the error and reused the handle could retain an unauthenticated connection. This is especially dangerous if a future request loop treats the pipe handle as a reusable session.
+
+**Fix:** both AppContainer-peer and restricted-service-peer HELLO verification wrappers now disconnect the pipe after any peer identity verification exception. If disconnect succeeds, the original identity error is preserved for diagnosis. If disconnect itself fails, the teardown failure is surfaced instead of masking it.
+
+**Regression:** tests force AppContainer SID mismatch and missing restricted service SID, then assert disconnect is attempted and the original identity failure remains visible. Existing native Windows pipe handshake test continues to verify a wrong service identity is rejected.
+
+**Verification:** workflow [48856994971](https://github.com/thupra0/JARVIS/actions/runs/48856994971) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Every job passed 515 full-suite tests and 43 focused Windows identity/pipe tests. The native wrong-service-identity handshake test and both new disconnect-on-authentication-failure tests passed.
+
+**Residual:** the transport still has no authenticated Guardian-to-client server identity, session key establishment, production request dispatcher, or GuardianController integration. This patch makes failed client authentication tear down its connection; it does not establish mutual authentication or production readiness.
+
 **Operational verdict: NOT READY.**
