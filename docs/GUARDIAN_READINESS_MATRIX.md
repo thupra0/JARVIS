@@ -579,5 +579,5 @@ The older status entries above are historical snapshots. The following later imp
 
 - Named-pipe connect/read/write cancellation now uses GetOverlappedResultEx with a 5,000 ms completion deadline instead of unbounded GetOverlappedResult(bWait=True).
 - If completion is still pending at the deadline, the hosting process fail-stops rather than freeing kernel-owned OVERLAPPED/event/buffer state.
-- Added mocked WAIT_TIMEOUT fault injection and updated cancellation-race tests. Hosted verification for code/test commits b2cc46d / a65eccb is pending.
-- Windows 8+ API support includes Windows 11; timeout excludes low-power time. Native stuck-driver testing and service-host restart/FROZEN integration remain OPEN. RT-38 is implementation pending verification, not closed.
+- Added mocked WAIT_TIMEOUT fault injection and updated cancellation-race tests. Workflow [48847522379](https://github.com/thupra0/JARVIS/actions/runs/48847522379) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions; each job passed 509 full-suite tests and 37 Windows identity/pipe tests.
+- Windows 8+ API support includes Windows 11; timeout excludes low-power time. Native stuck-driver testing and service-host restart/FROZEN integration remain OPEN. RT-38 bounded-completion implementation is hosted-CI verified. Native stuck-driver fault injection and service-host restart/FROZEN integration remain OPEN.
