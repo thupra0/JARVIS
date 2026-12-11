@@ -772,6 +772,47 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     @patch("guardian.windows_identity._disconnect_after_protocol_error")
     @patch("guardian.windows_identity.read_guardian_pipe_message")
+    @patch("guardian.windows_identity._disconnect_after_protocol_error")
+    @patch("guardian.windows_identity.verify_named_pipe_client")
+    @patch("guardian.windows_identity.read_guardian_pipe_message")
+    def test_failed_appcontainer_peer_verification_disconnects(
+        self, read_message, verify, disconnect
+    ):
+        read_message.return_value = PIPE_HELLO
+        verify.side_effect = WindowsPeerIdentityError("UNEXPECTED_APPCONTAINER_SID")
+        disconnect.side_effect = WindowsPeerIdentityError(
+            "PIPE_PEER_AUTHENTICATION_FAILED"
+        )
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "PIPE_PEER_AUTHENTICATION_FAILED"
+        ):
+            receive_guardian_hello_and_verify(123, self.expected)
+        verify.assert_called_once_with(123, self.expected)
+        disconnect.assert_called_once_with(
+            123, "PIPE_PEER_AUTHENTICATION_FAILED"
+        )
+
+    @patch("guardian.windows_identity._disconnect_after_protocol_error")
+    @patch("guardian.windows_identity.verify_named_pipe_service_client")
+    @patch("guardian.windows_identity.read_guardian_pipe_message")
+    def test_failed_service_peer_verification_disconnects(
+        self, read_message, verify, disconnect
+    ):
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        read_message.return_value = PIPE_HELLO
+        verify.side_effect = WindowsPeerIdentityError("SERVICE_SID_NOT_RESTRICTED")
+        disconnect.side_effect = WindowsPeerIdentityError(
+            "PIPE_PEER_AUTHENTICATION_FAILED"
+        )
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "PIPE_PEER_AUTHENTICATION_FAILED"
+        ):
+            receive_guardian_service_hello_and_verify(789, expected)
+        verify.assert_called_once_with(789, expected)
+        disconnect.assert_called_once_with(
+            789, "PIPE_PEER_AUTHENTICATION_FAILED"
+        )
+
     def test_wrong_hello_disconnects_before_peer_verification(self, read_message, disconnect):
         read_message.return_value = b"not-the-hello"
         with self.assertRaisesRegex(WindowsPeerIdentityError, "UNEXPECTED_PIPE_HELLO"):
