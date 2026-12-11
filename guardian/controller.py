@@ -217,7 +217,7 @@ class GuardianController:
     @property
     def action_gate_open(self) -> bool:
         # Never wait behind repository I/O to report an emergency gate closure.
-        if self._emergency_freeze_latch.is_set():
+        if self._emergency_freeze_latch.is_set() or self._state is not GuardianState.RUNNING:
             return False
         with self._lock:
             return (
@@ -645,6 +645,12 @@ class GuardianController:
                     self._storage_healthy = False
                     self._startup_reason = "PERSISTENCE_FAILURE_AFTER_FREEZE"
 
+            # The durable/in-memory state is now FROZEN, so the state itself
+            # keeps the gate closed. Clearing the transient latch here cannot
+            # reopen actions, and avoids carrying a stale latch into RESUME.
+            if self._state is GuardianState.FROZEN:
+                self._emergency_freeze_latch.clear()
+
             # FROZEN on startup also needs to broadcast its closed gate before
             # any other component is permitted to start. If there is no
             # trusted runtime identity, keep the local controller fail-closed.
@@ -728,9 +734,6 @@ class GuardianController:
         closed, notifies peers of the authenticated resume, and opens its local
         gate only after the peer coordinator acknowledges the handoff.
         """
-        # An explicit later resume acknowledges the previous FREEZE. Any new
-        # FREEZE after this point sets the latch again and wins the race.
-        self._emergency_freeze_latch.clear()
         with self._lock:
             if self._state is not GuardianState.FROZEN:
                 return ControllerOperationResult(
