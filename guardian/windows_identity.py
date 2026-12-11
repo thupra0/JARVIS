@@ -280,6 +280,17 @@ def create_guardian_named_pipe(
         kernel32.LocalFree(ctypes.cast(security_descriptor, wintypes.HLOCAL))
 
 
+def close_guardian_named_pipe(pipe_handle: int) -> None:
+    """Close a handle returned by create_guardian_named_pipe."""
+    if type(pipe_handle) is not int or pipe_handle <= 0:
+        raise ValueError("pipe_handle must be a positive native handle")
+    kernel32, _ = _windows_api()
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    if not kernel32.CloseHandle(wintypes.HANDLE(pipe_handle)):
+        raise _last_error("PIPE_CLOSE_FAILED")
+
+
 def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
     """Inspect the connected client token via named-pipe impersonation.
 
