@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import struct
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 from executor.authenticated_protocol import (
     AuthenticatedFrameRejected,
@@ -109,6 +112,45 @@ class AuthenticatedProtocolTests(unittest.TestCase):
         with self.assertRaises(AuthenticatedFrameRejected):
             sender.encode({"not": "a protocol message"})
         self.assertEqual(sender.next_send_sequence, 0)
+
+
+    def test_concurrent_sends_allocate_unique_ordered_sequences(self):
+        sender = endpoint("guardian", "executor")
+        receiver = endpoint("executor", "guardian")
+        messages = [message(f"parallel-{index}") for index in range(128)]
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            frames = list(pool.map(sender.encode, messages))
+
+        header = struct.Struct(">4sBBQ16sB")
+        ordered = sorted(frames, key=lambda frame: header.unpack(frame[:header.size])[3])
+        decoded_ids = [receiver.decode(frame)["request_id"] for frame in ordered]
+        self.assertEqual(set(decoded_ids), {item["request_id"] for item in messages})
+        self.assertEqual(len(decoded_ids), len(set(decoded_ids)))
+        self.assertEqual(sender.next_send_sequence, len(messages))
+        self.assertEqual(receiver.next_receive_sequence, len(messages))
+
+    def test_concurrent_replay_has_exactly_one_winner(self):
+        sender = endpoint("guardian", "executor")
+        receiver = endpoint("executor", "guardian")
+        frame = sender.encode(message("single-use"))
+        barrier = threading.Barrier(2)
+
+        def attempt():
+            barrier.wait(timeout=2)
+            try:
+                return ("accepted", receiver.decode(frame)["request_id"])
+            except AuthenticatedFrameRejected as exc:
+                return ("rejected", exc.code)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _index: attempt(), range(2)))
+
+        self.assertEqual(sum(result[0] == "accepted" for result in outcomes), 1)
+        self.assertEqual(
+            [result[1] for result in outcomes if result[0] == "rejected"],
+            ["SEQUENCE_MISMATCH"],
+        )
+        self.assertEqual(receiver.next_receive_sequence, 1)
 
     def test_many_sequential_messages(self):
         sender = endpoint("guardian", "executor")
