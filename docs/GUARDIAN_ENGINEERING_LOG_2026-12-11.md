@@ -69,3 +69,5 @@ The workflow runs the focused recovery suite, smoke suite, full suite and Window
 ### Operational status
 
 Guardian remains a tested reference safety core with a disabled default assembly. It is **not ready for operational desktop automation, process launch, or ERP access**. Authenticated IPC, OS-enforced role identity, trusted human/process evidence providers, lock-independent emergency gate closure, authenticated/anti-rollback storage, off-device disaster recovery, isolated worker execution and target-laptop validation remain open.
+
+- RESUME now also requires the live Guardian action registry to be empty. This prevents a consumed-but-still-RESERVED action from surviving FREEZE into a new RUNNING epoch; registry errors fail closed. Regression coverage verifies abort-before-resume.
