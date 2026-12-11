@@ -59,6 +59,9 @@ jobs:
       - name: Run focused Guardian integration smoke test
         run: python -m tools.guardian_smoke_test
 
+      - name: Run authenticated IPC framing concurrency and replay tests
+        run: python -m unittest tests.test_executor_authenticated_protocol tests.test_executor_protocol_fuzz -v
+
       - name: Run Guardian and Core static security boundaries
         run: python -m unittest tests.test_guardian_static_boundary -v
 
