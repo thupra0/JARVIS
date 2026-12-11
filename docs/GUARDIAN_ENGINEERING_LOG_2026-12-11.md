@@ -478,3 +478,11 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Microsoft documents that CancelIoEx marks requests for cancellation but does not wait for completion and cannot guarantee every underlying operation is cancellable. GetOverlappedResult with `bWait=True` waits until completion. Therefore the initial event timeout does not by itself prove a hard upper bound on the full helper call.
 - Recorded RT-38 as a High availability/shutdown-reliability blocker. Use a bounded completion wait such as GetOverlappedResultEx; if the operation remains pending, retain kernel-referenced state and fail-stop the service rather than freeing the OVERLAPPED/event/buffer or reusing the worker.
 - References: [CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex), [Canceling Pending I/O Operations](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations), [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex).
+
+
+## Offline restore coordination gap — 2026-12-11
+
+- `restore_verified_backup()` documents that Guardian must be stopped before restoring over its active database, but the helper itself does not prove service STOPPED, process exit, absence of open writers, or exclusive restore ownership.
+- Recorded RT-39 as a High production blocker. A production restore coordinator must stop the service, verify process exit, acquire an exclusive restore lock, restore and revalidate the database, advance protected anti-rollback state, and restart FROZEN/recovery-required.
+- Existing atomic-replacement and integrity tests do not establish safe restore while a live Guardian or another writer exists.
+- Production readiness remains NOT READY.
