@@ -56,3 +56,9 @@ The first disposable AppContainer identity probe now exists at tools/windows_ide
 Workflow 48783930240 passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each. The AppContainer probe passed in all 12 jobs on tested code/workflow SHA 3f51e7a6909d0908fa2c891418855e1d9821e1bba09239bd68b3298c8b0e5a84. Later commits were documentation-only.
 
 The result validates only AppContainer child token identity (distinct package SIDs and Low integrity) on hosted Windows. It does not validate process DACL denial, same-user malware resistance, the Guardian service identity, IPC, or the broker. Local Windows 11 verification remains required.
+
+## Peer-token verification primitive — 2026-12-11
+
+Added guardian/windows_identity.py. For a connected named-pipe client handle, it impersonates the peer, opens the current thread token, reads the user SID, AppContainer SID/flag and integrity level, reverts impersonation, and checks the identity against provisioned expected SIDs. This avoids PID-based identity inference and rejects a wrong user, wrong AppContainer role, or non-Low-integrity peer.
+
+This primitive does not create/configure the named pipe, set its DACL, authenticate Guardian to the client, provision session keys, or protect the Guardian process/service object. It is not connected to GuardianController. Focused Windows CI is pending; local Windows 11 verification remains required.
