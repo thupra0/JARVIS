@@ -513,3 +513,11 @@ A scrypt v1 hasher/verifier adapter is now present: N=32768, r=8, p=1, random 12
 ### RT-40 verification update
 
 Workflow [48808504837](https://github.com/thupra0/JARVIS/actions/runs/48808504837) passed 12/12 Windows jobs (Python 3.11–3.14, three repetitions); the 500-test full suite passed in every job (6,000 full-suite executions). Compileall, Guardian smoke, IPC fuzz/concurrency/replay, pipe identity, Job Object, supervisor failure-path and AppContainer probe steps also passed. This verifies the prototype code paths and test contracts only. It does not close the production credential-storage, durable lockout, Windows service/recovery coordinator, anti-rollback or owner-laptop gates. RT-40 remains Critical/Open.
+
+
+### RT-40 final code verification — single-flight and authorization audit
+
+- Recovery attempts are now single-flight per controller instance; concurrent attempts are rejected before a second credential verification begins.
+- A successful master credential check is durably audited before the coordinator runs. The recovery evidence snapshot is refreshed after the audit revision is committed; audit failure fails closed.
+- Workflow [48810856661](https://github.com/thupra0/JARVIS/actions/runs/48810856661) passed 12/12 Windows jobs, Python 3.11–3.14 x three repetitions, with 501 full-suite tests per job (6,012 executions total). All additional compile, smoke, IPC and Windows harness checks passed.
+- This closes only the tested prototype regressions. Protected OS credential storage, persistent throttling, enrollment, production recovery evidence providers, anti-rollback and service isolation remain unimplemented. RT-40 remains Critical/Open.
