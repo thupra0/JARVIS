@@ -23,7 +23,8 @@ from guardian.contracts import (
 from guardian.state import GuardianState
 
 
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 2  # SQLite file schema
+_RECORD_SCHEMA_VERSION = 1  # PersistedGuardianState/AuditEvent row schema
 _APPLICATION_ID = 0x4A415256  # ASCII-like "JARV", identifying this SQLite file.
 
 
@@ -184,7 +185,7 @@ class SQLiteGuardianRepository(GuardianRepository):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                _SCHEMA_VERSION,
+                _RECORD_SCHEMA_VERSION,
                 event.event_type.value,
                 event.epoch,
                 event.state.value,
@@ -217,7 +218,7 @@ class SQLiteGuardianRepository(GuardianRepository):
             ).fetchone()
             if row is None:
                 return None
-            if row["schema_version"] != _SCHEMA_VERSION:
+            if row["schema_version"] != _RECORD_SCHEMA_VERSION:
                 raise ValueError("unsupported persisted Guardian state version")
             try:
                 state = GuardianState(row["state"])
@@ -293,7 +294,7 @@ class SQLiteGuardianRepository(GuardianRepository):
             raise TypeError("new_state must be a PersistedGuardianState")
         if type(event) is not AuditEvent:
             raise TypeError("event must be an AuditEvent")
-        if new_state.schema_version != _SCHEMA_VERSION:
+        if new_state.schema_version != _RECORD_SCHEMA_VERSION:
             raise ValueError("unsupported new Guardian state schema")
         if event.state is not new_state.state or event.epoch != new_state.epoch:
             raise ValueError("audit event must describe the exact committed state")
