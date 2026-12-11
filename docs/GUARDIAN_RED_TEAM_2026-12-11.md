@@ -90,9 +90,17 @@ This fixes the observable property race; it does not make freeze() return bounde
 ### RT-21 — SQLite backup validation ignored parent-directory reparse points
 **Severity: Medium. Status: Partially fixed; replacement race remains open.**
 
-Backup/restore path validation previously rejected a symlink at the leaf but did not inspect existing parent components. It now walks parent components with lstat and rejects symlinks or Windows reparse points, and checks an existing destination leaf for the same condition. Regression tests simulate both parent and leaf reparse points.
+Backup/restore path validation previously rejected a symlink at the leaf but did not inspect existing parent components. It now walks parent components with lstat and rejects symlinks or Windows reparse points, and checks an existing destination leaf for the same condition. Regression tests simulate both parent and leaf reparse points. The leaf check uses lstat unconditionally so dangling symlink/junction entries are not skipped merely because exists() follows the target and reports it absent.
 
 This remains a path-based preflight. It does not pin source/destination file identity through open handles or eliminate replacement races between validation and use.
+### RT-22 — Capability reservation and final STARTED boundary could race the lock-independent FREEZE signal
+**Severity: High action-gate race. Status: Fixed and regression-tested.**
+
+The emergency latch is set before FREEZE waits for the controller lock. Capability reservation used a controller snapshot but did not serialize its final in-memory reservation against that lock-independent signal. Likewise, the final RESERVED-to-STARTED registry call could proceed after the emergency latch was raised if it had passed an earlier gate check.
+
+Guardian now acquires the short emergency-signal lock inside run_if_current while holding the controller lock, checks the latch, and only then performs the capability-ledger callback. The final action-registry STARTED transition uses the same signal lock and rechecks the latch. FREEZE holds that signal lock only while raising the latch and releases it before acquiring the controller lock, avoiding a lock-order cycle. Deterministic tests verify that a FREEZE winning the signal lock prevents both capability reservation and STARTED transition.
+
+This orders the in-process capability/start boundaries against the local FREEZE signal. It does not provide cross-process IPC, hard cancellation of already-started work, or bounded FREEZE return/peer notification.
 ## Open production blockers
 
 ### RT-09 — No authenticated Windows IPC or OS-enforced Core/Executor role identity
@@ -114,7 +122,7 @@ The controller accepts injected authorization, coordination and evidence provide
 
 Several controller operations still perform synchronous repository commits while holding the main state lock, and the `freeze()` call itself can wait to acquire that lock. A slow SQLite operation can therefore delay return from FREEZE and peer notification.
 
-A lock-independent emergency latch is now set before FREEZE attempts the controller lock. The public `action_gate_open` property checks that latch before acquiring the lock, and the serialized action-gate predicate checks it again. Thus the local observable gate closes immediately while a lock holder is blocked in persistence; action-start/consume paths deny once they reach their serialized check. A monotonic freeze-generation counter also invalidates a pending human RESUME approval if a new FREEZE arrives during authentication. Regression tests cover lock contention, completed FREEZE/RESUME and FREEZE racing pending RESUME.
+A lock-independent emergency latch is now set before FREEZE attempts the controller lock. The public `action_gate_open` property checks that latch before acquiring the lock, and the serialized action-gate predicate checks it again. Thus the local observable gate closes immediately while a lock holder is blocked in persistence; action-start/consume paths deny once they reach their serialized check. A monotonic freeze-generation counter also invalidates a pending human RESUME approval if a new FREEZE arrives during authentication. Regression tests cover lock contention, completed FREEZE/RESUME and FREEZE racing pending RESUME. Capability reservation through run_if_current and the final RESERVED-to-STARTED registry transition now take the short emergency-signal lock while holding the controller lock. FREEZE holds the signal lock only to set the latch, then releases it before waiting for the controller lock. This orders capability reservation/start against the emergency signal without making FREEZE wait behind repository I/O. Deterministic tests cover both interleavings.
 
 This does **not** provide bounded return time for `freeze()`, OS-level termination of in-flight work, or authenticated cross-process notification. Those remain open.
 
@@ -244,3 +252,11 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Hosted Windows workflow [48766947293](https://github.com/thupra0/JARVIS/actions/runs/48766947293) passed 12/12 jobs across Python 3.11–3.14, three repetitions each: 8 backup/recovery tests, 118 smoke tests, 426 full-suite tests, the real Windows Job Object adapter and 6 supervisor failure-path tests per job.
 - Aggregate: 96 backup/recovery executions, 1,416 smoke executions, 5,112 full-suite executions, 12 adapter passes and 72 failure-path executions.
 - This is still a preflight, not handle-bound identity. A path can be replaced after checking; hard links, ACLs and target-laptop validation remain open.
+
+## Final deep red-team regression run — 2026-12-11
+
+Hosted Windows workflow [48774101355](https://github.com/thupra0/JARVIS/actions/runs/48774101355) passed **12/12 jobs** across Python 3.11–3.14, three repetitions each. Each job passed 11 SQLite backup/recovery tests, 124 Guardian smoke tests, 435 full-suite tests, the Windows Job Object adapter harness and 6 supervisor failure-path tests.
+
+Aggregate: **132 backup/recovery executions, 1,488 smoke executions, 5,220 full-suite executions, 12 adapter passes and 72 failure-path executions.**
+
+The final run covers the SQLite v2 action-epoch correlation/migration, FREEZE property and reservation/start race regressions, backup parent/leaf/dangling reparse checks, and the existing Guardian/Executor/supervisor suites. This is hosted Windows verification, not local Windows 11 validation. Production blockers listed above remain open.
