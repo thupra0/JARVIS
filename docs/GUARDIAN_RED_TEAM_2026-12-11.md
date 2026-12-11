@@ -554,7 +554,7 @@ Static review found that unexpected wait failures in named-pipe read/write paths
 
 **Regression:** mocked API tests assert cancel -> bounded drain -> disconnect -> event close for wait failures and cancellation-time oversized messages; separate tests cover immediate oversized messages, short writes and empty messages.
 
-**Verification:** workflow [48847690276](https://github.com/thupra0/JARVIS/actions/runs/48847690276) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Every job passed 511 full-suite tests and 39 focused Windows identity/pipe tests, including short-write, empty-message and bounded-cancellation cases. The subsequent immediate/cancelled oversized-message tests are running in workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724).
+**Verification:** workflow [48847690276](https://github.com/thupra0/JARVIS/actions/runs/48847690276) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Every job passed 511 full-suite tests and 39 focused Windows identity/pipe tests, including short-write, empty-message and bounded-cancellation cases. The follow-up workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724) also passed 12/12 hosted Windows jobs, with 513 full-suite tests and 41 focused Windows identity/pipe tests per job. Both immediate and cancellation-time oversized-message tests passed.
 
 **Residual:** RT-38 now uses GetOverlappedResultEx with a 5-second completion deadline and fail-stops the process if cancellation remains pending; native stuck-driver fault injection and local Windows 11 owner-laptop validation remain open. Production authenticated IPC integration is also not complete.
 
