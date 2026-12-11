@@ -236,6 +236,22 @@ class GuardianControllerTests(unittest.TestCase):
             canonical_action_digest=digest,
         )
 
+    def test_action_gate_property_rechecks_emergency_latch_under_lock(self):
+        self.start_running()
+
+        class LatchRaisedBetweenFastPathAndLock:
+            def __init__(self):
+                self.calls = 0
+
+            def is_set(self):
+                self.calls += 1
+                return self.calls >= 2
+
+        latch = LatchRaisedBetweenFastPathAndLock()
+        self.controller._emergency_freeze_latch = latch
+        self.assertFalse(self.controller.action_gate_open)
+        self.assertEqual(latch.calls, 2)
+
     def test_startup_never_restores_running_automatically(self):
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
         self.assertFalse(self.controller.action_gate_open)
