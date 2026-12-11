@@ -14,6 +14,7 @@ from guardian.windows_identity import (
     build_guardian_pipe_sddl,
     create_guardian_named_pipe,
     close_guardian_named_pipe,
+    connect_guardian_named_pipe,
 )
 
 
@@ -127,6 +128,8 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         )
         self.assertGreater(handle, 0)
         try:
+            with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_CONNECT_TIMEOUT"):
+                connect_guardian_named_pipe(handle, timeout_ms=50)
             with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_CREATE_FAILED"):
                 create_guardian_named_pipe(
                     pipe_name,
