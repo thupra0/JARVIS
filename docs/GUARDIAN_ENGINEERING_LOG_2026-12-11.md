@@ -73,3 +73,13 @@ Guardian remains a tested reference safety core with a disabled default assembly
 - RESUME now also requires the live Guardian action registry to be empty. This prevents a consumed-but-still-RESERVED action from surviving FREEZE into a new RUNNING epoch; registry errors fail closed. Regression coverage verifies abort-before-resume.
 
 - Red-team review found the disabled action registry referenced two lifecycle decision enums without importing them. Fixed the imports and added a direct test proving it returns typed fail-closed decisions rather than raising NameError.
+
+## Final verification after latest Guardian fixes
+
+Workflow run 48755650227 passed all 9/9 hosted Windows jobs on Python 3.11, 3.12 and 3.13 (three repetitions each). Every job passed:
+- 8 focused backup/recovery tests (72 executions across the matrix).
+- 115 Guardian smoke tests (1,035 executions).
+- 412 full JARVIS tests (3,708 executions).
+- The real disposable Windows Job Object supervisor adapter harness.
+
+This run includes the reserved-action RESUME gate and the typed disabled-action-adapter regression. Hosted CI only; local Windows 11 laptop execution remains outstanding.
