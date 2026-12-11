@@ -56,3 +56,13 @@ A standard-library scrypt v1 record format and verifier adapter now exist in `gu
 ## Authorization composition
 
 `CompositeHumanAuthorizationVerifier` now delegates normal FROZEN resume and DISENGAGE confirmation to the existing human-auth provider, while routing DISENGAGED recovery to the separate scrypt master verifier. This prevents accidental reuse of the master credential for ordinary resume or shutdown confirmation. The composite still depends on a real protected credential store and durable attempt guard; those adapters are not present.
+
+## Recovery KDF concurrency hardening — 2026-12-11
+
+The scrypt verifier now uses a process-wide nonblocking lock so one Guardian process runs at most one memory-hard password derivation at a time. A concurrent recovery attempt is denied before it reserves a durable attempt or reads the credential store. The lock is released in a `finally` block even when the credential store, attempt guard, or KDF fails.
+
+This limits memory/CPU exhaustion from concurrent recovery requests within one process. It is not a cross-process lockout mechanism: the injected durable attempt guard must still atomically enforce cooldown and lockout across service restarts and multiple processes. The concurrency test uses two verifier instances in the same process and verifies the second attempt is denied without consuming an attempt. A separate failure-path assertion verifies the process-wide gate is released after a credential-store exception.
+
+Hosted verification: workflow [48857935682](https://github.com/thupra0/JARVIS/actions/runs/48857935682) passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each. The process-wide concurrency change and its regression test were included. This does not implement a protected Windows credential store, durable attempt guard, enrollment workflow, or audit provider.
+
+Python does not guarantee secure zeroization of immutable password strings or temporary interpreter copies. The verifier does not persist or log plaintext, but production UI/IPC must minimize the lifetime and number of copies of the password. Operational readiness remains **NOT READY**.
