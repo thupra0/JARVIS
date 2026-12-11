@@ -42,6 +42,51 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             windows_job._build_environment_block({"A": "x" * 32767})
         with self.assertRaises(ValueError):
             windows_job._build_environment_block({"A": "\ud800"})
+
+    def test_create_process_receives_explicit_unicode_environment(self):
+        supervisor = self.make_supervisor()
+        captured = {}
+
+        def fake_create_process(*args):
+            captured["flags"] = args[5]
+            pointer = ctypes.cast(args[6], ctypes.POINTER(ctypes.c_wchar))
+            chars = []
+            index = 0
+            while index < 32768:
+                char = pointer[index]
+                chars.append(char)
+                index += 1
+                if len(chars) >= 2 and chars[-1] == "\\x00" and chars[-2] == "\\x00":
+                    break
+            captured["environment"] = "".join(chars)
+            info = args[-1]._obj
+            info.hProcess = 222
+            info.hThread = 1222
+            info.dwProcessId = 4222
+            info.dwThreadId = 5222
+            return 1
+
+        try:
+            with patch.object(
+                windows_job.kernel32, "CreateProcessW", side_effect=fake_create_process
+            ), patch.object(
+                windows_job.kernel32, "AssignProcessToJobObject", return_value=1
+            ), patch.object(
+                windows_job.kernel32, "ResumeThread", return_value=1
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ):
+                process = supervisor.launch(
+                    sys.executable, ["-c", "pass"],
+                    environment={"JARVIS_TEST": "isolated"},
+                )
+            self.assertTrue(captured["flags"] & windows_job.CREATE_UNICODE_ENVIRONMENT)
+            self.assertEqual(captured["environment"], "JARVIS_TEST=isolated\\x00\\x00")
+            self.assertEqual(process.process_id, 4222)
+        finally:
+            with patch.object(windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0), patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+                supervisor.close()
+
     def make_supervisor(self, *, max_processes: int = 64) -> WindowsJobSupervisor:
         with patch.object(
             windows_job.kernel32, "CreateJobObjectW", return_value=101
