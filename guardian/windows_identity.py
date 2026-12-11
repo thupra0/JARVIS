@@ -791,7 +791,9 @@ def write_guardian_pipe_message(
         if not completed:
             error = ctypes.get_last_error()
             if error != ERROR_IO_PENDING:
-                raise WindowsPeerIdentityError(f"PIPE_WRITE_FAILED:WIN32_{error}")
+                _disconnect_after_protocol_error(
+                    pipe_handle, f"PIPE_WRITE_FAILED:WIN32_{error}"
+                )
             wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
             if wait_result == WAIT_TIMEOUT:
                 cancelled, cancel_error, completed, completion_error = (
@@ -799,13 +801,16 @@ def write_guardian_pipe_message(
                 )
                 if not completed:
                     if not cancelled and cancel_error != ERROR_NOT_FOUND:
-                        raise WindowsPeerIdentityError(
-                            f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}"
+                        _disconnect_after_protocol_error(
+                            pipe_handle, f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}"
                         )
                     if completion_error == ERROR_OPERATION_ABORTED:
-                        raise WindowsPeerIdentityError("PIPE_WRITE_TIMEOUT")
-                    raise WindowsPeerIdentityError(
-                        f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
+                        _disconnect_after_protocol_error(
+                            pipe_handle, "PIPE_WRITE_TIMEOUT"
+                        )
+                    _disconnect_after_protocol_error(
+                        pipe_handle,
+                        f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}",
                     )
             elif wait_result != WAIT_OBJECT_0:
                 cancelled, cancel_error, drained, completion_error = (
@@ -822,7 +827,10 @@ def write_guardian_pipe_message(
                 wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
                 ctypes.byref(transferred), False,
             ):
-                raise _last_error("PIPE_WRITE_COMPLETION_FAILED")
+                error = ctypes.get_last_error()
+                _disconnect_after_protocol_error(
+                    pipe_handle, f"PIPE_WRITE_COMPLETION_FAILED:WIN32_{error}"
+                )
         if transferred.value != len(message):
             _disconnect_after_protocol_error(pipe_handle, "PIPE_WRITE_SHORT")
     finally:
