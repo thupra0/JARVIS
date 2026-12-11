@@ -503,3 +503,8 @@ The original state graph correctly prevented normal resume from DISENGAGED, but 
 - Startup from DISENGAGED remains terminal unless the explicit recovery API is invoked. No automatic recovery occurs.
 
 **Acceptance gate:** implement and review the protected credential provider and Windows recovery coordinator; run hostile same-user tests, restart/power-loss/race tests, full Windows matrix and owner-laptop verification. Until then RT-40 remains OPEN and JARVIS remains NOT READY.
+
+
+### RT-40 password KDF implementation update
+
+A scrypt v1 hasher/verifier adapter is now present: N=32768, r=8, p=1, random 128-bit salt, 256-bit derived key, strict record parsing and constant-time comparison. The adapter requires injected protected credential storage and durable attempt throttling. It has no insecure fallback. The OS-backed store, persistent lockout implementation, enrollment flow and wiring into the configured HumanAuthorizationVerifier are still OPEN. Therefore the master-password feature is not deployable yet and RT-40 remains Critical/Open.
