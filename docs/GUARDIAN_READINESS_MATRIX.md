@@ -506,3 +506,11 @@ The older status entries above are historical snapshots. The following later imp
 - Python 3.11–3.14, three repetitions each; the 474-test full suite and all focused stages passed. This was documentation/contract clarification and regression verification, not implementation of a production fail-stop service host.
 - RT-37 process-fatal impersonation revert, RT-38 bounded cancellation completion, and RT-39 offline restore coordination remain open.
 - **Operational verdict: NOT READY.**
+
+
+## RT-35 implementation update — worker environment inheritance
+
+- Prototype fix implemented: Job Object launches now pass an explicit Unicode environment block; None means an empty environment rather than inheriting the caller's environment.
+- Case-insensitive duplicate names, malformed keys/values, NULs, invalid UTF-16 and oversized blocks fail closed.
+- Hosted Windows CI pending. This is not a role-specific environment allowlist or production service integration.
+- RT-35 partially mitigated; production gate remains OPEN.
