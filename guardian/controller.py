@@ -411,6 +411,20 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "ACTION_START_UNAVAILABLE", self._snapshot_locked()
                 )
+            if decision is ActionStartDecision.NOT_FOUND:
+                aborted = self._append_event_locked(
+                    event_type=AuditEventType.ACTION_ABORTED,
+                    request_id=request.request_id,
+                    operation_id=request.operation_id,
+                    reason_code="NO_RESERVATION_EXISTED_AT_START_BOUNDARY",
+                )
+                if aborted:
+                    self._unresolved_action_ids.discard(request.request_id)
+                return ControllerOperationResult(
+                    False,
+                    "ACTION_RESERVATION_NOT_FOUND" if aborted else "PERSISTENCE_UNAVAILABLE",
+                    self._snapshot_locked(),
+                )
             if decision is ActionStartDecision.STARTED:
                 return ControllerOperationResult(
                     True, "ACTION_STARTED", self._snapshot_locked()
