@@ -25,6 +25,22 @@ TOKEN_INTEGRITY_LEVEL_CLASS = 25
 TOKEN_IS_APPCONTAINER_CLASS = 29
 TOKEN_APPCONTAINER_SID_CLASS = 31
 ERROR_INSUFFICIENT_BUFFER = 122
+PIPE_ACCESS_DUPLEX = 0x00000003
+FILE_FLAG_FIRST_PIPE_INSTANCE = 0x00080000
+PIPE_TYPE_MESSAGE = 0x00000004
+PIPE_READMODE_MESSAGE = 0x00000002
+PIPE_WAIT = 0x00000000
+PIPE_REJECT_REMOTE_CLIENTS = 0x00000008
+SDDL_REVISION_1 = 1
+INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+
+class _SECURITY_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [
+        ("nLength", wintypes.DWORD),
+        ("lpSecurityDescriptor", ctypes.c_void_p),
+        ("bInheritHandle", wintypes.BOOL),
+    ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +93,17 @@ def _windows_api():
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
 
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+    kernel32.CreateNamedPipeW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+        wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+        ctypes.POINTER(_SECURITY_ATTRIBUTES),
+    ]
+    kernel32.CreateNamedPipeW.restype = wintypes.HANDLE
     advapi32.ImpersonateNamedPipeClient.argtypes = [wintypes.HANDLE]
     advapi32.ImpersonateNamedPipeClient.restype = wintypes.BOOL
     advapi32.OpenThreadToken.argtypes = [
@@ -180,6 +207,77 @@ def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
         integrity_rid=integrity_rid,
         is_appcontainer=True,
     )
+
+
+def build_guardian_pipe_sddl(service_sid: str, client_appcontainer_sid: str) -> str:
+    """Build a protected DACL: SYSTEM/service full access, one AppContainer read/write."""
+    for value, name in (
+        (service_sid, "service_sid"),
+        (client_appcontainer_sid, "client_appcontainer_sid"),
+    ):
+        if type(value) is not str or len(value) > 184 or re.fullmatch(
+            r"S-1-(?:[0-9]+-)*[0-9]+", value
+        ) is None:
+            raise ValueError(f"{name} must be a bounded Windows SID string")
+    if service_sid == client_appcontainer_sid:
+        raise ValueError("service and client identities must be distinct")
+    # D:P protects the DACL from inheriting permissive ACEs. No interactive
+    # user/group ACE is present. The AppContainer gets only generic read/write.
+    return f"D:P(A;;GA;;;SY)(A;;GA;;;{service_sid})(A;;GRGW;;;{client_appcontainer_sid})"
+
+
+def create_guardian_named_pipe(
+    pipe_name: str,
+    *,
+    service_sid: str,
+    client_appcontainer_sid: str,
+    input_buffer_bytes: int = 65536,
+    output_buffer_bytes: int = 65536,
+) -> int:
+    """Create one local-only, first-instance message pipe with an explicit DACL.
+
+    A pre-created pipe causes failure instead of silently connecting to an
+    attacker-owned endpoint. The caller owns the returned handle and must
+    connect, authenticate the peer token, then close it on every path.
+    """
+    if type(pipe_name) is not str or re.fullmatch(
+        r"\\\\\.\\pipe\\JARVIS\.Guardian\.[A-Za-z0-9._-]{1,64}", pipe_name
+    ) is None:
+        raise ValueError("pipe_name must use the reserved local JARVIS Guardian namespace")
+    for value, name in (
+        (input_buffer_bytes, "input_buffer_bytes"),
+        (output_buffer_bytes, "output_buffer_bytes"),
+    ):
+        if type(value) is not int or not 1024 <= value <= 1024 * 1024:
+            raise ValueError(f"{name} must be between 1 KiB and 1 MiB")
+    sddl = build_guardian_pipe_sddl(service_sid, client_appcontainer_sid)
+    kernel32, advapi32 = _windows_api()
+    security_descriptor = ctypes.c_void_p()
+    if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        sddl, SDDL_REVISION_1, ctypes.byref(security_descriptor), None
+    ):
+        raise _last_error("PIPE_DACL_CONVERSION_FAILED")
+    try:
+        attributes = _SECURITY_ATTRIBUTES(
+            ctypes.sizeof(_SECURITY_ATTRIBUTES), security_descriptor, False
+        )
+        handle = kernel32.CreateNamedPipeW(
+            pipe_name,
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+            PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+            1,
+            output_buffer_bytes,
+            input_buffer_bytes,
+            0,
+            ctypes.byref(attributes),
+        )
+        if not handle or handle == INVALID_HANDLE_VALUE:
+            raise _last_error("PIPE_CREATE_FAILED")
+        return int(handle)
+    finally:
+        kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+        kernel32.LocalFree.restype = wintypes.HLOCAL
+        kernel32.LocalFree(ctypes.cast(security_descriptor, wintypes.HLOCAL))
 
 
 def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
