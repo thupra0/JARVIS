@@ -391,3 +391,32 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Added OS-backed NT SERVICE name-to-SID lookup via LookupAccountNameW and Windows CI coverage using the built-in EventLog service. JARVIS service installation and SERVICE_SID_TYPE_RESTRICTED token verification remain unproven on a real JARVIS service.
 
 - Added service SID type query/configuration helpers. Configuration is allowlisted to the three JARVIS service names, requires each service to be stopped, sets SERVICE_SID_TYPE_RESTRICTED, and verifies the setting. It does not create/start services or alter unrelated services.
+
+
+## 7. Current Windows identity / IPC prototype reconciliation — 2026-12-11
+
+The older status entries above are historical snapshots. The following later implementation supersedes earlier statements that no pipe creation or transport primitives exist:
+
+| Primitive | Current state | What remains unproven |
+|---|---|---|
+| Windows service SID lookup | Implemented using OS account lookup; Windows test resolves a built-in service SID | No JARVIS services installed |
+| Restricted service SID configuration | Allowlisted query/set/verify helper; only stopped JARVIS service names accepted | No service account assignment, installation, start/stop lifecycle, or actual JARVIS service token test |
+| Service object DACL | Read-only SDDL inspection and explicit SYSTEM/Administrators DACL-lock helper | Helper not run on a JARVIS service; requires elevated deployment approval; process DACL is separate |
+| Named-pipe creation | Explicit protected DACL, first-instance flag, local-only remote rejection, message mode, one instance, non-inheritable handle | Production effective-access tests for the provisioned service identities and endpoint lifecycle |
+| Pipe client access mask | Explicit SYNCHRONIZE + data read/write; excludes FILE_CREATE_PIPE_INSTANCE | End-to-end role-specific access-denial matrix remains incomplete |
+| Pipe connect/read/write | Overlapped operations with bounded waits, cancellation and message-size caps | Connection concurrency, lifecycle/reconnect policy, protocol framing integration and exhaustive cancellation-race testing |
+| Initial peer handshake | Fixed HELLO must be read before peer token inspection; wrong HELLO disconnects | No server authentication to client; HELLO is ordering/protocol identification, not cryptographic authentication |
+| Peer token verification | AppContainer identity checks and restricted service SID checks against provisioned expectations | Protected provisioning, actual installed JARVIS service tokens and same-user adversarial tests |
+| Authenticated IPC integration | Not implemented | Bind HMAC/session keys and Guardian capability checks to pipe messages; integrate with GuardianController |
+
+### Latest complete hosted verification
+
+- Workflow [48787243421](https://github.com/thupra0/JARVIS/actions/runs/48787243421), tested SHA `f67f4768961a3bc97284938392846b121961e43d0224b26941e1e9f967f1a768`: **12/12 Windows jobs passed**.
+- Matrix: Python 3.11, 3.12, 3.13 and 3.14, three repetitions each.
+- Per job: 11 SQLite backup/recovery tests; 124 Guardian smoke tests; 17 authenticated protocol/fuzz tests; 4 static-boundary tests; 27 Windows identity/pipe tests; 471 full JARVIS unit tests; Job Object adapter harness; 6 supervisor failure-path tests; AppContainer identity probe.
+- Aggregate full-suite executions: 5,652 (471 × 12). Focused test stages overlap with full discovery and are not additional unique full-suite tests.
+- This is hosted Windows evidence, not local validation on the owner's Windows 11 laptop.
+
+**Remaining production blockers:** F2 service deployment approval; JARVIS service installation/account assignment; service and process DACL enforcement; same-user OpenProcess/handle-duplication/service-control denial tests; protected SID and key provisioning; server authentication; authenticated IPC and GuardianController integration; production human confirmation; authenticated anti-rollback storage; integrated Executor isolation/supervision; bounded cross-process FREEZE; recovery drills; local Windows 11 validation; operation-specific adapters and compatibility tests.
+
+**Operational verdict: NOT READY for desktop automation, process launch or real ERP access.** Default assembly remains disabled and must stay that way.
