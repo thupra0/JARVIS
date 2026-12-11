@@ -490,3 +490,11 @@ The older status entries above are historical snapshots. The following later imp
 - Use bounded completion waiting, retain OVERLAPPED/event/buffer state until the kernel completes the operation, and fail-stop the service if the hard deadline is exceeded. Never free or reuse pending I/O state.
 - Add fault-injection coverage for cancel failure, ERROR_NOT_FOUND races and delayed completion.
 - **Operational verdict: NOT READY.**
+
+
+## 14. Offline restore coordination — 2026-12-11
+
+- **High OPEN:** restore helper documents an offline precondition but does not enforce service quiescence or exclusive ownership.
+- Require SCM STOPPED, Guardian process exit, no active writers, exclusive restore lock, post-restore integrity/schema validation, protected anti-rollback epoch advancement and restart in FROZEN/recovery-required.
+- Add Windows concurrent-writer and service-restart integration tests. Existing SQLite integrity/atomic-replace tests are not enough.
+- **Operational verdict: NOT READY.**
