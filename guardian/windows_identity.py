@@ -964,7 +964,9 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
     Windows associates ImpersonateNamedPipeClient with the last message read
     from the pipe. Prefer receive_guardian_hello_and_verify() so this ordering
     cannot be accidentally skipped. Serialize use of the impersonating server
-    thread. RevertToSelf is mandatory; failure poisons the service thread.
+    thread. RevertToSelf is mandatory; if it fails, Windows leaves the process
+    running in the client context. The service host must terminate the entire
+    process and must not treat this as a recoverable request error.
     """
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
@@ -984,7 +986,8 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
         if token:
             kernel32.CloseHandle(token)
         if impersonated and not advapi32.RevertToSelf():
-            # A failed revert poisons this server thread. Do not continue using it.
+            # Windows leaves the process in the client's context on failure.
+            # The service host must treat this as process-fatal, not recoverable.
             raise WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")
 
 
