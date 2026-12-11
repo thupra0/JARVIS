@@ -344,3 +344,9 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Same-user threat gate remains OPEN / NOT SATISFIED. No protected automation, credentials, user-file access or ERP actions.
 - Required proof: Windows token inspection, service/process/pipe ACL inspection, cross-role and same-user negative access tests, broker abuse tests, restart/replay tests, compatibility testing and local Windows 11 validation.
 - Last passing hosted CI remains run 48779785398 on tested code/workflow SHA ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f. It does not test this design direction or the current docs-only HEAD.
+
+## AppContainer identity probe — 2026-12-11
+
+- A disposable probe now creates two AppContainer profiles, launches harmless children using the Windows security-capabilities process attribute, and inspects their actual package SIDs and integrity levels.
+- A separate hosted Windows CI step has been added. First run is pending; no test result is claimed yet.
+- This proves only child-token identity if the probe passes. It does not prove cross-process DACL denial, service isolation, Guardian protection, IPC authentication, or production readiness.
