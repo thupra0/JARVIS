@@ -360,7 +360,17 @@ class WindowsJobSupervisor:
             )
             all_exited = True
             deadline = time.monotonic() + timeout_ms / 1000
-            for process in tuple(self._processes.values()):
+            # Failed-launch processes may not have been assigned to the Job
+            # Object. They remain owned by retained handles and must be
+            # explicitly terminated and waited here as well; otherwise this
+            # method could report success while an unassigned child survives.
+            pending = tuple(self._pending_cleanup.values())
+            for process in pending:
+                # A false return can mean the process already exited. The
+                # retained-handle wait below is the authoritative evidence.
+                kernel32.TerminateProcess(process._handle, exit_code)
+            owned = (*tuple(self._processes.values()), *pending)
+            for process in owned:
                 remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
                 result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
                 if result != WAIT_OBJECT_0:
