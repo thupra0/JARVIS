@@ -390,3 +390,10 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 
 - Added lookup_nt_service_sid(), which resolves NT SERVICE\\<service-name> through LookupAccountNameW and validates the returned NT SERVICE domain and S-1-5-80 service SID shape. It does not derive or invent service SIDs.
 - Added invalid-name tests and a Windows-only lookup test against the built-in EventLog service. This verifies the account-to-SID API path, not JARVIS service installation or token restrictions.
+
+## Restricted service SID configuration helper — 2026-12-11
+
+- Added query_service_sid_type() using QueryServiceConfig2W and configure_jarvis_service_sid_restricted() using ChangeServiceConfig2W.
+- The setter is allowlisted to JARVISGuardian/JARVISCore/JARVISExecutor, refuses to change a running service, sets SERVICE_SID_TYPE_RESTRICTED (3), verifies the stored configuration, and never starts/stops a service.
+- Added a read-only EventLog service query test and contract tests that reject non-JARVIS targets. No JARVIS service was installed or modified.
+- The service binaries, account assignment, service-object DACL, process DACL, service launch/stop recovery and real token verification remain unimplemented.
