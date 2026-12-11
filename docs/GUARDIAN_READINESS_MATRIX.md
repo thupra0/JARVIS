@@ -381,3 +381,9 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Removed generic write from the client ACE because FILE_GENERIC_WRITE includes FILE_CREATE_PIPE_INSTANCE. The AppContainer client ACE is now explicit SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA (0x00100003). Static and unit tests guard this.
 - Peer impersonation is now documented to occur only after reading the fixed bounded HELLO, because Windows binds named-pipe impersonation to the last message read.
 - Effective DACL access checks and AppContainer client connection remain pending on Windows; this is still a prototype primitive, not production IPC.
+
+## Same-user role identity correction — 2026-12-11
+
+- AppContainer package SID alone is no longer accepted as the primary Core/Executor role identity because a same-user attacker may be able to launch a process with the same AppContainer profile. AppContainer is defense-in-depth only until exclusivity is proven.
+- Revised engineering direction: distinct virtual service accounts for Guardian, Core and Executor, each with SERVICE_SID_TYPE_RESTRICTED. A pipe peer verifier now checks the expected service SID as TokenUser, in enabled TokenGroups and in TokenRestrictedSids.
+- Contract/static tests exist; actual Windows service provisioning, service/process DACLs, token inspection and same-user access-denial tests are not yet implemented or passed. F2 owner deployment approval remains open.
