@@ -139,6 +139,13 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         finally:
             close_guardian_named_pipe(handle)
 
+
+    def test_pipe_connect_timeout_is_bounded_and_exact(self):
+        for timeout in (0, 120001, True, "10"):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    connect_guardian_named_pipe(1, timeout_ms=timeout)
+
     def test_expectation_type_is_not_duck_typed(self):
         with self.assertRaises(TypeError):
             verify_named_pipe_client(123, object())
