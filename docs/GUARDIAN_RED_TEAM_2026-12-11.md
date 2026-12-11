@@ -418,15 +418,17 @@ The Job Object supervisor retains a process handle in `_pending_cleanup` when la
 **Residual:** the supervisor remains standalone, and its Job Object handle/process DACLs, restricted token, executable handle identity, environment sanitization, and Guardian lifecycle integration remain open. This fix does not make it a sandbox or production enforcement boundary.
 
 
-## RT-35 — Worker launch inherits the supervisor environment unchanged
+## RT-35 — Worker launch inherited the supervisor environment unchanged
 
-**Severity: High. Status: Open; policy and implementation required.**
+**Severity: High. Status: Mitigated in the standalone reference adapter; role-specific policy and production integration remain OPEN.**
 
-`WindowsJobSupervisor.launch()` passes `lpEnvironment=NULL` to `CreateProcessW`. Windows therefore gives the child the caller's environment block. This can propagate service credentials, API tokens, internal paths, debugging flags, Python import controls and other parent-only settings into a worker that should receive only an explicit least-privilege environment. The current adapter has no environment allowlist, secret scrubber, or role-specific environment contract.
+The original finding was valid: a NULL lpEnvironment would inherit the caller's full environment. The current WindowsJobSupervisor no longer does that. It builds a sorted, bounded Unicode environment block from an explicit exact dict, rejects invalid names/values, NULs, case-insensitive duplicate names and oversized/invalid UTF-16 content, passes CREATE_UNICODE_ENVIRONMENT, and sets bInheritHandles=False. environment=None produces an empty environment block rather than inheriting the parent.
 
-**Required:** define a versioned per-role environment allowlist; construct a sorted Unicode environment block; reject duplicate/invalid variable names and embedded NULs; include only documented runtime necessities; avoid inheriting credentials and debugging/injection controls; add tests proving omitted parent variables do not reach the child. Do not silently copy the entire parent environment as a convenience default.
+**Regression evidence:** tests verify ordering and double-NUL termination, empty default, invalid/duplicate entries, size and Unicode rejection, and that CreateProcessW receives only the explicitly supplied environment.
 
-**Evidence:** [Microsoft CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw) specifies that a NULL `lpEnvironment` uses the caller's environment.
+**Residual:** the adapter still accepts a caller-selected environment without a versioned per-role allowlist, required-runtime contract or secret classification. It is standalone and not wired into Guardian/Executor. Therefore the inheritance defect is mitigated in the reference adapter, but environment policy and production integration remain open.
+
+**Evidence:** [Microsoft CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw).
 
 ## RT-36 — Worker process and thread objects rely on the creator token's default DACL
 
@@ -446,18 +448,17 @@ The Job Object supervisor retains a process handle in `_pending_cleanup` when la
 Hosted Windows workflow [48799260645](https://github.com/thupra0/JARVIS/actions/runs/48799260645) passed 12/12 jobs across Python 3.11–3.14 (three repetitions each). The 474-test full suite, 29 Windows identity/pipe tests, six supervisor failure-path tests, real Job Object adapter harness, AppContainer identity probe and repository-wide compileall all passed. This verifies the code-level regressions, not installed service identity or same-user OS access denial. RT-35 and RT-36 remain open. Operational verdict remains **NOT READY**.
 
 
-## RT-37 — RevertToSelf failure raises an exception but does not stop the hosting process
+## RT-37 — RevertToSelf failure must terminate the hosting process
 
-**Severity: Critical. Status: Open; fail-stop behavior and service-host integration required.**
+**Severity: Critical. Status: Code-level fail-stop implemented and hosted Windows CI passed; native subprocess and production service restart validation remain OPEN.**
 
-Both named-pipe token inspection functions call `RevertToSelf()` in `finally`. If it fails, they raise `WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")`. That is not itself a process fail-stop: a caller can catch the exception and continue running. Windows documents that after RevertToSelf fails, the application continues in the client's security context and explicitly says the process should shut down.
+Both named-pipe token inspection functions now call os._exit(0xC0000001) if RevertToSelf() fails. This bypasses ordinary Python exception handling and prevents the request loop or thread pool from continuing under the client's impersonation token. The token handle is closed before the revert attempt.
 
-**Required:** treat this condition as fatal to the entire Guardian service process, not merely a rejected request or a poisoned worker thread. The production service host must have a non-catchable fail-stop path, prevent request dispatch or thread-pool reuse, terminate the process, and rely on SCM recovery to restart into a fail-closed state. Add a Windows integration test that injects/forces revert failure in a disposable service host and proves the process exits without handling another request. Do not silently downgrade this to a logged error.
+**Regression evidence:** mocked tests cover both client and service identity inspection and assert that the process-termination primitive is called with STATUS_UNSUCCESSFUL. A separate native Windows subprocess test verifies the actual process exit code.
+
+**Residual:** the mocked control-flow tests do not prove a deployed service host's SCM recovery behavior. The service must restart into FROZEN, and no request may be handled after the failure. RT-31/RT-32 production IPC integration and OS identity isolation remain open.
 
 **Evidence:** [Microsoft RevertToSelf](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-reverttoself) explicitly requires process shutdown on failure.
-
-**Current scope:** no production pipe server or service host is integrated yet, so the fatal process policy is not currently wired. RT-31 and RT-32 remain open as well.
-
 
 ## RT-38 — Pipe I/O timeout does not bound cancellation completion
 
@@ -551,19 +552,5 @@ Static review found that the unexpected-wait-result branches in `read_guardian_p
 **Verification:** workflow [48843311691](https://github.com/thupra0/JARVIS/actions/runs/48843311691) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. The 504-test full suite passed in every job (6,048 full-suite executions); focused recovery, smoke, IPC, pipe identity, compileall, real Job Object adapter, supervisor failure-path and AppContainer identity stages also passed.
 
 **Residual:** cancellation drains still use unbounded `GetOverlappedResult(..., TRUE)`; RT-38 remains OPEN. Native Windows delayed-cancellation and ERROR_MORE_DATA fault injection on the owner's laptop remain necessary.
-
-**Operational verdict: NOT READY.**
-
-## RT-43 — RevertToSelf failure was recoverable at the Python boundary
-
-**Severity: Critical. Status: Code change and regression tests committed; hosted CI pending.**
-
-Both peer-inspection functions impersonate the connected named-pipe peer, inspect its token, and then call RevertToSelf() in finally. The prior implementation raised WindowsPeerIdentityError when RevertToSelf() failed. That is insufficient: a request loop or caller that catches ordinary exceptions could continue running on a thread still carrying the client's impersonation token.
-
-**Fix:** failure to revert now calls os._exit(0xC0000001) immediately. This intentionally terminates the hosting process without running Python cleanup or allowing the thread to process another request. The token handle is still closed before the revert attempt. A defensive exception remains after os._exit() only for test doubles or unexpected replacement of the primitive.
-
-**Regression:** new mocked tests exercise both client-token and service-token inspection and assert that a failed revert invokes the process-termination primitive with STATUS_UNSUCCESSFUL.
-
-**Limit:** hosted CI can validate control flow with a mocked termination primitive; it cannot validate the actual process termination behavior or the state of a deployed service. A native Windows subprocess test should confirm the host exits with the expected status. The service host must also treat process death as a failed worker and restart only into a FROZEN state.
 
 **Operational verdict: NOT READY.**
