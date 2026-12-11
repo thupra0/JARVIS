@@ -191,6 +191,12 @@ def _windows_api():
         wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
     ]
     advapi32.GetTokenInformation.restype = wintypes.BOOL
+    advapi32.LookupAccountNameW.argtypes = [
+        wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p,
+        ctypes.POINTER(wintypes.DWORD), wintypes.LPWSTR,
+        ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.LookupAccountNameW.restype = wintypes.BOOL
     advapi32.ConvertSidToStringSidW.argtypes = [
         ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR),
     ]
@@ -200,6 +206,39 @@ def _windows_api():
     advapi32.GetSidSubAuthority.argtypes = [ctypes.c_void_p, wintypes.DWORD]
     advapi32.GetSidSubAuthority.restype = ctypes.POINTER(wintypes.DWORD)
     return kernel32, advapi32
+
+
+def lookup_nt_service_sid(service_name: str) -> str:
+    """Resolve NT SERVICE\\<name> to its OS-assigned service SID."""
+    if type(service_name) is not str or re.fullmatch(
+        r"[A-Za-z][A-Za-z0-9._-]{0,79}", service_name
+    ) is None:
+        raise ValueError("service_name must be a bounded Windows service name")
+    _, advapi32 = _windows_api()
+    account = f"NT SERVICE\\{service_name}"
+    sid_bytes = wintypes.DWORD()
+    domain_chars = wintypes.DWORD()
+    sid_use = wintypes.DWORD()
+    advapi32.LookupAccountNameW(
+        None, account, None, ctypes.byref(sid_bytes), None,
+        ctypes.byref(domain_chars), ctypes.byref(sid_use),
+    )
+    error = ctypes.get_last_error()
+    if error != ERROR_INSUFFICIENT_BUFFER or not sid_bytes.value or not domain_chars.value:
+        raise WindowsPeerIdentityError(f"SERVICE_SID_LOOKUP_SIZE_FAILED:WIN32_{error}")
+    sid_buffer = ctypes.create_string_buffer(sid_bytes.value)
+    domain_buffer = ctypes.create_unicode_buffer(domain_chars.value)
+    if not advapi32.LookupAccountNameW(
+        None, account, sid_buffer, ctypes.byref(sid_bytes),
+        domain_buffer, ctypes.byref(domain_chars), ctypes.byref(sid_use),
+    ):
+        raise _last_error("SERVICE_SID_LOOKUP_FAILED")
+    if domain_buffer.value.upper() != "NT SERVICE":
+        raise WindowsPeerIdentityError("SERVICE_SID_WRONG_ACCOUNT_DOMAIN")
+    sid = _sid_string(advapi32, ctypes.cast(sid_buffer, ctypes.c_void_p))
+    if re.fullmatch(r"S-1-5-80-(?:[0-9]+-){4}[0-9]+", sid) is None:
+        raise WindowsPeerIdentityError("SERVICE_SID_INVALID")
+    return sid
 
 
 def _last_error(code: str) -> WindowsPeerIdentityError:
