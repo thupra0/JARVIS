@@ -37,3 +37,35 @@ The CI workflow runs the backup suite, smoke suite, full suite and supervisor ha
 ## Status
 
 Verification is pending for the workflow triggered by the latest commit. Do not mark Guardian production-ready or begin real desktop automation based solely on this reference implementation.
+
+## Guardian red-team remediation and final verification — 2026-12-11
+
+### Additional defects found and fixed
+
+- Recovery correlation now uses epoch-qualified action keys. A completion in a later epoch cannot erase an earlier unresolved action with a reused request ID.
+- GuardianRepository now requires durable unresolved-action history. Startup loads and validates it; missing history fails closed.
+- Guardian exposes recovery-pending action keys, refuses RESUME while any prior action outcome is unresolved, and refuses DISENGAGED while a persisted unresolved action remains.
+- A definitive missing reservation at the STARTED boundary is closed with a durable ACTION_ABORTED event. Uncertain errors remain unresolved.
+- GuardianDispatchLifecycle now binds the same exact ValidatedOperationProposal across authorization, start and finalize; substitution is rejected.
+- ShutdownEvidence rejects multiple process identities for the same PID.
+- Epoch/revision counter exhaustion now fails closed without leaving an invalid in-memory snapshot.
+
+### Red-team verdict
+
+The complete review is recorded in `docs/GUARDIAN_RED_TEAM_2026-12-11.md`. It includes fixed findings and open production blockers across IPC/role identity, shutdown evidence providers, emergency FREEZE latency, SQLite tamper/rollback protection, backup durability, Windows path/TOCTOU security, process isolation, audit growth/rate limiting and interrupted-shutdown recovery.
+
+### Final hosted Windows verification
+
+Workflow run 48755011330 completed successfully on the latest tested code commit `cf9ff0b`:
+
+- 9/9 Windows jobs passed across Python 3.11, 3.12 and 3.13, with three repetitions per version.
+- Focused backup/recovery suite: 8 tests per job (72 executions).
+- Guardian integration smoke suite: 113 tests per job (1,017 executions).
+- Full JARVIS suite: 410 tests per job (3,690 executions).
+- Real disposable Windows Job Object supervisor adapter harness: passed in all 9 jobs.
+
+The workflow runs the focused recovery suite, smoke suite, full suite and Windows process harness in that order. This is hosted Windows CI, not a local run on the owner's Windows 11 laptop.
+
+### Operational status
+
+Guardian remains a tested reference safety core with a disabled default assembly. It is **not ready for operational desktop automation, process launch, or ERP access**. Authenticated IPC, OS-enforced role identity, trusted human/process evidence providers, lock-independent emergency gate closure, authenticated/anti-rollback storage, off-device disaster recovery, isolated worker execution and target-laptop validation remain open.
