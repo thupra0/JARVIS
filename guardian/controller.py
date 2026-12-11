@@ -149,10 +149,7 @@ class GuardianController:
                 if (
                     type(unresolved) is not frozenset
                     or len(unresolved) > 4096
-                    or any(
-                        type(item) is not str or not _REQUEST_ID_PATTERN.fullmatch(item)
-                        for item in unresolved
-                    )
+                    or any(not self._valid_recovery_action_key(item) for item in unresolved)
                 ):
                     raise ValueError("repository returned invalid unresolved action history")
                 self._unresolved_action_ids = set(unresolved)
@@ -255,6 +252,22 @@ class GuardianController:
         """Return metadata-only queued requests; this does not authorize dispatch."""
         with self._lock:
             return tuple(self._queued)
+
+    @staticmethod
+    def _valid_recovery_action_key(value: object) -> bool:
+        if type(value) is not str:
+            return False
+        epoch_text, separator, request_id = value.partition(":")
+        if not separator or not epoch_text.isascii() or not epoch_text.isdigit():
+            return False
+        try:
+            epoch = int(epoch_text)
+        except ValueError:
+            return False
+        return (
+            0 <= epoch <= 0x7FFFFFFFFFFFFFFF
+            and _REQUEST_ID_PATTERN.fullmatch(request_id) is not None
+        )
 
     @property
     def recovery_pending_action_ids(self) -> frozenset[str]:
