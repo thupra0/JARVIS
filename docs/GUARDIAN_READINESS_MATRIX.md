@@ -275,3 +275,12 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - The Windows supervisor now checks each executable/working-directory path component with `lstat` and rejects existing reparse-point entries before resolving the path.
 - The combined path-policy test module contains 11 tests. Hosted Windows workflow [48766947293](https://github.com/thupra0/JARVIS/actions/runs/48766947293) passed 12/12 jobs; the full suite was 426 tests per job.
 - This preflight remains vulnerable to replacement after validation and is not handle-bound. Operational verdict remains NOT READY.
+
+## Deep red-team remediation — 2026-12-11
+
+- **Action lifecycle correlation:** SQLite schema version 2 adds action_epoch to audit rows. STARTED/terminal events retain the original action epoch even when their committed Guardian state epoch has advanced. Recovery uses the original action epoch. A v1 migration adds the nullable column; ambiguous legacy history stays unresolved.
+- **FREEZE gate observation:** action_gate_open rechecks the emergency latch inside the controller lock, closing the fast-path/lock-acquisition race.
+- **Backup path boundary:** backup/restore validation rejects existing symbolic-link/reparse-point parent components and destination leaf entries. Path replacement after validation remains open.
+- Hosted Windows workflow [48773380635](https://github.com/thupra0/JARVIS/actions/runs/48773380635) passed **12/12 jobs** across Python 3.11–3.14, three repetitions each. Per job: 10 backup/recovery tests, 121 smoke tests, 432 full-suite tests, supervisor adapter pass and 6 supervisor failure-path tests.
+- Aggregate: 120 backup/recovery, 1,452 smoke, 5,184 full-suite executions, 12 adapter passes and 72 failure-path executions.
+- Operational verdict remains **NOT READY** for real desktop automation, process launch or ERP access.
