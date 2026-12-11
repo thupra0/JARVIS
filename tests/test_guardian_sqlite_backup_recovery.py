@@ -1,11 +1,18 @@
 import sqlite3
 import tempfile
 import unittest
+import stat
+from types import SimpleNamespace
+from unittest.mock import patch
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
-from guardian.sqlite_backup import create_verified_backup, restore_verified_backup
+from guardian.sqlite_backup import (
+    _validated_path,
+    create_verified_backup,
+    restore_verified_backup,
+)
 from guardian.sqlite_repository import SQLiteGuardianRepository
 from guardian.state import GuardianState
 
@@ -68,6 +75,37 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             restore_verified_backup(self.backup, self.database)
         self.assertEqual(self.repository.load_state(), self.initial)
+
+    def test_backup_path_rejects_reparse_point_parent(self):
+        real_lstat = Path.lstat
+
+        def fake_lstat(candidate):
+            if Path(candidate) == self.root:
+                return SimpleNamespace(
+                    st_mode=stat.S_IFLNK,
+                    st_file_attributes=0x400,
+                )
+            return real_lstat(candidate)
+
+        with patch("guardian.sqlite_backup.os.lstat", side_effect=fake_lstat):
+            with self.assertRaisesRegex(ValueError, "parent contains"):
+                _validated_path(self.root / "backup.sqlite", "backup")
+
+    def test_backup_path_rejects_reparse_point_destination(self):
+        self.backup.write_bytes(b"placeholder")
+        real_lstat = Path.lstat
+
+        def fake_lstat(candidate):
+            if Path(candidate) == self.backup:
+                return SimpleNamespace(
+                    st_mode=stat.S_IFREG,
+                    st_file_attributes=0x400,
+                )
+            return real_lstat(candidate)
+
+        with patch("guardian.sqlite_backup.os.lstat", side_effect=fake_lstat):
+            with self.assertRaisesRegex(ValueError, "symbolic link or reparse point"):
+                _validated_path(self.backup, "backup")
 
     def test_backup_refuses_source_overwrite(self):
         with self.assertRaises(ValueError):
