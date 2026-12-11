@@ -56,6 +56,13 @@ The controller now writes a matching ACTION_ABORTED terminal event for this exac
 
 A malformed evidence set could contain two different creation-time/image identities for the same PID and still satisfy set equality. Shutdown evidence now rejects duplicate PIDs within each process-identity set.
 
+### RT-07 — RESUME could proceed while a consumed capability remained RESERVED
+**Severity: High. Status: Fixed and regression-tested.**
+
+RESUME checked persisted unresolved action starts but did not check the live action registry. A consumed capability can create a RESERVED action before the Executor crosses STARTED. FREEZE closes the gate, but if the dispatch thread has not yet aborted the reservation, RESUME could reopen the gate while that stale reservation still existed. The old epoch prevents that reservation from starting after resume, but reopening before reconciliation was unnecessary and unsafe to treat as a clean handoff.
+
+RESUME now requires the Guardian-owned action registry to return a valid empty in-flight set before human authentication and the RUNNING transition. Registry failure or any remaining reservation keeps the gate closed. A regression test verifies that RESUME is blocked until the RESERVED action is aborted.
+
 ### RT-06 — Epoch/revision exhaustion could leave an invalid snapshot
 **Severity: Medium. Status: Fixed and regression-tested.**
 
