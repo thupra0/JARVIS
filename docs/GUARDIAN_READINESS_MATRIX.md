@@ -515,3 +515,10 @@ The older status entries above are historical snapshots. The following later imp
 - Hosted Windows workflow 48804139680 passed 12/12 jobs on tested code/test SHA 185065af6cf8b41d9b7503166265ced19047037fed575d311200b347544ef118 (Python 3.11–3.14, three repetitions; 478 full-suite tests per job).
 - Verification includes CreateProcessW argument capture in mocks and hosted Windows regression execution, but does not prove a deployed service's actual environment or secrets policy.
 - This is not a role-specific environment allowlist or production service integration. RT-35 partially mitigated; production gate remains OPEN.
+
+
+## RT-35 native Windows verification
+
+- Hosted workflow 48804651525 passed 12/12 Windows jobs on SHA 81914e85edf0225e51345ec2feffc1039d6f92fff38755f7df9c03a100751aa2.
+- The real Job Object adapter now verifies that an explicitly permitted child variable arrives and a parent-only sentinel does not. Python 3.11–3.14, three repetitions, 478 full-suite tests per job.
+- RT-35 remains partially mitigated: explicit caller values still require a role-specific allowlist, and deployed service identity/environment policy remains unproven.
