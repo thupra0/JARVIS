@@ -212,3 +212,13 @@ Full findings are in `docs/GUARDIAN_RED_TEAM_2026-12-11.md`. Engineering history
 - RESUME additionally requires an empty, valid live action-registry snapshot; RESERVED and STARTED actions block the handoff until aborted/completed.
 
 - The disabled action registry now returns typed ACTION_GATE_CLOSED/NOT_FOUND decisions from its lifecycle methods; direct tests cover the previously missing imports.
+
+
+## Matrix and documentation diagnosis addendum — 2026-12-11
+
+- Red-team finding identifiers corrected: fixed findings RT-01..RT-08; open production blockers RT-09..RT-18.
+- Hosted Windows CI expanded to Python 3.11, 3.12, 3.13 and 3.14, three repetitions each (12 jobs). Python 3.14 results are pending the workflow triggered by this change.
+- Java validation is not applicable to the current repository snapshot: no Java source, Java build descriptor or Java test suite exists. Do not interpret absence of a Java job as a passing Java test.
+- The prior completed 9/9 result on Python 3.11–3.13 remains valid only for the code SHA and matrix recorded in the red-team report.
+- No local Windows 11 execution has been performed by this hosted workflow.
+- Operational gate remains closed: no real desktop automation, process launch or ERP access until the documented production blockers are implemented and independently validated.
