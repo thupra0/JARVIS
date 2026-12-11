@@ -12,6 +12,8 @@ from guardian.windows_identity import (
     WindowsServicePeerExpectation,
     WindowsServicePeerIdentity,
     lookup_nt_service_sid,
+    query_service_sid_type,
+    configure_jarvis_service_sid_restricted,
     verify_named_pipe_service_client,
     receive_guardian_service_hello_and_verify,
     inspect_named_pipe_client,
@@ -84,6 +86,18 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
 
 
+
+
+    def test_service_sid_configuration_only_targets_named_jarvis_services(self):
+        for name in ("EventLog", "JARVIS", "JARVIS Guardian", "JARVIS\\Core"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    configure_jarvis_service_sid_restricted(name)
+
+    @unittest.skipUnless(os.name == "nt", "service configuration query requires Windows")
+    def test_service_sid_type_query_reads_builtin_service_without_modifying_it(self):
+        sid_type = query_service_sid_type("EventLog")
+        self.assertIn(sid_type, (0, 1, 3))
 
     def test_service_sid_lookup_rejects_invalid_service_names(self):
         for name in ("", "NT SERVICE\\JARVISCore", "..", "a" * 81, "JARVIS/Core"):
