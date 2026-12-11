@@ -470,3 +470,11 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Recorded RT-37 as a Critical open blocker. Production host must fail-stop the entire service process and rely on SCM recovery; no subsequent request may be dispatched.
 - Reference: [Microsoft RevertToSelf](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-reverttoself).
 - No unsafe process-exit behavior was inserted into this low-level library without the production service-host design. The fail-stop contract must be implemented and integration-tested with the service host.
+
+
+## Bounded overlapped-I/O cancellation review — 2026-12-11
+
+- The pipe helpers wait up to the configured event timeout, call `CancelIoEx`, then wait with `GetOverlappedResult(..., TRUE)`.
+- Microsoft documents that CancelIoEx marks requests for cancellation but does not wait for completion and cannot guarantee every underlying operation is cancellable. GetOverlappedResult with `bWait=True` waits until completion. Therefore the initial event timeout does not by itself prove a hard upper bound on the full helper call.
+- Recorded RT-38 as a High availability/shutdown-reliability blocker. Use a bounded completion wait such as GetOverlappedResultEx; if the operation remains pending, retain kernel-referenced state and fail-stop the service rather than freeing the OVERLAPPED/event/buffer or reusing the worker.
+- References: [CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex), [Canceling Pending I/O Operations](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations), [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex).
