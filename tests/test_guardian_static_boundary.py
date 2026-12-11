@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+import unittest
+
+from guardian.state import GuardianState
+from guardian.unavailable import create_disabled_guardian_controller
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+GUARDIAN_ROOT = REPOSITORY_ROOT / "guardian"
+CORE_ROOT = REPOSITORY_ROOT / "core"
+
+FORBIDDEN_IMPORT_ROOTS = {
+    "subprocess", "socket", "multiprocessing", "pickle", "marshal",
+    "pty", "telnetlib", "ftplib", "requests", "urllib", "http",
+    "webbrowser", "win32api", "win32process", "win32pipe",
+    "win32security", "pywinauto", "pyautogui",
+}
+FORBIDDEN_CALL_NAMES = {
+    "eval", "exec", "compile", "__import__", "Popen", "run", "call",
+    "check_call", "check_output", "system", "popen", "startfile",
+    "spawn", "fork", "CreateProcess", "CreateProcessW", "WinExec",
+    "ShellExecute", "LoadLibrary", "WinExec",
+}
+FORBIDDEN_OS_ATTRIBUTES = {
+    "system", "popen", "startfile", "fork", "execv", "execve",
+    "execl", "execlp", "execle", "execvp", "execvpe",
+    "spawnl", "spawnle", "spawnlp", "spawnlpe", "spawnv", "spawnve",
+    "spawnvp", "spawnvpe",
+}
+AUTHORITY_MODULES = (
+    "guardian/state.py",
+    "guardian/transitions.py",
+    "guardian/contracts.py",
+    "guardian/controller.py",
+    "guardian/runtime.py",
+    "guardian/capabilities.py",
+    "guardian/action_canonical.py",
+    "guardian/action_policy.py",
+    "guardian/sqlite_repository.py",
+    "guardian/sqlite_backup.py",
+    "guardian/unavailable.py",
+    "core/task_graph.py",
+)
+
+
+def _scan_forbidden_operations(path: Path) -> list[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    findings: list[str] = []
+    os_aliases: set[str] = set()
+    dangerous_imported_names: set[str] = set()
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".", 1)[0]
+                if root in FORBIDDEN_IMPORT_ROOTS or root == "ctypes":
+                    findings.append(f"{path.name}:{node.lineno}: import {alias.name}")
+                if root == "os":
+                    os_aliases.add(alias.asname or "os")
+        elif isinstance(node, ast.ImportFrom):
+            module = (node.module or "").split(".", 1)[0]
+            if module in FORBIDDEN_IMPORT_ROOTS or module == "ctypes":
+                findings.append(f"{path.name}:{node.lineno}: from {module} import")
+            if module == "os":
+                for alias in node.names:
+                    if alias.name in FORBIDDEN_OS_ATTRIBUTES:
+                        dangerous_imported_names.add(alias.asname or alias.name)
+            if module == "builtins":
+                for alias in node.names:
+                    if alias.name in FORBIDDEN_CALL_NAMES:
+                        dangerous_imported_names.add(alias.asname or alias.name)
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Name):
+            if func.id in FORBIDDEN_CALL_NAMES or func.id in dangerous_imported_names:
+                findings.append(f"{path.name}:{node.lineno}: call {func.id}")
+        elif isinstance(func, ast.Attribute):
+            if func.attr in FORBIDDEN_CALL_NAMES:
+                findings.append(f"{path.name}:{node.lineno}: call attribute {func.attr}")
+            if (
+                isinstance(func.value, ast.Name)
+                and func.value.id in os_aliases
+                and func.attr in FORBIDDEN_OS_ATTRIBUTES
+            ):
+                findings.append(f"{path.name}:{node.lineno}: os.{func.attr}")
+    return findings
+
+
+class GuardianStaticBoundaryTests(unittest.TestCase):
+    """Keep authority/policy modules free of process and network side effects."""
+
+    def test_guardian_and_core_authority_modules_have_no_process_or_network_imports(self):
+        findings = []
+        for relative_path in AUTHORITY_MODULES:
+            path = REPOSITORY_ROOT / relative_path
+            self.assertTrue(path.is_file(), f"required authority module missing: {relative_path}")
+            findings.extend(_scan_forbidden_operations(path))
+        self.assertEqual(findings, [], "\\n".join(findings))
+
+    def test_only_dedicated_windows_supervisor_may_import_ctypes(self):
+        findings = []
+        for path in sorted(GUARDIAN_ROOT.glob("*.py")):
+            if path.name == "windows_job.py":
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import) and any(
+                    alias.name.split(".", 1)[0] == "ctypes" for alias in node.names
+                ):
+                    findings.append(f"{path.name}:{node.lineno}: ctypes import")
+                elif isinstance(node, ast.ImportFrom) and (
+                    node.module or ""
+                ).split(".", 1)[0] == "ctypes":
+                    findings.append(f"{path.name}:{node.lineno}: ctypes import")
+        self.assertEqual(findings, [], "\\n".join(findings))
+
+    def test_default_guardian_assembly_remains_non_operational(self):
+        controller = create_disabled_guardian_controller()
+        snapshot = controller.snapshot()
+        self.assertIs(snapshot.state, GuardianState.FROZEN)
+        self.assertFalse(snapshot.action_gate_open)
+        self.assertEqual(snapshot.queued_request_ids, ())
+
+
+if __name__ == "__main__":
+    unittest.main()
