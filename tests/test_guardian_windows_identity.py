@@ -398,7 +398,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             ["create_event", "connect", "wait", "cancel", "drain", "close_event"],
         )
 
-    def test_pipe_connect_wait_failure_cancels_and_drains_before_event_close(self):
+    def test_pipe_connect_cancel_not_found_race_drains_before_event_close(self):
         calls = []
 
         class FakeKernel:
@@ -412,15 +412,15 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
             def WaitForSingleObject(self, *_args):
                 calls.append("wait")
-                return 0xFFFFFFFF  # WAIT_FAILED
+                return 0xFFFFFFFF
 
             def CancelIoEx(self, *_args):
                 calls.append("cancel")
-                return 1
+                return 0
 
             def GetOverlappedResult(self, *_args):
                 calls.append("drain")
-                return 0
+                return 1
 
             def CloseHandle(self, *_args):
                 calls.append("close_event")
@@ -429,7 +429,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
             with patch(
                 "guardian.windows_identity.ctypes.get_last_error",
-                side_effect=[997, 995], create=True,
+                side_effect=[997, 1168], create=True,
             ):
                 with self.assertRaisesRegex(
                     WindowsPeerIdentityError, "PIPE_CONNECT_WAIT_FAILED"
