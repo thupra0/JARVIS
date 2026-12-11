@@ -138,6 +138,11 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("ConvertStringSecurityDescriptorToSecurityDescriptorW", source)
         self.assertIn("build_guardian_pipe_sddl", source)
         self.assertIn("D:P(A;;GA;;;SY)", source)
+        self.assertIn("FILE_FLAG_OVERLAPPED", source)
+        self.assertIn("ConnectNamedPipe", source)
+        self.assertIn("CancelIoEx", source)
+        self.assertIn("GetOverlappedResult", source)
+        self.assertIn("PIPE_CONNECT_TIMEOUT", source)
 
     def test_default_guardian_assembly_remains_non_operational(self):
         controller = create_disabled_guardian_controller()
