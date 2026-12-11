@@ -106,7 +106,7 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
     def test_only_dedicated_windows_supervisor_may_import_ctypes(self):
         findings = []
         for path in sorted(GUARDIAN_ROOT.glob("*.py")):
-            if path.name == "windows_job.py":
+            if path.name in {"windows_job.py", "windows_identity.py"}:
                 continue
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             for node in ast.walk(tree):
@@ -119,6 +119,20 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
                 ).split(".", 1)[0] == "ctypes":
                     findings.append(f"{path.name}:{node.lineno}: ctypes import")
         self.assertEqual(findings, [], "\\n".join(findings))
+
+
+    def test_windows_identity_adapter_uses_pipe_token_not_pid_claims(self):
+        source = (GUARDIAN_ROOT / "windows_identity.py").read_text(encoding="utf-8")
+        self.assertIn("ImpersonateNamedPipeClient", source)
+        self.assertIn("OpenThreadToken", source)
+        self.assertIn("RevertToSelf", source)
+        self.assertIn("TOKEN_APPCONTAINER_SID_CLASS", source)
+        self.assertIn("TOKEN_INTEGRITY_LEVEL_CLASS", source)
+        self.assertNotIn("GetNamedPipeClientProcessId", source)
+        self.assertNotIn("OpenProcess(", source)
+        self.assertIn("UNEXPECTED_APPCONTAINER_SID", source)
+        self.assertIn("UNEXPECTED_USER_SID", source)
+        self.assertIn("UNEXPECTED_INTEGRITY_LEVEL", source)
 
     def test_default_guardian_assembly_remains_non_operational(self):
         controller = create_disabled_guardian_controller()
