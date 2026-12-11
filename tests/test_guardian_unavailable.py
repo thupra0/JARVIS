@@ -2,7 +2,11 @@ import unittest
 
 from guardian.state import GuardianState
 from guardian.unavailable import create_disabled_guardian_controller
-from guardian.contracts import ActionRequest, QueueDecision, ShutdownDecision
+from guardian.contracts import (
+    ActionRequest, ActionAbortDecision, ActionStartDecision,
+    AuthenticatedExecutorConnection, GuardianSnapshot, QueueDecision, ShutdownDecision,
+)
+from guardian.unavailable import UnavailableActionRuntimeRegistry
 
 
 class GuardianUnavailableAssemblyTests(unittest.TestCase):
@@ -40,6 +44,30 @@ class GuardianUnavailableAssemblyTests(unittest.TestCase):
         self.assertEqual(shutdown.reason_code, "NOT_DISENGAGING")
 
 
+
+    def test_unavailable_action_registry_returns_typed_fail_closed_decisions(self):
+        registry = UnavailableActionRuntimeRegistry()
+        executor = AuthenticatedExecutorConnection("executor", "connection")
+        request = ActionRequest("disabled-action", "files.read", "a" * 64)
+        snapshot = GuardianSnapshot(
+            state=GuardianState.FROZEN, epoch=0, revision=0,
+            runtime_id="runtime-disabled", action_gate_open=False,
+            startup_recovery_required=True, interrupted_shutdown=False,
+            queued_request_ids=(),
+        )
+        self.assertEqual(
+            registry.start_authorized_action(
+                executor=executor, request=request, state_epoch=0, snapshot=snapshot
+            ),
+            ActionStartDecision.ACTION_GATE_CLOSED,
+        )
+        self.assertEqual(
+            registry.abort_unstarted_action(
+                executor=executor, request=request, state_epoch=0,
+                runtime_id="runtime-disabled",
+            ),
+            ActionAbortDecision.NOT_FOUND,
+        )
 
     def test_default_assembly_cannot_claim_freeze_peer_notification(self):
         controller = create_disabled_guardian_controller()
