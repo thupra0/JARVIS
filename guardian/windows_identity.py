@@ -353,7 +353,7 @@ def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
 
 
 def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
-    """Build a protected DACL: SYSTEM/service full access, one AppContainer read/write."""
+    """Build a protected DACL for SYSTEM, the server service, and one client role SID."""
     for value, name in (
         (service_sid, "service_sid"),
         (client_role_sid, "client_role_sid"),
@@ -365,7 +365,8 @@ def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
     if service_sid == client_role_sid:
         raise ValueError("service and client identities must be distinct")
     # D:P protects the DACL from inheriting permissive ACEs. No interactive
-    # user/group ACE is present. The AppContainer gets only generic read/write.
+    # user/group ACE is present. The client role gets only data I/O + synchronize,
+    # never FILE_CREATE_PIPE_INSTANCE (which aliases FILE_APPEND_DATA).
     return f"D:P(A;;GA;;;SY)(A;;GA;;;{service_sid})(A;;0x{PIPE_CLIENT_ACCESS:08X};;;{client_role_sid})"
 
 
@@ -619,6 +620,28 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
             raise WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")
 
 
+def _receive_fixed_pipe_hello(pipe_handle: int, *, timeout_ms: int) -> None:
+    message = read_guardian_pipe_message(
+        pipe_handle, max_bytes=len(PIPE_HELLO), timeout_ms=timeout_ms
+    )
+    if message != PIPE_HELLO:
+        _disconnect_after_protocol_error(pipe_handle, "UNEXPECTED_PIPE_HELLO")
+        raise WindowsPeerIdentityError("UNEXPECTED_PIPE_HELLO")
+
+
+def receive_guardian_service_hello_and_verify(
+    pipe_handle: int,
+    expected: WindowsServicePeerExpectation,
+    *,
+    timeout_ms: int = 5000,
+) -> WindowsServicePeerIdentity:
+    """Read the fixed HELLO then authenticate a restricted service peer."""
+    if type(expected) is not WindowsServicePeerExpectation:
+        raise TypeError("expected must be a WindowsServicePeerExpectation")
+    _receive_fixed_pipe_hello(pipe_handle, timeout_ms=timeout_ms)
+    return verify_named_pipe_service_client(pipe_handle, expected)
+
+
 def receive_guardian_hello_and_verify(
     pipe_handle: int,
     expected: WindowsPipePeerExpectation,
@@ -633,12 +656,7 @@ def receive_guardian_hello_and_verify(
     """
     if type(expected) is not WindowsPipePeerExpectation:
         raise TypeError("expected must be a WindowsPipePeerExpectation")
-    message = read_guardian_pipe_message(
-        pipe_handle, max_bytes=len(PIPE_HELLO), timeout_ms=timeout_ms
-    )
-    if message != PIPE_HELLO:
-        _disconnect_after_protocol_error(pipe_handle, "UNEXPECTED_PIPE_HELLO")
-        raise WindowsPeerIdentityError("UNEXPECTED_PIPE_HELLO")
+    _receive_fixed_pipe_hello(pipe_handle, timeout_ms=timeout_ms)
     return verify_named_pipe_client(pipe_handle, expected)
 
 
