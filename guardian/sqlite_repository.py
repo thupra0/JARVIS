@@ -391,7 +391,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                 WHERE request_id IS NOT NULL
                 ORDER BY sequence ASC
                 """
-            ).fetchall()
+            )
             # Request IDs may be reused after a Guardian restart because
             # the runtime epoch changes. Pair each ID with its start epoch so a
             # completion in a later epoch cannot erase an older unresolved action.
@@ -403,6 +403,8 @@ class SQLiteGuardianRepository(GuardianRepository):
                 key = (epoch, request_id)
                 if event_type == AuditEventType.ACTION_START_REQUESTED.value:
                     unresolved.add(key)
+                    if len(unresolved) > 4096:
+                        raise ValueError("Guardian unresolved-action history exceeds its safety limit")
                 elif event_type in (
                     AuditEventType.ACTION_COMPLETED.value,
                     AuditEventType.ACTION_ABORTED.value,
