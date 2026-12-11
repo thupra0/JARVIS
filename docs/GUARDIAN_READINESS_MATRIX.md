@@ -440,3 +440,13 @@ The older status entries above are historical snapshots. The following later imp
 - **Hosted CI:** pending for source/test commits `bf7abb6` and `6f9a6d7`. No test pass is claimed until the corresponding workflow run completes.
 - **Remaining:** actual JARVIS service installation/token capture, service and process DACL enforcement, same-user access-denial tests, server authentication, protected key provisioning, IPC/controller integration and local Windows 11 validation.
 - **Operational verdict: NOT READY.** Default assembly remains disabled.
+
+
+## 9. Pending-launch termination accounting correction — 2026-12-11
+
+- **Finding:** `terminate_all()` previously ignored retained failed-launch processes that may not have joined the Job Object.
+- **Correction:** it now terminates and waits on `_pending_cleanup` handles as well as normal managed processes; success requires every retained handle to become signaled.
+- **Regression:** mocked Windows test verifies a pending process timeout is reported as failure and a subsequent signaled wait is reported as exited.
+- **Hosted verification:** pending for commits `0fa1bea` and `ddf67d1`.
+- **Remaining:** handle-bound executable identity, process/service DACLs, restricted token, environment hardening, Guardian lifecycle integration, same-user attack tests and local Windows validation.
+- **Operational verdict: NOT READY.**
