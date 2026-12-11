@@ -432,3 +432,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Microsoft references: [TOKEN_GROUPS](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-token_groups) and [SID Attributes in an Access Token](https://learn.microsoft.com/en-us/windows/win32/SecAuthZ/sid-attributes-in-an-access-token).
 - Commits: source `bf7abb6`; regression tests `6f9a6d7`. Hosted CI and native Windows validation are pending; no passing result is claimed yet.
 - Production verdict remains NOT READY. No service deployment or automation gate was enabled.
+
+
+## Pending-launch termination coverage correction — 2026-12-11
+
+- Red-team review found `WindowsJobSupervisor.terminate_all()` waited only for processes already in the Job Object. Failed launches retained in `_pending_cleanup` may not belong to that Job Object, so the method could report all exited while an unassigned process remained alive.
+- Updated `terminate_all()` to explicitly request termination by each retained pending process handle and wait for both normal and pending process handles. A failed TerminateProcess call is not itself treated as proof of liveness or exit; the retained-handle wait is authoritative.
+- Added a mocked Windows regression test covering timeout (must return false) and subsequent signaled exit (may return true).
+- Commits: supervisor source `0fa1bea`; regression test `ddf67d1`. Hosted Windows CI is pending; no passing result is claimed yet.
+- Production readiness remains NOT READY; the supervisor is still standalone and is not integrated into Guardian authorization.
