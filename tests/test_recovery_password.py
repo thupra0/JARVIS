@@ -201,6 +201,11 @@ class ScryptRecoveryPasswordTests(unittest.TestCase):
             credential_store=MemoryCredentialStore("test-record"),
             attempt_guard=guard,
         )
+        second_guard = MemoryAttemptGuard()
+        second_verifier = ScryptMasterRecoveryVerifier(
+            credential_store=MemoryCredentialStore("test-record"),
+            attempt_guard=second_guard,
+        )
         entered = threading.Event()
         release = threading.Event()
         first_result = []
@@ -222,11 +227,12 @@ class ScryptRecoveryPasswordTests(unittest.TestCase):
             worker.start()
             self.assertTrue(entered.wait(5))
             try:
-                second_result = verifier.verify_disengaged_recovery(
+                second_result = second_verifier.verify_disengaged_recovery(
                     snapshot(), master_password="another correct password material"
                 )
                 self.assertIs(second_result, AuthorizationDecision.DENIED)
                 self.assertEqual(guard.started, 1)
+                self.assertEqual(second_guard.started, 0)
             finally:
                 release.set()
             worker.join(5)
