@@ -586,6 +586,32 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         self.assertTrue(completed.applied)
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
 
+    def test_resume_waits_for_reserved_action_to_be_aborted(self):
+        self.start_running()
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=self.request
+        )
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        consumed = self.controller.consume_action_capability(
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.CONSUMED)
+        self.assertTrue(self.controller.freeze().applied)
+
+        blocked = self.controller.resume()
+        self.assertFalse(blocked.applied)
+        self.assertEqual(blocked.reason_code, "IN_FLIGHT_ACTIONS_REMAIN")
+
+        aborted = self.controller.abort_unstarted_action(
+            executor=self.executor,
+            request=self.request,
+            state_epoch=consumed.state_epoch,
+        )
+        self.assertTrue(aborted.applied)
+        self.assertTrue(self.controller.resume().applied)
+
     def test_freeze_before_action_start_allows_only_unstarted_abort(self):
         self.start_running()
         issued = self.controller.issue_action_capability(
