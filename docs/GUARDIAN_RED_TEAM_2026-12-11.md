@@ -524,14 +524,16 @@ Workflow [48808504837](https://github.com/thupra0/JARVIS/actions/runs/4880850483
 
 ## RT-41 — Connect wait failure released pending OVERLAPPED state
 
-**Severity: High. Status: Code fix and regression test added; hosted Windows verification pending.**
+**Severity: High. Status: Narrow cleanup fix and regression test verified in hosted Windows CI; residual RT-38 remains OPEN.**
 
 Static review found a distinct cleanup defect in `connect_guardian_named_pipe()`: when `WaitForSingleObject()` returned an unexpected result (for example `WAIT_FAILED`), the function raised immediately. Its `finally` block then closed the event and allowed the stack-owned `OVERLAPPED` structure to be released even though `ConnectNamedPipe()` could still be pending. The kernel may still reference that operation state. This was a lifetime/cleanup defect, not merely a timeout-quality issue.
 
 **Fix:** the unexpected-wait-result branch now calls `CancelIoEx()` and drains the specific operation with `GetOverlappedResult(..., TRUE)` before it raises and releases the event/OVERLAPPED storage. Unexpected cancellation errors are surfaced rather than silently ignored.
 
-**Regression:** added a platform-independent mocked API test that forces `WAIT_FAILED` and asserts the exact order: event creation, connect pending, wait failure, cancellation request, completion drain, event close.
+**Regression:** a platform-independent mocked API test forces `WAIT_FAILED` and asserts the exact order: event creation, connect pending, wait failure, cancellation request, completion drain, event close.
 
-**Residual:** the drain is still an unbounded wait. This fix prevents premature release while the kernel may own the OVERLAPPED state, but it does not close RT-38. A hard-bounded completion strategy must retain all operation memory and handles until completion or fail-stop the host. Native Windows fault-injection and full matrix results are pending.
+**Verification:** workflow [48842795540](https://github.com/thupra0/JARVIS/actions/runs/48842795540) passed 12/12 Windows jobs, Python 3.11–3.14 x three repetitions. All 502 full-suite tests passed in each job (6,024 full-suite executions), along with compileall, focused recovery/smoke/IPC/pipe tests, real Job Object adapter, supervisor failure-path tests and AppContainer identity probe.
+
+**Residual:** the drain is still an unbounded wait. This fix prevents premature release while the kernel may own the OVERLAPPED state, but it does not close RT-38. A hard-bounded completion strategy must retain all operation memory and handles until completion or fail-stop the host. Native delayed-cancellation fault injection and owner-laptop validation remain outstanding.
 
 **Operational verdict: NOT READY.**
