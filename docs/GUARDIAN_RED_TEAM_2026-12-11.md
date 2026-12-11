@@ -609,4 +609,22 @@ The DISENGAGED master verifier uses scrypt, a memory-hard KDF. The durable attem
 
 **Residual:** the process-wide lock does not replace the required durable, atomic cross-process attempt guard. No protected Windows credential store, enrollment workflow, or production audit provider exists. Python also cannot guarantee zeroization of immutable password strings. Operational readiness remains **NOT READY**.
 
+## RT-47 — Core task-graph validation could execute hostile Python object behavior
+
+**Severity: Medium. Status: Exact-type and immutable-snapshot validation implemented and passed hosted Windows CI; Guardian remains the authoritative boundary.**
+
+Static review found that Core's planner-side task-graph validator used `isinstance` for dataclasses and accepted any iterable as the operation registry. A caller could supply subclasses overriding attribute access, a custom iterator, mutable registry containers, or string subclasses overriding methods. Validation could execute caller-defined Python behavior while attempting to validate planner metadata. The purpose field also rejected basic ASCII controls but allowed Unicode format/bidirectional controls and surrogate code points, creating log/display spoofing risk.
+
+**Fixes:**
+- Require exact `TaskGraph`, `TaskNode` and `TaskGraphLimits` types before reading their fields.
+- Require exact built-in strings for identifiers, purpose, registry entries and dependency IDs.
+- Accept only immutable built-in registry snapshots: exact tuple or frozenset of exact operation-ID strings. Custom iterators and mutable list/set inputs are rejected without iteration.
+- Reject Unicode categories Cc, Cf and Cs in purpose text, including control, bidi-format and surrogate characters.
+
+**Regression:** tests use hostile dataclass subclasses whose attribute access raises, a custom iterator whose `__iter__` raises, string subclasses with overridden methods, mutable registry containers, and Unicode control/bidi/surrogate purpose values. The tests verify validation rejects these inputs before executing caller-defined behavior.
+
+**Verification:** workflow [48859339991](https://github.com/thupra0/JARVIS/actions/runs/48859339991) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Each job passed 526 full-suite tests (6,312 full-suite executions total), 49 focused Windows identity/pipe tests, compileall and the supervisor/identity harnesses.
+
+**Residual:** this remains Core planner hygiene, not a security boundary. Guardian must independently validate every operation and authorization. The task graph does not create execution authority or production IPC. Operational readiness remains **NOT READY**.
+
 **Operational verdict: NOT READY.**
