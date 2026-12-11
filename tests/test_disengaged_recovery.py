@@ -153,6 +153,44 @@ class DisengagedRecoveryTests(unittest.TestCase):
         self.assertEqual(result.reason_code, "DISENGAGED_RECOVERY_REQUIRES_TERMINAL_STATE")
         self.assertEqual(self.coordinator.calls, 0)
 
+    def test_missing_recovery_coordinator_fails_closed(self):
+        controller = GuardianController(
+            repository=MemoryRepository(make_record(GuardianState.DISENGAGED, epoch=30)),
+            authorization=RecoveryAuthorization(),
+            action_registry=FakeActionRegistry(),
+            shutdown_evidence=FakeShutdownEvidenceProvider(),
+            shutdown_coordinator=FakeShutdownCoordinator(),
+            freeze_coordinator=FakeFreezeCoordinator(),
+            resume_coordinator=FakeResumeCoordinator(),
+            max_queued_actions=4,
+        )
+        result = controller.recover_disengaged(master_password="secret")
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "DISENGAGED_RECOVERY_COORDINATOR_UNAVAILABLE")
+        self.assertEqual(controller.state, GuardianState.DISENGAGED)
+        self.assertFalse(controller.action_gate_open)
+
+    def test_recovery_commit_failure_never_leaves_disengaged(self):
+        controller = self.make_controller(evidence=lambda s, u: complete_evidence(s.epoch))
+        self.repository.fail_commit = True
+        result = controller.recover_disengaged(master_password="secret")
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "PERSISTENCE_FAILURE_COMMITTING_RECOVERY")
+        self.assertEqual(controller.state, GuardianState.DISENGAGED)
+        self.assertFalse(controller.action_gate_open)
+        self.assertFalse(controller.storage_healthy)
+
+    def test_wrong_epoch_evidence_is_rejected(self):
+        controller = self.make_controller(evidence=lambda s, u: complete_evidence(s.epoch - 1))
+        result = controller.recover_disengaged(master_password="secret")
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "DISENGAGED_RECOVERY_EVIDENCE_INCOMPLETE")
+        self.assertEqual(controller.state, GuardianState.DISENGAGED)
+
+    def test_evidence_rejects_integer_truth_values(self):
+        with self.assertRaises(TypeError):
+            complete_evidence(30, all_workers_stopped=1)
+
     def test_invalid_credential_shape_rejected_before_authentication(self):
         controller = self.make_controller(evidence=complete_evidence(30))
         result = controller.recover_disengaged(master_password="")
