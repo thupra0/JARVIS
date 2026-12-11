@@ -300,3 +300,13 @@ Added `tests/test_guardian_static_boundary.py` to inspect the Guardian state, tr
 The Windows workflow now runs this check as a separately named stage and the full suite also discovers it.
 
 **Limit:** AST checks are regression tripwires, not a sandbox, proof against obfuscated/dynamic behavior, supply-chain audit, or substitute for authenticated IPC and OS isolation.
+
+
+### RT-25 — Authenticated framing had no concurrent-send/replay race regression
+**Severity: Defense-in-depth / concurrency verification gap. Status: Fixed with regression tests.**
+
+The authenticated frame session serializes send and receive sequence updates with locks, but the test suite exercised those paths sequentially. A future refactor could accidentally weaken sequence uniqueness or permit two concurrent decoders to accept the same one-use sequence without the existing suite detecting it.
+
+Added concurrent tests with 128 parallel send attempts, verifying unique monotonically assigned sequence numbers and successful ordered decoding, plus a simultaneous two-thread replay race in which exactly one decoder succeeds and the other receives `SEQUENCE_MISMATCH`. The CI workflow runs the authenticated framing and deterministic fuzz suites as a distinct stage and again through full test discovery.
+
+**Limit:** this tests the in-process framing primitive only. It does not implement a transport, key provisioning/rotation, Windows peer authentication, OS role identity or Guardian authorization over IPC.
