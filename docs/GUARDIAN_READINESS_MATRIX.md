@@ -522,3 +522,13 @@ The older status entries above are historical snapshots. The following later imp
 - Hosted workflow 48804651525 passed 12/12 Windows jobs on SHA 81914e85edf0225e51345ec2feffc1039d6f92fff38755f7df9c03a100751aa2.
 - The real Job Object adapter now verifies that an explicitly permitted child variable arrives and a parent-only sentinel does not. Python 3.11–3.14, three repetitions, 478 full-suite tests per job.
 - RT-35 remains partially mitigated: explicit caller values still require a role-specific allowlist, and deployed service identity/environment policy remains unproven.
+
+
+## RT-40 — DISENGAGED recovery
+
+- Owner selected a permanent dedicated master recovery password.
+- Controller now exposes a separate recover_disengaged() path that can commit only DISENGAGED -> FROZEN after epoch-bound recovery evidence; normal FROZEN resume remains a second independent authorization and peer handshake.
+- Focused regression tests added; workflow 48807279875 pending at last update.
+- Production master credential enrollment/verifier, protected hash storage, durable rate limiting/lockout, and real Windows recovery evidence provider are NOT IMPLEMENTED.
+- Evidence contract alone does not prove workers stopped, anti-rollback, identity renewal or peer authentication.
+- RT-40 remains OPEN. **Operational verdict: NOT READY.**
