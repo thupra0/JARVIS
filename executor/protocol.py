@@ -176,11 +176,13 @@ def _snapshot_json_value(
     if type(value) is list:
         if len(value) > _MAX_ITEMS:
             raise FrameRejected("TOO_MANY_ITEMS")
-        _charge_json_size(size_budget, 2 + max(0, len(value) - 1))
         try:
             items = tuple(value)
         except RuntimeError:
             raise FrameRejected("CONCURRENT_MUTATION") from None
+        if len(items) > _MAX_ITEMS:
+            raise FrameRejected("TOO_MANY_ITEMS")
+        _charge_json_size(size_budget, 2 + max(0, len(items) - 1))
         return [
             _snapshot_json_value(
                 item, depth=depth + 1, budget=budget, size_budget=size_budget
@@ -190,11 +192,13 @@ def _snapshot_json_value(
     if type(value) is dict:
         if len(value) > _MAX_ITEMS:
             raise FrameRejected("TOO_MANY_ITEMS")
-        _charge_json_size(size_budget, 2 + max(0, len(value) - 1))
         try:
             items = tuple(value.items())
         except RuntimeError:
             raise FrameRejected("CONCURRENT_MUTATION") from None
+        if len(items) > _MAX_ITEMS:
+            raise FrameRejected("TOO_MANY_ITEMS")
+        _charge_json_size(size_budget, 2 + max(0, len(items) - 1))
         snapshot = {}
         for key, item in items:
             if type(key) is not str or not key or len(key) > 128:
