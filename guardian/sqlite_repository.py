@@ -23,7 +23,7 @@ from guardian.contracts import (
 from guardian.state import GuardianState
 
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 _APPLICATION_ID = 0x4A415256  # ASCII-like "JARV", identifying this SQLite file.
 
 
@@ -94,17 +94,32 @@ class SQLiteGuardianRepository(GuardianRepository):
             }
             if application_id not in (0, _APPLICATION_ID):
                 raise ValueError("database belongs to another application")
-            if user_version not in (0, _SCHEMA_VERSION):
+            if user_version not in (0, 1, _SCHEMA_VERSION):
                 raise ValueError("unsupported Guardian repository schema version")
             if application_id == 0 and (user_version != 0 or existing_tables):
                 raise ValueError("refusing to adopt a non-empty unrelated SQLite database")
             if application_id == _APPLICATION_ID:
                 required_tables = {"guardian_state", "guardian_audit"}
-                if user_version != _SCHEMA_VERSION or not required_tables.issubset(existing_tables):
+                if user_version not in (1, _SCHEMA_VERSION) or not required_tables.issubset(existing_tables):
                     raise ValueError("Guardian SQLite repository schema is incomplete or corrupt")
+                audit_columns = {
+                    row[1] for row in connection.execute(
+                        "PRAGMA table_info(guardian_audit)"
+                    ).fetchall()
+                }
+                if user_version == _SCHEMA_VERSION and "action_epoch" not in audit_columns:
+                    raise ValueError("Guardian SQLite audit schema is incomplete or corrupt")
 
             connection.execute("BEGIN IMMEDIATE")
             try:
+                if application_id == _APPLICATION_ID and user_version == 1:
+                    # Existing v1 rows retain NULL action_epoch and therefore
+                    # fall back to their event epoch. Any ambiguous old
+                    # cross-epoch completion remains unresolved, fail-closed.
+                    connection.execute(
+                        "ALTER TABLE guardian_audit ADD COLUMN action_epoch "
+                        "INTEGER CHECK (action_epoch IS NULL OR action_epoch >= 0)"
+                    )
                 connection.execute(
                     """
                     CREATE TABLE IF NOT EXISTS guardian_state (
@@ -133,6 +148,9 @@ class SQLiteGuardianRepository(GuardianRepository):
                         request_id TEXT,
                         operation_id TEXT,
                         reason_code TEXT,
+                        action_epoch INTEGER CHECK (
+                            action_epoch IS NULL OR action_epoch >= 0
+                        ),
                         created_utc TEXT NOT NULL
                     )
                     """
@@ -162,8 +180,8 @@ class SQLiteGuardianRepository(GuardianRepository):
             """
             INSERT INTO guardian_audit (
                 schema_version, event_type, epoch, state,
-                request_id, operation_id, reason_code, created_utc
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                request_id, operation_id, reason_code, action_epoch, created_utc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 _SCHEMA_VERSION,
@@ -173,6 +191,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                 event.request_id,
                 event.operation_id,
                 event.reason_code,
+                event.action_epoch,
                 SQLiteGuardianRepository._utc_now(),
             ),
         )
@@ -349,7 +368,8 @@ class SQLiteGuardianRepository(GuardianRepository):
             self._quick_check(connection)
             rows = connection.execute(
                 """
-                SELECT event_type, epoch, state, request_id, operation_id, reason_code
+                SELECT event_type, epoch, state, request_id, operation_id,
+                       reason_code, action_epoch
                 FROM guardian_audit
                 ORDER BY sequence DESC
                 LIMIT ?
@@ -366,6 +386,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                         request_id=row["request_id"],
                         operation_id=row["operation_id"],
                         reason_code=row["reason_code"],
+                        action_epoch=row["action_epoch"],
                     )
                 )
             return tuple(events)
@@ -386,7 +407,7 @@ class SQLiteGuardianRepository(GuardianRepository):
             self._quick_check(connection)
             rows = connection.execute(
                 """
-                SELECT event_type, epoch, request_id
+                SELECT event_type, epoch, request_id, action_epoch
                 FROM guardian_audit
                 WHERE request_id IS NOT NULL
                 ORDER BY sequence ASC
@@ -399,7 +420,13 @@ class SQLiteGuardianRepository(GuardianRepository):
             for row in rows:
                 event_type = row["event_type"]
                 request_id = row["request_id"]
-                epoch = row["epoch"]
+                # Correlate terminal records to the original action
+                # epoch, not the newer Guardian state epoch after FREEZE.
+                epoch = (
+                    row["action_epoch"]
+                    if row["action_epoch"] is not None
+                    else row["epoch"]
+                )
                 key = (epoch, request_id)
                 if event_type == AuditEventType.ACTION_START_REQUESTED.value:
                     unresolved.add(key)
