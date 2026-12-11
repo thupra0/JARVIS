@@ -222,13 +222,10 @@ class GuardianController:
         if self._emergency_freeze_latch.is_set() or self._state is not GuardianState.RUNNING:
             return False
         with self._lock:
-            return (
-                self._state is GuardianState.RUNNING
-                and self._storage_healthy
-                and self._resume_notification_ready
-                and not self._startup_recovery_required
-                and not self._interrupted_shutdown
-            )
+            # FREEZE sets the latch before waiting for this lock. Recheck it
+            # inside the critical section: it may have been raised after the
+            # lock-free fast-path check above but before this lock was acquired.
+            return self._action_gate_open_locked()
 
     @property
     def storage_healthy(self) -> bool:
