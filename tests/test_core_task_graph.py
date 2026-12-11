@@ -217,6 +217,16 @@ class TaskGraphValidationTests(unittest.TestCase):
             limits=HostileLimits(),
         )
 
+    def test_registry_requires_immutable_builtin_snapshot(self):
+        graph = TaskGraph("task", (node("a"),))
+        for registry in (["file.read"], {"file.read"}):
+            with self.subTest(registry_type=type(registry).__name__):
+                self.assert_code(
+                    "INVALID_OPERATION_REGISTRY",
+                    graph,
+                    registered_operation_ids=registry,
+                )
+
     def test_registry_rejects_custom_iterators_without_executing_them(self):
         class HostileRegistry:
             def __iter__(self):
