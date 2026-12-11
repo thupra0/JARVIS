@@ -248,6 +248,27 @@ class GuardianControllerTests(unittest.TestCase):
             AuditEventType.STARTUP_FAIL_CLOSED,
         )
 
+    def test_epoch_exhaustion_fails_closed_without_invalid_snapshot(self):
+        repository = MemoryRepository(
+            make_record(state=GuardianState.FROZEN, epoch=0x7FFFFFFFFFFFFFFF, revision=10)
+        )
+        controller = GuardianController(
+            repository=repository,
+            authorization=self.authorization,
+            action_registry=self.action_registry,
+            shutdown_evidence=self.shutdown_provider,
+            shutdown_coordinator=self.shutdown_coordinator,
+            freeze_coordinator=self.freeze_coordinator,
+            resume_coordinator=self.resume_coordinator,
+            max_queued_actions=2,
+        )
+        snapshot = controller.snapshot()
+        self.assertEqual(snapshot.epoch, 0x7FFFFFFFFFFFFFFF)
+        self.assertEqual(snapshot.state, GuardianState.FROZEN)
+        self.assertFalse(snapshot.action_gate_open)
+        self.assertFalse(controller.storage_healthy)
+        self.assertFalse(controller.resume().applied)
+
     def test_startup_requires_recovery_authentication(self):
         self.controller.resume()
         self.assertTrue(self.authorization.last_recovery_required)
