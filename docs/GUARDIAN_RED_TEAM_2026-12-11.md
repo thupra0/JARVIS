@@ -159,3 +159,12 @@ Keep the production action gate disabled until these blockers are implemented, t
 ## Java test applicability
 
 The repository tree at the reviewed revision contains no Java source files, Java build descriptor (`pom.xml`, `build.gradle`, or `settings.gradle`), or Java test suite. JARVIS Guardian is implemented in Python. A Java matrix would test an unrelated empty project and would create false confidence, so no Java job is configured. If Java code is introduced, add a Java build and test matrix alongside its first implementation.
+
+
+## Expanded Python compatibility verification — 2026-12-11
+
+Hosted Windows workflow [48763897657](https://github.com/thupra0/JARVIS/actions/runs/48763897657) passed all 12 jobs on the current controller documentation/code revision: Python 3.11, 3.12, 3.13 and 3.14, each repeated three times. Each job passed 8 focused backup/recovery tests, 115 Guardian smoke tests, 412 full-suite tests and the real Windows Job Object supervisor adapter harness. Aggregate: 96 backup/recovery test executions, 1,380 smoke-test executions, 4,944 full-suite test executions and 12 real supervisor adapter passes.
+
+The following run adds the previously omitted Windows supervisor failure-path harness (process-creation failure recovery, assignment-failure cleanup, exact exit-code observation, idempotent close, inherited-child containment and partial-initialization cleanup). Its result is pending and must be recorded separately. This CI evidence is hosted Windows, not the owner's local Windows 11 machine.
+
+The repository contains no Java source/build/test project; Java testing is not applicable to this Python implementation. Do not report a Java test pass.
