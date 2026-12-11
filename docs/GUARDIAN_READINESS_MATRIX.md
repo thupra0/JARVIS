@@ -324,3 +324,13 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Aggregate: 132 backup/recovery, 1,488 smoke, 204 authenticated framing/fuzz, 36 static boundary, 5,316 full-suite, 12 adapter, 72 failure-path executions.
 - Tested code/workflow SHA: `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f`; following commits were documentation-only.
 - Hosted Windows CI only. Production readiness remains **NOT READY** pending authenticated Windows IPC, OS-enforced role identity, trusted human-authentication and storage providers, process isolation, and local Windows 11 verification.
+
+
+## Owner-approved same-user attacker scope — 2026-12-11
+
+- Owner decision: malicious software running as the same standard Windows user is **in scope**.
+- This is an accepted threat-model requirement, not evidence that current code already resists it.
+- OS-enforced role identity/isolation is a hard production gate. Distinct AppContainer identities or a separate restricted identity plus a narrow interactive broker remain unselected candidates.
+- PID/path checks, same-user SID equality, role labels, shared secrets known to Core, and inherited handles alone are insufficient.
+- Local administrator, kernel compromise and arbitrary code execution inside Guardian remain outside the initial user-mode threat model.
+- Production verdict remains **NOT READY** until implementation and adversarial same-user tests pass.
