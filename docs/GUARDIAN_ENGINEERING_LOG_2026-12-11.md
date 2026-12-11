@@ -94,3 +94,20 @@ This run includes the reserved-action RESUME gate and the typed disabled-action-
 - The next workflow run must complete before Python 3.14 compatibility or the expanded matrix can be claimed.
 - Additional review item: the current controller performs synchronous persistence under its main lock, so emergency FREEZE can wait behind storage I/O. This remains an open high-priority safety/availability issue; no unsafe lock restructuring was attempted without a separately specified linearization and lock-order contract.
 - Production readiness remains blocked by authenticated IPC/OS role identity, trusted providers, lock-independent emergency gate closure, authenticated/anti-rollback storage, worker isolation and local Windows 11 validation.
+
+
+
+## Expanded Python compatibility verification — 2026-12-11
+
+Hosted Windows workflow [48763897657](https://github.com/thupra0/JARVIS/actions/runs/48763897657) passed all 12 jobs on the current controller documentation/code revision: Python 3.11, 3.12, 3.13 and 3.14, each repeated three times. Each job passed 8 focused backup/recovery tests, 115 Guardian smoke tests, 412 full-suite tests and the real Windows Job Object supervisor adapter harness. Aggregate: 96 backup/recovery test executions, 1,380 smoke-test executions, 4,944 full-suite test executions and 12 real supervisor adapter passes.
+
+The following run adds the previously omitted Windows supervisor failure-path harness (process-creation failure recovery, assignment-failure cleanup, exact exit-code observation, idempotent close, inherited-child containment and partial-initialization cleanup). Its result is pending and must be recorded separately. This CI evidence is hosted Windows, not the owner's local Windows 11 machine.
+
+The repository contains no Java source/build/test project; Java testing is not applicable to this Python implementation. Do not report a Java test pass.
+
+
+### Additional supervisor failure-path coverage added
+
+- Static diagnosis found `tools/windows_job_harness/test_supervisor_failure_paths.py` was not run by the hosted workflow.
+- Added it as a separate Windows CI stage after the real supervisor adapter test. It exercises failed CreateProcess recovery, failed Job Object assignment cleanup/reaping, unexpected process exit code, idempotent close, parent plus inherited child termination, and partial initialization handle cleanup.
+- The 12-job run for commit `b7215888` is the authoritative verification for this new stage and is pending at the time of this log entry.
