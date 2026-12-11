@@ -573,3 +573,10 @@ The older status entries above are historical snapshots. The following later imp
 - Mocked fail-stop tests passed in workflow 48846100907.
 - The first native Windows subprocess test failed in workflow [48846591197](https://github.com/thupra0/JARVIS/actions/runs/48846591197): os._exit() received unsigned 0xC0000001 and the child exited with status 1. Corrected to signed -1073741823 (same 32-bit NTSTATUS bit pattern).
 - Corrected code/test SHA: `c77d8a779556d007eab995ab74d5552c32c30ba99e4f28f7ad27e652b30b0704`. Verification [48846833717](https://github.com/thupra0/JARVIS/actions/runs/48846833717) pending. RT-37 remains open until it passes and production service restart behavior is validated.
+
+## RT-38 bounded pipe-cancellation completion implementation
+
+- Named-pipe connect/read/write cancellation now uses GetOverlappedResultEx with a 5,000 ms completion deadline instead of unbounded GetOverlappedResult(bWait=True).
+- If completion is still pending at the deadline, the hosting process fail-stops rather than freeing kernel-owned OVERLAPPED/event/buffer state.
+- Added mocked WAIT_TIMEOUT fault injection and updated cancellation-race tests. Hosted verification for code/test commits b2cc46d / a65eccb is pending.
+- Windows 8+ API support includes Windows 11; timeout excludes low-power time. Native stuck-driver testing and service-host restart/FROZEN integration remain OPEN. RT-38 is implementation pending verification, not closed.
