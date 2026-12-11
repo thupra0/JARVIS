@@ -470,3 +470,14 @@ The pipe read/write/connect helpers wait for an event up to the caller timeout, 
 **Evidence:** [Microsoft CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex), [Canceling Pending I/O Operations](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations), and [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex).
 
 **Limit:** current hosted tests verify ordinary cancellation paths, not a deliberately stuck Windows I/O completion. Do not describe the current timeout as a proven hard upper bound.
+
+
+## RT-39 — Restore requires an offline Guardian but does not enforce quiescence
+
+**Severity: High. Status: Open; production restore coordinator required.**
+
+The backup module's own contract says Guardian must be stopped before restoring over its active database. `restore_verified_backup()` validates the backup and atomically replaces the destination, but it does not prove that the Guardian service is stopped, that no process still holds the database, or that no writer can reopen it during replacement. On platforms/filesystems where replacement succeeds while a process retains an open handle, the running process can continue using the old database object while later starts read the replacement. Even where Windows sharing rules make replacement fail, the helper has no explicit, tested quiescence protocol.
+
+**Required:** restore only through a service coordinator that stops Guardian, confirms SCM STOPPED and process exit, acquires an exclusive restore lock, validates and restores the backup, performs post-restore integrity/schema/runtime checks, advances a protected anti-rollback epoch, and starts Guardian in FROZEN recovery-required state. Reject restore if any writer or service instance is alive. Add concurrent-writer and process-restart integration tests on Windows.
+
+**Residual:** integrity checks prove SQLite consistency and expected schema identity, not backup authenticity, freshness, encryption or rollback resistance. RT-39 is not closed by the existing atomic-replacement unit tests.
