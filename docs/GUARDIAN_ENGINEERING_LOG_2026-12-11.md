@@ -410,3 +410,14 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Aggregate full-suite executions: 5,652. Focused stages overlap with full unittest discovery and are not added to this figure.
 - This run tests the prototype primitives, not installed JARVIS services or same-user access-denial enforcement. No JARVIS service was installed or modified. Local Windows 11 validation remains outstanding.
 - Production verdict remains NOT READY. No automation gate was opened.
+
+
+## Full-suite verification after IPC status reconciliation — 2026-12-11
+
+- Added a repository-wide `compileall` CI stage covering `guardian`, `core`, `executor`, `protocol`, `tests` and `tools` before full unittest discovery.
+- Hosted Windows workflow [48787687480](https://github.com/thupra0/JARVIS/actions/runs/48787687480) passed **12/12 jobs** on tested SHA `1211b0bba1f3074b85e388485a9e7b2b80e1913c93af63138f29540cd682698f`.
+- Matrix: Python 3.11, 3.12, 3.13 and 3.14, three repetitions each.
+- Every job passed: 11 backup/recovery tests; 124 Guardian smoke tests; 17 authenticated protocol/fuzz tests; 4 static-boundary tests; 27 Windows identity/pipe tests; repository-wide Python compilation; 471 full-suite tests; Windows Job Object adapter harness; 6 supervisor failure-path tests; disposable AppContainer identity probe.
+- Aggregate: 5,652 full-suite test executions (471 × 12), 132 backup/recovery, 1,488 smoke, 204 authenticated protocol/fuzz, 48 static-boundary, 324 Windows identity/pipe, 72 supervisor failure-path, 12 adapter passes and 12 AppContainer probe passes. Focused suites overlap with full discovery and are listed separately only to show explicit workflow stages.
+- This run validates the code and workflow on hosted Windows. It does not validate installed JARVIS services, service/process DACL enforcement, same-user access denial, production session-key provisioning, authenticated IPC/controller integration, or local Windows 11.
+- No JARVIS services were installed or modified. F2 remains OPEN. The default assembly remains disabled. Production verdict remains NOT READY.
