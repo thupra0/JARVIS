@@ -210,3 +210,5 @@ Full findings are in `docs/GUARDIAN_RED_TEAM_2026-12-11.md`. Engineering history
 **Operational verdict remains NOT READY for real desktop automation, process launch or ERP access.**
 
 - RESUME additionally requires an empty, valid live action-registry snapshot; RESERVED and STARTED actions block the handoff until aborted/completed.
+
+- The disabled action registry now returns typed ACTION_GATE_CLOSED/NOT_FOUND decisions from its lifecycle methods; direct tests cover the previously missing imports.
