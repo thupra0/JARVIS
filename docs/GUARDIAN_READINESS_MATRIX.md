@@ -284,3 +284,11 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Hosted Windows workflow [48773380635](https://github.com/thupra0/JARVIS/actions/runs/48773380635) passed **12/12 jobs** across Python 3.11–3.14, three repetitions each. Per job: 10 backup/recovery tests, 121 smoke tests, 432 full-suite tests, supervisor adapter pass and 6 supervisor failure-path tests.
 - Aggregate: 120 backup/recovery, 1,452 smoke, 5,184 full-suite executions, 12 adapter passes and 72 failure-path executions.
 - Operational verdict remains **NOT READY** for real desktop automation, process launch or ERP access.
+
+## Final deep red-team verification — 2026-12-11
+
+- Capability reservation and final STARTED transition are serialized against the lock-independent FREEZE latch using the short emergency-signal lock. FREEZE releases that lock before waiting on the controller lock, preserving lock order.
+- Added regression coverage for both races, plus dangling reparse-point rejection in SQLite backup/restore path validation.
+- Hosted Windows workflow [48774101355](https://github.com/thupra0/JARVIS/actions/runs/48774101355) passed 12/12 jobs (Python 3.11–3.14, three repetitions): 11 backup/recovery tests, 124 smoke tests, 435 full-suite tests, adapter pass and 6 failure-path tests per job.
+- Aggregate: 132 backup/recovery, 1,488 smoke, 5,220 full-suite executions, 12 adapter passes and 72 failure-path executions.
+- The code remains a reference implementation. Authenticated OS IPC, real role identity, anti-tamper/anti-rollback storage, handle-bound process identity, restricted worker tokens, production evidence providers, interrupted-shutdown reconciliation and local Windows 11 validation remain open. **NOT READY** for real desktop automation or ERP access.
