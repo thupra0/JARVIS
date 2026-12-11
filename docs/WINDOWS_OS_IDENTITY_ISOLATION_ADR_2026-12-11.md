@@ -95,3 +95,5 @@ Each service must be configured with SERVICE_SID_TYPE_RESTRICTED (value 3), run 
 The named-pipe service-peer verifier now checks the connected client's impersonation token: TokenUser must equal the provisioned service SID, the SID must appear in TokenGroups, and it must appear in TokenRestrictedSids. This is a contract-level implementation only; native service installation, real service-token inspection, service/process DACL tests and same-user attack denial remain unimplemented.
 
 This direction requires one-time administrator installation/configuration. OWNER_REVIEW.md §F2 is still OPEN; no service is installed and no privilege/deployment policy is approved by implication.
+
+The identity adapter now resolves service SIDs using LookupAccountNameW for NT SERVICE\\<name>, validates the NT SERVICE domain and S-1-5-80 SID structure, and includes a Windows test against the built-in EventLog service. It does not install JARVIS services or prove their tokens are restricted.
