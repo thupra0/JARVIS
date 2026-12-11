@@ -252,10 +252,17 @@ class GuardianController:
         if not callable(operation):
             raise TypeError("operation must be callable")
         with self._lock:
-            current = self._snapshot_locked()
-            if current != expected:
-                return False, None
-            return True, operation(current)
+            # Serialize the final capability/reservation boundary with the
+            # lock-independent FREEZE signal. FREEZE never holds this signal
+            # lock while waiting for the controller lock, so lock order stays
+            # controller -> emergency-signal -> capability-ledger/registry.
+            with self._emergency_signal_lock:
+                if self._emergency_freeze_latch.is_set():
+                    return False, None
+                current = self._snapshot_locked()
+                if current != expected:
+                    return False, None
+                return True, operation(current)
 
     def queued_actions(self) -> tuple[ActionRequest, ...]:
         """Return metadata-only queued requests; this does not authorize dispatch."""
@@ -402,12 +409,21 @@ class GuardianController:
             self._unresolved_action_ids.add(request.request_id)
 
             try:
-                decision = self._action_registry.start_authorized_action(
-                    executor=executor,
-                    request=request,
-                    state_epoch=state_epoch,
-                    snapshot=snapshot,
-                )
+                # The emergency signal lock makes this final RESERVED -> STARTED
+                # transition atomic with respect to the lock-independent FREEZE
+                # latch. A FREEZE that wins the signal lock first prevents the
+                # start; a start that wins first is ordered before FREEZE.
+                with self._emergency_signal_lock:
+                    if self._emergency_freeze_latch.is_set():
+                        return ControllerOperationResult(
+                            False, "ACTION_GATE_CLOSED", self._snapshot_locked()
+                        )
+                    decision = self._action_registry.start_authorized_action(
+                        executor=executor,
+                        request=request,
+                        state_epoch=state_epoch,
+                        snapshot=snapshot,
+                    )
             except Exception:
                 # A failed start authorization must not be translated into
                 # permission to execute. The reservation remains visible for
