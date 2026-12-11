@@ -211,3 +211,25 @@ Hosted Windows workflow [48766947293](https://github.com/thupra0/JARVIS/actions/
 ### Remaining limitation
 
 This is a path-based preflight, not handle-bound file identity. Replacement after validation, hard links, ACLs and local Windows 11 behavior remain unverified. The supervisor remains standalone and is not a sandbox or production enforcement boundary.
+
+## Deep red-team follow-up: action epoch correlation, FREEZE race, backup path reparse checks — 2026-12-11
+
+### Findings and fixes
+
+1. **Cross-epoch action completion was not durably correlated to its original start.** A terminal record after FREEZE/DISENGAGE necessarily commits in the new Guardian state epoch. The old recovery scan matched terminal records by that event epoch, leaving a legitimately completed earlier-epoch start unresolved after restart. Added optional validated AuditEvent.action_epoch; the controller writes the original state_epoch on start/abort/completion lifecycle records. SQLite schema version advanced from 1 to 2, with a transactional v1 migration that adds a nullable action_epoch column. New records correlate by (action_epoch, request_id). Legacy ambiguous records are not guessed complete; they remain unresolved. Tests cover cross-epoch terminal completion and conservative v1 migration.
+2. **Action-gate property race during emergency FREEZE.** The property could pass its initial lock-free latch check, then FREEZE could set the latch before the property acquired the controller lock. The property now reuses _action_gate_open_locked() under the lock, which checks the latch again. Added a deterministic interleaving regression test.
+3. **SQLite backup path validation missed parent reparse points.** It now inspects each existing parent component and any existing destination leaf with lstat, rejecting symbolic links and Windows reparse points. Added simulated parent/leaf reparse tests. This is not handle-bound and does not eliminate replacement races.
+
+### Hosted verification
+
+Workflow [48773380635](https://github.com/thupra0/JARVIS/actions/runs/48773380635) passed **12/12 hosted Windows jobs** across Python 3.11, 3.12, 3.13 and 3.14, three repetitions each.
+
+| Stage | Per job | Across 12 jobs |
+|---|---:|---:|
+| SQLite backup/recovery | 10 | 120 |
+| Guardian integration smoke suite | 121 | 1,452 |
+| Full JARVIS unittest suite | 432 | 5,184 |
+| Real Windows Job Object adapter | Pass | 12 passes |
+| Windows Job Object failure-path harness | 6 | 72 |
+
+This is hosted Windows CI, not the owner's laptop. The code remains a reference implementation, not a production security boundary. Authenticated OS IPC, role identity, anti-tamper/anti-rollback storage, handle-bound process identity, restricted worker tokens, bounded cross-process FREEZE, production evidence providers, and manual interrupted-shutdown reconciliation remain open.
