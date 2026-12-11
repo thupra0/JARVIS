@@ -13,6 +13,7 @@ from guardian.windows_identity import (
     WindowsServicePeerIdentity,
     lookup_nt_service_sid,
     verify_named_pipe_service_client,
+    receive_guardian_service_hello_and_verify,
     inspect_named_pipe_client,
     verify_named_pipe_client,
     build_guardian_pipe_sddl,
@@ -244,6 +245,23 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     @patch("guardian.windows_identity._disconnect_after_protocol_error")
     @patch("guardian.windows_identity.read_guardian_pipe_message")
+
+    @patch("guardian.windows_identity.verify_named_pipe_service_client")
+    @patch("guardian.windows_identity.read_guardian_pipe_message")
+    def test_service_hello_is_read_before_restricted_service_token_check(self, read_message, verify):
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        identity = WindowsServicePeerIdentity(
+            user_sid=expected.service_sid,
+            group_sids=frozenset({expected.service_sid}),
+            restricted_sids=frozenset({expected.service_sid}),
+        )
+        read_message.return_value = PIPE_HELLO
+        verify.return_value = identity
+        result = receive_guardian_service_hello_and_verify(789, expected, timeout_ms=400)
+        self.assertEqual(result, identity)
+        read_message.assert_called_once_with(789, max_bytes=len(PIPE_HELLO), timeout_ms=400)
+        verify.assert_called_once_with(789, expected)
+
     def test_wrong_hello_disconnects_before_peer_verification(self, read_message, disconnect):
         read_message.return_value = b"not-the-hello"
         with self.assertRaisesRegex(WindowsPeerIdentityError, "UNEXPECTED_PIPE_HELLO"):
