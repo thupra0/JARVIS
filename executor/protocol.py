@@ -182,15 +182,15 @@ def _snapshot_json_value(
 def validate_message(message: object) -> dict:
     if type(message) is not dict:
         raise FrameRejected("MESSAGE_MUST_BE_OBJECT")
-    # Snapshot first: validation and JSON serialization must operate on the
-    # same immutable-by-ownership graph, not caller-owned mutable containers.
-    message = _snapshot_json_value(message)
     # Reject string subclasses before set/equality operations can dispatch
     # caller-controlled __hash__ or __eq__ implementations.
     if any(type(key) is not str for key in message):
         raise FrameRejected("INVALID_OBJECT_KEY")
     if set(message) != _TOP_LEVEL_KEYS:
         raise FrameRejected("MESSAGE_FIELDS_MISMATCH")
+    # Snapshot after the small envelope check: validation and JSON
+    # serialization operate on the same owned graph, not caller containers.
+    message = _snapshot_json_value(message)
     if type(message["schema_version"]) is not int or message["schema_version"] != 1:
         raise FrameRejected("SCHEMA_VERSION_MISMATCH")
     if (
