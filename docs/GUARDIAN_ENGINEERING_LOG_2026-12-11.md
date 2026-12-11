@@ -529,3 +529,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - The evidence object is a typed contract, not proof by itself. Until trusted Windows process/service/identity/storage adapters actually produce it and are adversarially tested, this is an orchestration seam, not a production recovery capability.
 - Hosted workflow for the new recovery tests is pending at time of this entry: https://github.com/thupra0/JARVIS/actions/runs/48807279875. No pass is claimed yet.
 - Operational verdict remains **NOT READY**.
+
+
+## 19. Master recovery password KDF and adversarial tests — 2026-12-11
+
+- Added `guardian/recovery_password.py`: fixed-parameter standard-library scrypt v1 hashing (N=32768, r=8, p=1), random 128-bit salt, 256-bit derived key, strict versioned record parser and constant-time digest comparison.
+- Added a verifier adapter that refuses non-DISENGAGED snapshots, reserves attempts through a durable attempt-guard port, reads the encoded hash through a protected credential-store port, and clears failure state only after successful verification. Storage/guard errors fail closed.
+- Added eight focused tests covering unique salts, correct/wrong passwords, malformed records, enrollment input validation, attempt guard use, wrong-password attempt accounting, lockout before store access, storage errors and wrong-state denial.
+- No password or hash was committed. No concrete protected credential store, durable lockout backend, enrollment CLI/UI or HumanAuthorizationVerifier wiring exists yet. Those are explicit production blockers, not silently substituted by an ordinary file or SQLite database.
+- The previous recovery-only full suite passed 489 tests on Windows across the 12-job matrix at SHA `84be6cd0932396f877351dec23e7c3fd626ac7d412ae8e57d9bc128b709ba69f`; the scrypt additions require their own subsequent matrix run before acceptance.
