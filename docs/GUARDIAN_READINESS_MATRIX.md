@@ -430,3 +430,13 @@ The older status entries above are historical snapshots. The following later imp
 - Aggregate full-suite executions: **5,652**. All 12 jobs successful.
 - This is hosted Windows CI, not a test on the owner's laptop. The tests do not prove the same-user attacker requirement because JARVIS services and their process/service DACLs are not installed/enforced.
 - Operational verdict remains **NOT READY**.
+
+
+## 8. Service-token enabled-group verification correction — 2026-12-11
+
+- **Code correction:** service peer TokenGroups membership now counts only entries with `SE_GROUP_ENABLED`; deny-only or disabled group entries cannot satisfy the expected role-group check.
+- **Regression coverage added:** one test rejects a deny-only service SID as enabled membership; one test retains an enabled service SID.
+- **Restricted SID semantics:** TokenRestrictedSids is still checked separately and is not filtered using the ordinary TokenGroups enabled-bit rule.
+- **Hosted CI:** pending for source/test commits `bf7abb6` and `6f9a6d7`. No test pass is claimed until the corresponding workflow run completes.
+- **Remaining:** actual JARVIS service installation/token capture, service and process DACL enforcement, same-user access-denial tests, server authentication, protected key provisioning, IPC/controller integration and local Windows 11 validation.
+- **Operational verdict: NOT READY.** Default assembly remains disabled.
