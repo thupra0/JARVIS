@@ -334,6 +334,49 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             ["create_event", "connect", "wait", "cancel", "drain", "close_event"],
         )
 
+    def test_pipe_connect_wait_failure_cancels_and_drains_before_event_close(self):
+        calls = []
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def ConnectNamedPipe(self, *_args):
+                calls.append("connect")
+                return 0
+
+            def WaitForSingleObject(self, *_args):
+                calls.append("wait")
+                return 0xFFFFFFFF  # WAIT_FAILED
+
+            def CancelIoEx(self, *_args):
+                calls.append("cancel")
+                return 1
+
+            def GetOverlappedResult(self, *_args):
+                calls.append("drain")
+                return 0
+
+            def CloseHandle(self, *_args):
+                calls.append("close_event")
+                return 1
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
+            with patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                side_effect=[997, 995], create=True,
+            ):
+                with self.assertRaisesRegex(
+                    WindowsPeerIdentityError, "PIPE_CONNECT_WAIT_FAILED"
+                ):
+                    connect_guardian_named_pipe(123, timeout_ms=50)
+
+        self.assertEqual(
+            calls,
+            ["create_event", "connect", "wait", "cancel", "drain", "close_event"],
+        )
+
     def test_pipe_connect_timeout_is_bounded_and_exact(self):
         for timeout in (0, 120001, True, "10"):
             with self.subTest(timeout=timeout):
