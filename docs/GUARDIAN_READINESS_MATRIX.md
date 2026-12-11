@@ -20,7 +20,7 @@
 | Disabled assembly | Default composition has no persistence/authentication/IPC/evidence providers and remains fail-closed | Unit-tested; this is the only built-in assembly and is intentionally non-operational |
 | Windows Job Object adapter | Standalone `guardian/windows_job.py`: create suspended, assign, resume; retained process handles; membership, wait, terminate and close operations; applies `guardian/windows_path_policy.py` to executable and working-directory paths | Reference adapter only; not wired into GuardianController, no creator-death/complete-descendant proof, no authenticated process identity or handle-bound path identity |
 | Windows harnesses | Standalone adapter and failure-path harnesses under `tools/windows_job_harness/` | Owner reports both harnesses passed locally on Windows 11 before the latest handle-cleanup hardening; rerun is still required on the current branch |
-| Windows path policy | `guardian/windows_path_policy.py`: lexical local-drive path validation for UNC/device namespaces, ADS, traversal, invalid/reserved components and Win32 trailing-dot/space aliases | Seven cross-platform tests; does not resolve reparse points, bind file identity to a handle or close CreateProcess TOCTOU races |
+| Windows path policy | `guardian/windows_path_policy.py`: lexical local-drive path validation for UNC/device namespaces, ADS, traversal, invalid/reserved components and Win32 trailing-dot/space aliases | Eleven tests; lexical validation plus lstat reparse-point preflight. Does not bind file identity to a handle or close CreateProcess TOCTOU races |
 | Core planner | Pure bounded task-graph schema and DAG validator in `core/task_graph.py` | Structural validation only; no task execution, parameter canonicalization, Guardian authorization or Executor integration |
 | Executor registry | Typed operation metadata, primitive parameter rules, strict UTF-8/format-control checks and proposal validator in `executor/registry.py`; empty default registry | Deny-by-default metadata only; no configured operations or real operation schemas |
 | Executor action digest | `executor/canonical.py`: versioned deterministic digest binds request, runtime, epoch, operation/schema, budgets and typed parameters | Builder only; Guardian must independently recompute; not Windows path/URL/object canonicalization |
@@ -268,3 +268,10 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - The standalone supervisor now applies strict lexical validation to executable and working-directory paths before filesystem checks and process creation.
 - Seven new tests passed in hosted Windows CI run [48766178683](https://github.com/thupra0/JARVIS/actions/runs/48766178683), which passed 12/12 Python 3.11–3.14 jobs. Each job passed 8 backup tests, 118 smoke tests, 422 full-suite tests, the supervisor adapter and 6 failure-path tests.
 - This does not fix reparse-point/TOCTOU races, hard links, handle-bound file identity, ACLs, or process isolation. Operational verdict remains NOT READY.
+
+
+## Reparse-point preflight — 2026-12-11
+
+- The Windows supervisor now checks each executable/working-directory path component with `lstat` and rejects existing reparse-point entries before resolving the path.
+- The combined path-policy test module contains 11 tests. Hosted Windows workflow [48766947293](https://github.com/thupra0/JARVIS/actions/runs/48766947293) passed 12/12 jobs; the full suite was 426 tests per job.
+- This preflight remains vulnerable to replacement after validation and is not handle-bound. Operational verdict remains NOT READY.
