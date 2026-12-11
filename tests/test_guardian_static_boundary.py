@@ -153,6 +153,8 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("TOKEN_RESTRICTED_SIDS_CLASS", source)
         self.assertIn("SERVICE_SID_NOT_RESTRICTED", source)
         self.assertIn("verify_named_pipe_service_client", source)
+        self.assertIn("LookupAccountNameW", source)
+        self.assertIn("lookup_nt_service_sid", source)
 
     def test_default_guardian_assembly_remains_non_operational(self):
         controller = create_disabled_guardian_controller()
