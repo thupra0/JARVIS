@@ -68,18 +68,18 @@ class WindowsPathPolicyTests(unittest.TestCase):
 
 
     def test_rejects_non_ascii_drive_letter_confusables(self):
-        for value in ("K:\\\\JARVIS\\\\worker.exe", "é:\\\\JARVIS\\\\worker.exe"):
+        for value in (r"K:\JARVIS\worker.exe", r"é:\JARVIS\worker.exe"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_windows_path_syntax(value, purpose="executable")
 
     def test_rejects_unicode_format_and_surrogate_characters(self):
-        for character in ("\\u202e", "\\u200b", "\\ud800"):
-            value = "C:\\\\JARVIS\\\\bad" + character + ".exe"
+        for character in (chr(0x202E), chr(0x200B), chr(0xD800)):
+            value = r"C:\JARVIS\bad" + character + ".exe"
             with self.subTest(codepoint=ord(character)), self.assertRaises(ValueError):
                 validate_windows_path_syntax(value, purpose="executable")
 
     def test_accepts_ordinary_unicode_path_components(self):
-        value = "C:\\\\JARVIS\\\\工具\\\\worker.exe"
+        value = r"C:\JARVIS\工具\worker.exe"
         self.assertEqual(
             validate_windows_path_syntax(value, purpose="executable"), value
         )
