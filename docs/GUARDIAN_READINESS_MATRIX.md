@@ -222,3 +222,12 @@ Full findings are in `docs/GUARDIAN_RED_TEAM_2026-12-11.md`. Engineering history
 - The prior completed 9/9 result on Python 3.11–3.13 remains valid only for the code SHA and matrix recorded in the red-team report.
 - No local Windows 11 execution has been performed by this hosted workflow.
 - Operational gate remains closed: no real desktop automation, process launch or ERP access until the documented production blockers are implemented and independently validated.
+
+
+## Expanded Python compatibility verification — 2026-12-11
+
+Hosted Windows workflow [48763897657](https://github.com/thupra0/JARVIS/actions/runs/48763897657) passed all 12 jobs on the current controller documentation/code revision: Python 3.11, 3.12, 3.13 and 3.14, each repeated three times. Each job passed 8 focused backup/recovery tests, 115 Guardian smoke tests, 412 full-suite tests and the real Windows Job Object supervisor adapter harness. Aggregate: 96 backup/recovery test executions, 1,380 smoke-test executions, 4,944 full-suite test executions and 12 real supervisor adapter passes.
+
+The following run adds the previously omitted Windows supervisor failure-path harness (process-creation failure recovery, assignment-failure cleanup, exact exit-code observation, idempotent close, inherited-child containment and partial-initialization cleanup). Its result is pending and must be recorded separately. This CI evidence is hosted Windows, not the owner's local Windows 11 machine.
+
+The repository contains no Java source/build/test project; Java testing is not applicable to this Python implementation. Do not report a Java test pass.
