@@ -271,3 +271,20 @@ The validator now requires a literal ASCII A–Z drive letter, rejects Unicode c
 
 This is still lexical validation. It does not prove filesystem object identity, eliminate reparse-point replacement races, validate ACLs/signatures, or replace handle-bound CreateProcess launch.
 
+
+
+## Unicode path hardening: expanded cross-version verification — 2026-12-11
+
+Hosted Windows workflow [48777859728](https://github.com/thupra0/JARVIS/actions/runs/48777859728) completed successfully: **12/12 jobs passed** across Python 3.11, 3.12, 3.13 and 3.14, with three repetitions per version. Each job passed 11 SQLite backup/recovery tests, 124 Guardian integration smoke tests, 438 full-suite tests, the real Windows Job Object adapter harness, and 6 supervisor failure-path tests.
+
+| Stage | Per job | Across 12 jobs |
+|---|---:|---:|
+| SQLite backup/recovery | 11 | 132 |
+| Guardian integration smoke suite | 124 | 1,488 |
+| Full JARVIS unittest suite | 438 | 5,256 |
+| Windows Job Object adapter | Pass | 12 passes |
+| Windows supervisor failure-path harness | 6 | 72 |
+
+The 438-test full suite includes the expanded 14-test Windows path-policy module and Unicode alias regressions. The same complete suite and smoke test ran on all four Python versions, with three repetitions each.
+
+This was hosted Windows CI, not the owner's local Windows 11 laptop. No Java suite was run because this repository contains no Java source/build/test project. No live external systems or real user data were attacked. Guardian remains **NOT READY** for real desktop automation, process launch or ERP access.
