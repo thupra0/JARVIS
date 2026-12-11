@@ -565,3 +565,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Workflow [48810856661](https://github.com/thupra0/JARVIS/actions/runs/48810856661) passed **12/12 Windows jobs** on code/test SHA `4a109ea654bd61d8bfe40e61503df647c5db23f46c99e4fa722bc0af758d64cf`. Python 3.11–3.14, three repetitions each; the **501-test full suite passed in every job (6,012 full-suite executions)**. Compileall, Guardian smoke, IPC fuzz/concurrency/replay, pipe identity, real Job Object adapter, supervisor failure-path and AppContainer probe all passed.
 - This is hosted Windows CI evidence. It does not prove a deployed Guardian service, OS-protected master credential storage, durable lockout backend, actual process/identity recovery coordinator, anti-rollback anchor or the owner's laptop.
 - RT-40 remains Critical/Open; operational readiness remains **NOT READY**.
+
+## 23. Named-pipe connect wait-failure cleanup — 2026-12-11
+
+- A second-pass review of `guardian/windows_identity.py` found that `connect_guardian_named_pipe()` handled timeout cancellation but not an unexpected `WaitForSingleObject()` result. The function could release its event and stack-owned `OVERLAPPED` while `ConnectNamedPipe()` remained pending.
+- Patched the unexpected-wait-result path to request cancellation and drain the specific operation before releasing the event/OVERLAPPED. Cancellation and completion errors are surfaced.
+- Added a mocked Windows-API regression test that forces `WAIT_FAILED` and verifies cancel -> completion drain -> event close ordering.
+- This is a narrow cleanup fix. The completion drain remains unbounded, so RT-38 remains OPEN; no hard upper bound is claimed.
+- Hosted Windows matrix and native pipe integration verification are pending. No test pass is claimed yet.
+- Production IPC integration, authenticated server-to-client identity, process/service isolation, credential storage and recovery providers remain open. Operational readiness remains **NOT READY**.
