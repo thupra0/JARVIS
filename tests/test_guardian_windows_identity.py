@@ -372,6 +372,59 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                         inspect_named_pipe_service_client(456)
         terminate.assert_called_once_with(-1073741823)
 
+    def test_short_pipe_write_disconnects_ambiguous_message_channel(self):
+        calls = []
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def WriteFile(self, _handle, _buffer, _length, transferred, _operation):
+                calls.append("write")
+                transferred._obj.value = 1
+                return 1
+
+            def DisconnectNamedPipe(self, _handle):
+                calls.append("disconnect")
+                return 1
+
+            def CloseHandle(self, _handle):
+                calls.append("close_event")
+                return 1
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
+            with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_WRITE_SHORT"):
+                write_guardian_pipe_message(123, b"long-message")
+
+        self.assertEqual(calls, ["create_event", "write", "disconnect", "close_event"])
+
+    def test_empty_pipe_message_disconnects_protocol_peer(self):
+        calls = []
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def ReadFile(self, *_args):
+                calls.append("read")
+                return 1
+
+            def DisconnectNamedPipe(self, _handle):
+                calls.append("disconnect")
+                return 1
+
+            def CloseHandle(self, _handle):
+                calls.append("close_event")
+                return 1
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
+            with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_EMPTY_MESSAGE"):
+                read_guardian_pipe_message(123, max_bytes=128)
+
+        self.assertEqual(calls, ["create_event", "read", "disconnect", "close_event"])
+
     def test_pipe_cancel_drain_timeout_fail_stops_before_returning(self):
         calls = []
 
