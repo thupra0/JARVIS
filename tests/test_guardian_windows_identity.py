@@ -9,6 +9,8 @@ from guardian.windows_identity import (
     WindowsPipePeerIdentity,
     inspect_named_pipe_client,
     verify_named_pipe_client,
+    build_guardian_pipe_sddl,
+    create_guardian_named_pipe,
 )
 
 
@@ -67,6 +69,48 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(WindowsPeerIdentityError, "UNEXPECTED_INTEGRITY_LEVEL"):
             verify_named_pipe_client(123, self.expected)
+
+
+    def test_pipe_dacl_is_protected_and_grants_only_system_service_and_role(self):
+        sddl = build_guardian_pipe_sddl(
+            "S-1-5-80-111-222-333-444-555",
+            self.expected.appcontainer_sid,
+        )
+        self.assertTrue(sddl.startswith("D:P"))
+        self.assertIn("(A;;GA;;;SY)", sddl)
+        self.assertIn("(A;;GA;;;S-1-5-80-111-222-333-444-555)", sddl)
+        self.assertIn(f"(A;;GRGW;;;{self.expected.appcontainer_sid})", sddl)
+        self.assertNotIn(self.expected.user_sid, sddl)
+        self.assertNotIn("WD", sddl)
+        self.assertNotIn("AU", sddl)
+
+    def test_pipe_dacl_rejects_shared_service_and_client_identity(self):
+        with self.assertRaises(ValueError):
+            build_guardian_pipe_sddl(self.expected.appcontainer_sid, self.expected.appcontainer_sid)
+
+    def test_pipe_creation_rejects_unreserved_names_before_windows_api(self):
+        for name in (
+            r"\\.\pipe\JARVIS.Guardian",
+            r"\\.\pipe\Other.Service",
+            r"\\attacker\pipe\JARVIS.Guardian.v1",
+            r"JARVIS.Guardian.v1",
+        ):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    create_guardian_named_pipe(
+                        name,
+                        service_sid="S-1-5-80-111-222-333-444-555",
+                        client_appcontainer_sid=self.expected.appcontainer_sid,
+                    )
+
+    def test_pipe_creation_rejects_unbounded_buffers(self):
+        with self.assertRaises(ValueError):
+            create_guardian_named_pipe(
+                r"\\.\pipe\JARVIS.Guardian.v1",
+                service_sid="S-1-5-80-111-222-333-444-555",
+                client_appcontainer_sid=self.expected.appcontainer_sid,
+                input_buffer_bytes=2 * 1024 * 1024,
+            )
 
     def test_expectation_type_is_not_duck_typed(self):
         with self.assertRaises(TypeError):
