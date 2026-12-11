@@ -87,7 +87,7 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
                 )
             return real_lstat(candidate)
 
-        with patch("guardian.sqlite_backup.os.lstat", side_effect=fake_lstat):
+        with patch.object(Path, "lstat", new=fake_lstat):
             with self.assertRaisesRegex(ValueError, "parent contains"):
                 _validated_path(self.root / "backup.sqlite", "backup")
 
@@ -103,7 +103,7 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
                 )
             return real_lstat(candidate)
 
-        with patch("guardian.sqlite_backup.os.lstat", side_effect=fake_lstat):
+        with patch.object(Path, "lstat", new=fake_lstat):
             with self.assertRaisesRegex(ValueError, "symbolic link or reparse point"):
                 _validated_path(self.backup, "backup")
 
