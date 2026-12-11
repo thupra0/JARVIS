@@ -421,3 +421,14 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Aggregate: 5,652 full-suite test executions (471 × 12), 132 backup/recovery, 1,488 smoke, 204 authenticated protocol/fuzz, 48 static-boundary, 324 Windows identity/pipe, 72 supervisor failure-path, 12 adapter passes and 12 AppContainer probe passes. Focused suites overlap with full discovery and are listed separately only to show explicit workflow stages.
 - This run validates the code and workflow on hosted Windows. It does not validate installed JARVIS services, service/process DACL enforcement, same-user access denial, production session-key provisioning, authenticated IPC/controller integration, or local Windows 11.
 - No JARVIS services were installed or modified. F2 remains OPEN. The default assembly remains disabled. Production verdict remains NOT READY.
+
+
+## Service SID access-check attribute red-team correction — 2026-12-11
+
+- A deeper review found that `_token_group_sid_strings()` treated SID presence in `TokenGroups` as enabled membership. This was insufficient: Windows access checks ignore ordinary group SIDs without `SE_GROUP_ENABLED`; deny-only SIDs cannot grant access.
+- Updated the parser to retain only TokenGroups entries with `SE_GROUP_ENABLED (0x00000004)` for the service-role group check. Kept `TokenRestrictedSids` parsing separate because restricting SIDs participate in the restricted token's second access check and are not ordinary TokenGroups entries.
+- Added regression tests proving a deny-only service SID is rejected as enabled membership and an enabled service SID is retained.
+- Corrected the Windows identity module's top-level description to match its actual pipe/service-DACL primitives and clearly state what it still does not implement.
+- Microsoft references: [TOKEN_GROUPS](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-token_groups) and [SID Attributes in an Access Token](https://learn.microsoft.com/en-us/windows/win32/SecAuthZ/sid-attributes-in-an-access-token).
+- Commits: source `bf7abb6`; regression tests `6f9a6d7`. Hosted CI and native Windows validation are pending; no passing result is claimed yet.
+- Production verdict remains NOT READY. No service deployment or automation gate was enabled.
