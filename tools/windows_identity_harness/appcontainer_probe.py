@@ -40,6 +40,14 @@ INFINITE = 0xFFFFFFFF
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 userenv = ctypes.WinDLL("userenv", use_last_error=True)
 advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+advapi32.GetSidSubAuthorityCount.argtypes = [PSID]
+advapi32.GetSidSubAuthorityCount.restype = ctypes.POINTER(ctypes.c_ubyte)
+advapi32.GetSidSubAuthority.argtypes = [PSID, DWORD]
+advapi32.GetSidSubAuthority.restype = ctypes.POINTER(DWORD)
+advapi32.FreeSid.argtypes = [PSID]
+advapi32.FreeSid.restype = PSID
+advapi32.ConvertSidToStringSidW.argtypes = [PSID, ctypes.POINTER(wintypes.LPWSTR)]
+advapi32.ConvertSidToStringSidW.restype = BOOL
 
 
 class SID_AND_ATTRIBUTES(ctypes.Structure):
