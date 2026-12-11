@@ -81,7 +81,9 @@ class GuardianController:
       epoch before any resume can be considered.
     - A persisted DISENGAGING record remains DISENGAGING and cannot be
       finalized after restart by this implementation.
-    - A persisted DISENGAGED record remains terminal.
+    - A persisted DISENGAGED record remains terminal for ordinary resume;
+      only recover_disengaged() may move it to FROZEN after master auth and
+      complete independent recovery evidence.
 
     A repository implementation must provide atomic compare-and-swap state
     commits, durable audit append and unresolved-action recovery history. The
