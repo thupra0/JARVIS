@@ -370,3 +370,10 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Connection wait is bounded to 1–120,000 ms (default 5 seconds). Timeout cancellation waits for the overlapped operation to finish before closing its event, and handles the connect-vs-timeout race conservatively. A client that wins the race is treated as connected and must still pass peer-token verification.
 - Added a Windows-only native timeout test plus strict timeout contract tests and static checks.
 - Still missing: overlapped bounded ReadFile/WriteFile, frame size enforcement at transport boundary, actual client connect-and-token verification end-to-end, server authentication, key provisioning, connection concurrency policy, and controller dispatch.
+
+## Named-pipe DACL and impersonation red-team corrections — 2026-12-11
+
+- Microsoft documentation review found that FILE_GENERIC_WRITE includes FILE_CREATE_PIPE_INSTANCE for named pipes. The previous client ACE used generic read/write and therefore granted more authority than intended.
+- Replaced the client ACE with explicit 0x00100003 (SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA), excluding FILE_CREATE_PIPE_INSTANCE. Added a unit assertion and static regression guard against generic GRGW.
+- Microsoft documentation also specifies that ImpersonateNamedPipeClient uses the security context associated with the last message read. Updated the adapter contract and added a bounded fixed HELLO read-before-impersonation helper. No request may be dispatched before that first-message identity check.
+- AppContainer-to-full-trust-service named-pipe compatibility and namespace/session behavior remain a required Windows integration test; do not infer it from pipe creation alone.
