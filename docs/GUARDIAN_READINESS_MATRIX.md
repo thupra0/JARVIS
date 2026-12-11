@@ -625,3 +625,11 @@ The older status entries above are historical snapshots. The following later imp
 - Regression tests cover hostile dataclass attribute access, custom iterator execution, string subclasses, mutable registry containers and Unicode spoofing characters.
 - Workflow [48859339991](https://github.com/thupra0/JARVIS/actions/runs/48859339991) passed 12/12 hosted Windows jobs; each job passed 526 full-suite tests and 49 focused Windows identity/pipe tests.
 - This is planner-input hardening only. Guardian must independently validate and authorize all operations. Production Guardian/Executor IPC, action authority and owner-laptop validation remain OPEN. Operational readiness remains **NOT READY**.
+
+## 24. Executor protocol owned snapshot and early frame-size budget
+
+- Protocol encoding now deep-snapshots exact built-in JSON containers and primitive values before validation/serialization; it rechecks the envelope on the owned snapshot and rejects concurrent dict mutation.
+- Compact JSON UTF-8 size is accounted during snapshot, including escaping, keys and punctuation. Payloads exceeding 65,536 bytes are rejected before full JSON serialization.
+- Regression tests cover snapshot independence, exact size accounting for escaped/control/Unicode strings, and rejection before json.dumps. Seeded fuzz tests remain green.
+- Workflow [48860578274](https://github.com/thupra0/JARVIS/actions/runs/48860578274) passed 12/12 hosted Windows jobs; each job passed 529 full-suite tests and 49 focused Windows identity/pipe tests.
+- This codec is still not an authentication, Guardian authorization or OS isolation boundary. Production authenticated IPC and Guardian/Executor service integration remain OPEN. Operational readiness remains **NOT READY**.
