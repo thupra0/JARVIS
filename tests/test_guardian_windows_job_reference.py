@@ -16,7 +16,7 @@ if os.name != "nt":
     raise unittest.SkipTest("WindowsJobSupervisor contract tests require Windows.")
 
 from guardian import windows_job
-from guardian.windows_job import WAIT_OBJECT_0, WAIT_TIMEOUT, WindowsJobSupervisor
+from guardian.windows_job import ManagedProcess, WAIT_OBJECT_0, WAIT_TIMEOUT, WindowsJobSupervisor
 
 
 class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
@@ -187,6 +187,41 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             self.assertNotIn(process._handle, supervisor._processes)
             self.assertEqual(close_handle.call_count, 3)
 
+
+    def test_terminate_all_includes_unassigned_pending_launch_cleanup(self):
+        supervisor = self.make_supervisor()
+        pending = ManagedProcess(707, 707)
+        supervisor._pending_cleanup[pending._handle] = pending
+        try:
+            with patch.object(
+                windows_job.kernel32, "TerminateJobObject", return_value=1
+            ) as terminate_job, patch.object(
+                windows_job.kernel32, "TerminateProcess", return_value=1
+            ) as terminate_process, patch.object(
+                windows_job.kernel32, "WaitForSingleObject",
+                side_effect=[WAIT_TIMEOUT, WAIT_OBJECT_0],
+            ) as wait:
+                self.assertFalse(supervisor.terminate_all(timeout_ms=0))
+                self.assertTrue(supervisor.terminate_all(timeout_ms=0))
+                terminate_job.assert_has_calls([
+                    unittest.mock.call(101, 1),
+                    unittest.mock.call(101, 1),
+                ])
+                self.assertEqual(terminate_process.call_count, 2)
+                self.assertEqual(wait.call_args_list, [
+                    unittest.mock.call(707, 0),
+                    unittest.mock.call(707, 0),
+                ])
+            self.assertIn(pending._handle, supervisor._pending_cleanup)
+        finally:
+            with patch.object(
+                windows_job.kernel32, "TerminateProcess", return_value=1
+            ), patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ):
+                supervisor.close()
 
     def test_terminate_all_rejects_invalid_timeout_before_job_termination(self):
         supervisor = self.make_supervisor()
