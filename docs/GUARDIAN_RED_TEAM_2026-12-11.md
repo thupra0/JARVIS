@@ -144,7 +144,7 @@ The CI workflow runs four stages on Windows for Python 3.11, 3.12 and 3.13, with
 3. Full JARVIS unittest suite.
 4. Real disposable Windows Job Object supervisor adapter harness.
 
-Hosted Windows workflow run 48755011330 completed successfully: all 9/9 jobs passed. Each job reported 8 focused recovery tests, 113 Guardian smoke tests, 410 full-suite tests, and a passing real Windows Job Object supervisor harness. Across the nine jobs this is 72 focused recovery test executions, 1,017 smoke-test executions and 3,690 full-suite test executions. The supervisor harness also passed once in each job.
+Hosted Windows workflow run 48755650227 completed successfully: all 9/9 jobs passed. Each job reported 8 focused recovery tests, 115 Guardian smoke tests, 412 full-suite tests, and a passing real Windows Job Object supervisor harness. Across the nine jobs this is 72 focused recovery test executions, 1,035 smoke-test executions and 3,708 full-suite test executions. The supervisor harness also passed once in each job.
 
 Hosted Windows CI is not execution on the owner's Windows 11 laptop. The real process harness ran on hosted Windows runners; local Windows 11 verification remains required.
 
