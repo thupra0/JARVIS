@@ -25,6 +25,7 @@ TOKEN_INTEGRITY_LEVEL_CLASS = 25
 TOKEN_IS_APPCONTAINER_CLASS = 29
 TOKEN_APPCONTAINER_SID_CLASS = 31
 ERROR_INSUFFICIENT_BUFFER = 122
+ERROR_MORE_DATA = 234
 PIPE_ACCESS_DUPLEX = 0x00000003
 FILE_FLAG_FIRST_PIPE_INSTANCE = 0x00080000
 PIPE_TYPE_MESSAGE = 0x00000004
@@ -39,6 +40,8 @@ ERROR_NOT_FOUND = 1168
 WAIT_OBJECT_0 = 0
 WAIT_TIMEOUT = 258
 SDDL_REVISION_1 = 1
+MAX_PIPE_MESSAGE_BYTES = 1024 * 1024
+PIPE_HELLO = b"JARVIS-GUARDIAN-HELLO/1"
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
 
@@ -111,6 +114,15 @@ def _windows_api():
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
     kernel32.GetCurrentThread.argtypes = []
     kernel32.GetCurrentThread.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.ReadFile.argtypes = [
+        wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(_OVERLAPPED),
+    ]
+    kernel32.ReadFile.restype = wintypes.BOOL
+    kernel32.DisconnectNamedPipe.argtypes = [wintypes.HANDLE]
+    kernel32.DisconnectNamedPipe.restype = wintypes.BOOL
 
     advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
         wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
@@ -312,6 +324,101 @@ def create_guardian_named_pipe(
         kernel32.LocalFree.argtypes = [ctypes.c_void_p]
         kernel32.LocalFree.restype = ctypes.c_void_p
         kernel32.LocalFree(security_descriptor)
+
+
+def _disconnect_after_protocol_error(pipe_handle: int, reason: str) -> None:
+    kernel32, _ = _windows_api()
+    if not kernel32.DisconnectNamedPipe(wintypes.HANDLE(pipe_handle)):
+        error = ctypes.get_last_error()
+        raise WindowsPeerIdentityError(f"{reason}_DISCONNECT_FAILED:WIN32_{error}")
+    raise WindowsPeerIdentityError(reason)
+
+
+def read_guardian_pipe_message(
+    pipe_handle: int,
+    *,
+    max_bytes: int = MAX_PIPE_MESSAGE_BYTES,
+    timeout_ms: int = 5000,
+) -> bytes:
+    """Read exactly one bounded message using overlapped I/O.
+
+    Oversized messages disconnect the peer so unread message tails cannot
+    desynchronize the next protocol operation. This function is also the
+    required first read before ImpersonateNamedPipeClient-based peer identity
+    inspection.
+    """
+    if type(pipe_handle) is not int or pipe_handle <= 0:
+        raise ValueError("pipe_handle must be a positive native handle")
+    if type(max_bytes) is not int or not 1 <= max_bytes <= MAX_PIPE_MESSAGE_BYTES:
+        raise ValueError("max_bytes must be between 1 byte and 1 MiB")
+    if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
+        raise ValueError("timeout_ms must be between 1 and 120000")
+    kernel32, _ = _windows_api()
+    event = kernel32.CreateEventW(None, True, False, None)
+    if not event:
+        raise _last_error("PIPE_READ_EVENT_FAILED")
+    operation = _OVERLAPPED()
+    operation.hEvent = event
+    buffer = ctypes.create_string_buffer(max_bytes)
+    transferred = wintypes.DWORD()
+    try:
+        completed = kernel32.ReadFile(
+            wintypes.HANDLE(pipe_handle), buffer, max_bytes,
+            ctypes.byref(transferred), ctypes.byref(operation),
+        )
+        if not completed:
+            error = ctypes.get_last_error()
+            if error == ERROR_MORE_DATA:
+                _disconnect_after_protocol_error(pipe_handle, "PIPE_MESSAGE_TOO_LARGE")
+            if error != ERROR_IO_PENDING:
+                raise WindowsPeerIdentityError(f"PIPE_READ_FAILED:WIN32_{error}")
+            wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
+            if wait_result == WAIT_TIMEOUT:
+                cancelled = kernel32.CancelIoEx(
+                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
+                )
+                cancel_error = 0 if cancelled else ctypes.get_last_error()
+                completed = kernel32.GetOverlappedResult(
+                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+                    ctypes.byref(transferred), True,
+                )
+                if not completed:
+                    completion_error = ctypes.get_last_error()
+                    if completion_error == ERROR_MORE_DATA:
+                        _disconnect_after_protocol_error(pipe_handle, "PIPE_MESSAGE_TOO_LARGE")
+                    if not cancelled and cancel_error != ERROR_NOT_FOUND:
+                        raise WindowsPeerIdentityError(
+                            f"PIPE_READ_CANCEL_FAILED:WIN32_{cancel_error}"
+                        )
+                    if completion_error == ERROR_OPERATION_ABORTED:
+                        raise WindowsPeerIdentityError("PIPE_READ_TIMEOUT")
+                    raise WindowsPeerIdentityError(
+                        f"PIPE_READ_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
+                    )
+            elif wait_result != WAIT_OBJECT_0:
+                kernel32.CancelIoEx(wintypes.HANDLE(pipe_handle), ctypes.byref(operation))
+                kernel32.GetOverlappedResult(
+                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+                    ctypes.byref(transferred), True,
+                )
+                raise WindowsPeerIdentityError(f"PIPE_READ_WAIT_FAILED:{wait_result}")
+            elif not kernel32.GetOverlappedResult(
+                wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+                ctypes.byref(transferred), False,
+            ):
+                completion_error = ctypes.get_last_error()
+                if completion_error == ERROR_MORE_DATA:
+                    _disconnect_after_protocol_error(pipe_handle, "PIPE_MESSAGE_TOO_LARGE")
+                raise WindowsPeerIdentityError(
+                    f"PIPE_READ_COMPLETION_FAILED:WIN32_{completion_error}"
+                )
+        if transferred.value == 0:
+            raise WindowsPeerIdentityError("PIPE_EMPTY_MESSAGE")
+        if transferred.value > max_bytes:
+            _disconnect_after_protocol_error(pipe_handle, "PIPE_MESSAGE_TOO_LARGE")
+        return buffer.raw[:transferred.value]
+    finally:
+        kernel32.CloseHandle(event)
 
 
 def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> None:
