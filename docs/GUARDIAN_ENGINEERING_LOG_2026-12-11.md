@@ -101,7 +101,7 @@ This run includes the reserved-action RESUME gate and the typed disabled-action-
 
 Hosted Windows workflow [48763897657](https://github.com/thupra0/JARVIS/actions/runs/48763897657) passed all 12 jobs on the current controller documentation/code revision: Python 3.11, 3.12, 3.13 and 3.14, each repeated three times. Each job passed 8 focused backup/recovery tests, 115 Guardian smoke tests, 412 full-suite tests and the real Windows Job Object supervisor adapter harness. Aggregate: 96 backup/recovery test executions, 1,380 smoke-test executions, 4,944 full-suite test executions and 12 real supervisor adapter passes.
 
-The following run adds the previously omitted Windows supervisor failure-path harness (process-creation failure recovery, assignment-failure cleanup, exact exit-code observation, idempotent close, inherited-child containment and partial-initialization cleanup). Its result is pending and must be recorded separately. This CI evidence is hosted Windows, not the owner's local Windows 11 machine.
+The following run adds the previously omitted Windows supervisor failure-path harness (process-creation failure recovery, assignment-failure cleanup, exact exit-code observation, idempotent close, inherited-child containment and partial-initialization cleanup). Its result is recorded in the final verification addendum below: all 12 jobs passed. This CI evidence is hosted Windows, not the owner's local Windows 11 machine.
 
 The repository contains no Java source/build/test project; Java testing is not applicable to this Python implementation. Do not report a Java test pass.
 
@@ -111,3 +111,24 @@ The repository contains no Java source/build/test project; Java testing is not a
 - Static diagnosis found `tools/windows_job_harness/test_supervisor_failure_paths.py` was not run by the hosted workflow.
 - Added it as a separate Windows CI stage after the real supervisor adapter test. It exercises failed CreateProcess recovery, failed Job Object assignment cleanup/reaping, unexpected process exit code, idempotent close, parent plus inherited child termination, and partial initialization handle cleanup.
 - The 12-job run for commit `b7215888` is the authoritative verification for this new stage and is pending at the time of this log entry.
+
+
+## Final expanded Guardian verification — 2026-12-11
+
+Hosted Windows workflow [48764018391](https://github.com/thupra0/JARVIS/actions/runs/48764018391) completed successfully on commit `b7215888ffdf2041644592618ca913a9762ee4222cf5abb7fbce78c4cb32b0be`: **12/12 jobs passed** across Python 3.11, 3.12, 3.13 and 3.14, with three repetitions per version.
+
+| Stage | Per job | Across 12 jobs |
+|---|---:|---:|
+| SQLite backup/recovery | 8 | 96 |
+| Guardian integration smoke suite | 115 | 1,380 |
+| Full JARVIS unittest suite | 412 | 4,944 |
+| Real Windows Job Object adapter | Pass | 12 passes |
+| Windows Job Object failure-path harness | 6 | 72 |
+
+The additional failure-path harness covers process-creation failure recovery, Job Object assignment failure cleanup/reaping, unexpected process exit-code observation, idempotent close and rejection of later launches, parent plus inherited-child termination, and partial-initialization handle cleanup.
+
+All tests ran on hosted Windows runners. This does not constitute execution on the owner's Windows 11 laptop. The Python matrix is 3.11–3.14; Java remains not applicable because the repository has no Java source, build descriptor or tests.
+
+The smoke suite remains an in-process/reference integration suite, not a real Core/Guardian/Executor IPC test. The supervisor is still standalone and not a sandbox or production Guardian enforcement boundary.
+
+**Operational verdict remains NOT READY for real desktop automation, process launch or ERP access.** Authenticated Windows IPC and OS role identity, trusted authorization/shutdown providers, bounded emergency FREEZE latency, authenticated anti-rollback storage, production worker isolation, manual interrupted-shutdown reconciliation and local Windows 11 validation remain open.
