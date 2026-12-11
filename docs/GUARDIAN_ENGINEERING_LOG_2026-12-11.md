@@ -606,7 +606,7 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - CancelIoEx remains a cancellation request, not proof of completion. The helper checks the actual completion result. If GetOverlappedResultEx returns WAIT_TIMEOUT, the host process fail-stops rather than releasing event/OVERLAPPED/buffer memory that may still be referenced by the kernel.
 - Added the required ctypes signature for GetOverlappedResultEx. Existing cancellation-race mocks now target the bounded API; added a fault-injection test for drain timeout and fail-stop.
 - Microsoft documents GetOverlappedResultEx as Windows 8 / Server 2012 minimum and notes its timeout does not include low-power time. It is supported on the Windows 11 target, but is not a strict wall-clock SLA across sleep.
-- Code commit: `b2cc46df46a8481a11c66141ae967b1505950bd4cdce841716de92e359c0f530`; focused test commit: `a65eccb78899742882966eca8e13de21eaf855bdf30e0d580e983db28deb9d73`. Hosted workflow for the test commit is pending; no pass is claimed yet.
+- Code commit: `b2cc46df46a8481a11c66141ae967b1505950bd4cdce841716de92e359c0f530`; focused test commit: `a65eccb78899742882966eca8e13de21eaf855bdf30e0d580e983db28deb9d73`. Later workflow [48847522379](https://github.com/thupra0/JARVIS/actions/runs/48847522379) passed 12/12 Windows jobs with 509 full-suite tests per job. Bounded completion is hosted-CI verified.
 - Native driver-level delayed-cancellation fault injection and service-host restart into FROZEN remain outstanding. Operational readiness remains **NOT READY**.
 
 ## 29. Native Windows process-fail-stop verification passed — 2026-12-11
@@ -631,3 +631,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Prior hosted workflow [48847690276](https://github.com/thupra0/JARVIS/actions/runs/48847690276) passed 12/12 Windows jobs with 511 full-suite tests and 39 focused Windows identity/pipe tests per job. This run includes short-write and empty-message regressions; it predates the two new oversized-message tests.
 - The new oversized-message test commit is `57a647e929933fa091269ca7b9bd7bb259b3ba2abfb61fc3b9982c7d0ef38ad2`; workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724) passed 12/12 Windows jobs, with 513 full-suite tests and 41 focused Windows identity/pipe tests per job. Both immediate and cancellation-time oversized-message tests passed.
 - RT-38 bounded completion is hosted-CI verified, but native stuck-driver behavior and owner-laptop validation remain open. Production authenticated IPC remains unimplemented. Operational readiness remains **NOT READY**.
+
+## 32. Disconnect peers after failed OS identity verification — 2026-12-11
+
+- Red-team review found that `receive_guardian_hello_and_verify()` and `receive_guardian_service_hello_and_verify()` propagated a failed peer-token/role check without disconnecting the pipe. A caller catching the error could accidentally retain an unauthenticated connected session.
+- Both wrappers now disconnect after any peer identity verification exception. If disconnect succeeds, the original identity error is re-raised. If disconnect fails, the teardown failure is surfaced with the original error as its cause.
+- Added separate AppContainer and restricted-service identity failure tests. Existing native Windows wrong-service-identity handshake test remains in the suite.
+- One intermediate hosted run caught a test-decorator placement mistake (the new test inherited decorators intended for the following wrong-HELLO test). Another intermediate run caught an assertion that masked the underlying identity error. Both were corrected; the final run is the evidence below.
+- Workflow [48856994971](https://github.com/thupra0/JARVIS/actions/runs/48856994971) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Each job passed 515 full-suite tests and 43 focused Windows identity/pipe tests. The native wrong-service-identity handshake test and both new disconnect-on-authentication-failure tests passed.
+- This patch does not add Guardian-to-client server authentication, session key establishment, production request dispatch, or GuardianController transport integration. Service-loop handling and local Windows 11 validation remain OPEN. Operational readiness remains **NOT READY**.
