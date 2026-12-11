@@ -111,7 +111,7 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
         recovered = SQLiteGuardianRepository(self.database)
         self.assertEqual(
             recovered.unresolved_action_ids(),
-            frozenset({"crash-window-action"}),
+            frozenset({"0:crash-window-action"}),
         )
 
     def test_later_epoch_completion_cannot_clear_older_unresolved_action(self):
