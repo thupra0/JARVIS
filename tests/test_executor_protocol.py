@@ -4,6 +4,7 @@ import json
 import random
 import struct
 import unittest
+from unittest.mock import patch
 
 from executor.protocol import (
     FrameRejected,
@@ -137,6 +138,28 @@ class ExecutorProtocolTests(unittest.TestCase):
     def test_rejects_oversized_declared_frame_before_payload_parse(self):
         frame = struct.pack(">4sBBI", b"JXFR", 1, 0, 65_537)
         self.assert_code("FRAME_TOO_LARGE", lambda: decode_frame(frame))
+
+    def test_json_size_budget_matches_compact_encoder_for_escaped_and_unicode_text(self):
+        for value in ('quote" slash\\ control\x00\n\t', "é😀\u2028"):
+            with self.subTest(value=value):
+                frame = encode_frame(message(body={"text": value}))
+                payload = frame[10:]
+                expected = json.dumps(
+                    validate_message(message(body={"text": value})),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode("utf-8", "strict")
+                self.assertEqual(len(payload), len(expected))
+
+    def test_oversized_payload_is_rejected_before_json_serialization(self):
+        item = message(body={"large": ["x" * 8192 for _ in range(9)]})
+        with patch(
+            "executor.protocol.json.dumps",
+            side_effect=AssertionError("oversized payload reached serializer"),
+        ):
+            self.assert_code("FRAME_TOO_LARGE", lambda: encode_frame(item))
 
     def test_rejects_oversized_encoded_payload(self):
         item = message(body={"large": ["x" * 8192 for _ in range(9)]})
