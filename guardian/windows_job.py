@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
+from guardian.windows_path_policy import validate_windows_path_syntax
+
 
 if os.name != "nt":  # pragma: no cover - platform guard
     raise OSError("WindowsJobSupervisor is available only on Windows")
@@ -213,9 +215,10 @@ class WindowsJobSupervisor:
             self._ensure_open()
             if len(self._processes) + len(self._pending_cleanup) >= self._max_processes:
                 raise RuntimeError("supervisor process capacity is exhausted")
-            exe = Path(executable)
-            if str(exe).startswith(("\\\\", "//")):
-                raise ValueError("UNC and device-namespace executables are not permitted")
+            executable_path = validate_windows_path_syntax(
+                executable, purpose="executable"
+            )
+            exe = Path(executable_path)
             if not exe.is_absolute() or not exe.is_file():
                 raise ValueError("executable must be an absolute path to an existing file")
             exe = exe.resolve(strict=True)
@@ -225,9 +228,10 @@ class WindowsJobSupervisor:
                 raise ValueError("args must be a bounded list/tuple of exact NUL-free strings")
             cwd = str(exe.parent)
             if working_directory is not None:
-                directory = Path(working_directory)
-                if str(directory).startswith(("\\\\", "//")):
-                    raise ValueError("UNC and device-namespace working directories are not permitted")
+                working_path = validate_windows_path_syntax(
+                    working_directory, purpose="working_directory"
+                )
+                directory = Path(working_path)
                 if not directory.is_absolute() or not directory.is_dir():
                     raise ValueError("working_directory must be an existing absolute directory")
                 cwd = str(directory.resolve(strict=True))
