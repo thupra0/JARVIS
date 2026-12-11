@@ -291,6 +291,70 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 close_guardian_named_pipe(client_handle)
             close_guardian_named_pipe(server_handle)
 
+    def test_client_peer_inspection_fail_stops_if_revert_to_self_fails(self):
+        class StopNow(BaseException):
+            pass
+
+        class FakeKernel:
+            def GetCurrentThread(self):
+                return 1
+
+            def CloseHandle(self, _handle):
+                return 1
+
+        class FakeAdvapi:
+            def ImpersonateNamedPipeClient(self, _handle):
+                return 1
+
+            def OpenThreadToken(self, _thread, _access, _open_as_self, _token_out):
+                return 1
+
+            def RevertToSelf(self):
+                return 0
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), FakeAdvapi())):
+            with patch("guardian.windows_identity._inspect_token", return_value=self.identity):
+                with patch("guardian.windows_identity.os._exit", side_effect=StopNow) as terminate:
+                    with self.assertRaises(StopNow):
+                        inspect_named_pipe_client(123)
+        terminate.assert_called_once_with(0xC0000001)
+
+    def test_service_peer_inspection_fail_stops_if_revert_to_self_fails(self):
+        class StopNow(BaseException):
+            pass
+
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        identity = WindowsServicePeerIdentity(
+            user_sid=expected.service_sid,
+            group_sids=frozenset({expected.service_sid}),
+            restricted_sids=frozenset({expected.service_sid}),
+        )
+
+        class FakeKernel:
+            def GetCurrentThread(self):
+                return 1
+
+            def CloseHandle(self, _handle):
+                return 1
+
+        class FakeAdvapi:
+            def ImpersonateNamedPipeClient(self, _handle):
+                return 1
+
+            def OpenThreadToken(self, _thread, _access, _open_as_self, _token_out):
+                return 1
+
+            def RevertToSelf(self):
+                return 0
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), FakeAdvapi())):
+            with patch("guardian.windows_identity._inspect_service_token", return_value=identity):
+                with patch("guardian.windows_identity.os._exit", side_effect=StopNow) as terminate:
+                    with self.assertRaises(StopNow):
+                        from guardian.windows_identity import inspect_named_pipe_service_client
+                        inspect_named_pipe_service_client(456)
+        terminate.assert_called_once_with(0xC0000001)
+
     def test_pipe_connect_wait_failure_cancels_and_drains_before_event_close(self):
         calls = []
 
