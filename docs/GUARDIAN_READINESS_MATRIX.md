@@ -182,13 +182,13 @@ The current Guardian is a tested reference safety core with a disabled default a
 
 ### Latest completed hosted Windows matrix
 
-Workflow run 48755011330 passed all nine Windows jobs: Python 3.11, 3.12 and 3.13, each repeated three times.
+Workflow run 48755650227 passed all nine Windows jobs: Python 3.11, 3.12 and 3.13, each repeated three times.
 
 | Stage | Per job | Across 9 jobs |
 |---|---:|---:|
 | Focused SQLite backup/recovery tests | 8 | 72 |
-| Guardian integration smoke suite | 113 | 1,017 |
-| Full JARVIS unittest suite | 410 | 3,690 |
+| Guardian integration smoke suite | 115 | 1,035 |
+| Full JARVIS unittest suite | 412 | 3,708 |
 | Real Windows Job Object supervisor harness | Pass | 9 passes |
 
 The smoke suite composes Guardian controller, capability lifecycle, SQLite persistence/recovery, Executor reference flow, disabled assembly and supervisor-reference tests. It is not a real Core/Guardian/Executor multi-process smoke test.
