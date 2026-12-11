@@ -182,11 +182,18 @@ def _snapshot_json_value(
 def validate_message(message: object) -> dict:
     if type(message) is not dict:
         raise FrameRejected("MESSAGE_MUST_BE_OBJECT")
+    # Snapshot top-level keys before set/equality operations. A concurrent
+    # mutation of the caller-owned dict is rejected rather than leaking an
+    # iterator RuntimeError from the codec.
+    try:
+        top_level_keys = tuple(message.keys())
+    except RuntimeError:
+        raise FrameRejected("CONCURRENT_MUTATION") from None
     # Reject string subclasses before set/equality operations can dispatch
     # caller-controlled __hash__ or __eq__ implementations.
-    if any(type(key) is not str for key in message):
+    if any(type(key) is not str for key in top_level_keys):
         raise FrameRejected("INVALID_OBJECT_KEY")
-    if set(message) != _TOP_LEVEL_KEYS:
+    if set(top_level_keys) != _TOP_LEVEL_KEYS:
         raise FrameRejected("MESSAGE_FIELDS_MISMATCH")
     # Snapshot after the small envelope check: validation and JSON
     # serialization operate on the same owned graph, not caller containers.
