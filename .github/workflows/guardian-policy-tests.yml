@@ -22,6 +22,7 @@ on:
       - "executor/**"
       - "protocol/**"
       - "tests/**"
+      - "tools/windows_job_harness/**"
       - ".github/workflows/guardian-policy-tests.yml"
   workflow_dispatch:
 
