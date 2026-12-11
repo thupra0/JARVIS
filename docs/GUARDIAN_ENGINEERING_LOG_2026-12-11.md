@@ -363,3 +363,10 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - The wrapper requires the reserved local pipe namespace, sets PIPE_REJECT_REMOTE_CLIENTS, uses FILE_FLAG_FIRST_PIPE_INSTANCE to fail on pre-existing/squatted endpoints, uses message mode, limits to one instance, disables handle inheritance, and bounds buffers.
 - Added tests for DACL shape, role SID separation, invalid endpoint names, buffer limits, and a Windows-only native creation/duplicate-first-instance test. Static checks assert the ACL and anti-remote/anti-squatting flags.
 - This still is not a complete server: no ConnectNamedPipe/ReadFile/WriteFile framing loop, client handshake, server identity verification, key bootstrap, request dispatch, disconnect/reconnect policy or GuardianController integration. The expected service SID and AppContainer SID must come from protected provisioning. Do not expose actions.
+
+## Bounded named-pipe connection lifecycle — 2026-12-11
+
+- Changed Guardian pipe instances to overlapped mode and added connect_guardian_named_pipe() using ConnectNamedPipe, an event, WaitForSingleObject, CancelIoEx and GetOverlappedResult.
+- Connection wait is bounded to 1–120,000 ms (default 5 seconds). Timeout cancellation waits for the overlapped operation to finish before closing its event, and handles the connect-vs-timeout race conservatively. A client that wins the race is treated as connected and must still pass peer-token verification.
+- Added a Windows-only native timeout test plus strict timeout contract tests and static checks.
+- Still missing: overlapped bounded ReadFile/WriteFile, frame size enforcement at transport boundary, actual client connect-and-token verification end-to-end, server authentication, key provisioning, connection concurrency policy, and controller dispatch.
