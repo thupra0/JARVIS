@@ -92,6 +92,8 @@ def _windows_api():
         raise WindowsPeerIdentityError("WINDOWS_ONLY")
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32.GetCurrentThread.argtypes = []
+    kernel32.GetCurrentThread.restype = wintypes.HANDLE
 
     advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
         wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
@@ -161,9 +163,9 @@ def _sid_string(advapi32, sid: ctypes.c_void_p) -> str:
     finally:
         # ConvertSidToStringSid allocates with LocalAlloc.
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
-        kernel32.LocalFree.restype = wintypes.HLOCAL
-        kernel32.LocalFree(ctypes.cast(result, wintypes.HLOCAL))
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree.restype = ctypes.c_void_p
+        kernel32.LocalFree(ctypes.cast(result, ctypes.c_void_p))
 
 
 def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
@@ -275,9 +277,9 @@ def create_guardian_named_pipe(
             raise _last_error("PIPE_CREATE_FAILED")
         return int(handle)
     finally:
-        kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
-        kernel32.LocalFree.restype = wintypes.HLOCAL
-        kernel32.LocalFree(ctypes.cast(security_descriptor, wintypes.HLOCAL))
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree.restype = ctypes.c_void_p
+        kernel32.LocalFree(security_descriptor)
 
 
 def close_guardian_named_pipe(pipe_handle: int) -> None:
