@@ -126,6 +126,9 @@ class GuardianController:
         self._disengage_request_id: str | None = None
         self._max_queued_actions = max_queued_actions
         self._queued: list[ActionRequest] = []
+        # Durable ACTION_START_REQUESTED records survive a Guardian crash. They
+        # must not disappear merely because the in-memory registry restarted.
+        self._unresolved_action_ids: set[str] = set()
 
         self._record: PersistedGuardianState | None = None
         self._state = GuardianState.FROZEN
@@ -140,6 +143,19 @@ class GuardianController:
             record = repository.load_state()
             if type(record) is not PersistedGuardianState:
                 raise ValueError("missing or invalid persisted Guardian state")
+            unresolved_reader = getattr(repository, "unresolved_action_ids", None)
+            if callable(unresolved_reader):
+                unresolved = unresolved_reader()
+                if (
+                    type(unresolved) is not frozenset
+                    or len(unresolved) > 4096
+                    or any(
+                        type(item) is not str or not _REQUEST_ID_PATTERN.fullmatch(item)
+                        for item in unresolved
+                    )
+                ):
+                    raise ValueError("repository returned invalid unresolved action history")
+                self._unresolved_action_ids = set(unresolved)
             self._record = record
             self._runtime_id = record.runtime_id
 
@@ -181,6 +197,7 @@ class GuardianController:
         except Exception:
             # No absent/corrupt/ambiguous state is converted into RUNNING.
             self._record = None
+            self._unresolved_action_ids.clear()
             self._runtime_id = None
             self._state = GuardianState.FROZEN
             self._epoch = 0
@@ -238,6 +255,12 @@ class GuardianController:
         """Return metadata-only queued requests; this does not authorize dispatch."""
         with self._lock:
             return tuple(self._queued)
+
+    @property
+    def recovery_pending_action_ids(self) -> frozenset[str]:
+        """Persisted actions whose terminal outcome is not durably recorded."""
+        with self._lock:
+            return frozenset(self._unresolved_action_ids)
 
     def issue_action_capability(
         self,
@@ -353,6 +376,7 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
                 )
+            self._unresolved_action_ids.add(request.request_id)
 
             try:
                 decision = self._action_registry.start_authorized_action(
@@ -429,6 +453,8 @@ class GuardianController:
                 operation_id=request.operation_id,
                 reason_code="RESERVED_ACTION_ABORTED_BEFORE_START",
             )
+            if audited:
+                self._unresolved_action_ids.discard(request.request_id)
             return ControllerOperationResult(
                 True,
                 "ACTION_ABORTED" if audited else "ACTION_ABORTED_AUDIT_FAILED",
@@ -488,6 +514,8 @@ class GuardianController:
                 operation_id=request.operation_id,
                 reason_code="TRUSTED_EXECUTOR_REPORTED_TERMINAL_OPERATION",
             )
+            if audited:
+                self._unresolved_action_ids.discard(request.request_id)
             return ControllerOperationResult(
                 True,
                 "ACTION_COMPLETED" if audited else "ACTION_COMPLETED_AUDIT_FAILED",
@@ -673,6 +701,11 @@ class GuardianController:
             if self._interrupted_shutdown:
                 return ControllerOperationResult(
                     False, "INTERRUPTED_SHUTDOWN_CANNOT_RESUME", self._snapshot_locked()
+                )
+            if self._unresolved_action_ids:
+                return ControllerOperationResult(
+                    False, "UNRESOLVED_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION",
+                    self._snapshot_locked(),
                 )
             freeze_ready = self._freeze_notification_ready
             freeze_challenge = self._snapshot_locked()
@@ -1011,6 +1044,12 @@ class GuardianController:
             if self._queued:
                 return ShutdownVerificationResult(
                     ShutdownDecision.INCOMPLETE, "QUEUED_ACTIONS_REMAIN", snapshot
+                )
+
+        with self._lock:
+            if self._unresolved_action_ids:
+                return self._record_shutdown_incomplete(
+                    "PERSISTED_ACTIONS_UNRESOLVED", snapshot
                 )
 
         try:
