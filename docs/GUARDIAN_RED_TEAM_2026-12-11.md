@@ -135,9 +135,9 @@ A restarted controller remains blocked when persisted state is DISENGAGING. It c
 ### RT-18 — Windows path and storage edge cases need target-machine validation
 **Severity: Medium/High. Status: Partially mitigated; handle-based validation remains open.**
 
-A new platform-independent lexical policy is applied to executable and working-directory inputs before the supervisor resolves them. It rejects UNC/device namespaces, alternate data streams, relative/drive-relative paths, traversal components, Win32-invalid characters, reserved DOS device names, control characters and trailing dot/space aliases. Seven focused tests run in the hosted Windows matrix.
+A platform-independent lexical policy is applied to executable and working-directory inputs before the supervisor resolves them. It rejects UNC/device namespaces, alternate data streams, relative/drive-relative paths, traversal components, Win32-invalid characters, reserved DOS device names, control characters and trailing dot/space aliases. A second preflight walks every path component with `lstat` and rejects existing Windows reparse points. Eleven focused tests cover these rules and simulated reparse-point cases.
 
-Parent-directory reparse points, hard links, path replacement races, file ACLs, open-handle restore failures and power-loss durability have not been tested on the owner's Windows 11 laptop. The policy does not bind the validated name to a file handle and does not remove CreateProcess path TOCTOU exposure.
+The preflight is still path-based and is not handle-bound. Hard links, path replacement races between preflight and CreateProcess, file ACLs, open-handle restore failures and power-loss durability have not been tested on the owner's Windows 11 laptop.
 
 ## Verification evidence
 
@@ -213,3 +213,12 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Hosted Windows workflow [48766178683](https://github.com/thupra0/JARVIS/actions/runs/48766178683) passed 12/12 jobs across Python 3.11–3.14, three repetitions each: 8 backup/recovery tests, 118 smoke tests, 422 full-suite tests, the Windows Job Object adapter and 6 supervisor failure-path tests per job.
 - Aggregate: 96 backup/recovery executions, 1,416 smoke executions, 5,064 full-suite executions, 12 adapter passes and 72 failure-path executions.
 - This is lexical hardening only. Reparse-point/handle identity, path replacement races, ACLs and local Windows 11 validation remain open. The supervisor remains standalone and is not a sandbox.
+
+
+## Reparse-point preflight and verification — 2026-12-11
+
+- Added a component-by-component `os.lstat` preflight that rejects existing entries carrying `FILE_ATTRIBUTE_REPARSE_POINT` for both executable and working-directory paths.
+- Added four tests for full component traversal, parent reparse-point rejection, target reparse-point rejection and missing-component fail-closed behavior. Combined Windows path-policy coverage is now 11 tests.
+- Hosted Windows workflow [48766947293](https://github.com/thupra0/JARVIS/actions/runs/48766947293) passed 12/12 jobs across Python 3.11–3.14, three repetitions each: 8 backup/recovery tests, 118 smoke tests, 426 full-suite tests, the real Windows Job Object adapter and 6 supervisor failure-path tests per job.
+- Aggregate: 96 backup/recovery executions, 1,416 smoke executions, 5,112 full-suite executions, 12 adapter passes and 72 failure-path executions.
+- This is still a preflight, not handle-bound identity. A path can be replaced after checking; hard links, ACLs and target-laptop validation remain open.
