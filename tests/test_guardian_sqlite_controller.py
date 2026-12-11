@@ -313,6 +313,9 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         self.assertTrue(completed.applied)
         self.assertEqual(completed.reason_code, "ACTION_COMPLETED")
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+        # The completion is committed in the DISENGAGING state epoch, but
+        # must close the durable start recorded in the original RUNNING epoch.
+        self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
 
         final = self.controller.verify_shutdown()
         self.assertEqual(final.decision, ShutdownDecision.DISENGAGED)
