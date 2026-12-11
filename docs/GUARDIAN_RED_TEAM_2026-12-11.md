@@ -573,4 +573,40 @@ The fixed HELLO was read before inspecting the connected client's OS token, as r
 
 **Residual:** the transport still has no authenticated Guardian-to-client server identity, session key establishment, production request dispatcher, or GuardianController integration. This patch makes failed client authentication tear down its connection; it does not establish mutual authentication or production readiness.
 
+## RT-44 — Failed pipe accept could leave a connected peer attached
+
+**Severity: High. Status: Disconnect-on-failed-accept completion implemented and passed hosted Windows CI; service-loop integration remains OPEN.**
+
+The unexpected-wait-result path in `connect_guardian_named_pipe()` cancelled and drained the pending ConnectNamedPipe operation. If the operation had actually completed successfully during the cancellation race, the helper still raised PIPE_CONNECT_WAIT_FAILED without disconnecting the newly connected client. A caller catching the error could retain an accepted but unauthenticated peer on the server handle. The separate event-signaled/GetOverlappedResult failure path also raised without tearing down the endpoint.
+
+**Fix:** if the operation completed successfully despite an unexpected wait result, disconnect the client before returning the wait error. If the event was signaled but GetOverlappedResult reports a completion error, disconnect the endpoint as well. Cancellation that completes with ERROR_OPERATION_ABORTED remains a non-connected timeout/failure.
+
+**Regression:** tests cover successful completion after WAIT_FAILED, the CancelIoEx ERROR_NOT_FOUND race, and an event-signaled completion error. They assert disconnect occurs before event close.
+
+## RT-45 — Read/write failures could leave ambiguous pipe sessions reusable
+
+**Severity: High. Status: Failure-path teardown implemented and passed hosted Windows CI; native transport fault injection remains OPEN.**
+
+Review found that immediate non-pending ReadFile/WriteFile errors and cancelled read/write timeouts could raise while leaving the pipe connected. For writes, cancellation may leave uncertainty about whether a partial protocol message reached the peer. Reusing the same message-mode pipe after such a failure risks framing desynchronization or a stale session.
+
+**Fix:** immediate read/write errors, cancelled read/write timeouts, and completed read/write operations that report an I/O error now disconnect the pipe. A write that completes successfully is still accepted only if the full message length was transferred; short writes disconnect. A read that completes successfully still rejects empty and oversized messages.
+
+**Regression:** new tests force immediate read failure, immediate write failure, cancelled read timeout and cancelled write timeout, asserting disconnect before event close. Existing tests cover short writes, oversized messages, empty messages, wait failures and cancellation races.
+
+**Verification:** workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Each job passed 522 full-suite tests and 49 focused Windows identity/pipe tests. The new accept-completion, immediate I/O failure and cancelled read/write timeout tests all passed.
+
+## RT-46 — Concurrent recovery KDF requests could exhaust Guardian memory
+
+**Severity: Medium/High availability. Status: Process-wide concurrency limit implemented and passed hosted Windows CI; cross-process throttling remains OPEN.**
+
+The DISENGAGED master verifier uses scrypt, a memory-hard KDF. The durable attempt-guard contract is responsible for cross-process rate limiting, but the verifier itself did not prevent multiple threads from starting concurrent scrypt computations within one Guardian process. Concurrent requests could multiply memory use and CPU pressure during recovery.
+
+**Fix:** `ScryptMasterRecoveryVerifier` now uses a process-wide nonblocking lock. Only one scrypt verification may run at a time in the process. A competing attempt is denied before it reserves a durable attempt or reads the credential store. The lock is always released in a finally block.
+
+**Regression:** the test holds one KDF in progress, invokes a second verifier instance in the same process, and verifies the second attempt is denied without consuming an attempt. A separate failure-path assertion verifies the lock is released after credential-store failure.
+
+**Verification:** workflow [48857935682](https://github.com/thupra0/JARVIS/actions/runs/48857935682) passed 12/12 Windows jobs with 517 full-suite tests per job. The later workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 with 522 full-suite tests and 49 focused pipe tests per job, including the process-wide recovery KDF change.
+
+**Residual:** the process-wide lock does not replace the required durable, atomic cross-process attempt guard. No protected Windows credential store, enrollment workflow, or production audit provider exists. Python also cannot guarantee zeroization of immutable password strings. Operational readiness remains **NOT READY**.
+
 **Operational verdict: NOT READY.**
