@@ -79,6 +79,9 @@ class AuditEventType(Enum):
     SHUTDOWN_COORDINATOR_FAILED = "SHUTDOWN_COORDINATOR_FAILED"
     SHUTDOWN_VERIFICATION_INCOMPLETE = "SHUTDOWN_VERIFICATION_INCOMPLETE"
     DISENGAGED_VERIFIED = "DISENGAGED_VERIFIED"
+    DISENGAGED_RECOVERY_DENIED = "DISENGAGED_RECOVERY_DENIED"
+    DISENGAGED_RECOVERY_EVIDENCE_REJECTED = "DISENGAGED_RECOVERY_EVIDENCE_REJECTED"
+    DISENGAGED_RECOVERY_COMPLETED = "DISENGAGED_RECOVERY_COMPLETED"
     PERSISTENCE_FAILURE = "PERSISTENCE_FAILURE"
 
 
@@ -361,6 +364,57 @@ class GuardianRepository(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class DisengagedRecoveryEvidence:
+    """Trusted evidence required to recover DISENGAGED to FROZEN only."""
+    captured_epoch: int
+    all_workers_stopped: bool
+    launch_gate_closed: bool
+    actions_reconciled: bool
+    no_unresolved_actions: bool
+    storage_integrity_verified: bool
+    anti_rollback_verified: bool
+    old_capabilities_invalidated: bool
+    core_identity_reestablished: bool
+    executor_identity_reestablished: bool
+    peers_reauthenticated: bool
+
+    def __post_init__(self) -> None:
+        if type(self.captured_epoch) is not int or not 0 <= self.captured_epoch <= _MAX_EPOCH:
+            raise ValueError("captured_epoch must be a non-negative signed 64-bit integer")
+        for name in (
+            "all_workers_stopped", "launch_gate_closed", "actions_reconciled",
+            "no_unresolved_actions", "storage_integrity_verified",
+            "anti_rollback_verified", "old_capabilities_invalidated",
+            "core_identity_reestablished", "executor_identity_reestablished",
+            "peers_reauthenticated",
+        ):
+            if type(getattr(self, name)) is not bool:
+                raise TypeError(f"{name} must be an exact bool")
+
+    def is_complete_for(self, snapshot: GuardianSnapshot) -> bool:
+        return (
+            type(snapshot) is GuardianSnapshot
+            and snapshot.state is GuardianState.DISENGAGED
+            and self.captured_epoch == snapshot.epoch
+            and all((
+                self.all_workers_stopped, self.launch_gate_closed,
+                self.actions_reconciled, self.no_unresolved_actions,
+                self.storage_integrity_verified, self.anti_rollback_verified,
+                self.old_capabilities_invalidated, self.core_identity_reestablished,
+                self.executor_identity_reestablished, self.peers_reauthenticated,
+            ))
+        )
+
+
+class DisengagedRecoveryCoordinator(Protocol):
+    """Trusted coordinator for shutdown, reconciliation and identity renewal."""
+    def collect_evidence(
+        self, snapshot: GuardianSnapshot, *, unresolved_action_ids: FrozenSet[str]
+    ) -> DisengagedRecoveryEvidence:
+        ...
+
+
 class HumanAuthorizationVerifier(Protocol):
     """Guardian-owned UI/authentication adapter; caller-provided booleans are forbidden."""
 
@@ -372,6 +426,12 @@ class HumanAuthorizationVerifier(Protocol):
     def confirm_disengage(
         self, snapshot: GuardianSnapshot, *, request_id: str
     ) -> AuthorizationDecision:
+        ...
+
+    def verify_disengaged_recovery(
+        self, snapshot: GuardianSnapshot, *, master_password: str
+    ) -> AuthorizationDecision:
+        """Verify the dedicated master credential; never log or persist plaintext."""
         ...
 
 
