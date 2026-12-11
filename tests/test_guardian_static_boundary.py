@@ -133,6 +133,11 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("UNEXPECTED_APPCONTAINER_SID", source)
         self.assertIn("UNEXPECTED_USER_SID", source)
         self.assertIn("UNEXPECTED_INTEGRITY_LEVEL", source)
+        self.assertIn("PIPE_REJECT_REMOTE_CLIENTS", source)
+        self.assertIn("FILE_FLAG_FIRST_PIPE_INSTANCE", source)
+        self.assertIn("ConvertStringSecurityDescriptorToSecurityDescriptorW", source)
+        self.assertIn("build_guardian_pipe_sddl", source)
+        self.assertIn("D:P(A;;GA;;;SY)", source)
 
     def test_default_guardian_assembly_remains_non_operational(self):
         controller = create_disabled_guardian_controller()
