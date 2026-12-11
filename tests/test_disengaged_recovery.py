@@ -94,6 +94,7 @@ class DisengagedRecoveryTests(unittest.TestCase):
         self.assertTrue(result.snapshot.startup_recovery_required)
         self.assertFalse(controller.resume_notification_ready)
         self.assertEqual(self.repository.record.state, GuardianState.FROZEN)
+        self.assertEqual(self.repository.events[-2].event_type.value, "DISENGAGED_RECOVERY_AUTHORIZED")
         self.assertEqual(self.repository.events[-1].event_type.value, "DISENGAGED_RECOVERY_COMPLETED")
         self.assertEqual(self.authorization.passwords_seen, ["test-master-secret"])
 
@@ -171,14 +172,45 @@ class DisengagedRecoveryTests(unittest.TestCase):
         self.assertFalse(controller.action_gate_open)
 
     def test_recovery_commit_failure_never_leaves_disengaged(self):
-        controller = self.make_controller(evidence=lambda s, u: complete_evidence(s.epoch))
-        self.repository.fail_commit = True
+        controller = self.make_controller(evidence=lambda s, u: (setattr(self.repository, "fail_commit", True) or complete_evidence(s.epoch)))
         result = controller.recover_disengaged(master_password="secret")
         self.assertFalse(result.applied)
         self.assertEqual(result.reason_code, "PERSISTENCE_FAILURE_COMMITTING_RECOVERY")
         self.assertEqual(controller.state, GuardianState.DISENGAGED)
         self.assertFalse(controller.action_gate_open)
         self.assertFalse(controller.storage_healthy)
+
+    def test_concurrent_recovery_attempt_is_rejected_while_first_is_active(self):
+        entered = threading.Event()
+        release = threading.Event()
+
+        class BlockingCoordinator(RecoveryCoordinator):
+            def collect_evidence(self, snapshot, *, unresolved_action_ids):
+                self.calls += 1
+                entered.set()
+                if not release.wait(timeout=3):
+                    raise TimeoutError("test release timed out")
+                return complete_evidence(snapshot.epoch)
+
+        controller = self.make_controller(evidence=complete_evidence(30))
+        controller._disengaged_recovery = BlockingCoordinator()
+        results = []
+        worker = threading.Thread(
+            target=lambda: results.append(
+                controller.recover_disengaged(master_password="secret")
+            )
+        )
+        worker.start()
+        self.assertTrue(entered.wait(timeout=2))
+        second = controller.recover_disengaged(master_password="secret")
+        self.assertFalse(second.applied)
+        self.assertEqual(second.reason_code, "DISENGAGED_RECOVERY_ALREADY_IN_PROGRESS")
+        release.set()
+        worker.join(timeout=3)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertTrue(results[0].applied, results[0].reason_code)
+        self.assertEqual(controller.state, GuardianState.FROZEN)
 
     def test_wrong_epoch_evidence_is_rejected(self):
         controller = self.make_controller(evidence=lambda s, u: complete_evidence(s.epoch - 1))
