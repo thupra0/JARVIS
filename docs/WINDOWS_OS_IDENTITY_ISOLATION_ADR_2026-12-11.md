@@ -1,0 +1,49 @@
+# JARVIS — Windows OS Identity Isolation Prototype ADR
+
+- Date: 2026-12-11
+- Branch: chatgpt-work
+- Inspected baseline: 2a73777d48a87032baf5602b89e1e7f8489cc30171b336341423e919478bfa88
+- Status: engineering direction for a disposable prototype; not production-approved or implemented
+- Security objective: defend Guardian and role boundaries against malicious software running with the same ordinary standard-user account as the interactive owner.
+
+## Decision direction
+
+### Guardian: separate service identity
+
+Prototype Guardian as a Windows service running under its dedicated virtual service account NT SERVICE\\JARVISGuardian, configured with a restricted service SID. Do not run the runtime as LocalSystem or an administrator. The service must own its process, state, authorization gate, audit store and IPC endpoint. The service's process and service-object DACLs must deny the interactive user's ordinary processes access to memory, thread creation, handle duplication, termination, service stop and service reconfiguration.
+
+Service installation/configuration may require one-time administrator consent. This is a deployment requirement, not permission to run Guardian elevated continuously. The owner has not yet approved this operational model; see OWNER_REVIEW.md §F2.
+
+### Core and Executor: distinct AppContainer principals
+
+Prototype separate AppContainer profiles/SIDs for Core and Executor. Each receives only capabilities required for its role. Core must not receive Executor capabilities or secrets. AppContainer launch must use Windows' security-capabilities process attribute, not a role string or environment variable.
+
+AppContainer is not automatically sufficient: inspect child process object DACLs, integrity levels and effective token groups. Test cross-container access and handle acquisition. Executor's desktop automation, browser, file dialogs, network and child-process requirements may not fit the sandbox. Do not grant broad capabilities as a shortcut.
+
+### Interactive broker: untrusted and narrow
+
+A per-user broker may present UI and relay a small set of typed requests. It is not a policy authority and must not accept arbitrary commands, scripts, caller-selected process handles, arbitrary paths, or a generic execute request. Guardian independently validates every operation and its exact target/parameters. The broker cannot mint authorization or change Guardian state.
+
+## Required Windows implementation sequence
+
+1. Build a disposable service installer/probe and verify the service token, restricted service SID, service-object DACL, process DACL and runtime privileges.
+2. From a second process running as the same standard user, attempt OpenProcess with PROCESS_VM_READ, PROCESS_VM_WRITE, PROCESS_CREATE_THREAD, PROCESS_DUP_HANDLE, PROCESS_TERMINATE, query and synchronize rights. Record exact granted/denied masks. Any unexpected sensitive access is a blocker.
+3. Attempt service stop, configuration change, binary replacement and service restart as the ordinary user. All unauthorized operations must fail.
+4. Create two AppContainer profiles and launch harmless probes. Record package SIDs, integrity levels, capabilities, process DACLs and child-process behavior.
+5. Attempt cross-role process access, memory access, thread creation, handle duplication, endpoint access and capability reuse. Core must not obtain Executor authority.
+6. Create Guardian's named pipe with an explicit security descriptor. Test default ACL avoidance, squatting, remote clients, wrong-token clients, duplicate instances and stale endpoints.
+7. Fuzz the narrow broker protocol with arbitrary command strings, path traversal, UNC paths, handle values, oversized messages, replay and malformed schemas.
+8. Test process/service restart, crash, power-loss recovery, PID reuse and concurrent FREEZE/action requests.
+9. Test compatibility for browser control, desktop UI, file selection, network access and child processes. Any incompatible operation remains disabled until a broker boundary is reviewed.
+10. Run the harness on the owner's actual Windows 11 build and in hosted Windows CI. Hosted CI does not replace local validation.
+
+## Security references
+
+- Microsoft, Launch an AppContainer: https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer
+- Microsoft, SERVICE_SID_INFO: https://learn.microsoft.com/en-us/windows/desktop/api/winsvc/ns-winsvc-service_sid_info
+- Microsoft, Named Pipe Security and Access Rights: https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights
+- Microsoft, Process Security and Access Rights: https://learn.microsoft.com/en-us/windows/desktop/ProcThread/process-security-and-access-rights
+
+## Explicit non-claims
+
+This ADR does not implement the service, AppContainer launcher, IPC, ACLs, peer authentication, broker, or authorization bridge. It does not establish that AppContainer supports the required desktop automation. It does not protect against a local administrator, kernel compromise, or arbitrary code execution inside Guardian. No protected automation is enabled by this document. The same-user attacker requirement remains unsatisfied until the negative tests pass.
