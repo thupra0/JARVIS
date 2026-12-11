@@ -260,3 +260,14 @@ Hosted Windows workflow [48774101355](https://github.com/thupra0/JARVIS/actions/
 Aggregate: **132 backup/recovery executions, 1,488 smoke executions, 5,220 full-suite executions, 12 adapter passes and 72 failure-path executions.**
 
 The final run covers the SQLite v2 action-epoch correlation/migration, FREEZE property and reservation/start race regressions, backup parent/leaf/dangling reparse checks, and the existing Guardian/Executor/supervisor suites. This is hosted Windows verification, not local Windows 11 validation. Production blockers listed above remain open.
+
+
+### RT-23 — Unicode path aliases could bypass the intended Windows lexical policy
+**Severity: Medium. Status: Fixed with regression tests; OS path identity remains open.**
+
+The Windows path validator accepted any Unicode alphabetic character as a drive letter. Some Unicode characters uppercase-map to ASCII letters, so a superficial ASCII-after-uppercase check would still accept confusables such as the Kelvin sign. The reserved DOS device-name set also omitted the documented superscript-digit aliases (COM¹/²/³ and LPT¹/²/³). Finally, bidirectional and zero-width format controls and lone surrogate code points were not rejected, allowing visually misleading path strings.
+
+The validator now requires a literal ASCII A–Z drive letter, rejects Unicode control/format/surrogate code points, and includes superscript DOS device aliases. Regression tests cover non-ASCII drive confusables, bidi/zero-width/surrogate characters, superscript device aliases, and ordinary Unicode filenames that remain permitted.
+
+This is still lexical validation. It does not prove filesystem object identity, eliminate reparse-point replacement races, validate ACLs/signatures, or replace handle-bound CreateProcess launch.
+
