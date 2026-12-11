@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import unittest
+import uuid
 from unittest.mock import patch
 
 from guardian.windows_identity import (
@@ -11,6 +13,7 @@ from guardian.windows_identity import (
     verify_named_pipe_client,
     build_guardian_pipe_sddl,
     create_guardian_named_pipe,
+    close_guardian_named_pipe,
 )
 
 
@@ -111,6 +114,27 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 client_appcontainer_sid=self.expected.appcontainer_sid,
                 input_buffer_bytes=2 * 1024 * 1024,
             )
+
+
+    @unittest.skipUnless(os.name == "nt", "native named-pipe creation requires Windows")
+    def test_windows_creates_explicit_local_pipe_and_rejects_second_instance(self):
+        pipe_name = rf"\\.\pipe\JARVIS.Guardian.test-{uuid.uuid4().hex}"
+        service_sid = "S-1-5-80-111-222-333-444-555"
+        handle = create_guardian_named_pipe(
+            pipe_name,
+            service_sid=service_sid,
+            client_appcontainer_sid=self.expected.appcontainer_sid,
+        )
+        self.assertGreater(handle, 0)
+        try:
+            with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_CREATE_FAILED"):
+                create_guardian_named_pipe(
+                    pipe_name,
+                    service_sid=service_sid,
+                    client_appcontainer_sid=self.expected.appcontainer_sid,
+                )
+        finally:
+            close_guardian_named_pipe(handle)
 
     def test_expectation_type_is_not_duck_typed(self):
         with self.assertRaises(TypeError):
