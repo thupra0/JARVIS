@@ -372,6 +372,52 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                         inspect_named_pipe_service_client(456)
         terminate.assert_called_once_with(-1073741823)
 
+    def test_pipe_cancel_drain_timeout_fail_stops_before_returning(self):
+        calls = []
+
+        class StopNow(BaseException):
+            pass
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def ReadFile(self, *_args):
+                calls.append("read")
+                return 0
+
+            def WaitForSingleObject(self, *_args):
+                calls.append("wait")
+                return 258  # WAIT_TIMEOUT
+
+            def CancelIoEx(self, *_args):
+                calls.append("cancel")
+                return 1
+
+            def GetOverlappedResultEx(self, _handle, _operation, _transferred, timeout, alertable):
+                calls.append(("bounded_drain", timeout, alertable))
+                return 0
+
+            def CloseHandle(self, *_args):
+                calls.append("close_event")
+                return 1
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
+            with patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                side_effect=[997, 258], create=True,
+            ):
+                with patch("guardian.windows_identity.os._exit", side_effect=StopNow) as terminate:
+                    with self.assertRaises(StopNow):
+                        read_guardian_pipe_message(123, max_bytes=128, timeout_ms=50)
+
+        terminate.assert_called_once_with(-1073741823)
+        self.assertEqual(
+            calls,
+            ["create_event", "read", "wait", "cancel", ("bounded_drain", 5000, False), "close_event"],
+        )
+
     def test_pipe_connect_wait_failure_cancels_and_drains_before_event_close(self):
         calls = []
 
@@ -392,7 +438,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 calls.append("cancel")
                 return 1
 
-            def GetOverlappedResult(self, *_args):
+            def GetOverlappedResultEx(self, *_args):
                 calls.append("drain")
                 return 0
 
@@ -435,7 +481,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 calls.append("cancel")
                 return 0
 
-            def GetOverlappedResult(self, *_args):
+            def GetOverlappedResultEx(self, *_args):
                 calls.append("drain")
                 return 1
 
@@ -478,7 +524,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 calls.append("cancel")
                 return 1
 
-            def GetOverlappedResult(self, *_args):
+            def GetOverlappedResultEx(self, *_args):
                 calls.append("drain")
                 return 1
 
@@ -525,7 +571,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 calls.append("cancel")
                 return 1
 
-            def GetOverlappedResult(self, *_args):
+            def GetOverlappedResultEx(self, *_args):
                 calls.append("drain")
                 return 1
 
