@@ -377,3 +377,11 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Replaced the client ACE with explicit 0x00100003 (SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA), excluding FILE_CREATE_PIPE_INSTANCE. Added a unit assertion and static regression guard against generic GRGW.
 - Microsoft documentation also specifies that ImpersonateNamedPipeClient uses the security context associated with the last message read. Updated the adapter contract and added a bounded fixed HELLO read-before-impersonation helper. No request may be dispatched before that first-message identity check.
 - AppContainer-to-full-trust-service named-pipe compatibility and namespace/session behavior remain a required Windows integration test; do not infer it from pipe creation alone.
+
+## Stronger same-user role identity correction — 2026-12-11
+
+- Red-team review identified that an AppContainer package SID is not a secret credential. A same-user attacker may be able to create or launch a process under the same AppContainer profile. Distinct AppContainer SIDs alone therefore cannot be accepted as the primary role-authentication boundary against the approved same-user malware threat.
+- Revised engineering direction: Guardian, Core and Executor should be separate Windows services under separate virtual service accounts (NT SERVICE\JARVISGuardian, NT SERVICE\JARVISCore, NT SERVICE\JARVISExecutor), each configured with SERVICE_SID_TYPE_RESTRICTED and least-privilege service/object DACLs. AppContainer remains optional defense-in-depth for service child processes, not the sole proof of role identity.
+- Added Windows service-peer token inspection: the impersonated named-pipe token must have the expected service SID as its user SID, include it in TokenGroups, and include it in TokenRestrictedSids. A same-user interactive process cannot satisfy that merely by claiming a role string or package SID.
+- Added contract tests for valid service identity, wrong user, missing enabled service SID and missing restricted SID. Native service installation/token evidence remains outstanding; no actual service is installed by this repository change.
+- This requires one-time administrator installation/configuration and owner approval of the service privilege/deployment model (OWNER_REVIEW.md §F2 remains OPEN). Guardian runtime must not be LocalSystem or an administrator.
