@@ -1009,7 +1009,7 @@ def _fail_stop_after_revert_failure() -> None:
     Continuing after this failure could execute later requests under the
     previous client's thread token. This is intentionally process-fatal.
     """
-    os._exit(0xC0000001)  # STATUS_UNSUCCESSFUL; no Python cleanup is safe here.
+    os._exit(-1073741823)  # Signed 32-bit form of NTSTATUS 0xC0000001.
     raise WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")  # defensive if replaced
 
 
