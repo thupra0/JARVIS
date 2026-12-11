@@ -1,12 +1,14 @@
 import threading
+from dataclasses import replace
 import time
 import unittest
 
 from executor.dispatcher import DispatchStatus, InProcessDispatcher
-from executor.guardian_lifecycle import GuardianDispatchLifecycle
+from executor.guardian_lifecycle import GuardianDispatchLifecycle, GuardianLifecycleError
 from executor.registry import (
     OperationProposal, OperationRegistry, OperationRisk, OperationSpec,
     RetryPolicy,
+    ValidatedOperationProposal,
 )
 
 from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
@@ -727,6 +729,41 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(result.status, DispatchStatus.TIMED_OUT)
         self.assertEqual(handler_calls, [])
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+
+    def test_lifecycle_rejects_different_proposal_at_start_and_finalize(self):
+        self.start_running()
+        validated = ValidatedOperationProposal(
+            operation_id="files.read",
+            schema_version=1,
+            risk=OperationRisk.READ_ONLY,
+            retry_policy=RetryPolicy.IDEMPOTENT,
+            requires_human_approval=False,
+            timeout_ms=1000,
+            max_output_bytes=512,
+            parameters=(),
+        )
+        issued = self.controller.issue_action_capability(
+            executor=self.executor, request=self.request
+        )
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        bridge = GuardianDispatchLifecycle(
+            controller=self.controller,
+            executor=self.executor,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertTrue(bridge(validated))
+        forged = replace(validated, timeout_ms=999)
+        self.assertFalse(bridge.start(forged))
+        with self.assertRaises(GuardianLifecycleError):
+            bridge.finalize(forged)
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({self.request.request_id}),
+        )
+        self.assertTrue(bridge.start(validated))
+        bridge.finalize(validated)
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
 
     def test_dispatch_bridge_completes_guardian_reservation_after_success(self):
