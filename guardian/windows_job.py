@@ -17,7 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
-from guardian.windows_path_policy import validate_windows_path_syntax
+from guardian.windows_path_policy import (
+    reject_windows_reparse_points,
+    validate_windows_path_syntax,
+)
 
 
 if os.name != "nt":  # pragma: no cover - platform guard
@@ -218,6 +221,7 @@ class WindowsJobSupervisor:
             executable_path = validate_windows_path_syntax(
                 executable, purpose="executable"
             )
+            reject_windows_reparse_points(executable_path, purpose="executable")
             exe = Path(executable_path)
             if not exe.is_absolute() or not exe.is_file():
                 raise ValueError("executable must be an absolute path to an existing file")
@@ -230,6 +234,9 @@ class WindowsJobSupervisor:
             if working_directory is not None:
                 working_path = validate_windows_path_syntax(
                     working_directory, purpose="working_directory"
+                )
+                reject_windows_reparse_points(
+                    working_path, purpose="working_directory"
                 )
                 directory = Path(working_path)
                 if not directory.is_absolute() or not directory.is_dir():
