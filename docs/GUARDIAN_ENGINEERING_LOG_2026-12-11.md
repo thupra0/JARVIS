@@ -385,3 +385,8 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Added Windows service-peer token inspection: the impersonated named-pipe token must have the expected service SID as its user SID, include it in TokenGroups, and include it in TokenRestrictedSids. A same-user interactive process cannot satisfy that merely by claiming a role string or package SID.
 - Added contract tests for valid service identity, wrong user, missing enabled service SID and missing restricted SID. Native service installation/token evidence remains outstanding; no actual service is installed by this repository change.
 - This requires one-time administrator installation/configuration and owner approval of the service privilege/deployment model (OWNER_REVIEW.md §F2 remains OPEN). Guardian runtime must not be LocalSystem or an administrator.
+
+## OS-assigned service SID resolution — 2026-12-11
+
+- Added lookup_nt_service_sid(), which resolves NT SERVICE\\<service-name> through LookupAccountNameW and validates the returned NT SERVICE domain and S-1-5-80 service SID shape. It does not derive or invent service SIDs.
+- Added invalid-name tests and a Windows-only lookup test against the built-in EventLog service. This verifies the account-to-SID API path, not JARVIS service installation or token restrictions.
