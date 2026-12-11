@@ -64,3 +64,6 @@ jobs:
 
       - name: Run real Windows Job Object supervisor adapter test
         run: python -m tools.windows_job_harness.test_supervisor_adapter
+
+      - name: Run Windows Job Object supervisor failure-path tests
+        run: python -m tools.windows_job_harness.test_supervisor_failure_paths
