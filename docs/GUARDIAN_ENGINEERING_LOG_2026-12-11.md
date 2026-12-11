@@ -132,3 +132,32 @@ All tests ran on hosted Windows runners. This does not constitute execution on t
 The smoke suite remains an in-process/reference integration suite, not a real Core/Guardian/Executor IPC test. The supervisor is still standalone and not a sandbox or production Guardian enforcement boundary.
 
 **Operational verdict remains NOT READY for real desktop automation, process launch or ERP access.** Authenticated Windows IPC and OS role identity, trusted authorization/shutdown providers, bounded emergency FREEZE latency, authenticated anti-rollback storage, production worker isolation, manual interrupted-shutdown reconciliation and local Windows 11 validation remain open.
+
+
+## Emergency FREEZE implementation and verification — 2026-12-11
+
+### Implementation
+
+- Added a lock-independent emergency latch set before `freeze()` attempts the controller state lock. The public `action_gate_open` property checks the latch and the non-RUNNING state before locking, so it can report a closed gate while another thread is blocked in synchronous repository I/O.
+- Added a second latch check to the serialized action-gate predicate. Capability consumption and action-start paths therefore fail closed when they acquire the state lock after a pending FREEZE.
+- Added a dedicated short-held emergency-signal lock and freeze-generation counter. RESUME captures the generation and refuses to commit RUNNING if a new FREEZE request arrived during human authentication.
+- The signal lock is released before the controller lock is acquired by FREEZE. RESUME checks the generation under the signal lock while holding the controller lock, but does not hold the signal lock across persistence I/O.
+- Added three regression tests: immediate gate closure under controller-lock contention; completed FREEZE followed by explicit RESUME; and FREEZE invalidating an outstanding RESUME authentication challenge.
+
+### Verification
+
+Hosted Windows workflow [48765443597](https://github.com/thupra0/JARVIS/actions/runs/48765443597) completed successfully: **12/12 jobs passed** across Python 3.11, 3.12, 3.13 and 3.14, with three repetitions per version.
+
+| Stage | Per job | Across 12 jobs |
+|---|---:|---:|
+| SQLite backup/recovery | 8 | 96 |
+| Guardian integration smoke suite | 118 | 1,416 |
+| Full JARVIS unittest suite | 415 | 4,980 |
+| Real Windows Job Object adapter | Pass | 12 passes |
+| Windows Job Object failure-path harness | 6 | 72 |
+
+This was hosted Windows CI, not local Windows 11 laptop execution.
+
+### Remaining limitation
+
+The latch closes the local observable gate immediately, but `freeze()` itself and peer notification can still wait behind the controller lock and persistence I/O. The latch does not terminate in-flight work and does not provide authenticated cross-process FREEZE. RT-11 is partially mitigated, not closed. Guardian remains NOT READY for real desktop automation, process launch or ERP access.
