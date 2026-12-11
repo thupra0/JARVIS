@@ -138,7 +138,9 @@ class TaskGraphValidationTests(unittest.TestCase):
         self.assert_code("INVALID_DEPENDENCY_LIST", graph)
 
     def test_invalid_purpose_rejected(self):
-        for purpose in ("", "   ", "line\nbreak", "x" * 257):
+        for purpose in (
+            "", "   ", "line\nbreak", "\x7f", "\u202e", "\ud800", "x" * 257
+        ):
             with self.subTest(purpose=purpose[:20]):
                 self.assert_code(
                     "INVALID_PURPOSE",
