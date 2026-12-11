@@ -392,17 +392,22 @@ class SQLiteGuardianRepository(GuardianRepository):
                 ORDER BY sequence ASC
                 """
             ).fetchall()
-            unresolved: set[str] = set()
+            # Request IDs may be reused after a Guardian restart because
+            # the runtime epoch changes. Pair each ID with its start epoch so a
+            # completion in a later epoch cannot erase an older unresolved action.
+            unresolved: set[tuple[int, str]] = set()
             for row in rows:
                 event_type = row["event_type"]
                 request_id = row["request_id"]
+                epoch = row["epoch"]
+                key = (epoch, request_id)
                 if event_type == AuditEventType.ACTION_START_REQUESTED.value:
-                    unresolved.add(request_id)
+                    unresolved.add(key)
                 elif event_type in (
                     AuditEventType.ACTION_COMPLETED.value,
                     AuditEventType.ACTION_ABORTED.value,
                 ):
-                    unresolved.discard(request_id)
-            return frozenset(unresolved)
+                    unresolved.discard(key)
+            return frozenset(request_id for _, request_id in unresolved)
         finally:
             connection.close()
