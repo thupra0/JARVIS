@@ -203,7 +203,7 @@ class ScryptRecoveryPasswordTests(unittest.TestCase):
             AuthorizationDecision.DENIED,
         )
 
-    def test_memory_hard_verification_is_serialized_per_instance(self):
+    def test_memory_hard_verification_is_serialized_process_wide(self):
         guard = MemoryAttemptGuard()
         verifier = ScryptMasterRecoveryVerifier(
             credential_store=MemoryCredentialStore("test-record"),
