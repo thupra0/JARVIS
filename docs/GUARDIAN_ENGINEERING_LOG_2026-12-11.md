@@ -83,3 +83,14 @@ Workflow run 48755650227 passed all 9/9 hosted Windows jobs on Python 3.11, 3.12
 - The real disposable Windows Job Object supervisor adapter harness.
 
 This run includes the reserved-action RESUME gate and the typed disabled-action-adapter regression. Hosted CI only; local Windows 11 laptop execution remains outstanding.
+
+
+## Follow-up diagnosis and expanded matrix — 2026-12-11
+
+- Diagnosed documentation consistency: fixed duplicate red-team finding identifiers. Fixed findings retain RT-01 through RT-08; open blockers now use RT-09 through RT-18.
+- Clarified that the earlier nine-job result is historical evidence for Python 3.11, 3.12 and 3.13, not evidence for the expanded matrix.
+- Expanded the hosted Windows matrix to Python 3.11, 3.12, 3.13 and 3.14, with three repetitions per version (12 jobs).
+- Java was deliberately not added: the reviewed repository contains no Java source, Java build descriptor or Java test suite. A Java CI job without Java code would be a meaningless green check.
+- The next workflow run must complete before Python 3.14 compatibility or the expanded matrix can be claimed.
+- Additional review item: the current controller performs synchronous persistence under its main lock, so emergency FREEZE can wait behind storage I/O. This remains an open high-priority safety/availability issue; no unsafe lock restructuring was attempted without a separately specified linearization and lock-order contract.
+- Production readiness remains blocked by authenticated IPC/OS role identity, trusted providers, lock-independent emergency gate closure, authenticated/anti-rollback storage, worker isolation and local Windows 11 validation.
