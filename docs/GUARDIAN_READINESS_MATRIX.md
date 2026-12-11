@@ -375,3 +375,9 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Pipe handles now use overlapped mode. A connection accept helper waits with a strict timeout, cancels pending connection safely and waits for I/O completion before closing the event.
 - Windows-only CI tests verify that a clientless pipe times out and that duplicate first-instance creation fails.
 - Read/write framing, end-to-end AppContainer client authentication, session key bootstrap, server authentication, service identity and controller integration remain open.
+
+## Named-pipe DACL red-team correction — 2026-12-11
+
+- Removed generic write from the client ACE because FILE_GENERIC_WRITE includes FILE_CREATE_PIPE_INSTANCE. The AppContainer client ACE is now explicit SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA (0x00100003). Static and unit tests guard this.
+- Peer impersonation is now documented to occur only after reading the fixed bounded HELLO, because Windows binds named-pipe impersonation to the last message read.
+- Effective DACL access checks and AppContainer client connection remain pending on Windows; this is still a prototype primitive, not production IPC.
