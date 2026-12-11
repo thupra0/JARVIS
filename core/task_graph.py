@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 import re
+import unicodedata
 from typing import Iterable
 
 
@@ -145,7 +146,10 @@ def validate_task_graph(
             type(node.purpose) is not str
             or not node.purpose.strip()
             or len(node.purpose) > 256
-            or any(ord(char) < 32 and char not in "\t" for char in node.purpose)
+            or any(
+                unicodedata.category(char) in {"Cc", "Cf", "Cs"}
+                for char in node.purpose
+            )
         ):
             raise TaskGraphValidationError("INVALID_PURPOSE")
         if type(node.depends_on) is not tuple:
