@@ -471,3 +471,13 @@ The older status entries above are historical snapshots. The following later imp
 - This is hosted Windows CI only. It does not prove service installation, real service-token identity, same-user process/service DACL denial, environment scrubbing, server authentication, production IPC integration, or local Windows 11 validation.
 - Current documentation-only HEAD records RT-35/RT-36 as additional open gates. Main remains unchanged.
 - **Operational verdict: NOT READY.** Default assembly remains disabled.
+
+
+## 12. Impersonation revert failure is a process-fatal condition — 2026-12-11
+
+- **Critical OPEN:** the pipe peer-inspection helpers raise when `RevertToSelf()` fails but do not themselves terminate the hosting process.
+- Microsoft explicitly states that a process continues in the client's context after revert failure and should shut down.
+- The production Guardian service host must fail-stop the whole process, prevent thread reuse and further request handling, and rely on SCM recovery to restart fail-closed.
+- Add a disposable Windows service-host integration test that forces revert failure and proves process exit before another request can be handled.
+- Reference: [Microsoft RevertToSelf](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-reverttoself).
+- **Operational verdict: NOT READY.**
