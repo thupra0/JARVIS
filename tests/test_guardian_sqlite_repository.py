@@ -23,6 +23,31 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
     def initialize(self):
         return self.repository.initialize_frozen(runtime_id="runtime-sqlite-test")
 
+    def test_schema_v1_migrates_to_action_epoch_column(self):
+        self.initialize()
+        connection = sqlite3.connect(self.database_path)
+        try:
+            connection.execute("ALTER TABLE guardian_audit DROP COLUMN action_epoch")
+            connection.execute("PRAGMA user_version = 1")
+            connection.commit()
+        finally:
+            connection.close()
+
+        migrated = SQLiteGuardianRepository(self.database_path)
+        self.assertEqual(migrated.load_state().state, GuardianState.FROZEN)
+        connection = sqlite3.connect(self.database_path)
+        try:
+            columns = {
+                row[1] for row in connection.execute(
+                    "PRAGMA table_info(guardian_audit)"
+                )
+            }
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            connection.close()
+        self.assertIn("action_epoch", columns)
+        self.assertEqual(version, 2)
+
     def test_new_database_has_no_implicit_active_or_frozen_state(self):
         self.assertIsNone(self.repository.load_state())
         self.assertEqual(self.repository.read_audit_events(), ())
