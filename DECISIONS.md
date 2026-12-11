@@ -123,3 +123,15 @@ The owner approved the following harness setup defaults on 2026-12-08:
 These approvals select setup defaults only. They do **not** approve harness implementation, local-machine execution, process creation, Job Object creation/assignment, failure injection, process termination, optional/race tests, or any test stage. Each stage and each optional/race test remains separately gated by explicit owner approval.
 
 The owner has not appointed an ongoing independent reviewer. A prior one-off Gemini document review does not constitute such an appointment.
+
+
+## 9. Same-user attacker threat model — owner-approved 2026-12-11
+
+- **Owner decision:** JARVIS must defend against malicious software already running under the same standard Windows user account.
+- A shared user SID, logon SID, session ID, process ID, executable path, command line, protocol role label, or shared secret known to Core is not sufficient to distinguish trusted Core, Guardian and Executor roles.
+- The architecture must use demonstrated OS-enforced identity/isolation boundaries and least privilege. Candidate directions include distinct AppContainer identities or a separate restricted account/service identity with a narrowly scoped interactive broker. The final mechanism is not yet selected.
+- Role-specific inherited handles may be used as an additional capability channel, but are not sufficient alone against same-user malware if that malware can open, debug, inject into, or duplicate handles from the target process.
+- Guardian must not receive broad administrator privileges by default. Any elevated broker, if proven necessary, must be narrow, separately authenticated, and incapable of becoming a general-purpose command proxy.
+- Same-user malware operating with an ordinary standard-user token is in scope. Local administrator compromise, kernel compromise, and arbitrary code execution inside Guardian itself remain outside this initial user-mode threat model and must be stated as limitations.
+- No protected desktop action, file access, credential access, or ERP operation may be enabled until the chosen boundary passes adversarial tests demonstrating that an unapproved same-user process cannot impersonate Core/Executor, obtain protected capabilities, inspect or alter Guardian, or bypass the action gate.
+- This decision raises the security bar; it does not mean the current implementation already meets it.
