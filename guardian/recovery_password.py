@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import re
 import secrets
+import threading
 from typing import Protocol
 
 from guardian.contracts import AuthorizationDecision, GuardianSnapshot
@@ -116,6 +117,8 @@ class ScryptMasterRecoveryVerifier:
     ) -> None:
         self._credential_store = credential_store
         self._attempt_guard = attempt_guard
+        # Bound concurrent memory-hard KDF work within this verifier instance.
+        self._verification_lock = threading.Lock()
 
     def verify_disengaged_recovery(
         self, snapshot: GuardianSnapshot, *, master_password: str
@@ -125,6 +128,11 @@ class ScryptMasterRecoveryVerifier:
         if snapshot.state.value != "DISENGAGED":
             return AuthorizationDecision.DENIED
         if type(master_password) is not str:
+            return AuthorizationDecision.DENIED
+        # A durable cross-process attempt guard is still mandatory. This local
+        # gate additionally prevents one verifier instance from running many
+        # memory-hard scrypt computations concurrently and exhausting Guardian.
+        if not self._verification_lock.acquire(blocking=False):
             return AuthorizationDecision.DENIED
         try:
             if self._attempt_guard.begin_attempt() is not True:
@@ -137,8 +145,7 @@ class ScryptMasterRecoveryVerifier:
         except Exception:
             return AuthorizationDecision.DENIED
         finally:
-            # Strings are immutable; callers/UI must minimize lifetime/copies.
-            master_password = ""
+            self._verification_lock.release()
 
 
 class NormalHumanAuthorizationProvider(Protocol):
