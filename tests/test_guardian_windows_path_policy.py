@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import PureWindowsPath
 from types import SimpleNamespace
 from unittest.mock import patch
-from pathlib import PureWindowsPath
 
 from guardian.windows_path_policy import (
     reject_windows_reparse_points,
@@ -73,22 +73,22 @@ class WindowsPathPolicyTests(unittest.TestCase):
 
         with patch("guardian.windows_path_policy.os.lstat", side_effect=fake_lstat):
             reject_windows_reparse_points(
-                r"C:\\JARVIS\\bin\\worker.exe", purpose="executable"
+                r"C:\JARVIS\bin\worker.exe", purpose="executable"
             )
         self.assertEqual(
             seen,
-            [r"C:\\JARVIS", r"C:\\JARVIS\\bin", r"C:\\JARVIS\\bin\\worker.exe"],
+            [r"C:\JARVIS", r"C:\JARVIS\bin", r"C:\JARVIS\bin\worker.exe"],
         )
 
     def test_reparse_point_in_parent_is_rejected(self):
         def fake_lstat(value):
-            attributes = 0x400 if value == r"C:\\JARVIS" else 0
+            attributes = 0x400 if value == r"C:\JARVIS" else 0
             return SimpleNamespace(st_file_attributes=attributes)
 
         with patch("guardian.windows_path_policy.os.lstat", side_effect=fake_lstat):
             with self.assertRaisesRegex(ValueError, "reparse-point"):
                 reject_windows_reparse_points(
-                    r"C:\\JARVIS\\bin\\worker.exe", purpose="executable"
+                    r"C:\JARVIS\bin\worker.exe", purpose="executable"
                 )
 
     def test_reparse_point_at_target_is_rejected(self):
@@ -99,7 +99,7 @@ class WindowsPathPolicyTests(unittest.TestCase):
         with patch("guardian.windows_path_policy.os.lstat", side_effect=fake_lstat):
             with self.assertRaisesRegex(ValueError, "reparse-point"):
                 reject_windows_reparse_points(
-                    r"C:\\JARVIS\\worker.exe", purpose="executable"
+                    r"C:\JARVIS\worker.exe", purpose="executable"
                 )
 
     def test_missing_path_component_fails_closed(self):
@@ -109,13 +109,13 @@ class WindowsPathPolicyTests(unittest.TestCase):
         ):
             with self.assertRaises(FileNotFoundError):
                 reject_windows_reparse_points(
-                    r"C:\\JARVIS\\worker.exe", purpose="executable"
+                    r"C:\JARVIS\worker.exe", purpose="executable"
                 )
 
     def test_rejects_control_characters_and_invalid_purpose(self):
         with self.assertRaises(ValueError):
             validate_windows_path_syntax(
-                "C:\\JARVIS\\bad\x00.exe", purpose="executable"
+                "C:\\JARVIS\\bad\\x00.exe", purpose="executable"
             )
         with self.assertRaises(ValueError):
             validate_windows_path_syntax(
