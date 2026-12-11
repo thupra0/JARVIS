@@ -308,3 +308,10 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Added three static/default-assembly tests covering process/network/dynamic-code imports in Guardian authority modules and Core's task-graph validator, ctypes confinement to `guardian/windows_job.py`, and fail-closed disabled assembly invariants.
 - Workflow now executes this as a distinct named stage and again through full test discovery.
 - These tests do not replace Windows IPC, token/role identity, process isolation, authenticated storage or local Windows 11 validation.
+
+
+## Authenticated framing concurrency tests — 2026-12-11
+
+- Added 128-way concurrent send sequence allocation regression and a simultaneous two-thread replay race requiring exactly one accepted frame.
+- CI now executes authenticated protocol and deterministic fuzz suites in a distinct named step, in addition to full unittest discovery.
+- Framing concurrency tests do not establish a Windows IPC transport, trusted key provisioning, OS peer identity or production Guardian authorization.
