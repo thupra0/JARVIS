@@ -1229,7 +1229,7 @@ class GuardianController:
         if self._record is None or not self._storage_healthy:
             if fail_closed_state is not None:
                 self._state = fail_closed_state
-                self._epoch = max(self._epoch, next_epoch)
+                self._epoch = min(max(self._epoch, next_epoch, 0), 0x7FFFFFFFFFFFFFFF)
             return False
 
         current = self._record
