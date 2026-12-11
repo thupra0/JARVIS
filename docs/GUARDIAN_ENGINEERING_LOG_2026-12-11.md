@@ -263,3 +263,24 @@ Hosted Windows only; no claim of local Windows 11 execution. Guardian remains NO
 - The Windows path policy now has 14 tests. These tests will run as part of the full Python 3.11–3.14 Windows matrix, three repetitions per version.
 - Remaining: lexical checks do not bind a path to a file handle, validate signatures/ACLs, or eliminate path replacement races. Local Windows 11 verification remains required.
 
+
+
+## Final Unicode path alias red-team and four-version test matrix — 2026-12-11
+
+### Changes
+- Require literal ASCII drive letters, reject Unicode Cc/Cf/Cs characters in Windows process-launch paths, and reject superscript DOS device aliases COM¹/²/³ and LPT¹/²/³.
+- Added regression tests for Kelvin-sign/accented drive confusables, bidi/zero-width/surrogate characters, superscript device aliases, and ordinary Unicode filenames.
+- Added RT-23 to the red-team report and updated the readiness matrix.
+
+### Verification
+Hosted Windows workflow [48777859728](https://github.com/thupra0/JARVIS/actions/runs/48777859728) passed **12/12 jobs**: Python 3.11, 3.12, 3.13 and 3.14, three repetitions each.
+
+| Stage | Per job | Across 12 jobs |
+|---|---:|---:|
+| SQLite backup/recovery | 11 | 132 |
+| Guardian integration smoke suite | 124 | 1,488 |
+| Full JARVIS unittest suite | 438 | 5,256 |
+| Windows Job Object adapter | Pass | 12 passes |
+| Windows supervisor failure-path harness | 6 | 72 |
+
+All four Python versions ran the complete unittest suite and the Guardian smoke test. Hosted Windows only; local Windows 11 validation remains outstanding. Production Guardian/Executor blockers remain open.
