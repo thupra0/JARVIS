@@ -397,3 +397,16 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - The setter is allowlisted to JARVISGuardian/JARVISCore/JARVISExecutor, refuses to change a running service, sets SERVICE_SID_TYPE_RESTRICTED (3), verifies the stored configuration, and never starts/stops a service.
 - Added a read-only EventLog service query test and contract tests that reject non-JARVIS targets. No JARVIS service was installed or modified.
 - The service binaries, account assignment, service-object DACL, process DACL, service launch/stop recovery and real token verification remain unimplemented.
+
+
+## Full Windows identity/IPC verification and log reconciliation — 2026-12-11
+
+- Reviewed the current `guardian/windows_identity.py`, its focused tests, the full workflow and hosted job logs.
+- Confirmed implemented primitives: service SID lookup and restricted-SID configuration; service DACL inspection/locking helper; protected local named-pipe creation; explicit client data-I/O mask excluding pipe-instance creation; bounded overlapped connect/read/write; fixed HELLO ordering; AppContainer and restricted-service peer token verification.
+- Corrected the module docstring, which still claimed the adapter did not create pipes or set DACLs.
+- Updated the ADR and readiness matrix to distinguish existing primitives from missing production integration and to supersede stale historical status text.
+- Latest workflow [48787243421](https://github.com/thupra0/JARVIS/actions/runs/48787243421), tested SHA `f67f4768961a3bc97284938392846b121961e43d0224b26941e1e9f967f1a768`: 12/12 Windows jobs passed, Python 3.11–3.14, three repetitions each.
+- Per job: 11 backup/recovery, 124 Guardian smoke, 17 authenticated framing/fuzz, 4 static boundary, 27 Windows identity/pipe, 471 full-suite tests, Job Object adapter harness, 6 supervisor failure-path tests and AppContainer identity probe.
+- Aggregate full-suite executions: 5,652. Focused stages overlap with full unittest discovery and are not added to this figure.
+- This run tests the prototype primitives, not installed JARVIS services or same-user access-denial enforcement. No JARVIS service was installed or modified. Local Windows 11 validation remains outstanding.
+- Production verdict remains NOT READY. No automation gate was opened.
