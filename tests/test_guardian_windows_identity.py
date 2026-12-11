@@ -586,6 +586,56 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             ["create_event", "connect", "wait", "cancel", "drain", "close_event"],
         )
 
+    def test_pipe_connect_wait_failure_disconnects_if_accept_completed(self):
+        calls = []
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def ConnectNamedPipe(self, *_args):
+                calls.append("connect")
+                return 0
+
+            def WaitForSingleObject(self, *_args):
+                calls.append("wait")
+                return 0xFFFFFFFF  # WAIT_FAILED
+
+            def CancelIoEx(self, *_args):
+                calls.append("cancel")
+                return 1
+
+            def GetOverlappedResultEx(self, *_args):
+                calls.append("drain_completed")
+                return 1  # Client connected in the cancellation race.
+
+            def DisconnectNamedPipe(self, *_args):
+                calls.append("disconnect")
+                return 1
+
+            def CloseHandle(self, *_args):
+                calls.append("close_event")
+                return 1
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
+            with patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                return_value=997, create=True,
+            ):
+                with self.assertRaisesRegex(
+                    WindowsPeerIdentityError, "PIPE_CONNECT_WAIT_FAILED"
+                ):
+                    connect_guardian_named_pipe(123, timeout_ms=50)
+
+        self.assertEqual(
+            calls,
+            [
+                "create_event", "connect", "wait", "cancel",
+                "drain_completed", "disconnect", "close_event",
+            ],
+        )
+
     def test_pipe_connect_cancel_not_found_race_drains_before_event_close(self):
         calls = []
 
