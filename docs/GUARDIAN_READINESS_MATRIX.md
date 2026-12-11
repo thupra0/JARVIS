@@ -617,3 +617,11 @@ The older status entries above are historical snapshots. The following later imp
 - Tests use two verifier instances in one process and verify the lock releases after credential-store failure. Cross-process lockout still requires a durable atomic attempt guard.
 - Workflow [48857935682](https://github.com/thupra0/JARVIS/actions/runs/48857935682) passed 12/12 Windows jobs with 517 full-suite tests per job; comprehensive workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 with 522 full-suite tests and 49 focused Windows identity/pipe tests per job.
 - Protected Windows credential storage, enrollment, durable cross-process lockout, audit provider, and local Windows 11 validation remain OPEN. Operational readiness remains **NOT READY**.
+
+## 23. Core task-graph hostile-object validation
+
+- Core task-graph validation now requires exact TaskGraph/TaskNode/TaskGraphLimits types, exact strings, and immutable built-in operation registry snapshots (tuple/frozenset). It rejects hostile subclasses, custom iterators and mutable registry containers before invoking caller-defined behavior.
+- Purpose text rejects Unicode control, format/bidi and surrogate characters.
+- Regression tests cover hostile dataclass attribute access, custom iterator execution, string subclasses, mutable registry containers and Unicode spoofing characters.
+- Workflow [48859339991](https://github.com/thupra0/JARVIS/actions/runs/48859339991) passed 12/12 hosted Windows jobs; each job passed 526 full-suite tests and 49 focused Windows identity/pipe tests.
+- This is planner-input hardening only. Guardian must independently validate and authorize all operations. Production Guardian/Executor IPC, action authority and owner-laptop validation remain OPEN. Operational readiness remains **NOT READY**.
