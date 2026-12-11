@@ -284,3 +284,11 @@ Hosted Windows workflow [48777859728](https://github.com/thupra0/JARVIS/actions/
 | Windows supervisor failure-path harness | 6 | 72 |
 
 All four Python versions ran the complete unittest suite and the Guardian smoke test. Hosted Windows only; local Windows 11 validation remains outstanding. Production Guardian/Executor blockers remain open.
+
+
+## Guardian/Core static security boundary — 2026-12-11
+
+- Added `tests/test_guardian_static_boundary.py` to extend the Executor's AST regression pattern to Guardian authority modules and Core's pure task-graph validator.
+- The test rejects process/network imports and dynamic execution calls in the authority modules, confines ctypes imports to the dedicated Windows Job Object adapter, and verifies the built-in Guardian assembly remains FROZEN, action-gate-closed and queue-empty.
+- Added an explicit named CI step before the full test suite; the full unittest discovery also runs these tests.
+- This is a regression tripwire only. It does not create a process boundary or prove resistance to malicious/obfuscated code. Authenticated IPC, OS identity separation and production isolation remain unresolved.
