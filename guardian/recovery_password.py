@@ -109,6 +109,10 @@ class ScryptMasterRecoveryVerifier:
     class deliberately has no insecure file/SQLite fallback.
     """
 
+    # Shared across verifier instances in this process. Cross-process control
+    # still belongs to the injected durable attempt guard.
+    _verification_lock = threading.Lock()
+
     def __init__(
         self,
         *,
@@ -117,8 +121,6 @@ class ScryptMasterRecoveryVerifier:
     ) -> None:
         self._credential_store = credential_store
         self._attempt_guard = attempt_guard
-        # Bound concurrent memory-hard KDF work within this verifier instance.
-        self._verification_lock = threading.Lock()
 
     def verify_disengaged_recovery(
         self, snapshot: GuardianSnapshot, *, master_password: str
@@ -130,9 +132,9 @@ class ScryptMasterRecoveryVerifier:
         if type(master_password) is not str:
             return AuthorizationDecision.DENIED
         # A durable cross-process attempt guard is still mandatory. This local
-        # gate additionally prevents one verifier instance from running many
+        # gate additionally prevents the process from running many
         # memory-hard scrypt computations concurrently and exhausting Guardian.
-        if not self._verification_lock.acquire(blocking=False):
+        if not ScryptMasterRecoveryVerifier._verification_lock.acquire(blocking=False):
             return AuthorizationDecision.DENIED
         try:
             if self._attempt_guard.begin_attempt() is not True:
@@ -145,7 +147,7 @@ class ScryptMasterRecoveryVerifier:
         except Exception:
             return AuthorizationDecision.DENIED
         finally:
-            self._verification_lock.release()
+            ScryptMasterRecoveryVerifier._verification_lock.release()
 
 
 class NormalHumanAuthorizationProvider(Protocol):
