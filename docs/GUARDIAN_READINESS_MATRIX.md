@@ -450,3 +450,12 @@ The older status entries above are historical snapshots. The following later imp
 - **Hosted verification:** pending for commits `0fa1bea` and `ddf67d1`.
 - **Remaining:** handle-bound executable identity, process/service DACLs, restricted token, environment hardening, Guardian lifecycle integration, same-user attack tests and local Windows validation.
 - **Operational verdict: NOT READY.**
+
+
+## 10. Worker process creation security — 2026-12-11
+
+- **Environment inheritance OPEN:** the supervisor currently passes NULL for `lpEnvironment`, inheriting the full caller environment. Define and test a role-specific allowlist and explicit Unicode environment block before production use.
+- **Process/thread DACL OPEN:** the supervisor passes NULL process/thread SECURITY_ATTRIBUTES, so Windows applies default security descriptors derived from the creator token. Capture actual process/thread DACLs and prove same-user sensitive-access denial; add explicit ACLs if defaults are insufficient.
+- **Owner/role decision required:** the service identity responsible for worker creation must be selected before safely designing DACLs and environment contents. Do not guess this boundary or route around it.
+- **Hosted verification:** the current hosted run validates regression tests only; it does not prove service-token environment isolation or process/thread DACL enforcement.
+- **Operational verdict: NOT READY.**
