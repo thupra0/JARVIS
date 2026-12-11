@@ -599,3 +599,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Corrected the argument to -1073741823, the signed 32-bit representation of 0xC0000001. Updated mocked assertions and retained the native subprocess check.
 - The failing evidence is workflow [48846591197](https://github.com/thupra0/JARVIS/actions/runs/48846591197). The corrected implementation/test commit is `c77d8a779556d007eab995ab74d5552c32c30ba99e4f28f7ad27e652b30b0704`; its hosted matrix is [48846833717](https://github.com/thupra0/JARVIS/actions/runs/48846833717), currently pending at log time.
 - Do not call RT-37 verified until the corrected native subprocess test passes. Service-host SCM restart into FROZEN remains unimplemented. Operational readiness remains **NOT READY**.
+
+## 28. Bounded named-pipe cancellation completion — 2026-12-11
+
+- Replaced all six cancellation-drain calls across named-pipe connect/read/write with a shared helper using GetOverlappedResultEx and a 5,000 ms completion deadline.
+- CancelIoEx remains a cancellation request, not proof of completion. The helper checks the actual completion result. If GetOverlappedResultEx returns WAIT_TIMEOUT, the host process fail-stops rather than releasing event/OVERLAPPED/buffer memory that may still be referenced by the kernel.
+- Added the required ctypes signature for GetOverlappedResultEx. Existing cancellation-race mocks now target the bounded API; added a fault-injection test for drain timeout and fail-stop.
+- Microsoft documents GetOverlappedResultEx as Windows 8 / Server 2012 minimum and notes its timeout does not include low-power time. It is supported on the Windows 11 target, but is not a strict wall-clock SLA across sleep.
+- Code commit: `b2cc46df46a8481a11c66141ae967b1505950bd4cdce841716de92e359c0f530`; focused test commit: `a65eccb78899742882966eca8e13de21eaf855bdf30e0d580e983db28deb9d73`. Hosted workflow for the test commit is pending; no pass is claimed yet.
+- Native driver-level delayed-cancellation fault injection and service-host restart into FROZEN remain outstanding. Operational readiness remains **NOT READY**.
