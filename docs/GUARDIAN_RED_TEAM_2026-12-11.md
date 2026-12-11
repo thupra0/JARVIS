@@ -396,7 +396,7 @@ The adapter can resolve NT SERVICE SIDs, query/configure SERVICE_SID_TYPE_RESTRI
 
 ## RT-33 — Service-role SID presence was mistaken for enabled group membership
 
-**Severity: High. Status: Code corrected; hosted and native Windows verification pending.**
+**Severity: High. Status: Code corrected; hosted Windows CI passed; native service verification pending.**
 
 The service-peer verifier previously converted every TokenGroups SID to a string and accepted the expected service SID if it was merely present. Windows access checks do not grant access from an ordinary group SID unless its `SE_GROUP_ENABLED` attribute is set; a SID marked `SE_GROUP_USE_FOR_DENY_ONLY` cannot grant access. The old implementation therefore overstated what its token inspection proved.
 
@@ -409,7 +409,7 @@ The service-peer verifier previously converted every TokenGroups SID to a string
 
 ## RT-34 — terminate_all ignored unassigned failed-launch processes
 
-**Severity: High. Status: Code corrected; hosted Windows verification pending.**
+**Severity: High. Status: Code corrected; hosted Windows CI passed; native service verification pending.**
 
 The Job Object supervisor retains a process handle in `_pending_cleanup` when launch fails and immediate termination/reaping cannot be confirmed. Such a process may not have been assigned to the Job Object. The previous `terminate_all()` terminated the Job Object and waited only for `_processes`, silently omitting `_pending_cleanup`. It could therefore return `True` while a failed-launch process remained alive outside the Job Object.
 
@@ -439,3 +439,8 @@ The Job Object supervisor retains a process handle in `_pending_cleanup` when la
 **Evidence:** [Microsoft CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw) documents the default process/thread security descriptor behavior when attributes are NULL.
 
 **Architecture constraint:** the supervisor cannot safely choose the owner/ACL model in isolation. Guardian, Core and Executor have different roles and must not be collapsed into one same-user process merely to make process creation easy. Keep the supervisor disconnected from production action paths until this boundary is selected and verified.
+
+
+## Verification update — RT-33 / RT-34
+
+Hosted Windows workflow [48799260645](https://github.com/thupra0/JARVIS/actions/runs/48799260645) passed 12/12 jobs across Python 3.11–3.14 (three repetitions each). The 474-test full suite, 29 Windows identity/pipe tests, six supervisor failure-path tests, real Job Object adapter harness, AppContainer identity probe and repository-wide compileall all passed. This verifies the code-level regressions, not installed service identity or same-user OS access denial. RT-35 and RT-36 remain open. Operational verdict remains **NOT READY**.
