@@ -363,3 +363,9 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Added a Windows adapter that inspects the impersonated connected named-pipe client's token, not a caller-supplied PID. It compares exact provisioned user and AppContainer SIDs and requires AppContainer Low integrity.
 - Pure contract tests and a focused Windows CI step are added.
 - Status: prototype primitive only. No named-pipe server/DACL, local-only pipe configuration, server authentication, key bootstrap, Guardian service identity, process DACL proof, or controller integration. No production IPC claim.
+
+## Named-pipe endpoint primitive — 2026-12-11
+
+- Implemented explicit protected SDDL DACL generation and a native local-only first-instance message-pipe creator. DACL grants SYSTEM and the provisioned service SID full access, and one exact AppContainer SID read/write; no interactive-user ACE. Remote clients are rejected; pipe squatting/duplicate first instance fails closed.
+- Added native Windows creation test plus static and pure contract tests. Latest hosted CI is pending.
+- Remaining: actual service SID provisioning, pipe connection/read/write lifecycle, client-token verification integration, server authentication to clients, session key bootstrap, transport protocol binding and controller dispatch.
