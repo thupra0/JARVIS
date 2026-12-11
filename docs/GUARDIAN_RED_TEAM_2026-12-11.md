@@ -416,3 +416,26 @@ The Job Object supervisor retains a process handle in `_pending_cleanup` when la
 **Correction:** `terminate_all()` now explicitly requests termination for every retained pending-launch process handle and waits on both the normal managed-process set and pending-cleanup set. The retained-handle wait, not the TerminateProcess return value alone, determines whether exit is confirmed. Added a mocked Windows regression test proving timeout returns false and a later signaled handle returns true.
 
 **Residual:** the supervisor remains standalone, and its Job Object handle/process DACLs, restricted token, executable handle identity, environment sanitization, and Guardian lifecycle integration remain open. This fix does not make it a sandbox or production enforcement boundary.
+
+
+## RT-35 — Worker launch inherits the supervisor environment unchanged
+
+**Severity: High. Status: Open; policy and implementation required.**
+
+`WindowsJobSupervisor.launch()` passes `lpEnvironment=NULL` to `CreateProcessW`. Windows therefore gives the child the caller's environment block. This can propagate service credentials, API tokens, internal paths, debugging flags, Python import controls and other parent-only settings into a worker that should receive only an explicit least-privilege environment. The current adapter has no environment allowlist, secret scrubber, or role-specific environment contract.
+
+**Required:** define a versioned per-role environment allowlist; construct a sorted Unicode environment block; reject duplicate/invalid variable names and embedded NULs; include only documented runtime necessities; avoid inheriting credentials and debugging/injection controls; add tests proving omitted parent variables do not reach the child. Do not silently copy the entire parent environment as a convenience default.
+
+**Evidence:** [Microsoft CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw) specifies that a NULL `lpEnvironment` uses the caller's environment.
+
+## RT-36 — Worker process and thread objects rely on the creator token's default DACL
+
+**Severity: Critical. Status: Open; actual Windows ACL evidence required.**
+
+`CreateProcessW` receives NULL for both `lpProcessAttributes` and `lpThreadAttributes`. Windows therefore applies default security descriptors to the new process and thread objects; Microsoft's documentation states that their ACLs derive from the creator's primary token/default security context. The supervisor neither supplies explicit object DACLs nor queries the resulting process/thread DACLs. Under the approved same-user malware threat model, it is not acceptable to assume these defaults deny sensitive same-user access.
+
+**Required:** decide which service identity owns process creation; inspect the actual creator token's default DACL; capture the created process and thread DACLs; explicitly apply least-privilege security descriptors if the defaults do not prove the boundary; and run same-user negative tests for PROCESS_VM_READ/WRITE, PROCESS_CREATE_THREAD, PROCESS_DUP_HANDLE, PROCESS_TERMINATE, thread context/control and DACL modification. A process handle returned to the creator remains usable by the creator; object ACL tests must be run from a separate standard-user attacker process.
+
+**Evidence:** [Microsoft CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw) documents the default process/thread security descriptor behavior when attributes are NULL.
+
+**Architecture constraint:** the supervisor cannot safely choose the owner/ACL model in isolation. Guardian, Core and Executor have different roles and must not be collapsed into one same-user process merely to make process creation easy. Keep the supervisor disconnected from production action paths until this boundary is selected and verified.
