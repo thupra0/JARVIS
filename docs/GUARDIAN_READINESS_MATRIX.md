@@ -481,3 +481,12 @@ The older status entries above are historical snapshots. The following later imp
 - Add a disposable Windows service-host integration test that forces revert failure and proves process exit before another request can be handled.
 - Reference: [Microsoft RevertToSelf](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-reverttoself).
 - **Operational verdict: NOT READY.**
+
+
+## 13. Bounded named-pipe cancellation completion — 2026-12-11
+
+- **High OPEN:** read/write/connect helpers bound the initial event wait, but then call `GetOverlappedResult(..., TRUE)` after cancellation. This wait has no explicit timeout.
+- Microsoft states CancelIoEx requests cancellation but does not wait for completion and cannot guarantee all underlying operations are cancellable.
+- Use bounded completion waiting, retain OVERLAPPED/event/buffer state until the kernel completes the operation, and fail-stop the service if the hard deadline is exceeded. Never free or reuse pending I/O state.
+- Add fault-injection coverage for cancel failure, ERROR_NOT_FOUND races and delayed completion.
+- **Operational verdict: NOT READY.**
