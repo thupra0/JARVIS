@@ -516,3 +516,16 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Matrix: Python 3.11–3.14, three repetitions each; 478 full-suite tests passed per job (5,736 full-suite executions), compileall passed, the real Job Object adapter passed, six supervisor failure-path tests passed, and the AppContainer identity probe passed.
 - This is hosted Windows evidence for explicit child environment behavior. It is not a deployed JARVIS service test, not a proof of role-specific secret policy, and not local validation on the owner's Windows 11 laptop.
 - RT-35 remains partially mitigated; production readiness remains NOT READY.
+
+
+## 18. DISENGAGED recovery path — initial implementation — 2026-12-11
+
+- Owner explicitly approved policy A: one dedicated, permanent master recovery password.
+- Added typed DisengagedRecoveryEvidence and DisengagedRecoveryCoordinator contracts. Recovery evidence is bound to the exact DISENGAGED epoch and requires all old workers stopped, launch gate closed, action reconciliation/no unresolved actions, storage integrity and anti-rollback checks, old capability invalidation, fresh Core and Executor identity establishment, and peer reauthentication.
+- Added HumanAuthorizationVerifier.verify_disengaged_recovery() as a separate authorization operation. It is not the ordinary FROZEN resume verifier.
+- Added GuardianController.recover_disengaged(master_password=...). A successful attempt commits DISENGAGED -> FROZEN only, advances the epoch, leaves startup recovery required, clears notification readiness and requires the existing independent FROZEN resume authorization/peer handshake before RUNNING.
+- Added focused tests for successful recovery-to-FROZEN, denied password, incomplete evidence, unresolved actions, provider failure, wrong source state and malformed credential input.
+- **Important implementation boundary:** the repository currently has no production master-password enrollment/storage/verifier, no durable lockout/rate-limit adapter, and no production implementation of DisengagedRecoveryCoordinator. These are not faked. The new method fails closed when the coordinator is absent. The credential provider must store only a salted password hash in protected OS-backed storage, enforce durable throttling/lockout and audit attempts without logging the password.
+- The evidence object is a typed contract, not proof by itself. Until trusted Windows process/service/identity/storage adapters actually produce it and are adversarially tested, this is an orchestration seam, not a production recovery capability.
+- Hosted workflow for the new recovery tests is pending at time of this entry: https://github.com/thupra0/JARVIS/actions/runs/48807279875. No pass is claimed yet.
+- Operational verdict remains **NOT READY**.
