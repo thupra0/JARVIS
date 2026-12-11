@@ -36,6 +36,7 @@ ULONG_PTR = ctypes.c_size_t
 
 CREATE_SUSPENDED = 0x00000004
 CREATE_NO_WINDOW = 0x08000000
+CREATE_UNICODE_ENVIRONMENT = 0x00000400
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
 JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x00000400
@@ -112,6 +113,40 @@ class ManagedProcess:
     process_id: int
     _handle: int
 
+
+def _build_environment_block(environment: dict[str, str] | None) -> str:
+    """Build a bounded, explicit Unicode environment block without inheritance.
+
+    The caller must deliberately select every variable the worker receives.
+    Names are case-insensitively unique and cannot use Windows pseudo-variable
+    syntax (names beginning with '=').
+    """
+    if environment is None:
+        environment = {}
+    if type(environment) is not dict:
+        raise ValueError("environment must be an exact dict of string keys and values")
+    entries: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for name, value in environment.items():
+        if (
+            type(name) is not str or not name or "=" in name or "\x00" in name
+            or type(value) is not str or "\x00" in value
+        ):
+            raise ValueError("environment names and values must be valid NUL-free strings")
+        folded = name.casefold()
+        if folded in seen:
+            raise ValueError("environment variable names must be case-insensitively unique")
+        seen.add(folded)
+        entries.append((name, value))
+    entries.sort(key=lambda item: item[0].casefold())
+    block = "\x00".join(f"{name}={value}" for name, value in entries) + "\x00\x00"
+    try:
+        units = len(block.encode("utf-16-le", "strict")) // 2
+    except UnicodeEncodeError:
+        raise ValueError("environment block contains invalid UTF-16 text") from None
+    if units > 32767:
+        raise ValueError("environment block exceeds the Windows limit")
+    return block
 
 def _check(result: object, operation: str) -> None:
     if not result:
@@ -207,12 +242,14 @@ class WindowsJobSupervisor:
 
     def launch(self, executable: str | os.PathLike[str],
                args: Sequence[str] = (), *,
-               working_directory: str | os.PathLike[str] | None = None) -> ManagedProcess:
+               working_directory: str | os.PathLike[str] | None = None,
+               environment: dict[str, str] | None = None) -> ManagedProcess:
         """Create suspended, assign to this job, then resume.
 
         Executable must be an absolute existing file. Arguments are individual
         strings; shell execution and caller-supplied raw command lines are not
-        supported. Environment inheritance is currently unchanged.
+        supported. The child receives only the explicitly supplied environment;
+        the supervisor never inherits the caller's full environment.
         """
         with self._lock:
             self._ensure_open()
@@ -251,15 +288,18 @@ class WindowsJobSupervisor:
             if command_units >= 32767:
                 raise ValueError("command line exceeds the Windows CreateProcessW limit")
             command_buffer = ctypes.create_unicode_buffer(command)
+            environment_block = _build_environment_block(environment)
+            environment_buffer = ctypes.create_unicode_buffer(environment_block)
             startup = STARTUPINFO()
             startup.cb = ctypes.sizeof(STARTUPINFO)
             info = PROCESS_INFORMATION()
-            flags = CREATE_SUSPENDED | CREATE_NO_WINDOW
+            flags = CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
 
             _check(
                 kernel32.CreateProcessW(
                     str(exe), command_buffer, None, None, False, flags,
-                    None, cwd, ctypes.byref(startup), ctypes.byref(info)
+                    ctypes.cast(environment_buffer, ctypes.c_void_p), cwd,
+                    ctypes.byref(startup), ctypes.byref(info)
                 ),
                 "CreateProcessW",
             )
