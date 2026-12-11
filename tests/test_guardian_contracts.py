@@ -146,6 +146,24 @@ class GuardianContractValidationTests(unittest.TestCase):
                 process_creation_coverage_complete=True,
             )
 
+    def test_shutdown_evidence_rejects_two_process_identities_for_one_pid(self):
+        first = ProcessIdentity(42, 100, "a" * 64)
+        reused = ProcessIdentity(42, 200, "b" * 64)
+        with self.assertRaises(ValueError):
+            ShutdownEvidence(
+                captured_epoch=1,
+                expected_processes=frozenset({first, reused}),
+                terminated_processes=frozenset({first, reused}),
+                unresolved_processes=frozenset(),
+                required_resources=frozenset(),
+                released_resources=frozenset(),
+                unresolved_launch_ids=frozenset(),
+                unresolved_action_ids=frozenset(),
+                launch_gate_closed=True,
+                accepted_launches_reconciled=True,
+                process_creation_coverage_complete=True,
+            )
+
     def test_shutdown_evidence_rejects_unsafe_resource_and_action_ids(self):
         for field, value in (
             ("required_resources", frozenset({"resource\\nforged"})),
