@@ -46,6 +46,21 @@ class ExecutorProtocolTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             decoded["body"]["parameters"]["count"] = 4
 
+    def test_validate_message_returns_owned_deep_snapshot(self):
+        original = message(
+            body={"nested": {"items": ["before"], "count": 1}}
+        )
+        validated = validate_message(original)
+        self.assertIsNot(validated, original)
+        self.assertIsNot(validated["body"], original["body"])
+        original["body"]["nested"]["items"][0] = "after"
+        original["body"]["nested"]["count"] = 2
+        original["body"]["new"] = "mutated"
+        self.assertEqual(
+            validated["body"],
+            {"nested": {"items": ["before"], "count": 1}},
+        )
+
     def test_encoding_is_deterministic_for_key_order(self):
         first = message(body={"a": 1, "b": 2})
         second = {"body": {"b": 2, "a": 1}, "request_id": "req-001",
