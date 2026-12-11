@@ -1061,12 +1061,6 @@ class GuardianController:
                     ShutdownDecision.INCOMPLETE, "QUEUED_ACTIONS_REMAIN", snapshot
                 )
 
-        with self._lock:
-            if self._unresolved_action_ids:
-                return self._record_shutdown_incomplete(
-                    "PERSISTED_ACTIONS_UNRESOLVED", snapshot
-                )
-
         try:
             in_flight = self._action_registry.in_flight_action_ids()
             if type(in_flight) is not frozenset or any(
@@ -1076,6 +1070,13 @@ class GuardianController:
         except Exception:
             return self._record_shutdown_incomplete(
                 "ACTION_REGISTRY_UNAVAILABLE", snapshot
+            )
+
+        with self._lock:
+            unresolved_without_runtime = self._unresolved_action_ids.difference(in_flight)
+        if unresolved_without_runtime:
+            return self._record_shutdown_incomplete(
+                "PERSISTED_ACTIONS_UNRESOLVED", snapshot
             )
 
         if in_flight:
