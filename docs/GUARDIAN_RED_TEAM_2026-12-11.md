@@ -627,4 +627,22 @@ Static review found that Core's planner-side task-graph validator used `isinstan
 
 **Residual:** this remains Core planner hygiene, not a security boundary. Guardian must independently validate every operation and authorization. The task graph does not create execution authority or production IPC. Operational readiness remains **NOT READY**.
 
+## RT-48 — Executor frame encoder validated mutable input before serializing it
+
+**Severity: Medium. Status: Owned-snapshot validation and pre-serialization size enforcement implemented and passed hosted Windows CI.**
+
+The transport-neutral frame codec validated a caller-owned mutable dict/list graph and then serialized that same graph. A concurrent caller mutation between validation and JSON serialization could change fields or inject data after validation. The encoder also checked the 64 KiB frame limit only after building the full JSON payload, allowing an oversized but structurally bounded object graph to trigger much larger temporary serialization allocations.
+
+**Fixes:**
+- The codec now snapshots exact built-in dict/list containers and exact primitive values before field validation and serialization. Caller-owned mutable containers are not retained.
+- Top-level keys are captured safely, checked before the deep copy, and checked again on the owned snapshot to close the mutation window.
+- Concurrent dictionary mutation during snapshot is rejected with a stable CONCURRENT_MUTATION error.
+- A compact-JSON UTF-8 size budget is computed during the bounded snapshot, including JSON escaping, punctuation, keys and values. Payloads larger than 65,536 bytes are rejected before json.dumps allocates the serialized payload.
+
+**Regression:** tests verify validate_message returns a deep owned snapshot, size accounting matches the real compact encoder for quotes, backslashes, control characters and Unicode, and oversized payloads are rejected before json.dumps is invoked. The existing seeded protocol fuzz suite also exercises hundreds of round trips.
+
+**Verification:** workflow [48860578274](https://github.com/thupra0/JARVIS/actions/runs/48860578274) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Each job passed 529 full-suite tests (6,348 full-suite executions total), 49 focused Windows identity/pipe tests, compileall and the supervisor/identity harnesses. The new snapshot and pre-serialization size tests passed.
+
+**Residual:** the codec remains transport-neutral. It does not authenticate a peer, establish keys, validate Guardian capabilities or provide OS process isolation. Operational readiness remains **NOT READY**.
+
 **Operational verdict: NOT READY.**
