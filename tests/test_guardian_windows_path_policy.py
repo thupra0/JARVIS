@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import PureWindowsPath
+
+from guardian.windows_path_policy import validate_windows_path_syntax
+
+
+class WindowsPathPolicyTests(unittest.TestCase):
+    def test_accepts_absolute_local_drive_paths(self):
+        self.assertEqual(
+            validate_windows_path_syntax(
+                r"C:\\Program Files\\JARVIS\\worker.exe", purpose="executable"
+            ),
+            r"C:\\Program Files\\JARVIS\\worker.exe",
+        )
+        self.assertEqual(
+            validate_windows_path_syntax(
+                "D:/JARVIS/runtime", purpose="working_directory"
+            ),
+            r"D:\\JARVIS\\runtime",
+        )
+
+    def test_accepts_pathlike_values(self):
+        value = PureWindowsPath(r"C:\\JARVIS\\worker.exe")
+        self.assertEqual(
+            validate_windows_path_syntax(value, purpose="executable"),
+            str(value),
+        )
+
+    def test_rejects_unc_and_device_namespaces(self):
+        for value in (
+            r"\\\\server\\share\\worker.exe",
+            r"\\\\?\\C:\\worker.exe",
+            r"\\\\.\\C:\\worker.exe",
+            r"\\??\\C:\\worker.exe",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_windows_path_syntax(value, purpose="executable")
+
+    def test_rejects_alternate_data_streams(self):
+        with self.assertRaisesRegex(ValueError, "reserved Win32"):
+            validate_windows_path_syntax(
+                r"C:\\JARVIS\\worker.exe:payload", purpose="executable"
+            )
+
+    def test_rejects_relative_and_drive_relative_paths(self):
+        for value in ("worker.exe", r"C:worker.exe", r"\\worker.exe"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_windows_path_syntax(value, purpose="executable")
+
+    def test_rejects_traversal_and_win32_alias_components(self):
+        for value in (
+            r"C:\\JARVIS\\..\\worker.exe",
+            r"C:\\JARVIS\\folder.\\worker.exe",
+            r"C:\\JARVIS\\folder \\worker.exe",
+            r"C:\\JARVIS\\CON.txt",
+            r"C:\\JARVIS\\LPT1\\worker.exe",
+            r"C:\\JARVIS\\bad?.exe",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_windows_path_syntax(value, purpose="executable")
+
+    def test_rejects_control_characters_and_invalid_purpose(self):
+        with self.assertRaises(ValueError):
+            validate_windows_path_syntax("C:\\JARVIS\\bad\x00.exe", purpose="executable")
+        with self.assertRaises(ValueError):
+            validate_windows_path_syntax(r"C:\\JARVIS\\worker.exe", purpose="process")
+
+
+if __name__ == "__main__":
+    unittest.main()
