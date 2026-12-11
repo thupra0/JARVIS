@@ -288,3 +288,15 @@ Hosted Windows workflow [48777859728](https://github.com/thupra0/JARVIS/actions/
 The 438-test full suite includes the expanded 14-test Windows path-policy module and Unicode alias regressions. The same complete suite and smoke test ran on all four Python versions, with three repetitions each.
 
 This was hosted Windows CI, not the owner's local Windows 11 laptop. No Java suite was run because this repository contains no Java source/build/test project. No live external systems or real user data were attacked. Guardian remains **NOT READY** for real desktop automation, process launch or ERP access.
+
+
+### RT-24 — Guardian/Core authority modules lacked an explicit static side-effect boundary
+**Severity: Defense-in-depth / regression-control gap. Status: Fixed with CI-enforced tests.**
+
+The Executor package had AST regression checks against process, network and dynamic-code primitives, but equivalent checks did not explicitly cover Guardian authority/policy modules and the Core task-graph validator. This left a future accidental import/call of process or network functionality in a policy module less likely to be caught before merge.
+
+Added `tests/test_guardian_static_boundary.py` to inspect the Guardian state, transition, contract, controller, runtime, capability, canonicalization, policy, SQLite repository/backup and disabled-assembly modules, plus `core/task_graph.py`. It rejects dangerous process/network imports and dynamic execution primitives, asserts that ctypes remains confined to the dedicated Windows supervisor module, and verifies that the default Guardian assembly remains FROZEN with its action gate closed and no queued work.
+
+The Windows workflow now runs this check as a separately named stage and the full suite also discovers it.
+
+**Limit:** AST checks are regression tripwires, not a sandbox, proof against obfuscated/dynamic behavior, supply-chain audit, or substitute for authenticated IPC and OS isolation.
