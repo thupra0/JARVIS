@@ -660,6 +660,10 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 calls.append("drain")
                 return 1
 
+            def DisconnectNamedPipe(self, *_args):
+                calls.append("disconnect")
+                return 1
+
             def CloseHandle(self, *_args):
                 calls.append("close_event")
                 return 1
@@ -676,7 +680,10 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
         self.assertEqual(
             calls,
-            ["create_event", "connect", "wait", "cancel", "drain", "close_event"],
+            [
+                "create_event", "connect", "wait", "cancel",
+                "drain", "disconnect", "close_event",
+            ],
         )
 
     def test_pipe_read_wait_failure_disconnects_after_draining_operation(self):
