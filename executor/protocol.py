@@ -113,9 +113,78 @@ def _freeze(value):
     return value
 
 
+def _snapshot_json_value(
+    value, *, depth: int = 0, budget: list[int] | None = None
+):
+    """Copy exact built-in JSON values before validation/serialization.
+
+    The encoder must serialize the same object graph it validated. A caller
+    may mutate its original dict/list concurrently, so retain no references to
+    caller-owned containers. Snapshot failures caused by concurrent mutation
+    are rejected rather than leaking RuntimeError from the codec.
+    """
+    if budget is None:
+        budget = [0]
+    budget[0] += 1
+    if budget[0] > _MAX_TOTAL_NODES:
+        raise FrameRejected("TOO_MANY_ITEMS")
+    if depth > _MAX_DEPTH:
+        raise FrameRejected("NESTING_TOO_DEEP")
+    if value is None or type(value) is bool:
+        return value
+    if type(value) is int:
+        if not _MIN_INTEGER <= value <= _MAX_INTEGER:
+            raise FrameRejected("INTEGER_OUT_OF_RANGE")
+        return value
+    if type(value) is float:
+        raise FrameRejected("FLOAT_NOT_SUPPORTED")
+    if type(value) is str:
+        if len(value) > _MAX_STRING_CHARS:
+            raise FrameRejected("STRING_TOO_LARGE")
+        try:
+            value.encode("utf-8", "strict")
+        except UnicodeEncodeError:
+            raise FrameRejected("INVALID_UTF8_TEXT") from None
+        return value
+    if type(value) is list:
+        if len(value) > _MAX_ITEMS:
+            raise FrameRejected("TOO_MANY_ITEMS")
+        try:
+            items = tuple(value)
+        except RuntimeError:
+            raise FrameRejected("CONCURRENT_MUTATION") from None
+        return [
+            _snapshot_json_value(item, depth=depth + 1, budget=budget)
+            for item in items
+        ]
+    if type(value) is dict:
+        if len(value) > _MAX_ITEMS:
+            raise FrameRejected("TOO_MANY_ITEMS")
+        try:
+            items = tuple(value.items())
+        except RuntimeError:
+            raise FrameRejected("CONCURRENT_MUTATION") from None
+        snapshot = {}
+        for key, item in items:
+            if type(key) is not str or not key or len(key) > 128:
+                raise FrameRejected("INVALID_OBJECT_KEY")
+            try:
+                key.encode("utf-8", "strict")
+            except UnicodeEncodeError:
+                raise FrameRejected("INVALID_OBJECT_KEY") from None
+            snapshot[key] = _snapshot_json_value(
+                item, depth=depth + 1, budget=budget
+            )
+        return snapshot
+    raise FrameRejected("UNSUPPORTED_JSON_TYPE")
+
+
 def validate_message(message: object) -> dict:
     if type(message) is not dict:
         raise FrameRejected("MESSAGE_MUST_BE_OBJECT")
+    # Snapshot first: validation and JSON serialization must operate on the
+    # same immutable-by-ownership graph, not caller-owned mutable containers.
+    message = _snapshot_json_value(message)
     # Reject string subclasses before set/equality operations can dispatch
     # caller-controlled __hash__ or __eq__ implementations.
     if any(type(key) is not str for key in message):
