@@ -65,6 +65,9 @@ jobs:
       - name: Run Guardian and Core static security boundaries
         run: python -m unittest tests.test_guardian_static_boundary -v
 
+      - name: Run Windows pipe peer identity contract tests
+        run: python -m unittest tests.test_guardian_windows_identity -v
+
       - name: Run full JARVIS unit-test suite
         run: python -m unittest discover -s tests -t . -v
 
