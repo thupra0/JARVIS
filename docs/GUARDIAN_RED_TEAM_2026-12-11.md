@@ -373,3 +373,22 @@ ImpersonateNamedPipeClient impersonates the security context associated with the
 The initial role-separation direction treated distinct AppContainer package SIDs as the primary Core/Executor identities. A package SID is not a secret. A malicious process under the same user may be able to create or launch a process using the same AppContainer profile and therefore present the same package SID. The earlier token check proved package identity, not exclusive ownership of that role.
 
 **Correction:** use distinct virtual service accounts for Guardian, Core and Executor, each with SERVICE_SID_TYPE_RESTRICTED. Verify a named-pipe peer's actual impersonation token: expected service SID as TokenUser, in enabled TokenGroups and in TokenRestrictedSids. AppContainer becomes defense-in-depth only. Prove on Windows that the ordinary same-user attacker cannot obtain/open/duplicate the service token, open the process with sensitive rights, stop/reconfigure the service, or access its pipe endpoint. F2 owner approval and real Windows service tests remain required.
+
+
+## RT-31 — Named-pipe primitives are not yet an authenticated production IPC boundary
+
+**Severity: Critical. Status: Primitive implementation and hosted tests pass; production integration OPEN.**
+
+The Windows adapter now creates a protected local-only message pipe, rejects remote clients and duplicate first instances, restricts client access to data I/O (not instance creation), applies bounded overlapped connect/read/write operations, reads a fixed HELLO before peer-token inspection, and verifies AppContainer or restricted service-token claims.
+
+**Residual attack surface:** HELLO is not cryptographic authentication. No server authentication to the client is implemented. No protected provisioning or rotation of session keys exists. The authenticated HMAC framing is not bound to this pipe transport, connection identity or Guardian capability consumption. There is no GuardianController request/response dispatch loop, concurrency policy, reconnect/replay recovery or full end-to-end Core–Guardian–Executor process test.
+
+**Required:** authenticate both endpoints, provision keys outside Core, bind each framed message to the verified OS peer and connection/session, independently reconstruct the canonical action in Guardian, consume a one-use capability, and reject all other requests. Fuzz the integrated transport and test wrong-role, replay, disconnect, reconnect and service-restart cases. Until then, do not enable actions.
+
+## RT-32 — Service identity helpers do not establish service isolation until applied and attacked
+
+**Severity: Critical. Status: Configuration/query helpers implemented; JARVIS service installation and negative access tests OPEN.**
+
+The adapter can resolve NT SERVICE SIDs, query/configure SERVICE_SID_TYPE_RESTRICTED for allowlisted stopped JARVIS service names, inspect a service object's DACL, and apply a restrictive SYSTEM/Administrators service-object DACL. No JARVIS service has been installed or modified. Service-object ACLs are not process-object ACLs.
+
+**Required:** owner approval under F2; install each service under its own virtual account; verify actual TokenUser, TokenGroups, TokenRestrictedSids and privileges; set and inspect service and process DACLs; from a same-user standard process attempt sensitive OpenProcess rights, handle duplication, thread creation, termination, service stop/reconfigure and binary replacement. Capture granted/denied masks. A single unexpected sensitive access blocks acceptance. Do not infer protection from helper code or a green CI run.
