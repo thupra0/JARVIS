@@ -1,0 +1,145 @@
+# JARVIS Guardian red-team review — 2026-12-11
+
+## Executive verdict
+
+**Guardian is a substantially tested reference safety core, not a production enforcement boundary.**
+
+The review covered the Guardian package, its SQLite repository and backup adapter, the Windows Job Object supervisor, the Executor-to-Guardian in-process lifecycle bridge, the related tests and the security contracts. The review found and fixed several concrete recovery and lifecycle defects. It also confirmed that several production-critical security boundaries are still only contracts or design drafts.
+
+No real-world files, credentials, browser profiles, public services or third-party systems were attacked. Adversarial tests use synthetic requests, temporary SQLite databases, mocked Win32 failure cases and disposable child processes.
+
+## Review scope
+
+- guardian/state.py, transitions.py, contracts.py
+- guardian/controller.py, capabilities.py, runtime.py
+- guardian/action_canonical.py, action_policy.py, unavailable.py
+- guardian/sqlite_repository.py, sqlite_backup.py
+- guardian/windows_job.py
+- executor/guardian_lifecycle.py and the Executor dispatcher boundary
+- Guardian controller, capability, contract, persistence, recovery, supervisor and reference-flow tests
+- IPC, storage, process-supervision and input-boundary design documents
+
+## Fixed findings
+
+### RT-01 — Cross-epoch request-ID collision could hide an unresolved action
+**Severity: High. Status: Fixed and regression-tested.**
+
+The SQLite recovery scan originally keyed unresolved starts only by request ID. Request IDs can be reused after a Guardian restart because the state epoch changes. A later-epoch completion could therefore erase an earlier-epoch unresolved start with the same request ID.
+
+The recovery scan now keys lifecycle events by (epoch, request_id) and returns epoch-qualified recovery identifiers. Regression coverage proves that a later completion cannot clear the earlier unresolved action.
+
+### RT-02 — Persisted unresolved actions were not enforced by controller recovery
+**Severity: Critical for recovery safety. Status: Fixed fail-closed; manual reconciliation remains unimplemented.**
+
+The SQLite repository could identify unresolved actions, but Guardian startup did not consume that information. A fresh in-memory runtime registry could therefore appear empty after restart even when the audit log recorded an action start without a terminal record.
+
+The repository contract now requires unresolved_action_ids(). Guardian loads and validates the durable recovery history, exposes recovery_pending_action_ids, refuses RESUME while unresolved actions remain, and refuses to report DISENGAGED while a persisted unresolved action remains. A missing or malformed recovery-history interface makes startup unavailable.
+
+This is deliberately conservative. There is no automatic way to clear an unknown side-effect outcome. A reviewed external reconciliation procedure and owner-approved recovery UX are still required.
+
+### RT-03 — Lifecycle proposal substitution at STARTED/finalize
+**Severity: High. Status: Fixed and regression-tested.**
+
+The in-process lifecycle bridge originally checked the proposal against the authorized request during authorization, but did not re-check that the same validated proposal reached the start and terminal callbacks.
+
+The bridge now binds the exact validated proposal used at authorization and rejects a different proposal at start or finalize. A regression test proves that a substituted proposal cannot start or complete the original reservation.
+
+### RT-04 — Missing reservation could leave a false unresolved start record
+**Severity: Medium. Status: Fixed and regression-tested.**
+
+The controller durably recorded ACTION_START_REQUESTED before asking the runtime registry to cross the start boundary. If the registry definitively returned NOT_FOUND, the audit could remain unresolved even though no reservation existed and no side effect could have started.
+
+The controller now writes a matching ACTION_ABORTED terminal event for this exact NOT_FOUND case. It does not do so for uncertain exceptions or other failure decisions.
+
+### RT-05 — Shutdown evidence allowed two identities for one PID
+**Severity: Medium. Status: Fixed and regression-tested.**
+
+A malformed evidence set could contain two different creation-time/image identities for the same PID and still satisfy set equality. Shutdown evidence now rejects duplicate PIDs within each process-identity set.
+
+### RT-06 — Epoch/revision exhaustion could leave an invalid snapshot
+**Severity: Medium. Status: Fixed and regression-tested.**
+
+Counter exhaustion during persistence-record construction could raise before the normal storage-failure handler and leave an out-of-range in-memory epoch. Record/event construction now fails closed, marks storage unavailable and clamps the in-memory epoch to the supported signed-64-bit range so snapshots remain valid.
+
+## Open production blockers
+
+### RT-07 — No authenticated Windows IPC or OS-enforced Core/Executor role identity
+**Severity: Critical for operational use. Status: Not implemented.**
+
+AuthenticatedExecutorConnection is a typed assertion, not proof of process identity. Any code able to instantiate or call the in-process objects can construct such a value. No Windows named-pipe/socket server, endpoint ACL, mutual authentication, peer-token validation, role separation, trusted key bootstrap or IPC replay boundary is connected to Guardian.
+
+**Consequence:** the reference controller must not be exposed as a production authorization endpoint. Same-user process impersonation is not solved.
+
+### RT-08 — Shutdown evidence and human authorization have no production providers
+**Severity: Critical for operational use. Status: Not implemented.**
+
+The controller accepts injected authorization, coordination and evidence providers. The data contracts validate shape, but they cannot prove that a human authenticated, a process terminated, a descendant exited, or a resource was released. The tests use fakes.
+
+**Consequence:** no production DISENGAGED claim is justified until trusted Windows-backed providers are implemented and independently reviewed.
+
+### RT-09 — Emergency FREEZE can wait behind the controller lock and persistence I/O
+**Severity: High availability/safety concern. Status: Open.**
+
+Several controller operations perform synchronous repository commits while holding the main state lock. FREEZE must acquire that same lock before changing the in-memory state. A slow SQLite operation, lock contention or storage busy timeout can therefore delay the local emergency transition.
+
+The action gate is fail-closed after the transition, but the claimed immediate emergency response is not yet a lock-independent guarantee. A separately linearized emergency gate and a tested lock-order design are required before claiming bounded FREEZE latency.
+
+### RT-10 — SQLite state/audit storage is not tamper-evident or anti-rollback
+**Severity: High. Status: Open.**
+
+The adapter has transactional consistency, schema/application identifiers and corruption checks. It does not authenticate database contents, prevent a same-user attacker from rewriting valid rows, detect restoration of an older valid database, establish restrictive Windows ACLs, or protect keys with DPAPI/another approved mechanism. The application ID is an identifier, not a cryptographic trust anchor.
+
+### RT-11 — Backup is not complete disaster recovery
+**Severity: High. Status: Partially implemented.**
+
+The new helper performs SQLite online backup, full integrity/schema/application checks and same-directory atomic replacement. Tests cover restore round-trips, corruption, unresolved actions, reserved URI characters and concurrent writers.
+
+It does not provide encryption, authenticity, anti-rollback, off-device/offline storage, retention, scheduled backups, directory-entry durability guarantees after power loss, or a tested recovery-time/recovery-point objective. A copy on the same laptop does not protect against disk loss, theft or ransomware.
+
+### RT-12 — Windows process launch remains path-race-prone and is not a sandbox
+**Severity: High. Status: Open.**
+
+The standalone supervisor rejects UNC/device-prefix paths, uses an absolute executable, creates the process suspended, assigns it to a Job Object and only then resumes it. However, path-based validation still has reparse-point/TOCTOU exposure; it does not use a handle-bound executable identity through creation. The child environment is inherited unchanged. There is no restricted token/AppContainer, explicit mitigation policy, DLL search hardening, executable allowlist/signature verification, or per-process/job memory and CPU limit.
+
+The adapter is not wired into GuardianController and does not provide a complete independently verified descendant/resource inventory.
+
+### RT-13 — Audit growth and request-rate controls are incomplete
+**Severity: Medium. Status: Open.**
+
+The audit table is append-only and has no retention/archive/size policy. Some rejected capability and lifecycle attempts are persisted synchronously. There is no Guardian-side per-client authenticated rate limit because the IPC edge does not yet exist. A future endpoint must bound request rates and audit growth without silently deleting security evidence.
+
+### RT-14 — In-process timeout/cancellation is cooperative, not hard termination
+**Severity: High for side-effecting operations. Status: Open.**
+
+The Executor dispatcher and Guardian lifecycle bridge run in-process with trusted test handlers. Cancellation and timeout do not provide a hard OS termination boundary. A handler or external side effect may continue after a cooperative deadline unless a real isolated worker and operation-specific cancellation/verification contract exists.
+
+### RT-15 — Interrupted DISENGAGING recovery is intentionally blocked
+**Severity: High operational limitation. Status: Open by design.**
+
+A restarted controller remains blocked when persisted state is DISENGAGING. It cannot safely reconstruct process handles or prove what stopped. No recovery verifier or manual reconciliation flow exists yet. It must not be changed to auto-finalize.
+
+### RT-16 — Windows path and storage edge cases need target-machine validation
+**Severity: Medium/High. Status: Open.**
+
+Parent-directory reparse points, ADS, hard links, path replacement races, file ACLs, open-handle restore failures and power-loss durability have not been tested on the owner's Windows 11 laptop. The generic Path.resolve() check is not the handle-based canonicalization described in docs/EXECUTOR_INPUT_BOUNDARY.md.
+
+## Verification evidence
+
+The CI workflow runs four stages on Windows for Python 3.11, 3.12 and 3.13, with three repetitions per version:
+
+1. Focused SQLite backup/recovery tests.
+2. Focused Guardian integration smoke suite.
+3. Full JARVIS unittest suite.
+4. Real disposable Windows Job Object supervisor adapter harness.
+
+The last fully completed run before the final counter-exhaustion regression was run 48754954751, all 9/9 jobs successful. Each job reported 8 focused recovery tests, 112 smoke tests, 409 full-suite tests, and a passing Windows supervisor harness. The latest run for the counter-exhaustion test is tracked separately in GitHub Actions and must finish green before this report is treated as the final tested snapshot.
+
+Hosted Windows CI is not execution on the owner's Windows 11 laptop. The real process harness ran on hosted Windows runners; local Windows 11 verification remains required.
+
+## Operational verdict
+
+**NOT READY FOR REAL DESKTOP AUTOMATION, PROCESS LAUNCH, OR ERP ACCESS.**
+
+The reference Guardian has meaningful policy, capability, lifecycle, persistence and recovery regression coverage. Its default assembly remains disabled. The open IPC, identity, evidence-provider, lock-priority, storage-integrity, worker-isolation and recovery gates are not optional polish; they are the actual security boundary.
+
+Keep the production action gate disabled until these blockers are implemented, tested on the target Windows machine, independently reviewed and approved by the owner.
