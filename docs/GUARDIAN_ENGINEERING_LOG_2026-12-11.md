@@ -450,3 +450,14 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Microsoft references: [CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw) and its documented default security descriptor/environment behavior.
 - These are recorded as open architecture/deployment blockers, not silently papered over with guessed ACLs or an unreviewed environment allowlist. The service identity that owns worker creation must be resolved first.
 - Production verdict remains NOT READY; no automation gate was opened.
+
+
+## Verification after RT-33 / RT-34 code corrections — 2026-12-11
+
+- The first hosted attempt exposed a test-fixture error in the new native token-buffer tests: the mocked value was a ctypes Structure rather than the byte buffer returned by GetTokenInformation. The implementation was not relaxed; the test fixture was corrected to provide a real ctypes string buffer.
+- Hosted Windows workflow [48799260645](https://github.com/thupra0/JARVIS/actions/runs/48799260645) then completed successfully: **12/12 jobs passed** on tested commit `98a5c727d39cfa3d1b97cf5afd6e455fd7f74e15caeb9945af4945feb2e9b9f4`.
+- Matrix: Python 3.11, 3.12, 3.13 and 3.14, three repetitions each.
+- Per job: 11 backup/recovery tests; 125 Guardian smoke tests; 17 authenticated protocol/fuzz tests; 4 static-boundary tests; 29 Windows identity/pipe tests; repository-wide compileall; 474 full-suite tests; Windows Job Object adapter harness; 6 supervisor failure-path tests; AppContainer identity probe.
+- Aggregate: 5,688 full-suite executions (474 × 12), 132 backup/recovery, 1,500 smoke, 204 authenticated framing/fuzz, 48 static-boundary, 348 Windows identity/pipe, 72 supervisor failure-path, 12 Job Object adapter passes and 12 AppContainer probe passes. Focused stages overlap full discovery.
+- This hosted run verifies the enabled TokenGroups filter and pending-launch termination accounting. It does not validate real JARVIS service identities, same-user process/service ACL denial, sanitized environment inheritance, server authentication, production IPC/controller integration or local Windows 11 behavior.
+- Documentation-only commits after the tested code SHA record RT-35/RT-36. Main remains untouched. Default assembly remains disabled; production verdict remains NOT READY.
