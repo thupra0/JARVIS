@@ -386,7 +386,7 @@ class SQLiteGuardianRepository(GuardianRepository):
             self._quick_check(connection)
             rows = connection.execute(
                 """
-                SELECT event_type, request_id
+                SELECT event_type, epoch, request_id
                 FROM guardian_audit
                 WHERE request_id IS NOT NULL
                 ORDER BY sequence ASC
