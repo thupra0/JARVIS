@@ -63,6 +63,11 @@ RESUME checked persisted unresolved action starts but did not check the live act
 
 RESUME now requires the Guardian-owned action registry to return a valid empty in-flight set before human authentication and the RUNNING transition. Registry failure or any remaining reservation keeps the gate closed. A regression test verifies that RESUME is blocked until the RESERVED action is aborted.
 
+### RT-08 — Disabled action adapter referenced missing lifecycle decision imports
+**Severity: Medium. Status: Fixed and regression-tested.**
+
+The disabled ActionRuntimeRegistry adapter referenced ActionStartDecision and ActionAbortDecision without importing them. Its methods could raise NameError instead of returning the typed fail-closed decisions expected by the contract. The imports are corrected and a direct adapter test now verifies both return values.
+
 ### RT-06 — Epoch/revision exhaustion could leave an invalid snapshot
 **Severity: Medium. Status: Fixed and regression-tested.**
 
