@@ -133,9 +133,11 @@ The Executor dispatcher and Guardian lifecycle bridge run in-process with truste
 A restarted controller remains blocked when persisted state is DISENGAGING. It cannot safely reconstruct process handles or prove what stopped. No recovery verifier or manual reconciliation flow exists yet. It must not be changed to auto-finalize.
 
 ### RT-18 — Windows path and storage edge cases need target-machine validation
-**Severity: Medium/High. Status: Open.**
+**Severity: Medium/High. Status: Partially mitigated; handle-based validation remains open.**
 
-Parent-directory reparse points, ADS, hard links, path replacement races, file ACLs, open-handle restore failures and power-loss durability have not been tested on the owner's Windows 11 laptop. The generic Path.resolve() check is not the handle-based canonicalization described in docs/EXECUTOR_INPUT_BOUNDARY.md.
+A new platform-independent lexical policy is applied to executable and working-directory inputs before the supervisor resolves them. It rejects UNC/device namespaces, alternate data streams, relative/drive-relative paths, traversal components, Win32-invalid characters, reserved DOS device names, control characters and trailing dot/space aliases. Seven focused tests run in the hosted Windows matrix.
+
+Parent-directory reparse points, hard links, path replacement races, file ACLs, open-handle restore failures and power-loss durability have not been tested on the owner's Windows 11 laptop. The policy does not bind the validated name to a file handle and does not remove CreateProcess path TOCTOU exposure.
 
 ## Verification evidence
 
@@ -201,3 +203,13 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Hosted Windows workflow [48765443597](https://github.com/thupra0/JARVIS/actions/runs/48765443597) passed **12/12 jobs** across Python 3.11, 3.12, 3.13 and 3.14 (three repetitions each): 8 backup/recovery tests, 118 Guardian smoke tests, 415 full-suite tests, the real Windows Job Object adapter and 6 supervisor failure-path tests per job.
 - Aggregate: 96 backup/recovery executions, 1,416 smoke executions, 4,980 full-suite executions, 12 adapter passes and 72 supervisor failure-path executions.
 - This is hosted Windows evidence only. The controller still serializes persistence, FREEZE return/peer notification can be delayed, and this latch is not process termination or a cross-process emergency channel. Production remains NOT READY.
+
+
+## Windows path lexical hardening — 2026-12-11
+
+- Added `guardian/windows_path_policy.py`, a platform-independent lexical validator for absolute local drive paths.
+- Wired the policy into `WindowsJobSupervisor` for both executable and working-directory inputs before filesystem checks and process creation.
+- Added seven tests covering accepted local paths and rejection of UNC/device namespaces, ADS, relative paths, traversal, trailing dot/space aliases, reserved DOS device names, invalid characters and control characters.
+- Hosted Windows workflow [48766178683](https://github.com/thupra0/JARVIS/actions/runs/48766178683) passed 12/12 jobs across Python 3.11–3.14, three repetitions each: 8 backup/recovery tests, 118 smoke tests, 422 full-suite tests, the Windows Job Object adapter and 6 supervisor failure-path tests per job.
+- Aggregate: 96 backup/recovery executions, 1,416 smoke executions, 5,064 full-suite executions, 12 adapter passes and 72 failure-path executions.
+- This is lexical hardening only. Reparse-point/handle identity, path replacement races, ACLs and local Windows 11 validation remain open. The supervisor remains standalone and is not a sandbox.
