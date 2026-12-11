@@ -301,3 +301,10 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Aggregate: 132 backup/recovery executions, 1,488 smoke executions, 5,256 full-suite executions, 12 adapter passes, 72 failure-path executions.
 - Windows path policy now has 14 tests including Unicode drive-confusable, bidi/zero-width/surrogate, and superscript DOS device-name regressions.
 - Hosted Windows only. This does not replace local Windows 11 validation or the missing production OS/IPC enforcement boundaries.
+
+
+## Guardian/Core static boundary regression controls — 2026-12-11
+
+- Added three static/default-assembly tests covering process/network/dynamic-code imports in Guardian authority modules and Core's task-graph validator, ctypes confinement to `guardian/windows_job.py`, and fail-closed disabled assembly invariants.
+- Workflow now executes this as a distinct named stage and again through full test discovery.
+- These tests do not replace Windows IPC, token/role identity, process isolation, authenticated storage or local Windows 11 validation.
