@@ -158,6 +158,41 @@ class ScryptRecoveryPasswordTests(unittest.TestCase):
         self.assertEqual(normal.disengage_calls, 1)
         self.assertEqual(guard.started, 1)
 
+    def test_attempt_guard_requires_exact_true(self):
+        class TruthyGuard(MemoryAttemptGuard):
+            def begin_attempt(self):
+                self.started += 1
+                return 1
+
+        record = ScryptRecoveryPassword.create_record("correct horse battery staple")
+        verifier = ScryptMasterRecoveryVerifier(
+            credential_store=MemoryCredentialStore(record),
+            attempt_guard=TruthyGuard(),
+        )
+        self.assertIs(
+            verifier.verify_disengaged_recovery(
+                snapshot(), master_password="correct horse battery staple"
+            ),
+            AuthorizationDecision.DENIED,
+        )
+
+    def test_success_reset_failure_fails_closed(self):
+        class BrokenSuccessGuard(MemoryAttemptGuard):
+            def record_success(self):
+                raise OSError("durable lockout reset failed")
+
+        record = ScryptRecoveryPassword.create_record("correct horse battery staple")
+        verifier = ScryptMasterRecoveryVerifier(
+            credential_store=MemoryCredentialStore(record),
+            attempt_guard=BrokenSuccessGuard(),
+        )
+        self.assertIs(
+            verifier.verify_disengaged_recovery(
+                snapshot(), master_password="correct horse battery staple"
+            ),
+            AuthorizationDecision.DENIED,
+        )
+
     def test_verifier_refuses_non_disengaged_state(self):
         record = ScryptRecoveryPassword.create_record("correct horse battery staple")
         guard = MemoryAttemptGuard()
