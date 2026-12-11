@@ -330,3 +330,13 @@ Aggregate across 12 jobs: 132 backup/recovery executions, 1,488 smoke executions
 The 443-test full suite includes the new concurrent send sequencing and simultaneous replay-race tests, plus Guardian/Core static-boundary regressions. No code changes were made after the tested code/workflow SHA `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f`; subsequent commits only updated documentation.
 
 This remains hosted Windows CI, not local Windows 11 validation. Static checks and framing tests do not supply a real Windows IPC transport, OS role identity, key provisioning, production human authentication, authenticated anti-rollback storage, or production process isolation. Operational verdict remains **NOT READY**.
+
+
+### RT-26 — Same-user malicious process threat model was unresolved
+**Severity: Critical architectural gate. Status: Owner decision resolved; enforcement remains open.**
+
+On 2026-12-11 the owner explicitly approved protection against malicious software running under the same standard Windows user account. This closes the policy ambiguity but raises the implementation requirement: process separation, same-SID named-pipe ACLs, PID/path checks, protocol role strings, shared secrets known to Core, and inherited handles alone do not meet the requirement.
+
+The architecture must demonstrate OS-enforced role identities and resource boundaries, with negative tests for unauthorized same-user process access, process inspection/injection attempts, capability theft, endpoint impersonation, stale handles and restart races. Distinct AppContainer identities or a separate restricted account/service identity with a narrowly scoped interactive broker remain candidate designs, not selected or implemented solutions.
+
+Local administrator, kernel compromise and arbitrary code execution inside Guardian remain explicit limitations of the initial user-mode threat model. No protected automation may be enabled until the selected boundary is implemented and adversarially verified.
