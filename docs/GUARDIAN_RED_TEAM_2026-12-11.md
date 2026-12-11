@@ -75,69 +75,69 @@ Counter exhaustion during persistence-record construction could raise before the
 
 ## Open production blockers
 
-### RT-07 — No authenticated Windows IPC or OS-enforced Core/Executor role identity
+### RT-09 — No authenticated Windows IPC or OS-enforced Core/Executor role identity
 **Severity: Critical for operational use. Status: Not implemented.**
 
 AuthenticatedExecutorConnection is a typed assertion, not proof of process identity. Any code able to instantiate or call the in-process objects can construct such a value. No Windows named-pipe/socket server, endpoint ACL, mutual authentication, peer-token validation, role separation, trusted key bootstrap or IPC replay boundary is connected to Guardian.
 
 **Consequence:** the reference controller must not be exposed as a production authorization endpoint. Same-user process impersonation is not solved.
 
-### RT-08 — Shutdown evidence and human authorization have no production providers
+### RT-10 — Shutdown evidence and human authorization have no production providers
 **Severity: Critical for operational use. Status: Not implemented.**
 
 The controller accepts injected authorization, coordination and evidence providers. The data contracts validate shape, but they cannot prove that a human authenticated, a process terminated, a descendant exited, or a resource was released. The tests use fakes.
 
 **Consequence:** no production DISENGAGED claim is justified until trusted Windows-backed providers are implemented and independently reviewed.
 
-### RT-09 — Emergency FREEZE can wait behind the controller lock and persistence I/O
+### RT-11 — Emergency FREEZE can wait behind the controller lock and persistence I/O
 **Severity: High availability/safety concern. Status: Open.**
 
 Several controller operations perform synchronous repository commits while holding the main state lock. FREEZE must acquire that same lock before changing the in-memory state. A slow SQLite operation, lock contention or storage busy timeout can therefore delay the local emergency transition.
 
 The action gate is fail-closed after the transition, but the claimed immediate emergency response is not yet a lock-independent guarantee. A separately linearized emergency gate and a tested lock-order design are required before claiming bounded FREEZE latency.
 
-### RT-10 — SQLite state/audit storage is not tamper-evident or anti-rollback
+### RT-12 — SQLite state/audit storage is not tamper-evident or anti-rollback
 **Severity: High. Status: Open.**
 
 The adapter has transactional consistency, schema/application identifiers and corruption checks. It does not authenticate database contents, prevent a same-user attacker from rewriting valid rows, detect restoration of an older valid database, establish restrictive Windows ACLs, or protect keys with DPAPI/another approved mechanism. The application ID is an identifier, not a cryptographic trust anchor.
 
-### RT-11 — Backup is not complete disaster recovery
+### RT-13 — Backup is not complete disaster recovery
 **Severity: High. Status: Partially implemented.**
 
 The new helper performs SQLite online backup, full integrity/schema/application checks and same-directory atomic replacement. Tests cover restore round-trips, corruption, unresolved actions, reserved URI characters and concurrent writers.
 
 It does not provide encryption, authenticity, anti-rollback, off-device/offline storage, retention, scheduled backups, directory-entry durability guarantees after power loss, or a tested recovery-time/recovery-point objective. A copy on the same laptop does not protect against disk loss, theft or ransomware.
 
-### RT-12 — Windows process launch remains path-race-prone and is not a sandbox
+### RT-14 — Windows process launch remains path-race-prone and is not a sandbox
 **Severity: High. Status: Open.**
 
 The standalone supervisor rejects UNC/device-prefix paths, uses an absolute executable, creates the process suspended, assigns it to a Job Object and only then resumes it. However, path-based validation still has reparse-point/TOCTOU exposure; it does not use a handle-bound executable identity through creation. The child environment is inherited unchanged. There is no restricted token/AppContainer, explicit mitigation policy, DLL search hardening, executable allowlist/signature verification, or per-process/job memory and CPU limit.
 
 The adapter is not wired into GuardianController and does not provide a complete independently verified descendant/resource inventory.
 
-### RT-13 — Audit growth and request-rate controls are incomplete
+### RT-15 — Audit growth and request-rate controls are incomplete
 **Severity: Medium. Status: Open.**
 
 The audit table is append-only and has no retention/archive/size policy. Some rejected capability and lifecycle attempts are persisted synchronously. There is no Guardian-side per-client authenticated rate limit because the IPC edge does not yet exist. A future endpoint must bound request rates and audit growth without silently deleting security evidence.
 
-### RT-14 — In-process timeout/cancellation is cooperative, not hard termination
+### RT-16 — In-process timeout/cancellation is cooperative, not hard termination
 **Severity: High for side-effecting operations. Status: Open.**
 
 The Executor dispatcher and Guardian lifecycle bridge run in-process with trusted test handlers. Cancellation and timeout do not provide a hard OS termination boundary. A handler or external side effect may continue after a cooperative deadline unless a real isolated worker and operation-specific cancellation/verification contract exists.
 
-### RT-15 — Interrupted DISENGAGING recovery is intentionally blocked
+### RT-17 — Interrupted DISENGAGING recovery is intentionally blocked
 **Severity: High operational limitation. Status: Open by design.**
 
 A restarted controller remains blocked when persisted state is DISENGAGING. It cannot safely reconstruct process handles or prove what stopped. No recovery verifier or manual reconciliation flow exists yet. It must not be changed to auto-finalize.
 
-### RT-16 — Windows path and storage edge cases need target-machine validation
+### RT-18 — Windows path and storage edge cases need target-machine validation
 **Severity: Medium/High. Status: Open.**
 
 Parent-directory reparse points, ADS, hard links, path replacement races, file ACLs, open-handle restore failures and power-loss durability have not been tested on the owner's Windows 11 laptop. The generic Path.resolve() check is not the handle-based canonicalization described in docs/EXECUTOR_INPUT_BOUNDARY.md.
 
 ## Verification evidence
 
-The CI workflow runs four stages on Windows for Python 3.11, 3.12 and 3.13, with three repetitions per version:
+The CI workflow runs four stages on Windows for Python 3.11, 3.12, 3.13 and 3.14, with three repetitions per version (12 jobs total).
 
 1. Focused SQLite backup/recovery tests.
 2. Focused Guardian integration smoke suite.
@@ -155,3 +155,7 @@ Hosted Windows CI is not execution on the owner's Windows 11 laptop. The real pr
 The reference Guardian has meaningful policy, capability, lifecycle, persistence and recovery regression coverage. Its default assembly remains disabled. The open IPC, identity, evidence-provider, lock-priority, storage-integrity, worker-isolation and recovery gates are not optional polish; they are the actual security boundary.
 
 Keep the production action gate disabled until these blockers are implemented, tested on the target Windows machine, independently reviewed and approved by the owner.
+
+## Java test applicability
+
+The repository tree at the reviewed revision contains no Java source files, Java build descriptor (`pom.xml`, `build.gradle`, or `settings.gradle`), or Java test suite. JARVIS Guardian is implemented in Python. A Java matrix would test an unrelated empty project and would create false confidence, so no Java job is configured. If Java code is introduced, add a Java build and test matrix alongside its first implementation.
