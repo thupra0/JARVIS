@@ -369,3 +369,9 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Implemented explicit protected SDDL DACL generation and a native local-only first-instance message-pipe creator. DACL grants SYSTEM and the provisioned service SID full access, and one exact AppContainer SID read/write; no interactive-user ACE. Remote clients are rejected; pipe squatting/duplicate first instance fails closed.
 - Added native Windows creation test plus static and pure contract tests. Latest hosted CI is pending.
 - Remaining: actual service SID provisioning, pipe connection/read/write lifecycle, client-token verification integration, server authentication to clients, session key bootstrap, transport protocol binding and controller dispatch.
+
+## Bounded pipe connection — 2026-12-11
+
+- Pipe handles now use overlapped mode. A connection accept helper waits with a strict timeout, cancels pending connection safely and waits for I/O completion before closing the event.
+- Windows-only CI tests verify that a clientless pipe times out and that duplicate first-instance creation fails.
+- Read/write framing, end-to-end AppContainer client authentication, session key bootstrap, server authentication, service identity and controller integration remain open.
