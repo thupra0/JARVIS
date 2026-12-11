@@ -131,6 +131,14 @@ class ScryptRecoveryPasswordTests(unittest.TestCase):
             verifier.verify_disengaged_recovery(snapshot(), master_password="correct horse battery staple"),
             AuthorizationDecision.DENIED,
         )
+        # An exceptional store failure must not strand the process-wide KDF gate.
+        store.fail = False
+        self.assertIs(
+            verifier.verify_disengaged_recovery(
+                snapshot(), master_password="correct horse battery staple"
+            ),
+            AuthorizationDecision.APPROVED,
+        )
 
     def test_composite_keeps_normal_and_master_authorization_separate(self):
         record = ScryptRecoveryPassword.create_record("correct horse battery staple")
