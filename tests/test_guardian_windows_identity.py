@@ -16,6 +16,8 @@ from guardian.windows_identity import (
     configure_jarvis_service_sid_restricted,
     verify_named_pipe_service_client,
     receive_guardian_service_hello_and_verify,
+    open_guardian_named_pipe_client,
+    write_guardian_pipe_message,
     inspect_named_pipe_client,
     verify_named_pipe_client,
     build_guardian_pipe_sddl,
@@ -225,6 +227,30 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         finally:
             close_guardian_named_pipe(handle)
 
+
+
+    @unittest.skipUnless(os.name == "nt", "native pipe handshake requires Windows")
+    def test_native_pipe_hello_reads_and_rejects_wrong_service_identity(self):
+        pipe_name = rf"\\.\pipe\JARVIS.Guardian.handshake-{uuid.uuid4().hex}"
+        server_handle = create_guardian_named_pipe(
+            pipe_name,
+            service_sid="S-1-5-11",  # Test-only server creator access: Authenticated Users.
+            client_role_sid="S-1-1-0",  # Test-only client access: Everyone.
+        )
+        client_handle = None
+        try:
+            client_handle = open_guardian_named_pipe_client(pipe_name, timeout_ms=1000)
+            connect_guardian_named_pipe(server_handle, timeout_ms=1000)
+            write_guardian_pipe_message(client_handle, PIPE_HELLO, timeout_ms=1000)
+            expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+            with self.assertRaisesRegex(WindowsPeerIdentityError, "UNEXPECTED_SERVICE_USER_SID"):
+                receive_guardian_service_hello_and_verify(
+                    server_handle, expected, timeout_ms=1000
+                )
+        finally:
+            if client_handle is not None:
+                close_guardian_named_pipe(client_handle)
+            close_guardian_named_pipe(server_handle)
 
     def test_pipe_connect_timeout_is_bounded_and_exact(self):
         for timeout in (0, 120001, True, "10"):
