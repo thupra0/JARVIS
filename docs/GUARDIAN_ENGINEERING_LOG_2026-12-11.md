@@ -572,5 +572,5 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Patched the unexpected-wait-result path to request cancellation and drain the specific operation before releasing the event/OVERLAPPED. Cancellation and completion errors are surfaced.
 - Added a mocked Windows-API regression test that forces `WAIT_FAILED` and verifies cancel -> completion drain -> event close ordering.
 - This is a narrow cleanup fix. The completion drain remains unbounded, so RT-38 remains OPEN; no hard upper bound is claimed.
-- Hosted Windows matrix and native pipe integration verification are pending. No test pass is claimed yet.
-- Production IPC integration, authenticated server-to-client identity, process/service isolation, credential storage and recovery providers remain open. Operational readiness remains **NOT READY**.
+- Hosted Windows workflow [48842795540](https://github.com/thupra0/JARVIS/actions/runs/48842795540) passed **12/12 jobs** on code/test SHA `939d87292d6ce2935af5641a4f3d50cad33c2fe760b3d60a0dffb119753ff73e`. Python 3.11–3.14, three repetitions each; all focused stages, compileall, the **502-test full suite in every job (6,024 full-suite executions)**, real Job Object adapter, supervisor failure-path tests and AppContainer identity probe passed.
+- This is hosted Windows CI, not owner-laptop validation or proof of a deployed service. Production IPC integration, authenticated server-to-client identity, process/service isolation, credential storage and recovery providers remain open. Operational readiness remains **NOT READY**.
