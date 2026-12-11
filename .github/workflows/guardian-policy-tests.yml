@@ -73,3 +73,6 @@ jobs:
 
       - name: Run Windows Job Object supervisor failure-path tests
         run: python -m tools.windows_job_harness.test_supervisor_failure_paths
+
+      - name: Run disposable AppContainer identity probe
+        run: python -m tools.windows_identity_harness.appcontainer_probe
