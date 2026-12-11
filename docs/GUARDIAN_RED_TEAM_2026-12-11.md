@@ -310,3 +310,23 @@ The authenticated frame session serializes send and receive sequence updates wit
 Added concurrent tests with 128 parallel send attempts, verifying unique monotonically assigned sequence numbers and successful ordered decoding, plus a simultaneous two-thread replay race in which exactly one decoder succeeds and the other receives `SEQUENCE_MISMATCH`. The CI workflow runs the authenticated framing and deterministic fuzz suites as a distinct stage and again through full test discovery.
 
 **Limit:** this tests the in-process framing primitive only. It does not implement a transport, key provisioning/rotation, Windows peer authentication, OS role identity or Guardian authorization over IPC.
+
+
+## Final verification of RT-24 / RT-25 controls — 2026-12-11
+
+Hosted Windows workflow [48779785398](https://github.com/thupra0/JARVIS/actions/runs/48779785398) completed successfully: **12/12 jobs passed** across Python 3.11, 3.12, 3.13 and 3.14, three repetitions per version.
+
+Per job:
+- 11 SQLite backup/recovery tests.
+- 124 Guardian integration smoke tests.
+- 17 authenticated framing/fuzz tests.
+- 3 Guardian/Core static security boundary tests.
+- 443 full JARVIS unittest tests.
+- Windows Job Object adapter harness passed.
+- 6 Windows supervisor failure-path tests passed.
+
+Aggregate across 12 jobs: 132 backup/recovery executions, 1,488 smoke executions, 204 authenticated framing/fuzz executions, 36 static boundary executions, 5,316 full-suite executions, 12 adapter passes and 72 supervisor failure-path executions.
+
+The 443-test full suite includes the new concurrent send sequencing and simultaneous replay-race tests, plus Guardian/Core static-boundary regressions. No code changes were made after the tested code/workflow SHA `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f`; subsequent commits only updated documentation.
+
+This remains hosted Windows CI, not local Windows 11 validation. Static checks and framing tests do not supply a real Windows IPC transport, OS role identity, key provisioning, production human authentication, authenticated anti-rollback storage, or production process isolation. Operational verdict remains **NOT READY**.
