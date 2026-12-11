@@ -281,6 +281,9 @@ class ShutdownEvidence:
                 raise ValueError(f"{name} exceeds the evidence item limit")
             if any(type(item) is not ProcessIdentity for item in value):
                 raise TypeError(f"{name} must contain only ProcessIdentity values")
+            process_ids = [item.pid for item in value]
+            if len(set(process_ids)) != len(process_ids):
+                raise ValueError(f"{name} must not contain multiple identities for one PID")
 
         string_sets = (
             "required_resources",
