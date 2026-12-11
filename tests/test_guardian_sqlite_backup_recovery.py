@@ -89,7 +89,7 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
         )
         self.assertEqual(
             self.repository.unresolved_action_ids(),
-            frozenset({"crash-window-action"}),
+            frozenset({"0:crash-window-action"}),
         )
         create_verified_backup(self.database, self.backup)
 
@@ -172,7 +172,7 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
 
         self.assertEqual(
             self.repository.unresolved_action_ids(),
-            frozenset({request_id}),
+            frozenset({"0:" + request_id}),
         )
 
     def test_backup_supports_reserved_characters_in_windows_style_names(self):
