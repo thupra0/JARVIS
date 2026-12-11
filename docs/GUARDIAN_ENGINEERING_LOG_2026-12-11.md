@@ -186,3 +186,28 @@ Hosted Windows workflow [48766178683](https://github.com/thupra0/JARVIS/actions/
 ### Remaining limitation
 
 This is lexical path validation, not handle-bound canonicalization. Parent-directory reparse points, hard links, file identity races, ACLs, and local Windows 11 behavior remain unverified. The Windows supervisor remains standalone and is not a sandbox or production enforcement boundary.
+
+
+## Windows reparse-point preflight and verification — 2026-12-11
+
+### Implementation
+
+- Added `reject_windows_reparse_points()` to `guardian/windows_path_policy.py`. It walks every component of the already-validated absolute local path using `os.lstat` and rejects `FILE_ATTRIBUTE_REPARSE_POINT` entries.
+- Wired the preflight into `WindowsJobSupervisor` for executable and working-directory paths before `Path.resolve()` and process creation.
+- Added four tests covering all-component traversal, parent reparse-point rejection, target reparse-point rejection and missing-component fail-closed behavior. The Windows path-policy module now has 11 tests.
+
+### Verification
+
+Hosted Windows workflow [48766947293](https://github.com/thupra0/JARVIS/actions/runs/48766947293) passed **12/12 jobs** across Python 3.11–3.14, three repetitions each.
+
+| Stage | Per job | Across 12 jobs |
+|---|---:|---:|
+| SQLite backup/recovery | 8 | 96 |
+| Guardian integration smoke suite | 118 | 1,416 |
+| Full JARVIS unittest suite | 426 | 5,112 |
+| Real Windows Job Object adapter | Pass | 12 passes |
+| Windows Job Object failure-path harness | 6 | 72 |
+
+### Remaining limitation
+
+This is a path-based preflight, not handle-bound file identity. Replacement after validation, hard links, ACLs and local Windows 11 behavior remain unverified. The supervisor remains standalone and is not a sandbox or production enforcement boundary.
