@@ -183,7 +183,7 @@ These questions must be resolved before a production GuardianController or IPC i
 
 **Question:** Must JARVIS defend against malicious software already running as the same Windows user, or is the initial threat model limited to accidental bugs, untrusted model/page content and unauthorized clients without same-user code execution?
 
-**Status: OPEN.** Three processes under the same Windows account are not automatically isolated from one another. The project must not claim protection that the selected Windows token/DACL model does not provide.
+**Status: OWNER DECISION ACCEPTED — 2026-12-11.** The owner explicitly requires JARVIS to defend against malicious software already running as the same standard Windows user. Same-user malware is in scope. This does not silently expand the threat model to local administrators, kernel compromise, or arbitrary code execution inside Guardian itself. Three processes under one Windows account are not automatically isolated. Do not claim protection until the selected OS-enforced boundary is demonstrated by adversarial tests.
 
 ### F2. Guardian privilege model
 
