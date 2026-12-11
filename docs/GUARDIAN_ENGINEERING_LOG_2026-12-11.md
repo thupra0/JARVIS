@@ -627,6 +627,7 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 
 - Expanded protocol teardown beyond unexpected wait failures: short writes now disconnect the channel, empty messages disconnect the peer, and oversized reads disconnect whether ERROR_MORE_DATA occurs immediately or after a pending operation's cancellation completion.
 - Added regression tests for short-write teardown, empty-message teardown, immediate oversized-message teardown, and oversized-message detection after cancellation.
+- Removed a duplicate test method name in the Windows identity suite. Python had silently overwritten the earlier method at class definition time; the duplicate slot now tests the distinct CancelIoEx ERROR_NOT_FOUND completion race instead.
 - Prior hosted workflow [48847690276](https://github.com/thupra0/JARVIS/actions/runs/48847690276) passed 12/12 Windows jobs with 511 full-suite tests and 39 focused Windows identity/pipe tests per job. This run includes short-write and empty-message regressions; it predates the two new oversized-message tests.
 - The new oversized-message test commit is `57a647e929933fa091269ca7b9bd7bb259b3ba2abfb61fc3b9982c7d0ef38ad2`; workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724) is pending. Do not claim those two tests verified until it passes.
 - RT-38 bounded completion is hosted-CI verified, but native stuck-driver behavior and owner-laptop validation remain open. Production authenticated IPC remains unimplemented. Operational readiness remains **NOT READY**.
