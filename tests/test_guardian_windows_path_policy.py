@@ -115,7 +115,7 @@ class WindowsPathPolicyTests(unittest.TestCase):
     def test_rejects_control_characters_and_invalid_purpose(self):
         with self.assertRaises(ValueError):
             validate_windows_path_syntax(
-                "C:\\JARVIS\\bad\\x00.exe", purpose="executable"
+                "C:\\JARVIS\\bad" + "\\x00" + ".exe", purpose="executable"
             )
         with self.assertRaises(ValueError):
             validate_windows_path_syntax(
