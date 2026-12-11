@@ -459,3 +459,15 @@ The older status entries above are historical snapshots. The following later imp
 - **Owner/role decision required:** the service identity responsible for worker creation must be selected before safely designing DACLs and environment contents. Do not guess this boundary or route around it.
 - **Hosted verification:** the current hosted run validates regression tests only; it does not prove service-token environment isolation or process/thread DACL enforcement.
 - **Operational verdict: NOT READY.**
+
+
+## 11. Hosted verification after RT-33 / RT-34 corrections — 2026-12-11
+
+- Workflow [48799260645](https://github.com/thupra0/JARVIS/actions/runs/48799260645) completed **12/12 successful Windows jobs** on tested code/test SHA `98a5c727d39cfa3d1b97cf5afd6e455fd7f74e15caeb9945af4945feb2e9b9f4`.
+- Python 3.11–3.14, three repetitions per version.
+- Per job: 11 backup/recovery, 125 Guardian smoke, 17 authenticated protocol/fuzz, 4 static boundary, 29 Windows identity/pipe, 474 full-suite tests, Job Object adapter, 6 supervisor failure-path tests, and AppContainer identity probe; repository-wide compileall passed.
+- Aggregate full-suite executions: **5,688** (474 × 12). Focused test stages overlap full discovery and are not additive.
+- RT-33 enabled-service-group filtering and RT-34 pending-launch termination accounting are covered by this run.
+- This is hosted Windows CI only. It does not prove service installation, real service-token identity, same-user process/service DACL denial, environment scrubbing, server authentication, production IPC integration, or local Windows 11 validation.
+- Current documentation-only HEAD records RT-35/RT-36 as additional open gates. Main remains unchanged.
+- **Operational verdict: NOT READY.** Default assembly remains disabled.
