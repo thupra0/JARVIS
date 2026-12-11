@@ -608,3 +608,10 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Microsoft documents GetOverlappedResultEx as Windows 8 / Server 2012 minimum and notes its timeout does not include low-power time. It is supported on the Windows 11 target, but is not a strict wall-clock SLA across sleep.
 - Code commit: `b2cc46df46a8481a11c66141ae967b1505950bd4cdce841716de92e359c0f530`; focused test commit: `a65eccb78899742882966eca8e13de21eaf855bdf30e0d580e983db28deb9d73`. Hosted workflow for the test commit is pending; no pass is claimed yet.
 - Native driver-level delayed-cancellation fault injection and service-host restart into FROZEN remain outstanding. Operational readiness remains **NOT READY**.
+
+## 29. Native Windows process-fail-stop verification passed — 2026-12-11
+
+- Workflow [48846839061](https://github.com/thupra0/JARVIS/actions/runs/48846839061) passed 12/12 hosted Windows jobs on the signed-exit-code correction and test commit `95cdc6188b7f05efdd71bda6b172071b908568d91f417772fcb7d748c75d01d1`.
+- Python 3.11, 3.12, 3.13 and 3.14 were each repeated three times. Both mocked RevertToSelf fail-stop tests passed, and the native Windows subprocess test confirmed the child process exits with NTSTATUS 0xC0000001.
+- RT-37's code-level process-fatal behavior is verified. Production service host behavior, SCM restart into FROZEN, and proof that no later request is handled remain open.
+- This verification does not imply the overall Guardian is production-ready. Operational readiness remains **NOT READY**.
