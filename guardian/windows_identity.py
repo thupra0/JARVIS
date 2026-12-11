@@ -48,6 +48,10 @@ WAIT_TIMEOUT = 258
 SDDL_REVISION_1 = 1
 SC_MANAGER_CONNECT = 0x0001
 SERVICE_QUERY_CONFIG = 0x0001
+SERVICE_QUERY_STATUS = 0x0004
+SERVICE_READ_CONTROL = 0x00020000
+SERVICE_WRITE_DAC = 0x00040000
+DACL_SECURITY_INFORMATION = 0x00000004
 SERVICE_CHANGE_CONFIG = 0x0002
 SERVICE_CONFIG_SERVICE_SID_INFO = 5
 SERVICE_SID_TYPE_RESTRICTED = 0x00000003
@@ -245,6 +249,20 @@ def _windows_api():
         wintypes.HANDLE, ctypes.POINTER(_SERVICE_STATUS),
     ]
     advapi32.QueryServiceStatus.restype = wintypes.BOOL
+    advapi32.QueryServiceObjectSecurity.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.QueryServiceObjectSecurity.restype = wintypes.BOOL
+    advapi32.SetServiceObjectSecurity.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p,
+    ]
+    advapi32.SetServiceObjectSecurity.restype = wintypes.BOOL
+    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+        ctypes.POINTER(wintypes.LPWSTR), ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.restype = wintypes.BOOL
     advapi32.CloseServiceHandle.argtypes = [wintypes.HANDLE]
     advapi32.CloseServiceHandle.restype = wintypes.BOOL
     advapi32.LookupAccountNameW.argtypes = [
@@ -334,6 +352,101 @@ def configure_jarvis_service_sid_restricted(service_name: str) -> None:
         if query_service_sid_type(service_name) != SERVICE_SID_TYPE_RESTRICTED:
             raise WindowsPeerIdentityError("SERVICE_SID_CONFIGURATION_NOT_VERIFIED")
     finally:
+        if service:
+            advapi32.CloseServiceHandle(service)
+        advapi32.CloseServiceHandle(scm)
+
+
+def query_service_dacl_sddl(service_name: str) -> str:
+    """Read the service object's DACL as SDDL without modifying it."""
+    _validate_service_name(service_name)
+    _, advapi32 = _windows_api()
+    scm = advapi32.OpenSCManagerW(None, None, SC_MANAGER_CONNECT)
+    if not scm:
+        raise _last_error("SCM_OPEN_FAILED")
+    service = wintypes.HANDLE()
+    try:
+        service = advapi32.OpenServiceW(scm, service_name, SERVICE_READ_CONTROL)
+        if not service:
+            raise _last_error("SERVICE_OPEN_FAILED")
+        needed = wintypes.DWORD()
+        advapi32.QueryServiceObjectSecurity(
+            service, DACL_SECURITY_INFORMATION, None, 0, ctypes.byref(needed)
+        )
+        error = ctypes.get_last_error()
+        if error != ERROR_INSUFFICIENT_BUFFER or not needed.value:
+            raise WindowsPeerIdentityError(f"SERVICE_DACL_QUERY_SIZE_FAILED:WIN32_{error}")
+        descriptor = ctypes.create_string_buffer(needed.value)
+        if not advapi32.QueryServiceObjectSecurity(
+            service, DACL_SECURITY_INFORMATION, descriptor, needed,
+            ctypes.byref(needed),
+        ):
+            raise _last_error("SERVICE_DACL_QUERY_FAILED")
+        sddl_ptr = wintypes.LPWSTR()
+        if not advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            descriptor, SDDL_REVISION_1, DACL_SECURITY_INFORMATION,
+            ctypes.byref(sddl_ptr), None,
+        ):
+            raise _last_error("SERVICE_DACL_SDDL_CONVERSION_FAILED")
+        try:
+            return sddl_ptr.value or ""
+        finally:
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+            kernel32.LocalFree.restype = ctypes.c_void_p
+            kernel32.LocalFree(ctypes.cast(sddl_ptr, ctypes.c_void_p))
+    finally:
+        if service:
+            advapi32.CloseServiceHandle(service)
+        advapi32.CloseServiceHandle(scm)
+
+
+def lock_jarvis_service_control_dacl(service_name: str) -> None:
+    """Restrict service-object control to SYSTEM and Administrators only.
+
+    Requires an elevated installer/admin context and a stopped service. This
+    denies ordinary users SERVICE_STOP, SERVICE_CHANGE_CONFIG, DELETE,
+    WRITE_DAC and WRITE_OWNER by omission from the protected DACL.
+    """
+    _validate_service_name(service_name)
+    if service_name not in {"JARVISGuardian", "JARVISCore", "JARVISExecutor"}:
+        raise ValueError("service_name is not an approved JARVIS service")
+    _, advapi32 = _windows_api()
+    scm = advapi32.OpenSCManagerW(None, None, SC_MANAGER_CONNECT)
+    if not scm:
+        raise _last_error("SCM_OPEN_FAILED")
+    service = wintypes.HANDLE()
+    descriptor = ctypes.c_void_p()
+    try:
+        service = advapi32.OpenServiceW(
+            scm, service_name,
+            SERVICE_QUERY_STATUS | SERVICE_READ_CONTROL | SERVICE_WRITE_DAC,
+        )
+        if not service:
+            raise _last_error("SERVICE_OPEN_FAILED")
+        status = _SERVICE_STATUS()
+        if not advapi32.QueryServiceStatus(service, ctypes.byref(status)):
+            raise _last_error("SERVICE_STATUS_QUERY_FAILED")
+        if status.dwCurrentState != SERVICE_STOPPED:
+            raise WindowsPeerIdentityError("SERVICE_MUST_BE_STOPPED_FOR_DACL_CHANGE")
+        sddl = "D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+        if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl, SDDL_REVISION_1, ctypes.byref(descriptor), None
+        ):
+            raise _last_error("SERVICE_DACL_CONVERSION_FAILED")
+        if not advapi32.SetServiceObjectSecurity(
+            service, DACL_SECURITY_INFORMATION, descriptor
+        ):
+            raise _last_error("SERVICE_DACL_CONFIGURATION_FAILED")
+        actual = query_service_dacl_sddl(service_name)
+        if actual != sddl:
+            raise WindowsPeerIdentityError("SERVICE_DACL_CONFIGURATION_NOT_VERIFIED")
+    finally:
+        if descriptor:
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+            kernel32.LocalFree.restype = ctypes.c_void_p
+            kernel32.LocalFree(descriptor)
         if service:
             advapi32.CloseServiceHandle(service)
         advapi32.CloseServiceHandle(scm)
