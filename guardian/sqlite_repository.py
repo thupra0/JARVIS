@@ -410,6 +410,6 @@ class SQLiteGuardianRepository(GuardianRepository):
                     AuditEventType.ACTION_ABORTED.value,
                 ):
                     unresolved.discard(key)
-            return frozenset(request_id for _, request_id in unresolved)
+            return frozenset(f"{epoch}:{request_id}" for epoch, request_id in unresolved)
         finally:
             connection.close()
