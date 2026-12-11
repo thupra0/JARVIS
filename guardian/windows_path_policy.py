@@ -37,7 +37,7 @@ def validate_windows_path_syntax(value: str | os.PathLike[str], *, purpose: str)
     if raw.startswith(("\\\\", "//")):
         raise ValueError("UNC and device-namespace paths are not permitted")
 
-    normalized = raw.replace("/", "\\\\")
+    normalized = raw.replace("/", "\\")
     path = PureWindowsPath(normalized)
     if (
         not path.is_absolute()
