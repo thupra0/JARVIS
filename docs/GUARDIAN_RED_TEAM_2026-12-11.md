@@ -460,18 +460,19 @@ Both named-pipe token inspection functions now call os._exit(0xC0000001) if Reve
 
 **Evidence:** [Microsoft RevertToSelf](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-reverttoself) explicitly requires process shutdown on failure.
 
-## RT-38 — Pipe I/O timeout does not bound cancellation completion
+## RT-38 — Pipe I/O timeout did not bound cancellation completion
 
-**Severity: High availability / shutdown-reliability risk. Status: Open; bounded cancellation completion and fail-stop policy required.**
+**Severity: High availability / shutdown-reliability risk. Status: Bounded completion and fail-stop implemented in the pipe primitives; hosted verification pending; native stuck-driver fault injection and production service integration remain OPEN.**
 
-The pipe read/write/connect helpers wait for an event up to the caller timeout, request cancellation with `CancelIoEx`, then call `GetOverlappedResult(..., bWait=True)`. That final call waits until the I/O operation actually completes. Microsoft documents that `CancelIoEx` only marks an operation for cancellation, does not wait for completion, and cannot guarantee cancellation for every underlying driver. Therefore the configured timeout bounds the initial event wait, but not necessarily the cancellation-completion wait. A stuck completion can hold the calling thread indefinitely and delay emergency coordination.
+The previous pipe read/write/connect helpers waited for an event up to the caller timeout, requested cancellation with CancelIoEx, then called GetOverlappedResult(..., bWait=True). That final call could wait indefinitely. Microsoft documents that CancelIoEx only marks an operation for cancellation and does not wait for completion.
 
-**Required:** use a bounded completion wait (for example `GetOverlappedResultEx` on supported Windows versions) after cancellation. If the operation remains pending at the hard deadline, retain the OVERLAPPED/event/buffer until completion or fail-stop the hosting process; never free/reuse them while the kernel may still reference them. Add fault-injection tests for cancel failure, ERROR_NOT_FOUND races, delayed cancellation completion and operation completion racing the deadline. The production service host must not reuse a blocked/poisoned I/O worker.
+**Fix:** all six cancellation paths now use GetOverlappedResultEx with a 5,000 ms completion deadline. If the operation still has not completed at that deadline, the process fail-stops instead of releasing the OVERLAPPED structure, event or buffer while the kernel may still reference them. Completed operations preserve the existing cancellation-race and protocol-error handling. GetOverlappedResultEx is supported on Windows 8 / Server 2012 and later, including the target Windows 11 environment.
 
-**Evidence:** [Microsoft CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex), [Canceling Pending I/O Operations](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations), and [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex).
+**Regression:** existing connect/read/write cancellation-race tests now exercise GetOverlappedResultEx. A new fault-injection test forces the bounded drain to return WAIT_TIMEOUT and verifies that the fail-stop primitive is invoked. Native driver-level delayed cancellation remains untested.
 
-**Limit:** current hosted tests verify ordinary cancellation paths, not a deliberately stuck Windows I/O completion. Do not describe the current timeout as a proven hard upper bound.
+**Residual:** the 5-second GetOverlappedResultEx interval excludes time spent in low-power states per Microsoft documentation, so it is not a strict wall-clock SLA across system sleep. The process-fatal timeout policy must be integrated with the real service host and SCM restart into FROZEN. This does not prove driver-level cancellation behavior or close the production IPC boundary.
 
+**Evidence:** [Microsoft GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex) documents the timeout parameter, WAIT_TIMEOUT result and Windows 8 minimum support; [Microsoft CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex) explains that cancellation is asynchronous.
 
 ## RT-39 — Restore requires an offline Guardian but does not enforce quiescence
 
