@@ -532,3 +532,10 @@ The older status entries above are historical snapshots. The following later imp
 - Production master credential enrollment/verifier, protected hash storage, durable rate limiting/lockout, and real Windows recovery evidence provider are NOT IMPLEMENTED.
 - Evidence contract alone does not prove workers stopped, anti-rollback, identity renewal or peer authentication.
 - RT-40 remains OPEN. **Operational verdict: NOT READY.**
+
+
+## RT-40 latest verification
+
+- Workflow 48808504837 passed 12/12 Windows jobs; 500 full-suite tests per job (6,000 executions), Python 3.11–3.14 x three repetitions. Compileall, smoke, IPC and Windows harness checks passed.
+- Code path and adversarial test contract verified. Production master credential store, durable lockout, enrollment flow, Windows recovery coordinator and protected anti-rollback/identity proof remain OPEN.
+- RT-40 remains Critical/Open. **Operational verdict: NOT READY.**
