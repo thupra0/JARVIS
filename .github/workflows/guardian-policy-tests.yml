@@ -68,6 +68,9 @@ jobs:
       - name: Run Windows pipe peer identity contract tests
         run: python -m unittest tests.test_guardian_windows_identity -v
 
+      - name: Compile all Python source and test modules
+        run: python -m compileall -q guardian core executor protocol tests tools
+
       - name: Run full JARVIS unit-test suite
         run: python -m unittest discover -s tests -t . -v
 
