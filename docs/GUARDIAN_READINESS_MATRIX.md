@@ -587,4 +587,4 @@ The older status entries above are historical snapshots. The following later imp
 - Short writes and empty messages now disconnect the pipe rather than leaving a potentially desynchronized message channel reusable.
 - Oversized reads disconnect on both immediate ERROR_MORE_DATA and cancellation-completion ERROR_MORE_DATA.
 - Short-write and empty-message tests passed in workflow [48847690276](https://github.com/thupra0/JARVIS/actions/runs/48847690276): 12/12 hosted Windows jobs, 511 full-suite and 39 focused pipe tests per job.
-- Immediate and cancellation-time oversized-message tests are pending workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724). Production IPC integration and local Windows 11 validation remain OPEN.
+- Workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724) passed 12/12 hosted Windows jobs with 513 full-suite tests and 41 focused Windows identity/pipe tests per job; immediate and cancellation-time oversized-message tests passed. Production IPC integration and local Windows 11 validation remain OPEN.
