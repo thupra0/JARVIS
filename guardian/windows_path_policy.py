@@ -60,3 +60,24 @@ def validate_windows_path_syntax(value: str | os.PathLike[str], *, purpose: str)
             raise ValueError("DOS device names are not permitted in paths")
 
     return str(path)
+
+
+
+def reject_windows_reparse_points(
+    value: str | os.PathLike[str], *, purpose: str
+) -> None:
+    """Reject existing reparse-point components in a validated local path.
+
+    This checks each component with lstat so a symlink/junction/reparse point
+    is not silently followed during this preflight. It is not handle-bound and
+    cannot eliminate replacement races between this check and CreateProcess.
+    """
+    normalized = validate_windows_path_syntax(value, purpose=purpose)
+    path = PureWindowsPath(normalized)
+    current = PureWindowsPath(path.anchor)
+    for component in path.parts[1:]:
+        current = current / component
+        metadata = os.lstat(str(current))
+        attributes = int(getattr(metadata, "st_file_attributes", 0) or 0)
+        if attributes & 0x400:  # FILE_ATTRIBUTE_REPARSE_POINT
+            raise ValueError("reparse-point path components are not permitted")
