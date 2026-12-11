@@ -168,3 +168,43 @@ The current Guardian is a tested reference safety core with a disabled default a
 - CI now runs the focused backup/recovery tests, the Guardian smoke suite, the complete unittest suite and the real Windows Job Object supervisor adapter harness across Python 3.11/3.12/3.13, repeated three times each.
 - Latest verification remains pending until every step in all nine jobs completes successfully. The three local commands still need to be run on the owner's Windows 11 laptop.
 - These tests exercise reference components and disposable hosted processes. They do not establish production IPC, OS role separation, process isolation, real operation adapters, secure off-device backups or production readiness.
+
+## Guardian red-team and final verification — 2026-12-11
+
+### Remediations now covered by regression tests
+
+- Epoch-qualified unresolved-action recovery prevents cross-epoch request-ID reuse from hiding a prior unresolved action.
+- Guardian requires repository recovery history, loads it at startup, and blocks RESUME and DISENGAGED while unresolved persisted action outcomes remain.
+- Missing action reservations are durably marked never-started only when the runtime registry definitively returns NOT_FOUND.
+- The Executor lifecycle bridge binds authorization, start and finalize to one exact validated proposal.
+- Shutdown evidence rejects duplicate PIDs with differing process identities.
+- Epoch/revision exhaustion fails closed while keeping snapshots valid.
+
+### Latest completed hosted Windows matrix
+
+Workflow run 48755011330 passed all nine Windows jobs: Python 3.11, 3.12 and 3.13, each repeated three times.
+
+| Stage | Per job | Across 9 jobs |
+|---|---:|---:|
+| Focused SQLite backup/recovery tests | 8 | 72 |
+| Guardian integration smoke suite | 113 | 1,017 |
+| Full JARVIS unittest suite | 410 | 3,690 |
+| Real Windows Job Object supervisor harness | Pass | 9 passes |
+
+The smoke suite composes Guardian controller, capability lifecycle, SQLite persistence/recovery, Executor reference flow, disabled assembly and supervisor-reference tests. It is not a real Core/Guardian/Executor multi-process smoke test.
+
+Full findings are in `docs/GUARDIAN_RED_TEAM_2026-12-11.md`. Engineering history is in `docs/GUARDIAN_ENGINEERING_LOG_2026-12-11.md`.
+
+### Remaining blockers
+
+- No authenticated Windows IPC or OS-enforced Core/Executor role identity.
+- No production human-authentication, peer-coordination or handle-backed shutdown-evidence provider.
+- FREEZE can wait behind controller-lock holders performing synchronous persistence I/O.
+- SQLite state/audit storage has no cryptographic tamper detection, anti-rollback or approved Windows ACL/key custody.
+- Backup is not encrypted, authenticated, off-device or power-loss certified.
+- Windows Job Object adapter is standalone, not integrated into GuardianController, and is not a sandbox or complete descendant/resource verifier.
+- Path/reparse-point/ADS/TOCTOU protections and child environment hardening remain incomplete.
+- Audit growth/rate limiting and interrupted-shutdown manual reconciliation remain open.
+- Local Windows 11 validation on the owner's laptop remains required.
+
+**Operational verdict remains NOT READY for real desktop automation, process launch or ERP access.**
