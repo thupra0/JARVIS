@@ -81,3 +81,13 @@ The controller integration tests use fake human-authorization, action-registry, 
 7. Keep the repository unselected in the default assembly until all of the above are reviewed.
 
 **Current disposition:** useful transactional reference implementation; not yet a production security boundary.
+
+## 7. Backup and unresolved-action recovery update — 2026-12-11
+
+The reference backup helper is implemented in `guardian/sqlite_backup.py`. It uses SQLite's online backup API, validates integrity/application/schema identifiers, writes to a same-directory temporary file, validates the copy and atomically replaces the destination. It is exercised by `tests/test_guardian_sqlite_backup_recovery.py`.
+
+The repository now exposes epoch-qualified unresolved-action identifiers. Recovery correlates start and terminal events by both epoch and request ID so a later-epoch completion cannot erase an earlier unresolved action. GuardianController requires this repository capability, loads it at startup, and remains fail-closed when unresolved actions are present. It refuses RESUME and refuses to report DISENGAGED while a prior action outcome is ambiguous.
+
+There is intentionally no automatic action reconciliation. A process restart destroys the in-memory runtime registry; a prior ACTION_START_REQUESTED without a durable ACTION_ABORTED/ACTION_COMPLETED event may have caused an external side effect. Only a separately reviewed recovery procedure can establish what happened. Until that exists, Guardian stays blocked.
+
+The backup helper remains a local consistency primitive, not a complete disaster-recovery service. Encryption, backup authenticity, anti-rollback, off-device/offline storage, retention, scheduled backups, directory-entry power-loss durability and restore drills remain open.
