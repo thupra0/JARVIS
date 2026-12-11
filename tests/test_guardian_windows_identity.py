@@ -661,6 +661,49 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             ["create_event", "connect", "wait", "cancel", "drain", "close_event"],
         )
 
+    def test_pipe_connect_completion_error_disconnects_channel(self):
+        calls = []
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def ConnectNamedPipe(self, *_args):
+                calls.append("connect")
+                return 0
+
+            def WaitForSingleObject(self, *_args):
+                calls.append("wait")
+                return 0
+
+            def GetOverlappedResult(self, *_args):
+                calls.append("completion")
+                return 0
+
+            def DisconnectNamedPipe(self, _handle):
+                calls.append("disconnect")
+                return 1
+
+            def CloseHandle(self, *_args):
+                calls.append("close_event")
+                return 1
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
+            with patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                side_effect=[997, 109], create=True,
+            ):
+                with self.assertRaisesRegex(
+                    WindowsPeerIdentityError, "PIPE_CONNECT_COMPLETION_FAILED:WIN32_109"
+                ):
+                    connect_guardian_named_pipe(123, timeout_ms=50)
+
+        self.assertEqual(
+            calls,
+            ["create_event", "connect", "wait", "completion", "disconnect", "close_event"],
+        )
+
     def test_pipe_connect_wait_failure_disconnects_if_accept_completed(self):
         calls = []
 
