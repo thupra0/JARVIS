@@ -580,12 +580,5 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Second-pass review found that unexpected `WaitForSingleObject()` failures in named-pipe read/write paths drained pending I/O but left the message-mode pipe connected. A partial/oversized read or ambiguous write could leave the channel unsafe to reuse.
 - Updated both branches to disconnect after the operation is drained and surface cancellation/completion failures.
 - Added mocked API regressions for both directions; each asserts cancel -> drain -> disconnect -> event close.
-- Hosted Windows matrix for code/test SHA `e8283965e10c5608ecfc2aaab8e28657b6b0ab68944be1c52e68e43f5113db4d` is running; no pass claimed yet.
-- RT-38 remains OPEN because the completion drain is still unbounded. Production readiness remains **NOT READY**.
-
-## 25. Windows IPC and process-containment research — 2026-12-11
-
-- Added `docs/WINDOWS_IPC_AND_PROCESS_CONTAINMENT_RESEARCH_2026-12-11.md` with a source-backed comparison of Windows named pipes, AF_UNIX and TCP loopback, plus an adversarial test matrix for IPC, Job Objects, process handles and cancellation.
-- Current prototype direction remains named pipes for local Windows IPC. No second TCP/AF_UNIX production transport was added: a second transport would not solve peer identity, authorization, key provisioning or process isolation and would multiply the attack surface.
-- Research references include Microsoft guidance for named-pipe DACLs and remote-client rejection, AF_UNIX availability, Winsock port hijack/reuse risks, Job Object inheritance/breakaway behavior, and overlapped I/O cancellation.
-- This is design research and a test plan, not an implementation or production readiness claim.
+- Workflow [48843311691](https://github.com/thupra0/JARVIS/actions/runs/48843311691) passed **12/12 Windows jobs**, Python 3.11–3.14 x three repetitions. The **504-test full suite passed in every job (6,048 full-suite executions)**; compileall, Guardian smoke, authenticated IPC fuzz/concurrency/replay, pipe identity, real Job Object adapter, supervisor failure-path and AppContainer identity stages all passed.
+- This is hosted Windows CI, not owner-laptop validation or proof of a deployed service. RT-38 remains OPEN because the completion drain is still unbounded. Production readiness remains **NOT READY**.
