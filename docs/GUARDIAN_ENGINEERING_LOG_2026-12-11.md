@@ -546,3 +546,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Added tests proving the three authorization paths remain separate, truthy non-boolean attempt-guard responses are rejected, and failure to durably clear lockout after a correct password still denies recovery.
 - The current Windows matrix for the composition and extra attack tests is running; no result claimed until complete.
 - Protected credential storage, durable attempt guard, enrollment UI/CLI and real Windows recovery evidence provider remain open blockers.
+
+
+## 21. Final DISENGAGED recovery code matrix — 2026-12-11
+
+- Workflow [48808504837](https://github.com/thupra0/JARVIS/actions/runs/48808504837) passed **12/12 Windows jobs** on tested code/test SHA `6f0b8224f10973b16a36af59a0587a3d8f6451a52f961a45f9d4b6ba6e1d4a5b`.
+- Matrix: Python 3.11–3.14, three repetitions each. Each job passed the full **500-test** suite (6,000 full-suite executions total), focused backup/recovery tests, Guardian smoke test, authenticated IPC fuzz/concurrency/replay tests, static boundary tests, Windows pipe identity tests, compileall, real Job Object adapter, supervisor failure-path tests and AppContainer identity probe.
+- Recovery-focused tests cover separate authorization composition, scrypt salt/hash verification, malformed credential records, lockout gate behavior, attempt-guard truthiness rejection, lockout-reset failure, wrong state, denied credentials, incomplete/stale evidence, unresolved actions, provider failures and commit failure.
+- This is hosted Windows CI, not proof of a deployed service, protected credential store, durable lockout adapter, real process/identity evidence provider or owner-laptop behavior.
+- RT-40 remains OPEN. Production readiness remains **NOT READY**.
