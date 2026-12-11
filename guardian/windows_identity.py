@@ -798,7 +798,6 @@ def write_guardian_pipe_message(
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not completed:
-                    completion_error = ctypes.get_last_error()
                     if not cancelled and cancel_error != ERROR_NOT_FOUND:
                         raise WindowsPeerIdentityError(
                             f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}"
@@ -813,7 +812,6 @@ def write_guardian_pipe_message(
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not drained:
-                    completion_error = ctypes.get_last_error()
                     reason = f"PIPE_WRITE_WAIT_FAILED_COMPLETION:{completion_error}"
                 elif not cancelled and cancel_error != ERROR_NOT_FOUND:
                     reason = f"PIPE_WRITE_WAIT_FAILED_CANCEL:{cancel_error}"
@@ -883,7 +881,6 @@ def read_guardian_pipe_message(
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not completed:
-                    completion_error = ctypes.get_last_error()
                     if completion_error == ERROR_MORE_DATA:
                         _disconnect_after_protocol_error(pipe_handle, "PIPE_MESSAGE_TOO_LARGE")
                     if not cancelled and cancel_error != ERROR_NOT_FOUND:
@@ -900,7 +897,6 @@ def read_guardian_pipe_message(
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not drained:
-                    completion_error = ctypes.get_last_error()
                     if completion_error == ERROR_MORE_DATA:
                         _disconnect_after_protocol_error(
                             pipe_handle, "PIPE_MESSAGE_TOO_LARGE"
@@ -963,7 +959,6 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
                 # The client connected in the timeout/cancel race. The
                 # connection is real and the caller must still authenticate it.
                 return
-            completion_error = ctypes.get_last_error()
             if not cancelled and cancel_error != ERROR_NOT_FOUND:
                 raise WindowsPeerIdentityError(
                     f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
@@ -981,7 +976,6 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
                 _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
             )
             if not completed:
-                completion_error = ctypes.get_last_error()
                 if not cancelled and cancel_error != ERROR_NOT_FOUND:
                     raise WindowsPeerIdentityError(
                         f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
