@@ -233,3 +233,23 @@ Workflow [48773380635](https://github.com/thupra0/JARVIS/actions/runs/4877338063
 | Windows Job Object failure-path harness | 6 | 72 |
 
 This is hosted Windows CI, not the owner's laptop. The code remains a reference implementation, not a production security boundary. Authenticated OS IPC, role identity, anti-tamper/anti-rollback storage, handle-bound process identity, restricted worker tokens, bounded cross-process FREEZE, production evidence providers, and manual interrupted-shutdown reconciliation remain open.
+
+## Final FREEZE-boundary and dangling reparse-point verification — 2026-12-11
+
+- Extended FREEZE serialization: capability reservation via run_if_current and the final RESERVED-to-STARTED registry transition now hold the short emergency-signal lock while checking the latch. FREEZE sets the latch under that lock and releases it before acquiring the controller lock. This orders the in-process reservation/start boundaries against FREEZE without holding the signal lock across repository I/O.
+- Added deterministic regression tests proving a FREEZE signal prevents capability reservation and prevents the final STARTED transition if it wins the signal lock.
+- Backup/restore validation now calls lstat on the destination leaf even when exists()/is_symlink() would both report false, detecting dangling reparse-point entries. Added a regression test for this case.
+
+### Final hosted verification
+
+Workflow [48774101355](https://github.com/thupra0/JARVIS/actions/runs/48774101355) passed **12/12 Windows jobs** across Python 3.11–3.14, three repetitions each.
+
+| Stage | Per job | Across 12 jobs |
+|---|---:|---:|
+| SQLite backup/recovery | 11 | 132 |
+| Guardian integration smoke suite | 124 | 1,488 |
+| Full JARVIS unittest suite | 435 | 5,220 |
+| Real Windows Job Object adapter | Pass | 12 passes |
+| Windows Job Object failure-path harness | 6 | 72 |
+
+Hosted Windows only; no claim of local Windows 11 execution. Guardian remains NOT READY for real desktop automation or ERP access.
