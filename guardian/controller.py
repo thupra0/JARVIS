@@ -144,6 +144,8 @@ class GuardianController:
             if type(record) is not PersistedGuardianState:
                 raise ValueError("missing or invalid persisted Guardian state")
             unresolved_reader = getattr(repository, "unresolved_action_ids", None)
+            if not callable(unresolved_reader):
+                raise ValueError("repository must expose durable unresolved-action history")
             if callable(unresolved_reader):
                 unresolved = unresolved_reader()
                 if (
