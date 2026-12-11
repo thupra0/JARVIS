@@ -46,6 +46,8 @@ from guardian.contracts import (
     ResumeCoordinator,
     ResumeNotificationDecision,
     ActionRuntimeRegistry,
+    DisengagedRecoveryCoordinator,
+    DisengagedRecoveryEvidence,
 )
 from guardian.state import GuardianState
 from guardian.transitions import is_transition_allowed
@@ -102,6 +104,7 @@ class GuardianController:
         resume_coordinator: ResumeCoordinator,
         max_queued_actions: int,
         action_authorization_policy: ActionAuthorizationPolicy | None = None,
+        disengaged_recovery: DisengagedRecoveryCoordinator | None = None,
     ) -> None:
         if type(max_queued_actions) is not int or not 0 <= max_queued_actions <= 4096:
             raise ValueError("max_queued_actions must be between 0 and 4096")
@@ -113,6 +116,7 @@ class GuardianController:
         self._lock = threading.RLock()
         self._repository = repository
         self._authorization = authorization
+        self._disengaged_recovery = disengaged_recovery
         self._action_registry = action_registry
         self._shutdown_evidence = shutdown_evidence
         self._shutdown_coordinator = shutdown_coordinator
@@ -1100,6 +1104,95 @@ class GuardianController:
                 else "DISENGAGING_SHUTDOWN_REQUESTED_AUDIT_FAILED",
                 self._snapshot_locked(),
             )
+
+    def recover_disengaged(self, *, master_password: str) -> ControllerOperationResult:
+        """Recover DISENGAGED to FROZEN after master auth and independent checks.
+
+        The password authorizes only the attempt. It never opens the action gate.
+        A subsequent normal FROZEN resume requires fresh human authorization
+        and the existing peer FREEZE/RESUME handshake.
+        """
+        if type(master_password) is not str or not 1 <= len(master_password) <= 4096:
+            return ControllerOperationResult(False, "MASTER_RECOVERY_CREDENTIAL_INVALID", self.snapshot())
+        with self._lock:
+            snapshot = self._snapshot_locked()
+            if self._state is not GuardianState.DISENGAGED:
+                return ControllerOperationResult(False, "DISENGAGED_RECOVERY_REQUIRES_TERMINAL_STATE", snapshot)
+            if not self._storage_healthy or self._record is None:
+                return ControllerOperationResult(False, "PERSISTENCE_UNAVAILABLE", snapshot)
+            if self._disengaged_recovery is None:
+                return ControllerOperationResult(False, "DISENGAGED_RECOVERY_COORDINATOR_UNAVAILABLE", snapshot)
+
+        try:
+            decision = self._authorization.verify_disengaged_recovery(
+                snapshot, master_password=master_password
+            )
+        except Exception:
+            decision = AuthorizationDecision.DENIED
+        finally:
+            # Python strings cannot be reliably zeroized; do not retain or log it.
+            master_password = ""
+
+        if decision is not AuthorizationDecision.APPROVED:
+            with self._lock:
+                if self._snapshot_locked() == snapshot:
+                    self._append_event_locked(
+                        event_type=AuditEventType.DISENGAGED_RECOVERY_DENIED,
+                        reason_code="MASTER_RECOVERY_AUTHENTICATION_DENIED",
+                    )
+                return ControllerOperationResult(False, "MASTER_RECOVERY_AUTHENTICATION_DENIED", self._snapshot_locked())
+
+        with self._lock:
+            if self._snapshot_locked() != snapshot:
+                return ControllerOperationResult(False, "STALE_DISENGAGED_RECOVERY_CHALLENGE", self._snapshot_locked())
+            unresolved = frozenset(self._unresolved_action_ids)
+
+        try:
+            evidence = self._disengaged_recovery.collect_evidence(
+                snapshot, unresolved_action_ids=unresolved
+            )
+            if (
+                type(evidence) is not DisengagedRecoveryEvidence
+                or not evidence.is_complete_for(snapshot)
+                or unresolved
+            ):
+                with self._lock:
+                    if self._snapshot_locked() == snapshot:
+                        self._append_event_locked(
+                            event_type=AuditEventType.DISENGAGED_RECOVERY_EVIDENCE_REJECTED,
+                            reason_code="RECOVERY_EVIDENCE_INCOMPLETE_OR_ACTIONS_UNRESOLVED",
+                        )
+                    return ControllerOperationResult(False, "DISENGAGED_RECOVERY_EVIDENCE_INCOMPLETE", self._snapshot_locked())
+        except Exception:
+            with self._lock:
+                if self._snapshot_locked() == snapshot:
+                    self._append_event_locked(
+                        event_type=AuditEventType.DISENGAGED_RECOVERY_EVIDENCE_REJECTED,
+                        reason_code="RECOVERY_EVIDENCE_PROVIDER_UNAVAILABLE",
+                    )
+                return ControllerOperationResult(False, "DISENGAGED_RECOVERY_EVIDENCE_UNAVAILABLE", self._snapshot_locked())
+
+        with self._lock:
+            if self._snapshot_locked() != snapshot:
+                return ControllerOperationResult(False, "STALE_DISENGAGED_RECOVERY_EVIDENCE", self._snapshot_locked())
+            if self._unresolved_action_ids:
+                return ControllerOperationResult(False, "UNRESOLVED_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION", self._snapshot_locked())
+            if not self._commit_record(
+                next_state=GuardianState.FROZEN,
+                next_epoch=self._epoch + 1,
+                event_type=AuditEventType.DISENGAGED_RECOVERY_COMPLETED,
+                reason_code="MASTER_AUTHENTICATED_AND_RECOVERY_EVIDENCE_VERIFIED",
+                fail_closed_state=GuardianState.DISENGAGED,
+            ):
+                return ControllerOperationResult(False, "PERSISTENCE_FAILURE_COMMITTING_RECOVERY", self._snapshot_locked())
+            self._startup_recovery_required = True
+            self._interrupted_shutdown = False
+            self._freeze_notification_ready = False
+            self._resume_notification_ready = False
+            self._shutdown_start_ready = False
+            self._disengage_request_id = None
+            self._startup_reason = "DISENGAGED_RECOVERY_COMPLETE_FROZEN_REAUTH_REQUIRED"
+            return ControllerOperationResult(True, "RECOVERED_TO_FROZEN_REAUTH_REQUIRED", self._snapshot_locked())
 
     def verify_shutdown(self) -> ShutdownVerificationResult:
         """Finalize only on complete typed evidence from the trusted verifier.
