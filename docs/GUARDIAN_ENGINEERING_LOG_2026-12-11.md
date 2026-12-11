@@ -582,3 +582,12 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Added mocked API regressions for both directions; each asserts cancel -> drain -> disconnect -> event close.
 - Workflow [48843311691](https://github.com/thupra0/JARVIS/actions/runs/48843311691) passed **12/12 Windows jobs**, Python 3.11–3.14 x three repetitions. The **504-test full suite passed in every job (6,048 full-suite executions)**; compileall, Guardian smoke, authenticated IPC fuzz/concurrency/replay, pipe identity, real Job Object adapter, supervisor failure-path and AppContainer identity stages all passed.
 - This is hosted Windows CI, not owner-laptop validation or proof of a deployed service. RT-38 remains OPEN because the completion drain is still unbounded. Production readiness remains **NOT READY**.
+
+## 26. Fail-stop on Windows impersonation revert failure — 2026-12-11
+
+- Reviewed both named-pipe peer inspection functions. The previous RevertToSelf() failure path raised an ordinary exception, which a higher-level request loop could catch while the server thread remained impersonating the peer.
+- Changed both paths to invoke os._exit(0xC0000001) on revert failure. The host process terminates immediately; it cannot return to the request loop under the client token. This is intentionally harsher than a recoverable error.
+- Added two mocked regression tests, one for client identity inspection and one for service identity inspection. Both assert the process-exit primitive is invoked with STATUS_UNSUCCESSFUL.
+- Code commits: 3491bebc6c6f032cbd519a9ce2eeedc09c6f22d649c26f13217343c75cc8cd46 (implementation) and 6d4960efd7b0c74c3f6cc20c92f4ee9507af89bde7e083f04c94b8c883510b9d (tests).
+- Hosted Windows workflow [48846100907](https://github.com/thupra0/JARVIS/actions/runs/48846100907) is pending. Do not claim this change is verified until all jobs complete successfully.
+- A native subprocess test of actual os._exit behavior remains desirable. This does not close authenticated IPC, bounded I/O cancellation, OS role isolation, recovery credential storage, or local Windows 11 validation. Operational readiness remains **NOT READY**.
