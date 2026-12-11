@@ -81,3 +81,34 @@ Use a named pipe and check PID, image path, user SID and session ID.
 6. Have a reviewer challenge the design before implementing production IPC.
 
 No candidate is selected by this document. Do not implement a shared secret known to Core as a shortcut.
+
+
+## 2026-12-11 engineering direction: service identity + AppContainer prototype
+
+The next prototype will evaluate a separate restricted Windows service identity for Guardian, plus distinct AppContainer identities for Core and Executor, with a narrow per-user interactive broker. This is an engineering direction, not a claim that the mechanism is implemented or an owner approval of the installation/privilege model.
+
+Why a split design:
+- A service identity is the primary boundary protecting Guardian itself from ordinary processes running as the interactive user. AppContainer alone is not selected as Guardian's protection.
+- Distinct AppContainer SIDs are the proposed way to keep Core and Executor from sharing a role identity. Each gets only explicitly granted capabilities.
+- The broker is untrusted and exposes only typed, action-specific operations. It cannot become a generic command, filesystem, process, or shell proxy.
+- Guardian runs with a restricted service SID and no broad administrator token at runtime. Installation/configuration may require one-time administrator consent.
+
+Microsoft documents AppContainer process creation through SECURITY_CAPABILITIES and PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES; service SIDs can be configured as restricted. Those APIs are building blocks, not proof that this architecture works for JARVIS's desktop automation needs.
+
+### Prototype sequence and acceptance evidence
+
+1. Guardian service identity spike: install a disposable test service under a virtual service account; set restricted service SID; inspect the resulting token and service/process/object ACLs. Prove an ordinary same-user process cannot obtain PROCESS_VM_READ, PROCESS_VM_WRITE, PROCESS_CREATE_THREAD, PROCESS_DUP_HANDLE, terminate, or reconfigure Guardian.
+2. Core/Executor AppContainer spike: create two distinct profiles; launch harmless probe children; inspect package SIDs, integrity levels and effective capabilities. Prove cross-role access and handle acquisition fail.
+3. IPC spike: create the Guardian-owned named pipe with an explicit DACL; reject remote clients; verify client tokens and role SIDs; test squatting, duplicate instances, stale endpoints and reconnect/replay.
+4. Broker spike: define a tiny typed protocol for user-visible actions. Reject arbitrary command lines, scripts, caller-supplied handles, unbounded paths and generic execute methods.
+5. Compatibility spike: test browser, desktop UI, file selection, network access and child-process needs under the proposed identities. If an operation requires broad escape from the container, keep it disabled until a broker design is reviewed.
+6. Red-team gate: test same-user standard-token attacker behavior on real Windows 11, then hosted Windows CI. Capture exact OS build, token groups/restrictions, requested access masks and denial evidence.
+
+### Explicit limitations
+
+- A process running under an ordinary user token may have access to other same-user processes depending on their process DACL and integrity level. Never assume the AppContainer child automatically has a safe process-object DACL; inspect it.
+- A restricted service SID and a carefully configured service DACL are not magic against administrators, kernel compromise, service misconfiguration, or code execution inside Guardian.
+- Service isolation does not solve user-presence/authentication spoofing in the interactive broker. The broker is untrusted; secure confirmation requires a separately reviewed user-presence mechanism.
+- AppContainer may be incompatible with unrestricted desktop automation. This is a feasibility question, not permission to silently weaken isolation.
+
+The earlier statement that no candidate was selected is superseded only as to the engineering prototype direction above. Production role identity remains unimplemented and unverified.
