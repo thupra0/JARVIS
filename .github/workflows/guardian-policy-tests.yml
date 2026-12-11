@@ -59,6 +59,9 @@ jobs:
       - name: Run focused Guardian integration smoke test
         run: python -m tools.guardian_smoke_test
 
+      - name: Run Guardian and Core static security boundaries
+        run: python -m unittest tests.test_guardian_static_boundary -v
+
       - name: Run full JARVIS unit-test suite
         run: python -m unittest discover -s tests -t . -v
 
