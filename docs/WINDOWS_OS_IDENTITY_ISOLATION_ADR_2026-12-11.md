@@ -72,3 +72,11 @@ A Windows-only test creates the pipe and verifies a second first-instance creati
 ## Bounded connection accept — 2026-12-11
 
 The pipe creator now enables overlapped I/O. A bounded ConnectNamedPipe helper uses an event and cancellation, waits for pending I/O completion before releasing the event, and handles a client-connect race at timeout. The timeout is explicitly bounded. This closes the indefinite blocking accept issue for this prototype primitive only; it does not implement message reads/writes or a complete service loop.
+
+## Red-team corrections — 2026-12-11
+
+Two Windows API details changed the prototype:
+1. Named-pipe FILE_GENERIC_WRITE includes FILE_CREATE_PIPE_INSTANCE. The client ACE now grants only SYNCHRONIZE, FILE_READ_DATA and FILE_WRITE_DATA (0x00100003), not generic write.
+2. ImpersonateNamedPipeClient uses the security context of the last message read. The server must read the fixed bounded HELLO first, then inspect the peer token, before any other request is processed.
+
+Both are covered by regression checks. Effective DACL access denial and end-to-end AppContainer-to-service IPC remain unverified.
