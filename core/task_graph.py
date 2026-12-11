@@ -112,8 +112,8 @@ def validate_task_graph(
 
     # Do not execute caller-defined iterators, hash methods, or equality
     # overrides while turning an untrusted registry into a set. Accept only
-    # built-in collection snapshots containing exact strings.
-    if type(registered_operation_ids) not in (tuple, list, set, frozenset):
+    # immutable built-in snapshots containing exact strings.
+    if type(registered_operation_ids) not in (tuple, frozenset):
         raise TaskGraphValidationError("INVALID_OPERATION_REGISTRY")
     registry_items = tuple(registered_operation_ids)
     if any(
