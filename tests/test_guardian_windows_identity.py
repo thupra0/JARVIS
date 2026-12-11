@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ctypes
 import os
 import unittest
 import uuid
@@ -27,6 +28,8 @@ from guardian.windows_identity import (
     read_guardian_pipe_message,
     receive_guardian_hello_and_verify,
     PIPE_HELLO,
+    _TOKEN_GROUPS,
+    _token_group_sid_strings,
 )
 
 
@@ -117,6 +120,38 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             with self.subTest(sid=sid):
                 with self.assertRaises(ValueError):
                     WindowsServicePeerExpectation(sid)
+
+    @patch("guardian.windows_identity._sid_string")
+    @patch("guardian.windows_identity._token_buffer")
+    def test_disabled_or_deny_only_service_group_does_not_count_as_enabled(
+        self, token_buffer, sid_string
+    ):
+        group = _TOKEN_GROUPS()
+        group.GroupCount = 1
+        group.Groups[0].Sid = ctypes.c_void_p(0x1234)
+        group.Groups[0].Attributes = 0x10  # SE_GROUP_USE_FOR_DENY_ONLY
+        token_buffer.return_value = group
+        sid_string.return_value = "S-1-5-80-111-222-333-444-555"
+        self.assertEqual(
+            _token_group_sid_strings(None, 1, 2, enabled_only=True),
+            frozenset(),
+        )
+
+    @patch("guardian.windows_identity._sid_string")
+    @patch("guardian.windows_identity._token_buffer")
+    def test_enabled_service_group_is_retained_for_access_check(
+        self, token_buffer, sid_string
+    ):
+        group = _TOKEN_GROUPS()
+        group.GroupCount = 1
+        group.Groups[0].Sid = ctypes.c_void_p(0x1234)
+        group.Groups[0].Attributes = 0x04  # SE_GROUP_ENABLED
+        token_buffer.return_value = group
+        sid_string.return_value = "S-1-5-80-111-222-333-444-555"
+        self.assertEqual(
+            _token_group_sid_strings(None, 1, 2, enabled_only=True),
+            frozenset({"S-1-5-80-111-222-333-444-555"}),
+        )
 
     @patch("guardian.windows_identity.inspect_named_pipe_service_client")
     def test_accepts_expected_restricted_service_identity(self, inspect):
