@@ -784,7 +784,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             "PIPE_PEER_AUTHENTICATION_FAILED"
         )
         with self.assertRaisesRegex(
-            WindowsPeerIdentityError, "PIPE_PEER_AUTHENTICATION_FAILED"
+            WindowsPeerIdentityError, "UNEXPECTED_APPCONTAINER_SID"
         ):
             receive_guardian_hello_and_verify(123, self.expected)
         verify.assert_called_once_with(123, self.expected)
@@ -805,7 +805,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             "PIPE_PEER_AUTHENTICATION_FAILED"
         )
         with self.assertRaisesRegex(
-            WindowsPeerIdentityError, "PIPE_PEER_AUTHENTICATION_FAILED"
+            WindowsPeerIdentityError, "SERVICE_SID_NOT_RESTRICTED"
         ):
             receive_guardian_service_hello_and_verify(789, expected)
         verify.assert_called_once_with(789, expected)
