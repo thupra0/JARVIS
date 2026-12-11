@@ -292,3 +292,11 @@ All four Python versions ran the complete unittest suite and the Guardian smoke 
 - The test rejects process/network imports and dynamic execution calls in the authority modules, confines ctypes imports to the dedicated Windows Job Object adapter, and verifies the built-in Guardian assembly remains FROZEN, action-gate-closed and queue-empty.
 - Added an explicit named CI step before the full test suite; the full unittest discovery also runs these tests.
 - This is a regression tripwire only. It does not create a process boundary or prove resistance to malicious/obfuscated code. Authenticated IPC, OS identity separation and production isolation remain unresolved.
+
+
+## Authenticated IPC framing concurrency regressions — 2026-12-11
+
+- Added parallel send testing (128 messages / 16 worker threads) to assert unique sequence allocation and correct ordered decode.
+- Added a simultaneous replay race: two decoder threads contend for the same frame; exactly one must accept it and the other must reject with `SEQUENCE_MISMATCH`.
+- Added a separately named Windows CI stage for authenticated framing and deterministic parser fuzz tests.
+- This validates in-process framing synchronization only. A real authenticated Windows IPC transport, trusted key bootstrap, peer token verification, role identity and Guardian authorization bridge remain unimplemented.
