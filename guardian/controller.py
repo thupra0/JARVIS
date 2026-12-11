@@ -394,6 +394,7 @@ class GuardianController:
                 request_id=request.request_id,
                 operation_id=request.operation_id,
                 reason_code="EXECUTOR_REQUESTED_ACTION_START",
+                action_epoch=state_epoch,
             ):
                 return ControllerOperationResult(
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
@@ -424,6 +425,7 @@ class GuardianController:
                     request_id=request.request_id,
                     operation_id=request.operation_id,
                     reason_code="NO_RESERVATION_EXISTED_AT_START_BOUNDARY",
+                    action_epoch=state_epoch,
                 )
                 if aborted:
                     self._unresolved_action_ids.discard(request.request_id)
@@ -469,6 +471,7 @@ class GuardianController:
                 request_id=request.request_id,
                 operation_id=request.operation_id,
                 reason_code="EXECUTOR_REQUESTED_ABORT_BEFORE_START",
+                action_epoch=state_epoch,
             ):
                 return ControllerOperationResult(
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
@@ -488,6 +491,7 @@ class GuardianController:
                 request_id=request.request_id,
                 operation_id=request.operation_id,
                 reason_code="RESERVED_ACTION_ABORTED_BEFORE_START",
+                action_epoch=state_epoch,
             )
             if audited:
                 self._unresolved_action_ids.discard(request.request_id)
@@ -549,6 +553,7 @@ class GuardianController:
                 request_id=request.request_id,
                 operation_id=request.operation_id,
                 reason_code="TRUSTED_EXECUTOR_REPORTED_TERMINAL_OPERATION",
+                action_epoch=state_epoch,
             )
             if audited:
                 self._unresolved_action_ids.discard(request.request_id)
@@ -1247,6 +1252,7 @@ class GuardianController:
         request_id: str | None = None,
         operation_id: str | None = None,
         reason_code: str | None = None,
+        action_epoch: int | None = None,
     ) -> bool:
         return self._commit_record(
             next_state=self._state,
@@ -1255,6 +1261,7 @@ class GuardianController:
             request_id=request_id,
             operation_id=operation_id,
             reason_code=reason_code,
+            action_epoch=action_epoch,
         )
 
     def _commit_record(
@@ -1266,6 +1273,7 @@ class GuardianController:
         request_id: str | None = None,
         operation_id: str | None = None,
         reason_code: str | None = None,
+        action_epoch: int | None = None,
         fail_closed_state: GuardianState | None = None,
     ) -> bool:
         if self._record is None or not self._storage_healthy:
@@ -1289,6 +1297,7 @@ class GuardianController:
                 request_id=request_id,
                 operation_id=operation_id,
                 reason_code=reason_code,
+                action_epoch=action_epoch,
             )
         except Exception:
             # Exhausted epoch/revision counters must fail closed without leaving
