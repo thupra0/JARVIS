@@ -21,7 +21,7 @@ class TaskGraphValidationError(ValueError):
     """Stable, non-sensitive validation failure for untrusted planner output."""
 
     def __init__(self, code: str) -> None:
-        if not isinstance(code, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
+        if type(code) is not str or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
             raise ValueError("invalid validation error code")
         self.code = code
         super().__init__(code)
@@ -87,9 +87,9 @@ def validate_task_graph(
     denies every operation. This check is for Core planner hygiene only:
     Guardian must apply its own authoritative registry and policy.
     """
-    if not isinstance(graph, TaskGraph):
+    if type(graph) is not TaskGraph:
         raise TaskGraphValidationError("INVALID_GRAPH_TYPE")
-    if not isinstance(limits, TaskGraphLimits):
+    if type(limits) is not TaskGraphLimits:
         raise TaskGraphValidationError("INVALID_LIMITS_TYPE")
 
     for field, minimum, maximum, code in (
@@ -102,24 +102,25 @@ def validate_task_graph(
     ):
         _require_exact_int(field, minimum, maximum, code)
 
-    if not isinstance(graph.task_id, str) or not _NODE_ID.fullmatch(graph.task_id):
+    if type(graph.task_id) is not str or not _NODE_ID.fullmatch(graph.task_id):
         raise TaskGraphValidationError("INVALID_TASK_ID")
     if type(graph.nodes) is not tuple or not graph.nodes:
         raise TaskGraphValidationError("EMPTY_OR_INVALID_NODE_LIST")
     if len(graph.nodes) > limits.max_nodes:
         raise TaskGraphValidationError("NODE_LIMIT_EXCEEDED")
 
-    if isinstance(registered_operation_ids, (str, bytes)):
+    # Do not execute caller-defined iterators, hash methods, or equality
+    # overrides while turning an untrusted registry into a set. Accept only
+    # built-in collection snapshots containing exact strings.
+    if type(registered_operation_ids) not in (tuple, list, set, frozenset):
         raise TaskGraphValidationError("INVALID_OPERATION_REGISTRY")
-    try:
-        registered = frozenset(registered_operation_ids)
-    except TypeError as exc:
-        raise TaskGraphValidationError("INVALID_OPERATION_REGISTRY") from exc
+    registry_items = tuple(registered_operation_ids)
     if any(
-        not isinstance(item, str) or not _OPERATION_ID.fullmatch(item)
-        for item in registered
+        type(item) is not str or not _OPERATION_ID.fullmatch(item)
+        for item in registry_items
     ):
         raise TaskGraphValidationError("INVALID_OPERATION_REGISTRY")
+    registered = frozenset(registry_items)
 
     by_id: dict[str, TaskNode] = {}
     original_order: list[str] = []
@@ -127,21 +128,21 @@ def validate_task_graph(
     total_output = 0
 
     for node in graph.nodes:
-        if not isinstance(node, TaskNode):
+        if type(node) is not TaskNode:
             raise TaskGraphValidationError("INVALID_NODE_TYPE")
-        if not isinstance(node.node_id, str) or not _NODE_ID.fullmatch(node.node_id):
+        if type(node.node_id) is not str or not _NODE_ID.fullmatch(node.node_id):
             raise TaskGraphValidationError("INVALID_NODE_ID")
         if node.node_id in by_id:
             raise TaskGraphValidationError("DUPLICATE_NODE_ID")
         if (
-            not isinstance(node.operation_id, str)
+            type(node.operation_id) is not str
             or not _OPERATION_ID.fullmatch(node.operation_id)
         ):
             raise TaskGraphValidationError("INVALID_OPERATION_ID")
         if node.operation_id not in registered:
             raise TaskGraphValidationError("OPERATION_NOT_REGISTERED")
         if (
-            not isinstance(node.purpose, str)
+            type(node.purpose) is not str
             or not node.purpose.strip()
             or len(node.purpose) > 256
             or any(ord(char) < 32 and char not in "\t" for char in node.purpose)
@@ -151,7 +152,7 @@ def validate_task_graph(
             raise TaskGraphValidationError("INVALID_DEPENDENCY_LIST")
         if len(node.depends_on) > limits.max_dependencies_per_node:
             raise TaskGraphValidationError("DEPENDENCY_LIMIT_EXCEEDED")
-        if any(not isinstance(dep, str) or not _NODE_ID.fullmatch(dep) for dep in node.depends_on):
+        if any(type(dep) is not str or not _NODE_ID.fullmatch(dep) for dep in node.depends_on):
             raise TaskGraphValidationError("INVALID_DEPENDENCY_ID")
         if len(set(node.depends_on)) != len(node.depends_on):
             raise TaskGraphValidationError("DUPLICATE_DEPENDENCY")
