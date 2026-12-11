@@ -51,3 +51,8 @@ Focused tests cover denied authentication, incomplete evidence, unresolved actio
 A standard-library scrypt v1 record format and verifier adapter now exist in `guardian/recovery_password.py`. It uses a random 128-bit salt, fixed scrypt parameters (N=32768, r=8, p=1), a 256-bit derived key, strict record parsing and constant-time digest comparison. The adapter delegates credential storage and attempt throttling to injected contracts. It intentionally provides no insecure local-file or SQLite fallback.
 
 **Still required:** a production Windows DPAPI/OS-backed protected credential store with restrictive service-identity ACLs, a durable atomic attempt guard with cooldown/lockout, owner-controlled enrollment, and an adapter wiring this verifier into the Guardian human-auth provider. Until those exist, no master password has been enrolled and recovery authentication is not deployable.
+
+
+## Authorization composition
+
+`CompositeHumanAuthorizationVerifier` now delegates normal FROZEN resume and DISENGAGE confirmation to the existing human-auth provider, while routing DISENGAGED recovery to the separate scrypt master verifier. This prevents accidental reuse of the master credential for ordinary resume or shutdown confirmation. The composite still depends on a real protected credential store and durable attempt guard; those adapters are not present.
