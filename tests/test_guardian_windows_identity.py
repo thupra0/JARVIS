@@ -372,6 +372,81 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                         inspect_named_pipe_service_client(456)
         terminate.assert_called_once_with(-1073741823)
 
+    def test_immediate_pipe_write_failure_disconnects_channel(self):
+        calls = []
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def WriteFile(self, *_args):
+                calls.append("write")
+                return 0
+
+            def DisconnectNamedPipe(self, _handle):
+                calls.append("disconnect")
+                return 1
+
+            def CloseHandle(self, _handle):
+                calls.append("close_event")
+                return 1
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
+            with patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                return_value=5, create=True,
+            ):
+                with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_WRITE_FAILED:WIN32_5"):
+                    write_guardian_pipe_message(123, b"message")
+
+        self.assertEqual(calls, ["create_event", "write", "disconnect", "close_event"])
+
+    def test_cancelled_pipe_write_timeout_disconnects_ambiguous_channel(self):
+        calls = []
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def WriteFile(self, *_args):
+                calls.append("write")
+                return 0
+
+            def WaitForSingleObject(self, *_args):
+                calls.append("wait")
+                return 258  # WAIT_TIMEOUT
+
+            def CancelIoEx(self, *_args):
+                calls.append("cancel")
+                return 1
+
+            def GetOverlappedResultEx(self, *_args):
+                calls.append("bounded_drain")
+                return 0
+
+            def DisconnectNamedPipe(self, _handle):
+                calls.append("disconnect")
+                return 1
+
+            def CloseHandle(self, _handle):
+                calls.append("close_event")
+                return 1
+
+        with patch("guardian.windows_identity._windows_api", return_value=(FakeKernel(), None)):
+            with patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                side_effect=[997, 995], create=True,
+            ):
+                with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_WRITE_TIMEOUT"):
+                    write_guardian_pipe_message(123, b"message", timeout_ms=50)
+
+        self.assertEqual(
+            calls,
+            ["create_event", "write", "wait", "cancel", "bounded_drain", "disconnect", "close_event"],
+        )
+
     def test_short_pipe_write_disconnects_ambiguous_message_channel(self):
         calls = []
 
