@@ -153,6 +153,7 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("TOKEN_RESTRICTED_SIDS_CLASS", source)
         self.assertIn("SERVICE_SID_NOT_RESTRICTED", source)
         self.assertIn("verify_named_pipe_service_client", source)
+        self.assertIn("receive_guardian_service_hello_and_verify", source)
         self.assertIn("LookupAccountNameW", source)
         self.assertIn("lookup_nt_service_sid", source)
 
