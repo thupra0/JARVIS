@@ -108,6 +108,8 @@ class GuardianController:
 
         # Lock-free emergency latch: FREEZE closes the observable gate before waiting for state serialization.
         self._emergency_freeze_latch = threading.Event()
+        self._emergency_signal_lock = threading.Lock()
+        self._freeze_generation = 0
         self._lock = threading.RLock()
         self._repository = repository
         self._authorization = authorization
@@ -604,7 +606,9 @@ class GuardianController:
         Repeated calls are idempotent and retry a previously failed notification.
         """
         # Set before acquiring the state lock so a slow commit cannot keep the public gate open.
-        self._emergency_freeze_latch.set()
+        with self._emergency_signal_lock:
+            self._freeze_generation += 1
+            self._emergency_freeze_latch.set()
         with self._lock:
             if self._state is GuardianState.DISENGAGED:
                 return ControllerOperationResult(
@@ -734,6 +738,8 @@ class GuardianController:
         closed, notifies peers of the authenticated resume, and opens its local
         gate only after the peer coordinator acknowledges the handoff.
         """
+        with self._emergency_signal_lock:
+            resume_freeze_generation = self._freeze_generation
         with self._lock:
             if self._state is not GuardianState.FROZEN:
                 return ControllerOperationResult(
@@ -818,6 +824,13 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "TRANSITION_REJECTED", self._snapshot_locked()
                 )
+
+            with self._emergency_signal_lock:
+                if self._freeze_generation != resume_freeze_generation:
+                    return ControllerOperationResult(
+                        False, "EMERGENCY_FREEZE_SUPERSEDED_RESUME",
+                        self._snapshot_locked(),
+                    )
 
             next_epoch = self._epoch + 1
             committed = self._commit_record(
