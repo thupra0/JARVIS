@@ -283,9 +283,6 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         read_message.assert_called_once_with(123, max_bytes=len(PIPE_HELLO), timeout_ms=250)
         verify.assert_called_once_with(123, self.expected)
 
-    @patch("guardian.windows_identity._disconnect_after_protocol_error")
-    @patch("guardian.windows_identity.read_guardian_pipe_message")
-
     @patch("guardian.windows_identity.verify_named_pipe_service_client")
     @patch("guardian.windows_identity.read_guardian_pipe_message")
     def test_service_hello_is_read_before_restricted_service_token_check(self, read_message, verify):
@@ -302,6 +299,8 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         read_message.assert_called_once_with(789, max_bytes=len(PIPE_HELLO), timeout_ms=400)
         verify.assert_called_once_with(789, expected)
 
+    @patch("guardian.windows_identity._disconnect_after_protocol_error")
+    @patch("guardian.windows_identity.read_guardian_pipe_message")
     def test_wrong_hello_disconnects_before_peer_verification(self, read_message, disconnect):
         read_message.return_value = b"not-the-hello"
         with self.assertRaisesRegex(WindowsPeerIdentityError, "UNEXPECTED_PIPE_HELLO"):
