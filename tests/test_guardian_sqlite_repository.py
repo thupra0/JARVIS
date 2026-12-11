@@ -75,6 +75,79 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
             AuditEventType.RESUME_AUTHORIZED,
         ])
 
+    def test_terminal_action_after_epoch_change_clears_original_start(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=0,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id="cross-epoch-action",
+                operation_id="files.read",
+                action_epoch=0,
+            ),
+        )
+        running = PersistedGuardianState(
+            state=GuardianState.RUNNING,
+            epoch=1,
+            revision=2,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=1,
+            new_state=running,
+            event=AuditEvent(
+                event_type=AuditEventType.RESUME_AUTHORIZED,
+                epoch=1,
+                state=GuardianState.RUNNING,
+            ),
+        )
+        frozen = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=2,
+            revision=3,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=2,
+            new_state=frozen,
+            event=AuditEvent(
+                event_type=AuditEventType.FREEZE_ACTIVATED,
+                epoch=2,
+                state=GuardianState.FROZEN,
+            ),
+        )
+        disengaging = PersistedGuardianState(
+            state=GuardianState.DISENGAGING,
+            epoch=3,
+            revision=4,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=3,
+            new_state=disengaging,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_COMPLETED,
+                epoch=3,
+                state=GuardianState.DISENGAGING,
+                request_id="cross-epoch-action",
+                operation_id="files.read",
+                action_epoch=0,
+            ),
+        )
+        self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
+        events = self.repository.read_audit_events()
+        self.assertEqual(events[-1].epoch, 3)
+        self.assertEqual(events[-1].action_epoch, 0)
+
     def test_stale_revision_is_rejected(self):
         current = self.initialize()
         newer = PersistedGuardianState(
