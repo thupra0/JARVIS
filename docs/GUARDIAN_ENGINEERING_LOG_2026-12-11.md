@@ -300,3 +300,14 @@ All four Python versions ran the complete unittest suite and the Guardian smoke 
 - Added a simultaneous replay race: two decoder threads contend for the same frame; exactly one must accept it and the other must reject with `SEQUENCE_MISMATCH`.
 - Added a separately named Windows CI stage for authenticated framing and deterministic parser fuzz tests.
 - This validates in-process framing synchronization only. A real authenticated Windows IPC transport, trusted key bootstrap, peer token verification, role identity and Guardian authorization bridge remain unimplemented.
+
+
+## Final RT-24 / RT-25 hosted verification — 2026-12-11
+
+Workflow [48779785398](https://github.com/thupra0/JARVIS/actions/runs/48779785398) passed all 12 Windows jobs across Python 3.11–3.14, three repetitions each.
+
+Per job: 11 backup/recovery tests, 124 Guardian smoke tests, 17 authenticated protocol/fuzz tests, 3 Guardian/Core static-boundary tests, 443 full-suite tests, Windows Job Object adapter pass and 6 supervisor failure-path tests.
+
+Aggregate: 132 backup/recovery, 1,488 smoke, 204 authenticated framing/fuzz, 36 static-boundary, 5,316 full-suite, 12 adapter and 72 failure-path executions. The full suite includes the new parallel send sequence and concurrent replay-race regressions.
+
+Tested code/workflow SHA: `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f`. Documentation-only commits followed. Hosted Windows only; no claim of local Windows 11 validation or production IPC/OS security readiness.
