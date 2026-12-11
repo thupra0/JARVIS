@@ -560,3 +560,10 @@ The older status entries above are historical snapshots. The following later imp
 - Mocked regression tests verify cancel -> drain -> disconnect -> event close ordering.
 - Workflow [48843311691](https://github.com/thupra0/JARVIS/actions/runs/48843311691) passed 12/12 hosted Windows jobs (Python 3.11–3.14 x three repetitions); all 504 full-suite tests passed in every job (6,048 executions), plus focused stages, real Job Object adapter, supervisor failure-path tests and AppContainer probe.
 - RT-38 remains OPEN because cancellation completion can still wait without a hard upper bound. Hosted CI is not owner-laptop or deployed-service validation. Production readiness remains **NOT READY**.
+
+## 18. Impersonation revert failure fail-stop
+
+- Both named-pipe peer inspection paths now terminate the host process immediately if RevertToSelf() fails, rather than raising a catchable ordinary exception on a thread that may still carry the client's token.
+- Two mocked regression tests cover client and service token inspection and assert the process-exit status.
+- Hosted workflow [48846100907](https://github.com/thupra0/JARVIS/actions/runs/48846100907) is pending; no pass is claimed yet.
+- Native process-exit validation, real service-host restart/FROZEN behavior, and all production IPC/role-isolation integration remain OPEN. RT-37 is implementation pending verification, not closed. Operational readiness remains **NOT READY**.
