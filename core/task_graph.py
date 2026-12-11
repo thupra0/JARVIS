@@ -11,7 +11,6 @@ from collections import deque
 from dataclasses import dataclass
 import re
 import unicodedata
-from typing import Iterable
 
 
 _NODE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
@@ -79,7 +78,7 @@ def _require_exact_int(value: object, minimum: int, maximum: int, code: str) -> 
 def validate_task_graph(
     graph: TaskGraph,
     *,
-    registered_operation_ids: Iterable[str],
+    registered_operation_ids: tuple[str, ...] | frozenset[str],
     limits: TaskGraphLimits = DEFAULT_LIMITS,
 ) -> ValidatedTaskGraph:
     """Validate shape, registry membership, budgets and acyclic dependencies.
