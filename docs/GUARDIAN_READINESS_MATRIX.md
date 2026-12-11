@@ -557,5 +557,6 @@ The older status entries above are historical snapshots. The following later imp
 ## 17. Named-pipe read/write wait-failure teardown
 
 - Unexpected wait failures in overlapped read/write now cancel and drain the operation, then disconnect the pipe so an ambiguous or partial message cannot be reused.
-- Mocked regression tests verify cancel -> drain -> disconnect -> event close ordering. Hosted Windows matrix is pending.
-- RT-38 remains OPEN because cancellation completion can still wait without a hard upper bound. Production readiness remains **NOT READY**.
+- Mocked regression tests verify cancel -> drain -> disconnect -> event close ordering.
+- Workflow [48843311691](https://github.com/thupra0/JARVIS/actions/runs/48843311691) passed 12/12 hosted Windows jobs (Python 3.11–3.14 x three repetitions); all 504 full-suite tests passed in every job (6,048 executions), plus focused stages, real Job Object adapter, supervisor failure-path tests and AppContainer probe.
+- RT-38 remains OPEN because cancellation completion can still wait without a hard upper bound. Hosted CI is not owner-laptop or deployed-service validation. Production readiness remains **NOT READY**.
