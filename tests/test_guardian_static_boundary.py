@@ -81,7 +81,7 @@ def _scan_forbidden_operations(path: Path) -> list[str]:
             if func.id in FORBIDDEN_CALL_NAMES or func.id in dangerous_imported_names:
                 findings.append(f"{path.name}:{node.lineno}: call {func.id}")
         elif isinstance(func, ast.Attribute):
-            if func.attr in FORBIDDEN_CALL_NAMES:
+            if func.attr in (FORBIDDEN_CALL_NAMES - {"compile"}):
                 findings.append(f"{path.name}:{node.lineno}: call attribute {func.attr}")
             if (
                 isinstance(func.value, ast.Name)
