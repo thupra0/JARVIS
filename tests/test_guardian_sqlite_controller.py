@@ -221,6 +221,35 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         self.assertEqual(shutdown.decision, ShutdownDecision.INCOMPLETE)
         self.assertEqual(shutdown.reason_code, "PERSISTED_ACTIONS_UNRESOLVED")
 
+    def test_missing_action_reservation_is_durably_closed_as_not_started(self):
+        self.assertTrue(self.controller.resume().applied)
+        snapshot = self.controller.snapshot()
+        action = GuardianActionDescription(
+            request_id="missing-reservation-1",
+            runtime_id=snapshot.runtime_id,
+            state_epoch=snapshot.epoch,
+            operation_id="files.read",
+            schema_version=1,
+            timeout_ms=1000,
+            max_output_bytes=512,
+            risk="READ_ONLY",
+            retry_policy="IDEMPOTENT",
+            requires_human_approval=False,
+            parameters=(),
+        )
+        request = ActionRequest(
+            request_id=action.request_id,
+            operation_id=action.operation_id,
+            canonical_action_digest=guardian_action_digest(action),
+            canonical_action=action,
+        )
+        result = self.controller.start_authorized_action(
+            executor=self.executor, request=request, state_epoch=snapshot.epoch
+        )
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "ACTION_RESERVATION_NOT_FOUND")
+        self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
+
     def test_sqlite_shutdown_waits_for_capability_reserved_action_completion(self):
         self.assertTrue(self.controller.resume().applied)
         snapshot = self.controller.snapshot()
