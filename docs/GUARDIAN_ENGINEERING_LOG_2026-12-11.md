@@ -591,3 +591,11 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Code commits: 3491bebc6c6f032cbd519a9ce2eeedc09c6f22d649c26f13217343c75cc8cd46 (implementation) and 6d4960efd7b0c74c3f6cc20c92f4ee9507af89bde7e083f04c94b8c883510b9d (tests).
 - Hosted Windows workflow [48846100907](https://github.com/thupra0/JARVIS/actions/runs/48846100907) is pending. Do not claim this change is verified until all jobs complete successfully.
 - A native subprocess test of actual os._exit behavior remains desirable. This does not close authenticated IPC, bounded I/O cancellation, OS role isolation, recovery credential storage, or local Windows 11 validation. Operational readiness remains **NOT READY**.
+
+## 27. Native fail-stop test exposed Windows exit-code signedness — 2026-12-11
+
+- The first mocked fail-stop tests passed across all 12 hosted Windows jobs (workflow 48846100907, code/test SHA 6d4960efd7b0c74c3f6cc20c92f4ee9507af89bde7e083f04c94b8c883510b9d).
+- Added a native Windows subprocess test to prove the host actually exits. The test failed across all 12 jobs because os._exit() received unsigned 0xC0000001, outside the signed C-int range accepted by the Python runtime; the child therefore exited with code 1 instead of the intended NTSTATUS.
+- Corrected the argument to -1073741823, the signed 32-bit representation of 0xC0000001. Updated mocked assertions and retained the native subprocess check.
+- The failing evidence is workflow [48846591197](https://github.com/thupra0/JARVIS/actions/runs/48846591197). The corrected implementation/test commit is `c77d8a779556d007eab995ab74d5552c32c30ba99e4f28f7ad27e652b30b0704`; its hosted matrix is [48846833717](https://github.com/thupra0/JARVIS/actions/runs/48846833717), currently pending at log time.
+- Do not call RT-37 verified until the corrected native subprocess test passes. Service-host SCM restart into FROZEN remains unimplemented. Operational readiness remains **NOT READY**.
