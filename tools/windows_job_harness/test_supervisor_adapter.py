@@ -3,6 +3,7 @@
 From the repository root:
     python tools/windows_job_harness/test_supervisor_adapter.py
 """
+import os
 import sys
 import time
 
@@ -12,10 +13,20 @@ from guardian.windows_job import WindowsJobSupervisor
 def main() -> int:
     supervisor = WindowsJobSupervisor()
     process = None
+    sentinel = "JARVIS_PARENT_SECRET_SENTINEL"
+    previous_sentinel = os.environ.get(sentinel)
+    os.environ[sentinel] = "must-not-cross-process-boundary"
     try:
         process = supervisor.launch(
             sys.executable,
-            ["-c", "import time; time.sleep(300)"],
+            [
+                "-c",
+                "import os,time; "
+                "assert os.environ.get('JARVIS_ALLOWED') == 'yes'; "
+                "assert 'JARVIS_PARENT_SECRET_SENTINEL' not in os.environ; "
+                "time.sleep(300)",
+            ],
+            environment={"JARVIS_ALLOWED": "yes"},
         )
         print(f"[PASS] Adapter launched suspended/assigned process PID={process.process_id}")
         if not supervisor.is_member(process):
@@ -38,6 +49,10 @@ def main() -> int:
         return 0
     finally:
         supervisor.close()
+        if previous_sentinel is None:
+            os.environ.pop(sentinel, None)
+        else:
+            os.environ[sentinel] = previous_sentinel
 
 
 if __name__ == "__main__":
