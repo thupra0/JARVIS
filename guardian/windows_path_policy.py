@@ -7,6 +7,7 @@ handle, or remove CreateProcess path-replacement races.
 from __future__ import annotations
 
 import os
+import unicodedata
 from pathlib import PureWindowsPath
 
 
@@ -14,6 +15,7 @@ _RESERVED_DEVICE_NAMES = {
     "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
     *(f"COM{index}" for index in range(1, 10)),
     *(f"LPT{index}" for index in range(1, 10)),
+    "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³",
 }
 _INVALID_COMPONENT_CHARACTERS = frozenset('<>:"|?*')
 
@@ -22,7 +24,8 @@ def validate_windows_path_syntax(value: str | os.PathLike[str], *, purpose: str)
     """Validate an absolute local drive path and return its normalized spelling.
 
     Rejects UNC/device namespaces, ADS, traversal, Win32-invalid component
-    characters, reserved DOS device names, and trailing dot/space aliases.
+    characters, reserved DOS device names (including superscript aliases),
+    Unicode control/format characters, and trailing dot/space aliases.
     """
     if type(purpose) is not str or purpose not in {"executable", "working_directory"}:
         raise ValueError("purpose must be executable or working_directory")
@@ -32,8 +35,8 @@ def validate_windows_path_syntax(value: str | os.PathLike[str], *, purpose: str)
         raise ValueError("path must be a string or path-like value") from None
     if type(raw) is not str or not raw:
         raise ValueError("path must be a non-empty text path")
-    if any(ord(character) < 32 or ord(character) == 127 for character in raw):
-        raise ValueError("path contains a control character")
+    if any(unicodedata.category(character) in {"Cc", "Cf", "Cs"} for character in raw):
+        raise ValueError("path contains a control, format, or surrogate character")
     if raw.startswith(("\\\\", "//")):
         raise ValueError("UNC and device-namespace paths are not permitted")
 
@@ -43,7 +46,7 @@ def validate_windows_path_syntax(value: str | os.PathLike[str], *, purpose: str)
         not path.is_absolute()
         or len(path.drive) != 2
         or path.drive[1] != ":"
-        or not path.drive[0].isalpha()
+        or path.drive[0].upper() not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         or not path.root
     ):
         raise ValueError("path must be an absolute drive-qualified local path")
