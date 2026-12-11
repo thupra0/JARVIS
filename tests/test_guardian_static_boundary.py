@@ -156,6 +156,9 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("receive_guardian_service_hello_and_verify", source)
         self.assertIn("LookupAccountNameW", source)
         self.assertIn("lookup_nt_service_sid", source)
+        self.assertIn("SERVICE_SID_TYPE_RESTRICTED", source)
+        self.assertIn("configure_jarvis_service_sid_restricted", source)
+        self.assertIn("SERVICE_MUST_BE_STOPPED_FOR_SID_CHANGE", source)
 
     def test_default_guardian_assembly_remains_non_operational(self):
         controller = create_disabled_guardian_controller()
