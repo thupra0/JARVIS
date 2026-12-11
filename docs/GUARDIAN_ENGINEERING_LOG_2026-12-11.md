@@ -555,3 +555,13 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Recovery-focused tests cover separate authorization composition, scrypt salt/hash verification, malformed credential records, lockout gate behavior, attempt-guard truthiness rejection, lockout-reset failure, wrong state, denied credentials, incomplete/stale evidence, unresolved actions, provider failures and commit failure.
 - This is hosted Windows CI, not proof of a deployed service, protected credential store, durable lockout adapter, real process/identity evidence provider or owner-laptop behavior.
 - RT-40 remains OPEN. Production readiness remains **NOT READY**.
+
+
+## 22. Final recovery concurrency/audit verification — 2026-12-11
+
+- Added a single-flight lock so concurrent DISENGAGED recovery attempts cannot race credential verification, evidence collection or the final state commit. A second simultaneous request returns `DISENGAGED_RECOVERY_ALREADY_IN_PROGRESS` without invoking authentication or evidence collection.
+- Successful master authentication is now durably audited as `DISENGAGED_RECOVERY_AUTHORIZED` before evidence collection. The evidence provider receives a fresh snapshot after that audit revision change. Audit failure prevents evidence collection and recovery.
+- Updated the controller lifecycle contract to clarify that DISENGAGED remains terminal for ordinary resume; only the explicit master recovery path can move it to FROZEN.
+- Workflow [48810856661](https://github.com/thupra0/JARVIS/actions/runs/48810856661) passed **12/12 Windows jobs** on code/test SHA `4a109ea654bd61d8bfe40e61503df647c5db23f46c99e4fa722bc0af758d64cf`. Python 3.11–3.14, three repetitions each; the **501-test full suite passed in every job (6,012 full-suite executions)**. Compileall, Guardian smoke, IPC fuzz/concurrency/replay, pipe identity, real Job Object adapter, supervisor failure-path and AppContainer probe all passed.
+- This is hosted Windows CI evidence. It does not prove a deployed Guardian service, OS-protected master credential storage, durable lockout backend, actual process/identity recovery coordinator, anti-rollback anchor or the owner's laptop.
+- RT-40 remains Critical/Open; operational readiness remains **NOT READY**.
