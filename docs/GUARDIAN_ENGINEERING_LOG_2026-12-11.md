@@ -574,3 +574,11 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - This is a narrow cleanup fix. The completion drain remains unbounded, so RT-38 remains OPEN; no hard upper bound is claimed.
 - Hosted Windows workflow [48842795540](https://github.com/thupra0/JARVIS/actions/runs/48842795540) passed **12/12 jobs** on code/test SHA `939d87292d6ce2935af5641a4f3d50cad33c2fe760b3d60a0dffb119753ff73e`. Python 3.11–3.14, three repetitions each; all focused stages, compileall, the **502-test full suite in every job (6,024 full-suite executions)**, real Job Object adapter, supervisor failure-path tests and AppContainer identity probe passed.
 - This is hosted Windows CI, not owner-laptop validation or proof of a deployed service. Production IPC integration, authenticated server-to-client identity, process/service isolation, credential storage and recovery providers remain open. Operational readiness remains **NOT READY**.
+
+## 24. Named-pipe read/write wait-failure channel teardown — 2026-12-11
+
+- Second-pass review found that unexpected `WaitForSingleObject()` failures in named-pipe read/write paths drained pending I/O but left the message-mode pipe connected. A partial/oversized read or ambiguous write could leave the channel unsafe to reuse.
+- Updated both branches to disconnect after the operation is drained and surface cancellation/completion failures.
+- Added mocked API regressions for both directions; each asserts cancel -> drain -> disconnect -> event close.
+- Hosted Windows matrix for code/test SHA `e8283965e10c5608ecfc2aaab8e28657b6b0ab68944be1c52e68e43f5113db4d` is running; no pass claimed yet.
+- RT-38 remains OPEN because the completion drain is still unbounded. Production readiness remains **NOT READY**.
