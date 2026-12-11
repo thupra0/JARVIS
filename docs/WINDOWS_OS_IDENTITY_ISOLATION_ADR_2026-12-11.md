@@ -68,3 +68,7 @@ This primitive does not create/configure the named pipe, set its DACL, authentic
 The Windows adapter now builds a protected DACL and creates one local-only message-mode pipe instance with PIPE_REJECT_REMOTE_CLIENTS and FILE_FLAG_FIRST_PIPE_INSTANCE. The DACL grants SYSTEM and the provisioned Guardian service SID full access, and the exact role AppContainer SID read/write access; it does not grant the interactive user or broad Authenticated Users access. Endpoint namespace and buffer sizes are validated; handle inheritance is disabled.
 
 A Windows-only test creates the pipe and verifies a second first-instance creation fails. This validates endpoint creation mechanics, not service identity, actual AppContainer client connection, token verification end-to-end, server authentication, protocol/session keys, or GuardianController integration.
+
+## Bounded connection accept — 2026-12-11
+
+The pipe creator now enables overlapped I/O. A bounded ConnectNamedPipe helper uses an event and cancellation, waits for pending I/O completion before releasing the event, and handles a client-connect race at timeout. The timeout is explicitly bounded. This closes the indefinite blocking accept issue for this prototype primitive only; it does not implement message reads/writes or a complete service loop.
