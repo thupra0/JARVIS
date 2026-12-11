@@ -21,6 +21,8 @@ from dataclasses import dataclass
 
 TOKEN_QUERY = 0x0008
 TOKEN_USER_CLASS = 1
+TOKEN_GROUPS_CLASS = 2
+TOKEN_RESTRICTED_SIDS_CLASS = 11
 TOKEN_INTEGRITY_LEVEL_CLASS = 25
 TOKEN_IS_APPCONTAINER_CLASS = 29
 TOKEN_APPCONTAINER_SID_CLASS = 31
@@ -73,6 +75,26 @@ class WindowsPipePeerIdentity:
 
 
 @dataclass(frozen=True, slots=True)
+class WindowsServicePeerIdentity:
+    user_sid: str
+    group_sids: frozenset[str]
+    restricted_sids: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
+class WindowsServicePeerExpectation:
+    """Provisioned virtual service-account SID for a role."""
+
+    service_sid: str
+
+    def __post_init__(self) -> None:
+        if type(self.service_sid) is not str or re.fullmatch(
+            r"S-1-5-80-(?:[0-9]+-){4}[0-9]+", self.service_sid
+        ) is None:
+            raise ValueError("service_sid must be a valid NT SERVICE SID")
+
+
+@dataclass(frozen=True, slots=True)
 class WindowsPipePeerExpectation:
     """Provisioned values held by Guardian, never supplied by the peer."""
 
@@ -98,6 +120,10 @@ class WindowsPeerIdentityError(RuntimeError):
 
 class _SID_AND_ATTRIBUTES(ctypes.Structure):
     _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", wintypes.DWORD)]
+
+
+class _TOKEN_GROUPS(ctypes.Structure):
+    _fields_ = [("GroupCount", wintypes.DWORD), ("Groups", _SID_AND_ATTRIBUTES * 1)]
 
 
 class _TOKEN_APPCONTAINER_INFORMATION(ctypes.Structure):
@@ -213,6 +239,37 @@ def _sid_string(advapi32, sid: ctypes.c_void_p) -> str:
         kernel32.LocalFree(ctypes.cast(result, ctypes.c_void_p))
 
 
+def _token_group_sid_strings(advapi32, token, info_class: int) -> frozenset[str]:
+    buffer = _token_buffer(advapi32, token, info_class)
+    groups = ctypes.cast(buffer, ctypes.POINTER(_TOKEN_GROUPS)).contents
+    count = groups.GroupCount
+    if count > 1024:
+        raise WindowsPeerIdentityError("TOKEN_GROUP_COUNT_EXCEEDED")
+    if count == 0:
+        return frozenset()
+    first = ctypes.addressof(buffer) + _TOKEN_GROUPS.Groups.offset
+    array_type = _SID_AND_ATTRIBUTES * count
+    entries = ctypes.cast(first, ctypes.POINTER(array_type)).contents
+    values = frozenset(_sid_string(advapi32, entry.Sid) for entry in entries)
+    if len(values) != count:
+        raise WindowsPeerIdentityError("TOKEN_GROUPS_DUPLICATED")
+    return values
+
+
+def _inspect_service_token(advapi32, token) -> WindowsServicePeerIdentity:
+    user_buffer = _token_buffer(advapi32, token, TOKEN_USER_CLASS)
+    user_sid_ptr = ctypes.cast(
+        user_buffer, ctypes.POINTER(_SID_AND_ATTRIBUTES)
+    ).contents.Sid
+    return WindowsServicePeerIdentity(
+        user_sid=_sid_string(advapi32, user_sid_ptr),
+        group_sids=_token_group_sid_strings(advapi32, token, TOKEN_GROUPS_CLASS),
+        restricted_sids=_token_group_sid_strings(
+            advapi32, token, TOKEN_RESTRICTED_SIDS_CLASS
+        ),
+    )
+
+
 def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
     user_buffer = _token_buffer(advapi32, token, TOKEN_USER_CLASS)
     user_sid_ptr = ctypes.cast(
@@ -256,7 +313,7 @@ def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
     )
 
 
-def build_guardian_pipe_sddl(service_sid: str, client_appcontainer_sid: str) -> str:
+def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
     """Build a protected DACL: SYSTEM/service full access, one AppContainer read/write."""
     for value, name in (
         (service_sid, "service_sid"),
@@ -543,6 +600,46 @@ def receive_guardian_hello_and_verify(
     if message != PIPE_HELLO:
         _disconnect_after_protocol_error(pipe_handle, "UNEXPECTED_PIPE_HELLO")
     return verify_named_pipe_client(pipe_handle, expected)
+
+
+def inspect_named_pipe_service_client(pipe_handle: int) -> WindowsServicePeerIdentity:
+    """Inspect a connected service peer's token after at least one message read."""
+    if type(pipe_handle) is not int or pipe_handle <= 0:
+        raise ValueError("pipe_handle must be a positive native handle")
+    kernel32, advapi32 = _windows_api()
+    token = wintypes.HANDLE()
+    impersonated = False
+    try:
+        if not advapi32.ImpersonateNamedPipeClient(wintypes.HANDLE(pipe_handle)):
+            raise _last_error("PIPE_CLIENT_IMPERSONATION_FAILED")
+        impersonated = True
+        if not advapi32.OpenThreadToken(
+            kernel32.GetCurrentThread(), TOKEN_QUERY, True, ctypes.byref(token)
+        ):
+            raise _last_error("PIPE_CLIENT_TOKEN_OPEN_FAILED")
+        return _inspect_service_token(advapi32, token)
+    finally:
+        if token:
+            kernel32.CloseHandle(token)
+        if impersonated and not advapi32.RevertToSelf():
+            raise WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")
+
+
+def verify_named_pipe_service_client(
+    pipe_handle: int,
+    expected: WindowsServicePeerExpectation,
+) -> WindowsServicePeerIdentity:
+    """Require the expected virtual service account and restricted service SID."""
+    if type(expected) is not WindowsServicePeerExpectation:
+        raise TypeError("expected must be a WindowsServicePeerExpectation")
+    identity = inspect_named_pipe_service_client(pipe_handle)
+    if identity.user_sid != expected.service_sid:
+        raise WindowsPeerIdentityError("UNEXPECTED_SERVICE_USER_SID")
+    if expected.service_sid not in identity.group_sids:
+        raise WindowsPeerIdentityError("SERVICE_SID_NOT_ENABLED")
+    if expected.service_sid not in identity.restricted_sids:
+        raise WindowsPeerIdentityError("SERVICE_SID_NOT_RESTRICTED")
+    return identity
 
 
 def verify_named_pipe_client(
