@@ -56,7 +56,7 @@ def _json_string_size(value: str) -> int:
     size = 2  # surrounding quotes
     try:
         for char in value:
-            if char in ('"', "\\", "\\b", "\\f", "\\n", "\\r", "\\t"):
+            if char in ('"', "\\", "\b", "\f", "\n", "\r", "\t"):
                 size += 2
             elif ord(char) < 0x20:
                 size += 6  # \\u00XX
@@ -85,8 +85,6 @@ def _pairs_no_duplicates(pairs):
 def _validate_json_value(value, *, depth: int = 0, budget: list[int] | None = None) -> None:
     if budget is None:
         budget = [0]
-    if size_budget is None:
-        size_budget = [0]
     budget[0] += 1
     if budget[0] > _MAX_TOTAL_NODES:
         raise FrameRejected("TOO_MANY_ITEMS")
