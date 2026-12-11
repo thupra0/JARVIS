@@ -44,3 +44,10 @@ Any missing, stale, contradictory, unavailable or exceptional evidence leaves DI
 ## Tests and acceptance
 
 Focused tests cover denied authentication, incomplete evidence, unresolved actions, provider exceptions, invalid state, malformed credential and success-to-FROZEN only. Hosted matrix evidence is tracked in the engineering log. Full acceptance additionally requires password-store restart/lockout tests, hostile same-user process and service attacks, process/PID-reuse races, crash/power-loss tests, anti-rollback tests, and local Windows 11 validation.
+
+
+## Password hashing implementation update
+
+A standard-library scrypt v1 record format and verifier adapter now exist in `guardian/recovery_password.py`. It uses a random 128-bit salt, fixed scrypt parameters (N=32768, r=8, p=1), a 256-bit derived key, strict record parsing and constant-time digest comparison. The adapter delegates credential storage and attempt throttling to injected contracts. It intentionally provides no insecure local-file or SQLite fallback.
+
+**Still required:** a production Windows DPAPI/OS-backed protected credential store with restrictive service-identity ACLs, a durable atomic attempt guard with cooldown/lockout, owner-controlled enrollment, and an adapter wiring this verifier into the Guardian human-auth provider. Until those exist, no master password has been enrolled and recovery authentication is not deployable.
