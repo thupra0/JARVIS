@@ -2,6 +2,7 @@ import unittest
 
 from guardian.contracts import AuthorizationDecision, GuardianSnapshot
 from guardian.recovery_password import (
+    CompositeHumanAuthorizationVerifier,
     ScryptMasterRecoveryVerifier,
     ScryptRecoveryPassword,
 )
@@ -49,6 +50,20 @@ def snapshot(state=GuardianState.DISENGAGED):
         interrupted_shutdown=False,
         queued_request_ids=(),
     )
+
+
+class NormalAuthorization:
+    def __init__(self):
+        self.resume_calls = 0
+        self.disengage_calls = 0
+
+    def verify_resume(self, snapshot, *, recovery_required):
+        self.resume_calls += 1
+        return AuthorizationDecision.APPROVED
+
+    def confirm_disengage(self, snapshot, *, request_id):
+        self.disengage_calls += 1
+        return AuthorizationDecision.APPROVED
 
 
 class ScryptRecoveryPasswordTests(unittest.TestCase):
@@ -114,6 +129,34 @@ class ScryptRecoveryPasswordTests(unittest.TestCase):
             verifier.verify_disengaged_recovery(snapshot(), master_password="correct horse battery staple"),
             AuthorizationDecision.DENIED,
         )
+
+    def test_composite_keeps_normal_and_master_authorization_separate(self):
+        record = ScryptRecoveryPassword.create_record("correct horse battery staple")
+        guard = MemoryAttemptGuard()
+        recovery = ScryptMasterRecoveryVerifier(
+            credential_store=MemoryCredentialStore(record), attempt_guard=guard
+        )
+        normal = NormalAuthorization()
+        verifier = CompositeHumanAuthorizationVerifier(
+            normal_authorization=normal, recovery_authorization=recovery
+        )
+        self.assertIs(
+            verifier.verify_resume(snapshot(GuardianState.FROZEN), recovery_required=True),
+            AuthorizationDecision.APPROVED,
+        )
+        self.assertIs(
+            verifier.confirm_disengage(snapshot(GuardianState.RUNNING), request_id="shutdown"),
+            AuthorizationDecision.APPROVED,
+        )
+        self.assertIs(
+            verifier.verify_disengaged_recovery(
+                snapshot(), master_password="correct horse battery staple"
+            ),
+            AuthorizationDecision.APPROVED,
+        )
+        self.assertEqual(normal.resume_calls, 1)
+        self.assertEqual(normal.disengage_calls, 1)
+        self.assertEqual(guard.started, 1)
 
     def test_verifier_refuses_non_disengaged_state(self):
         record = ScryptRecoveryPassword.create_record("correct horse battery staple")
