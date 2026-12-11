@@ -334,3 +334,10 @@ Tested code/workflow SHA: `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121
 - No code or runtime behavior was changed in this spike. No Windows identity claims or tests are reported as passing.
 - Next implementation task: build a disposable native Windows identity/ACL probe and service/AppContainer launcher spike, then test denial cases before wiring any production Guardian IPC.
 - CI status is unchanged: the last passing code/workflow run is 48779785398 on SHA ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f; the current docs-only HEAD is not newly tested.
+
+## AppContainer identity probe implementation — 2026-12-11
+
+- Added tools/windows_identity_harness/appcontainer_probe.py. It creates or derives two disposable per-user AppContainer profiles, launches harmless whoami processes using SECURITY_CAPABILITIES and PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, then inspects the actual child tokens for distinct package SIDs and Low integrity.
+- Added a dedicated Windows CI step in guardian-policy-tests.yml. The first hosted run is queued; no pass is claimed yet.
+- The probe does not test Guardian service identity, process-object DACL denial, cross-AppContainer OpenProcess/handle-duplication denial, named-pipe ACLs, or broker security. It is only the first OS-token proof point.
+- No production process launch path uses this probe. No protected automation is enabled.
