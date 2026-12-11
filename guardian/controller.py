@@ -117,6 +117,7 @@ class GuardianController:
         self._repository = repository
         self._authorization = authorization
         self._disengaged_recovery = disengaged_recovery
+        self._disengaged_recovery_lock = threading.Lock()
         self._action_registry = action_registry
         self._shutdown_evidence = shutdown_evidence
         self._shutdown_coordinator = shutdown_coordinator
@@ -1106,6 +1107,17 @@ class GuardianController:
             )
 
     def recover_disengaged(self, *, master_password: str) -> ControllerOperationResult:
+        """Run at most one DISENGAGED recovery attempt at a time."""
+        if not self._disengaged_recovery_lock.acquire(blocking=False):
+            return ControllerOperationResult(
+                False, "DISENGAGED_RECOVERY_ALREADY_IN_PROGRESS", self.snapshot()
+            )
+        try:
+            return self._recover_disengaged_once(master_password=master_password)
+        finally:
+            self._disengaged_recovery_lock.release()
+
+    def _recover_disengaged_once(self, *, master_password: str) -> ControllerOperationResult:
         """Recover DISENGAGED to FROZEN after master auth and independent checks.
 
         The password authorizes only the attempt. It never opens the action gate.
@@ -1145,6 +1157,17 @@ class GuardianController:
         with self._lock:
             if self._snapshot_locked() != snapshot:
                 return ControllerOperationResult(False, "STALE_DISENGAGED_RECOVERY_CHALLENGE", self._snapshot_locked())
+            if not self._append_event_locked(
+                event_type=AuditEventType.DISENGAGED_RECOVERY_AUTHORIZED,
+                reason_code="MASTER_RECOVERY_CREDENTIAL_ACCEPTED",
+            ):
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_FAILURE_AUDITING_RECOVERY_AUTH",
+                    self._snapshot_locked(),
+                )
+            # The authorization audit advances repository revision. Evidence
+            # must be captured against this new exact snapshot.
+            snapshot = self._snapshot_locked()
             unresolved = frozenset(self._unresolved_action_ids)
 
         try:
