@@ -20,6 +20,28 @@ from guardian.windows_job import ManagedProcess, WAIT_OBJECT_0, WAIT_TIMEOUT, Wi
 
 
 class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
+    def test_environment_block_is_explicit_sorted_and_double_nul_terminated(self):
+        block = windows_job._build_environment_block({"zVar": "last", "A_VAR": "first"})
+        self.assertEqual(block, "A_VAR=first\x00zVar=last\x00\x00")
+        self.assertEqual(windows_job._build_environment_block(None), "\x00\x00")
+
+    def test_environment_block_rejects_ambiguous_or_malformed_entries(self):
+        invalid = [
+            {"": "x"}, {"A=B": "x"}, {"A": "x\x00y"},
+            {"A": "1", "a": "2"}, {1: "x"}, {"A": 1},
+        ]
+        for environment in invalid:
+            with self.subTest(environment=environment):
+                with self.assertRaises(ValueError):
+                    windows_job._build_environment_block(environment)
+        with self.assertRaises(ValueError):
+            windows_job._build_environment_block([("A", "1")])
+
+    def test_environment_block_rejects_oversized_and_invalid_unicode(self):
+        with self.assertRaises(ValueError):
+            windows_job._build_environment_block({"A": "x" * 32767})
+        with self.assertRaises(ValueError):
+            windows_job._build_environment_block({"A": "\ud800"})
     def make_supervisor(self, *, max_processes: int = 64) -> WindowsJobSupervisor:
         with patch.object(
             windows_job.kernel32, "CreateJobObjectW", return_value=101
