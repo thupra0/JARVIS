@@ -36,6 +36,20 @@ class MemoryRepository:
             raise OSError("simulated repository read failure")
         return self.record
 
+    def unresolved_action_ids(self):
+        pending = set()
+        for event in self.events:
+            if event.request_id is None:
+                continue
+            key = f"{event.epoch}:{event.request_id}"
+            if event.event_type is AuditEventType.ACTION_START_REQUESTED:
+                pending.add(key)
+            elif event.event_type in (
+                AuditEventType.ACTION_COMPLETED, AuditEventType.ACTION_ABORTED
+            ):
+                pending.discard(key)
+        return frozenset(pending)
+
     def commit(self, *, expected_revision, new_state, event):
         if self.fail_commit:
             raise OSError("simulated atomic commit failure")
