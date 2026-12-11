@@ -138,6 +138,8 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("ConvertStringSecurityDescriptorToSecurityDescriptorW", source)
         self.assertIn("build_guardian_pipe_sddl", source)
         self.assertIn("D:P(A;;GA;;;SY)", source)
+        self.assertIn("PIPE_CLIENT_ACCESS = 0x00100003", source)
+        self.assertNotIn("GRGW", source)
         self.assertIn("FILE_FLAG_OVERLAPPED", source)
         self.assertIn("ConnectNamedPipe", source)
         self.assertIn("CancelIoEx", source)
