@@ -538,3 +538,11 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Added eight focused tests covering unique salts, correct/wrong passwords, malformed records, enrollment input validation, attempt guard use, wrong-password attempt accounting, lockout before store access, storage errors and wrong-state denial.
 - No password or hash was committed. No concrete protected credential store, durable lockout backend, enrollment CLI/UI or HumanAuthorizationVerifier wiring exists yet. Those are explicit production blockers, not silently substituted by an ordinary file or SQLite database.
 - The previous recovery-only full suite passed 489 tests on Windows across the 12-job matrix at SHA `84be6cd0932396f877351dec23e7c3fd626ac7d412ae8e57d9bc128b709ba69f`; the scrypt additions require their own subsequent matrix run before acceptance.
+
+
+## 20. Separate authorization composition and additional negative tests — 2026-12-11
+
+- Added `CompositeHumanAuthorizationVerifier`: normal resume and DISENGAGE confirmation delegate to the existing UI/auth provider; only DISENGAGED recovery reaches the scrypt master verifier.
+- Added tests proving the three authorization paths remain separate, truthy non-boolean attempt-guard responses are rejected, and failure to durably clear lockout after a correct password still denies recovery.
+- The current Windows matrix for the composition and extra attack tests is running; no result claimed until complete.
+- Protected credential storage, durable attempt guard, enrollment UI/CLI and real Windows recovery evidence provider remain open blockers.
