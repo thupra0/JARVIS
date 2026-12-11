@@ -51,6 +51,28 @@ def _reject_float(_value: str):
     raise FrameRejected("FLOAT_NOT_SUPPORTED")
 
 
+def _json_string_size(value: str) -> int:
+    """Return exact compact-JSON UTF-8 size for one already-validated string."""
+    size = 2  # surrounding quotes
+    try:
+        for char in value:
+            if char in ('"', "\\", "\\b", "\\f", "\\n", "\\r", "\\t"):
+                size += 2
+            elif ord(char) < 0x20:
+                size += 6  # \\u00XX
+            else:
+                size += len(char.encode("utf-8", "strict"))
+    except UnicodeEncodeError:
+        raise FrameRejected("INVALID_UTF8_TEXT") from None
+    return size
+
+
+def _charge_json_size(budget: list[int], amount: int) -> None:
+    budget[0] += amount
+    if budget[0] > _MAX_FRAME_BYTES:
+        raise FrameRejected("FRAME_TOO_LARGE")
+
+
 def _pairs_no_duplicates(pairs):
     result = {}
     for key, value in pairs:
@@ -63,6 +85,8 @@ def _pairs_no_duplicates(pairs):
 def _validate_json_value(value, *, depth: int = 0, budget: list[int] | None = None) -> None:
     if budget is None:
         budget = [0]
+    if size_budget is None:
+        size_budget = [0]
     budget[0] += 1
     if budget[0] > _MAX_TOTAL_NODES:
         raise FrameRejected("TOO_MANY_ITEMS")
@@ -114,7 +138,8 @@ def _freeze(value):
 
 
 def _snapshot_json_value(
-    value, *, depth: int = 0, budget: list[int] | None = None
+    value, *, depth: int = 0, budget: list[int] | None = None,
+    size_budget: list[int] | None = None,
 ):
     """Copy exact built-in JSON values before validation/serialization.
 
@@ -125,41 +150,49 @@ def _snapshot_json_value(
     """
     if budget is None:
         budget = [0]
+    if size_budget is None:
+        size_budget = [0]
     budget[0] += 1
     if budget[0] > _MAX_TOTAL_NODES:
         raise FrameRejected("TOO_MANY_ITEMS")
     if depth > _MAX_DEPTH:
         raise FrameRejected("NESTING_TOO_DEEP")
-    if value is None or type(value) is bool:
+    if value is None:
+        _charge_json_size(size_budget, 4)
+        return value
+    if type(value) is bool:
+        _charge_json_size(size_budget, 4 if value else 5)
         return value
     if type(value) is int:
         if not _MIN_INTEGER <= value <= _MAX_INTEGER:
             raise FrameRejected("INTEGER_OUT_OF_RANGE")
+        _charge_json_size(size_budget, len(str(value)))
         return value
     if type(value) is float:
         raise FrameRejected("FLOAT_NOT_SUPPORTED")
     if type(value) is str:
         if len(value) > _MAX_STRING_CHARS:
             raise FrameRejected("STRING_TOO_LARGE")
-        try:
-            value.encode("utf-8", "strict")
-        except UnicodeEncodeError:
-            raise FrameRejected("INVALID_UTF8_TEXT") from None
+        _charge_json_size(size_budget, _json_string_size(value))
         return value
     if type(value) is list:
         if len(value) > _MAX_ITEMS:
             raise FrameRejected("TOO_MANY_ITEMS")
+        _charge_json_size(size_budget, 2 + max(0, len(value) - 1))
         try:
             items = tuple(value)
         except RuntimeError:
             raise FrameRejected("CONCURRENT_MUTATION") from None
         return [
-            _snapshot_json_value(item, depth=depth + 1, budget=budget)
+            _snapshot_json_value(
+                item, depth=depth + 1, budget=budget, size_budget=size_budget
+            )
             for item in items
         ]
     if type(value) is dict:
         if len(value) > _MAX_ITEMS:
             raise FrameRejected("TOO_MANY_ITEMS")
+        _charge_json_size(size_budget, 2 + max(0, len(value) - 1))
         try:
             items = tuple(value.items())
         except RuntimeError:
@@ -168,12 +201,9 @@ def _snapshot_json_value(
         for key, item in items:
             if type(key) is not str or not key or len(key) > 128:
                 raise FrameRejected("INVALID_OBJECT_KEY")
-            try:
-                key.encode("utf-8", "strict")
-            except UnicodeEncodeError:
-                raise FrameRejected("INVALID_OBJECT_KEY") from None
+            _charge_json_size(size_budget, _json_string_size(key) + 1)
             snapshot[key] = _snapshot_json_value(
-                item, depth=depth + 1, budget=budget
+                item, depth=depth + 1, budget=budget, size_budget=size_budget
             )
         return snapshot
     raise FrameRejected("UNSUPPORTED_JSON_TYPE")
