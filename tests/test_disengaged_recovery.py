@@ -2,9 +2,9 @@ import unittest
 
 from guardian.contracts import (
     AuthorizationDecision,
+    AuditEvent,
+    AuditEventType,
     DisengagedRecoveryEvidence,
-    FreezeNotificationDecision,
-    ShutdownStartDecision,
 )
 from guardian.controller import GuardianController
 from guardian.state import GuardianState
@@ -119,8 +119,8 @@ class DisengagedRecoveryTests(unittest.TestCase):
     def test_unresolved_actions_block_recovery_even_if_provider_claims_clear(self):
         repository = MemoryRepository(make_record(GuardianState.DISENGAGED, epoch=30))
         repository.events.append(
-            __import__("guardian.contracts", fromlist=["AuditEvent"]).AuditEvent(
-                event_type=__import__("guardian.contracts", fromlist=["AuditEventType"]).AuditEventType.ACTION_START_REQUESTED,
+            AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
                 epoch=29,
                 state=GuardianState.DISENGAGED,
                 request_id="unfinished-action",
