@@ -450,11 +450,11 @@ Hosted Windows workflow [48799260645](https://github.com/thupra0/JARVIS/actions/
 
 ## RT-37 — RevertToSelf failure must terminate the hosting process
 
-**Severity: Critical. Status: Code-level fail-stop implemented and hosted Windows CI passed; native subprocess and production service restart validation remain OPEN.**
+**Severity: Critical. Status: Code-level fail-stop implemented; mocked tests passed. Native subprocess test found and drove an exit-code correction; latest hosted matrix pending. Production service restart validation remains OPEN.**
 
 Both named-pipe token inspection functions now call os._exit(0xC0000001) if RevertToSelf() fails. This bypasses ordinary Python exception handling and prevents the request loop or thread pool from continuing under the client's impersonation token. The token handle is closed before the revert attempt.
 
-**Regression evidence:** mocked tests cover both client and service identity inspection and assert that the process-termination primitive is called with STATUS_UNSUCCESSFUL. A separate native Windows subprocess test verifies the actual process exit code.
+**Regression evidence:** mocked tests cover both client and service identity inspection and assert that the process-termination primitive is called with STATUS_UNSUCCESSFUL. A native Windows subprocess test was added. Its first run exposed that os._exit() requires a signed C-int representation; the implementation now uses -1073741823, the signed form of NTSTATUS 0xC0000001. The corrected native test is pending hosted verification.
 
 **Residual:** the mocked control-flow tests do not prove a deployed service host's SCM recovery behavior. The service must restart into FROZEN, and no request may be handled after the failure. RT-31/RT-32 production IPC integration and OS identity isolation remain open.
 
