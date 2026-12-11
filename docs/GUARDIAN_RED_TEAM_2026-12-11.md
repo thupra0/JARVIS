@@ -481,3 +481,25 @@ The backup module's own contract says Guardian must be stopped before restoring 
 **Required:** restore only through a service coordinator that stops Guardian, confirms SCM STOPPED and process exit, acquires an exclusive restore lock, validates and restores the backup, performs post-restore integrity/schema/runtime checks, advances a protected anti-rollback epoch, and starts Guardian in FROZEN recovery-required state. Reject restore if any writer or service instance is alive. Add concurrent-writer and process-restart integration tests on Windows.
 
 **Residual:** integrity checks prove SQLite consistency and expected schema identity, not backup authenticity, freshness, encryption or rollback resistance. RT-39 is not closed by the existing atomic-replacement unit tests.
+
+
+## RT-40 — DISENGAGED had no owner-approved recovery path
+
+**Severity: Critical. Status: Recovery orchestration seam and regression tests added; production credential and evidence providers OPEN.**
+
+The original state graph correctly prevented normal resume from DISENGAGED, but it offered no separate recovery route. This made a verified DISENGAGED runtime permanently terminal even when an owner wanted to deliberately restore the installation.
+
+**Owner decision:** permanent dedicated master recovery password (policy A). This credential is separate from FROZEN resume authorization.
+
+**Code change:** recover_disengaged() verifies the dedicated credential through a separate authorization port, then requires epoch-bound evidence for worker termination, launch-gate closure, action reconciliation, no unresolved actions, storage integrity, anti-rollback, capability invalidation, fresh Core and Executor identity establishment, and peer reauthentication. Only then does it atomically advance the epoch and commit DISENGAGED -> FROZEN. It never transitions directly to RUNNING. A separate normal resume still requires fresh authorization and peer handshake.
+
+**Adversarial cases added:** denied credential; missing/incomplete evidence; unresolved durable actions; evidence-provider exception; wrong starting state; malformed/empty credential; and successful recovery asserting action gate remains closed.
+
+**Critical residuals:**
+- No production master-password enrollment or verifier exists. The protocol requires a salted hash in protected OS-backed storage, durable rate limiting/lockout, and audit of attempts without recording the password. No plaintext password or test credential is committed.
+- No production recovery coordinator exists to prove the evidence fields. A caller-supplied/fake evidence object is not a security boundary.
+- SQLite reference persistence is not tamper-evident or anti-rollback protected. The anti-rollback evidence provider must use a protected monotonic anchor outside the rollbackable database.
+- Windows service identity, process-handle, Job Object, Core/Executor peer identity and capability invalidation proofs remain open.
+- Startup from DISENGAGED remains terminal unless the explicit recovery API is invoked. No automatic recovery occurs.
+
+**Acceptance gate:** implement and review the protected credential provider and Windows recovery coordinator; run hostile same-user tests, restart/power-loss/race tests, full Windows matrix and owner-laptop verification. Until then RT-40 remains OPEN and JARVIS remains NOT READY.
