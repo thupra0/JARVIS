@@ -539,3 +539,10 @@ The older status entries above are historical snapshots. The following later imp
 - Workflow 48808504837 passed 12/12 Windows jobs; 500 full-suite tests per job (6,000 executions), Python 3.11–3.14 x three repetitions. Compileall, smoke, IPC and Windows harness checks passed.
 - Code path and adversarial test contract verified. Production master credential store, durable lockout, enrollment flow, Windows recovery coordinator and protected anti-rollback/identity proof remain OPEN.
 - RT-40 remains Critical/Open. **Operational verdict: NOT READY.**
+
+
+## RT-40 latest result — single-flight/audit hardening
+
+- Workflow 48810856661 passed 12/12 Windows jobs; Python 3.11–3.14 x three repetitions; 501 full-suite tests per job (6,012 total executions). Compileall, smoke, IPC, Job Object and AppContainer checks passed.
+- Single-flight recovery, successful-auth audit event and fresh evidence snapshot are implemented and tested.
+- Protected master credential store, durable lockout, enrollment UI/CLI, actual Windows recovery coordinator and protected anti-rollback/identity proofs remain OPEN. RT-40 remains Critical/Open. **Operational verdict: NOT READY.**
