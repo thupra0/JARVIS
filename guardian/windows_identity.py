@@ -339,17 +339,28 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
             raise WindowsPeerIdentityError(f"PIPE_CONNECT_FAILED:WIN32_{error}")
         wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
         if wait_result == WAIT_TIMEOUT:
-            if not kernel32.CancelIoEx(wintypes.HANDLE(pipe_handle), ctypes.byref(operation)):
-                cancel_error = ctypes.get_last_error()
-                if cancel_error != ERROR_NOT_FOUND:
-                    raise WindowsPeerIdentityError(
-                        f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
-                    )
+            cancelled = kernel32.CancelIoEx(
+                wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
+            )
+            cancel_error = 0 if cancelled else ctypes.get_last_error()
             transferred = wintypes.DWORD()
-            kernel32.GetOverlappedResult(
+            completed = kernel32.GetOverlappedResult(
                 wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
                 ctypes.byref(transferred), True,
             )
+            if completed:
+                # The client connected in the timeout/cancel race. The
+                # connection is real and the caller must still authenticate it.
+                return
+            completion_error = ctypes.get_last_error()
+            if not cancelled and cancel_error != ERROR_NOT_FOUND:
+                raise WindowsPeerIdentityError(
+                    f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
+                )
+            if completion_error != ERROR_OPERATION_ABORTED:
+                raise WindowsPeerIdentityError(
+                    f"PIPE_CONNECT_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
+                )
             raise WindowsPeerIdentityError("PIPE_CONNECT_TIMEOUT")
         if wait_result != WAIT_OBJECT_0:
             raise WindowsPeerIdentityError(f"PIPE_CONNECT_WAIT_FAILED:{wait_result}")
