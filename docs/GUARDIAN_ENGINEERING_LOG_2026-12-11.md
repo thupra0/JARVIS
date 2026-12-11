@@ -672,3 +672,13 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Added hostile dataclass subclasses with raising attribute access, a hostile iterator, a str subclass with an overridden method, mutable registry containers, and Unicode control/bidi/surrogate tests.
 - Hosted workflow [48859339991](https://github.com/thupra0/JARVIS/actions/runs/48859339991) passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each. Each job passed 526 full-suite tests and 49 focused Windows identity/pipe tests (6,312 full-suite executions total).
 - Core graph validation remains planner hygiene only. Guardian must independently validate and authorize every operation; no production action authority is granted by a ValidatedTaskGraph. Operational readiness remains **NOT READY**.
+
+## 37. Snapshot Executor protocol input and enforce frame size before serialization — 2026-12-11
+
+- `validate_message()` now snapshots exact built-in dict/list containers and primitive JSON values before validation and encoding. The encoder serializes the owned snapshot, not the caller's mutable object graph.
+- Top-level keys are captured via a bounded tuple snapshot, checked before deep copy, and checked again on the owned snapshot. Concurrent dictionary mutation during snapshot returns stable CONCURRENT_MUTATION rather than leaking RuntimeError.
+- Added compact JSON UTF-8 byte accounting during snapshot. The estimator includes escaped strings, UTF-8 bytes, object keys, punctuation and primitive values; frames larger than 65,536 bytes are rejected before `json.dumps` allocates the complete payload.
+- Added tests for deep snapshot independence, exact size accounting for quotes/backslashes/control characters/Unicode, and early rejection before serialization. Existing deterministic protocol fuzz tests cover 200 seeded round trips.
+- An intermediate CI run [48860456668](https://github.com/thupra0/JARVIS/actions/runs/48860456668) caught an accidental undefined size-budget reference in the old validation helper during the first implementation. Removed the stray reference, retained the budget only in the snapshot helper, and reran the full matrix.
+- Final workflow [48860578274](https://github.com/thupra0/JARVIS/actions/runs/48860578274) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Every job passed 529 full-suite tests and 49 focused Windows identity/pipe tests (6,348 full-suite executions total).
+- The codec still provides no peer authentication, key exchange, Guardian capability validation or OS isolation. Operational readiness remains **NOT READY**.
