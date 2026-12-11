@@ -57,6 +57,7 @@ class GuardianDispatchLifecycle:
         self._terminal = False
         self._state_epoch: int | None = None
         self._runtime_id: str | None = None
+        self._validated_proposal: ValidatedOperationProposal | None = None
 
     def __call__(self, proposal: ValidatedOperationProposal) -> bool:
         if type(proposal) is not ValidatedOperationProposal:
@@ -88,6 +89,7 @@ class GuardianDispatchLifecycle:
             if consumed.decision is not CapabilityConsumeDecision.CONSUMED:
                 return False
             self._consumed = True
+            self._validated_proposal = proposal
             self._state_epoch = consumed.state_epoch
             self._runtime_id = consumed.runtime_id
             return True
@@ -97,7 +99,12 @@ class GuardianDispatchLifecycle:
         if type(proposal) is not ValidatedOperationProposal:
             return False
         with self._lock:
-            if not self._consumed or self._terminal or self._started:
+            if (
+                not self._consumed
+                or self._terminal
+                or self._started
+                or proposal != self._validated_proposal
+            ):
                 return False
             if self._state_epoch is None:
                 raise GuardianLifecycleError("reserved action has no recorded epoch")
@@ -107,6 +114,9 @@ class GuardianDispatchLifecycle:
                 state_epoch=self._state_epoch,
             )
             self._started = started.applied
+            if not started.applied and started.reason_code == "ACTION_RESERVATION_NOT_FOUND":
+                # Controller durably closed the start record as never-started.
+                self._terminal = True
             return started.applied
 
     def finalize(self, proposal: ValidatedOperationProposal) -> None:
@@ -116,6 +126,8 @@ class GuardianDispatchLifecycle:
         with self._lock:
             if self._terminal or not self._consumed:
                 return
+            if proposal != self._validated_proposal:
+                raise GuardianLifecycleError("terminal proposal differs from authorized proposal")
             if self._state_epoch is None:
                 raise GuardianLifecycleError("consumed action has no recorded epoch")
 
