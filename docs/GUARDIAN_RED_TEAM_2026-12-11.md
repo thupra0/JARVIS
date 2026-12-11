@@ -366,3 +366,10 @@ The initial client ACE used generic read/write. Microsoft's named-pipe security 
 ImpersonateNamedPipeClient impersonates the security context associated with the last message read from the pipe. Calling it immediately after ConnectNamedPipe without reading a client message is not a valid peer-authentication sequence.
 
 **Correction:** read a bounded fixed HELLO message first, then inspect the impersonation token, compare the provisioned user/AppContainer SIDs and Low integrity, and only then permit any protocol request processing. Wrong/oversized HELLO messages disconnect the peer. The current helper is not yet wired to a server dispatch loop; no action processing is enabled.
+
+### RT-30 — AppContainer SID is not an exclusive same-user role credential
+**Severity: Critical. Status: Architecture direction corrected; native service proof remains open.**
+
+The initial role-separation direction treated distinct AppContainer package SIDs as the primary Core/Executor identities. A package SID is not a secret. A malicious process under the same user may be able to create or launch a process using the same AppContainer profile and therefore present the same package SID. The earlier token check proved package identity, not exclusive ownership of that role.
+
+**Correction:** use distinct virtual service accounts for Guardian, Core and Executor, each with SERVICE_SID_TYPE_RESTRICTED. Verify a named-pipe peer's actual impersonation token: expected service SID as TokenUser, in enabled TokenGroups and in TokenRestrictedSids. AppContainer becomes defense-in-depth only. Prove on Windows that the ordinary same-user attacker cannot obtain/open/duplicate the service token, open the process with sensitive rights, stop/reconfigure the service, or access its pipe endpoint. F2 owner approval and real Windows service tests remain required.
