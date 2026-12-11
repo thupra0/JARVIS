@@ -595,3 +595,25 @@ The older status entries above are historical snapshots. The following later imp
 - Added regression tests for wrong AppContainer role and missing restricted service SID. Existing native Windows wrong-service-identity handshake test also passes.
 - Workflow [48856994971](https://github.com/thupra0/JARVIS/actions/runs/48856994971) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions; each job passed 515 full-suite tests and 43 focused Windows identity/pipe tests.
 - This does not provide mutual Guardian/server authentication, session-key establishment, request dispatch, or GuardianController integration. Service-loop integration and local Windows 11 validation remain OPEN. Operational readiness remains **NOT READY**.
+
+## 20. Failed accept completion teardown
+
+- If ConnectNamedPipe completes after an unexpected wait result, the server disconnects the connected peer before reporting the wait failure. An event-signaled completion error also disconnects the endpoint.
+- Regression tests cover WAIT_FAILED with a successful cancellation-race completion, CancelIoEx ERROR_NOT_FOUND with a successful completion, and event-signaled completion error.
+- Hosted workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 Windows jobs; each job passed 522 full-suite tests and 49 focused Windows identity/pipe tests.
+- Production service-loop integration and local Windows 11 owner-laptop validation remain OPEN.
+
+## 21. Read/write failure teardown
+
+- Immediate non-pending read/write failures, cancelled read/write timeouts, and completion errors now disconnect the pipe. Ambiguous or partial protocol messages cannot be followed by reuse of the same session.
+- Successful writes require exact byte count; empty and oversized reads are rejected with disconnect.
+- New tests cover immediate read failure, immediate write failure, cancelled read timeout and cancelled write timeout. Existing tests cover short writes, oversized messages, empty messages and wait-failure paths.
+- Workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 hosted Windows jobs, 522 full-suite tests and 49 focused Windows identity/pipe tests per job.
+- Native driver-level delayed cancellation, local Windows 11 validation and service-loop integration remain OPEN.
+
+## 22. Recovery KDF process-wide concurrency limit
+
+- ScryptMasterRecoveryVerifier now serializes memory-hard password derivation with a process-wide nonblocking lock. Concurrent requests are denied before they reserve a durable attempt or read the credential store.
+- Tests use two verifier instances in one process and verify the lock releases after credential-store failure. Cross-process lockout still requires a durable atomic attempt guard.
+- Workflow [48857935682](https://github.com/thupra0/JARVIS/actions/runs/48857935682) passed 12/12 Windows jobs with 517 full-suite tests per job; comprehensive workflow [48858381544](https://github.com/thupra0/JARVIS/actions/runs/48858381544) passed 12/12 with 522 full-suite tests and 49 focused Windows identity/pipe tests per job.
+- Protected Windows credential storage, enrollment, durable cross-process lockout, audit provider, and local Windows 11 validation remain OPEN. Operational readiness remains **NOT READY**.
