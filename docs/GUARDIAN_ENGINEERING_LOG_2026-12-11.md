@@ -253,3 +253,13 @@ Workflow [48774101355](https://github.com/thupra0/JARVIS/actions/runs/4877410135
 | Windows Job Object failure-path harness | 6 | 72 |
 
 Hosted Windows only; no claim of local Windows 11 execution. Guardian remains NOT READY for real desktop automation or ERP access.
+
+
+## Unicode Windows path alias hardening — 2026-12-11
+
+- Red-team review found that the Windows launch-path validator treated Unicode alphabetic drive prefixes as valid and did not reject Unicode bidi/zero-width format controls or lone surrogates. The reserved DOS device-name list also omitted COM¹/²/³ and LPT¹/²/³ aliases.
+- Required a literal ASCII drive letter, rejected Unicode categories Cc/Cf/Cs in path strings, and added the superscript device aliases.
+- Added regression tests for Kelvin-sign and accented drive confusables, bidi/zero-width/surrogate input, superscript device names, and acceptance of ordinary Unicode path components.
+- The Windows path policy now has 14 tests. These tests will run as part of the full Python 3.11–3.14 Windows matrix, three repetitions per version.
+- Remaining: lexical checks do not bind a path to a file handle, validate signatures/ACLs, or eliminate path replacement races. Local Windows 11 verification remains required.
+
