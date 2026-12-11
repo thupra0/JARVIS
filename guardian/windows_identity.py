@@ -936,6 +936,27 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
                 )
             raise WindowsPeerIdentityError("PIPE_CONNECT_TIMEOUT")
         if wait_result != WAIT_OBJECT_0:
+            # ConnectNamedPipe may still own the OVERLAPPED structure and event.
+            # Cancel and drain before the finally block releases either object.
+            cancelled = kernel32.CancelIoEx(
+                wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
+            )
+            cancel_error = 0 if cancelled else ctypes.get_last_error()
+            transferred = wintypes.DWORD()
+            completed = kernel32.GetOverlappedResult(
+                wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+                ctypes.byref(transferred), True,
+            )
+            if not completed:
+                completion_error = ctypes.get_last_error()
+                if not cancelled and cancel_error != ERROR_NOT_FOUND:
+                    raise WindowsPeerIdentityError(
+                        f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
+                    )
+                if completion_error != ERROR_OPERATION_ABORTED:
+                    raise WindowsPeerIdentityError(
+                        f"PIPE_CONNECT_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
+                    )
             raise WindowsPeerIdentityError(f"PIPE_CONNECT_WAIT_FAILED:{wait_result}")
         transferred = wintypes.DWORD()
         if not kernel32.GetOverlappedResult(
