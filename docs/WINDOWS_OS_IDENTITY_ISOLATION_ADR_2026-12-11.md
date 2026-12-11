@@ -62,3 +62,9 @@ The result validates only AppContainer child token identity (distinct package SI
 Added guardian/windows_identity.py. For a connected named-pipe client handle, it impersonates the peer, opens the current thread token, reads the user SID, AppContainer SID/flag and integrity level, reverts impersonation, and checks the identity against provisioned expected SIDs. This avoids PID-based identity inference and rejects a wrong user, wrong AppContainer role, or non-Low-integrity peer.
 
 This primitive does not create/configure the named pipe, set its DACL, authenticate Guardian to the client, provision session keys, or protect the Guardian process/service object. It is not connected to GuardianController. Focused Windows CI is pending; local Windows 11 verification remains required.
+
+## Explicit Guardian pipe endpoint primitive — 2026-12-11
+
+The Windows adapter now builds a protected DACL and creates one local-only message-mode pipe instance with PIPE_REJECT_REMOTE_CLIENTS and FILE_FLAG_FIRST_PIPE_INSTANCE. The DACL grants SYSTEM and the provisioned Guardian service SID full access, and the exact role AppContainer SID read/write access; it does not grant the interactive user or broad Authenticated Users access. Endpoint namespace and buffer sizes are validated; handle inheritance is disabled.
+
+A Windows-only test creates the pipe and verifies a second first-instance creation fails. This validates endpoint creation mechanics, not service identity, actual AppContainer client connection, token verification end-to-end, server authentication, protocol/session keys, or GuardianController integration.
