@@ -537,3 +537,17 @@ Static review found a distinct cleanup defect in `connect_guardian_named_pipe()`
 **Residual:** the drain is still an unbounded wait. This fix prevents premature release while the kernel may own the OVERLAPPED state, but it does not close RT-38. A hard-bounded completion strategy must retain all operation memory and handles until completion or fail-stop the host. Native delayed-cancellation fault injection and owner-laptop validation remain outstanding.
 
 **Operational verdict: NOT READY.**
+
+## RT-42 — Read/write wait failures left an ambiguous message pipe reusable
+
+**Severity: High. Status: Fix and regression tests added; hosted Windows verification pending.**
+
+Static review found that the unexpected-wait-result branches in `read_guardian_pipe_message()` and `write_guardian_pipe_message()` cancelled and drained the pending I/O, but then raised while leaving the named-pipe connection open. A failed wait can coincide with a partial/oversized message or a write whose delivery outcome is ambiguous. Reusing that message-mode connection risks protocol desynchronization or treating an uncertain write as a clean channel.
+
+**Fix:** after the operation is drained, both unexpected-wait-result branches now disconnect the pipe before returning an error. Cancellation and completion failures are included in the stable error reason; oversized read completion is reported as a protocol-size failure.
+
+**Regression:** mocked API tests force `WAIT_FAILED` for both read and write and assert cancellation -> drain -> disconnect -> event close ordering.
+
+**Residual:** cancellation drains still use unbounded `GetOverlappedResult(..., TRUE)`; RT-38 remains OPEN. Native Windows delayed-cancellation and ERROR_MORE_DATA fault injection remain necessary.
+
+**Operational verdict: NOT READY.**
