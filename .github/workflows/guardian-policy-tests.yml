@@ -53,5 +53,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Run Guardian backup and recovery tests
+        run: python -m unittest tests.test_guardian_sqlite_backup_recovery -v
+
+      - name: Run focused Guardian integration smoke test
+        run: python -m tools.guardian_smoke_test
+
       - name: Run full JARVIS unit-test suite
         run: python -m unittest discover -s tests -t . -v
+
+      - name: Run real Windows Job Object supervisor adapter test
+        run: python -m tools.windows_job_harness.test_supervisor_adapter
