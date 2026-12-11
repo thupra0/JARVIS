@@ -315,3 +315,12 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - Added 128-way concurrent send sequence allocation regression and a simultaneous two-thread replay race requiring exactly one accepted frame.
 - CI now executes authenticated protocol and deterministic fuzz suites in a distinct named step, in addition to full unittest discovery.
 - Framing concurrency tests do not establish a Windows IPC transport, trusted key provisioning, OS peer identity or production Guardian authorization.
+
+
+## Final verification — RT-24 / RT-25 — 2026-12-11
+
+- Workflow [48779785398](https://github.com/thupra0/JARVIS/actions/runs/48779785398): 12/12 Windows jobs passed across Python 3.11–3.14, three repetitions each.
+- Per job: 11 backup/recovery, 124 Guardian smoke, 17 authenticated framing/fuzz, 3 static boundary, 443 full JARVIS tests, Windows Job Object adapter pass, 6 supervisor failure-path tests.
+- Aggregate: 132 backup/recovery, 1,488 smoke, 204 authenticated framing/fuzz, 36 static boundary, 5,316 full-suite, 12 adapter, 72 failure-path executions.
+- Tested code/workflow SHA: `ac6f3ebb36fedd2ced43ca0d0a7d91f329b2095096debbc3b5121bfa2a5f788f`; following commits were documentation-only.
+- Hosted Windows CI only. Production readiness remains **NOT READY** pending authenticated Windows IPC, OS-enforced role identity, trusted human-authentication and storage providers, process isolation, and local Windows 11 verification.
