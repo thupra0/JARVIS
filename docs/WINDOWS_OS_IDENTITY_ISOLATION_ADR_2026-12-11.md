@@ -3,10 +3,12 @@
 - Date: 2026-12-11
 - Branch: chatgpt-work
 - Inspected baseline: 2a73777d48a87032baf5602b89e1e7f8489cc30171b336341423e919478bfa88
-- Status: engineering direction for a disposable prototype; not production-approved or implemented
+- Status: partially implemented disposable prototype; not production-approved or integrated with GuardianController
 - Security objective: defend Guardian and role boundaries against malicious software running with the same ordinary standard-user account as the interactive owner.
 
 ## Decision direction
+
+**Architecture status correction:** the initial Core/Executor AppContainer proposal below is superseded as the primary role identity by the later restricted virtual-service-account direction recorded near the end of this ADR. AppContainer is optional defense-in-depth only. The current code contains pipe creation, DACL, bounded transport, HELLO and peer-token primitives plus service-SID query/configuration helpers. It does not install or launch JARVIS services, set process DACLs, integrate transport with GuardianController, or prove same-user access denial. F2 owner approval remains OPEN.
 
 ### Guardian: separate service identity
 
@@ -99,3 +101,21 @@ This direction requires one-time administrator installation/configuration. OWNER
 The identity adapter now resolves service SIDs using LookupAccountNameW for NT SERVICE\\<name>, validates the NT SERVICE domain and S-1-5-80 SID structure, and includes a Windows test against the built-in EventLog service. It does not install JARVIS services or prove their tokens are restricted.
 
 A Windows service configuration helper now queries SERVICE_SID_INFO and can set SERVICE_SID_TYPE_RESTRICTED (3) only for the allowlisted JARVISGuardian, JARVISCore and JARVISExecutor services. It refuses to modify a running service and verifies the persisted setting. It does not install services, set their accounts or DACLs, launch service binaries, or start them.
+
+
+## Current implementation and verification reconciliation — 2026-12-11
+
+The following primitives now exist in `guardian/windows_identity.py`:
+
+- OS-backed NT SERVICE name-to-SID resolution and restricted service-SID query/configuration for an allowlist of JARVIS service names. Configuration refuses running services and does not install, start or stop them.
+- Service-object DACL inspection and an explicit SYSTEM/Administrators DACL-locking helper. The latter is an elevated deployment operation and has not been run against any JARVIS service.
+- Protected local-only named-pipe creation with an explicit DACL, first-instance protection, remote-client rejection, message mode and non-inheritable handle.
+- A client data-I/O access mask that deliberately excludes FILE_CREATE_PIPE_INSTANCE.
+- Bounded overlapped connect, message read and message write operations; a fixed HELLO is read before peer-token impersonation.
+- Peer verification for an AppContainer token or a restricted virtual-service-account token.
+
+Hosted Windows workflow [48787243421](https://github.com/thupra0/JARVIS/actions/runs/48787243421) passed 12/12 jobs on tested SHA `f67f4768961a3bc97284938392846b121961e43d0224b26941e1e9f967f1a768`, across Python 3.11–3.14, three repetitions each. Each job passed 11 backup/recovery tests, 124 Guardian smoke tests, 17 authenticated framing/fuzz tests, 4 static-boundary tests, 27 Windows identity/pipe tests, 471 full-suite tests, the Job Object adapter harness, 6 supervisor failure-path tests and the disposable AppContainer identity probe. These stages overlap because the full suite includes several focused test modules; do not add them as unique test counts.
+
+This verifies the tested prototype code on hosted Windows. It does not verify installed JARVIS service accounts, service/process DACLs on those services, same-user OpenProcess/handle-duplication denial, effective pipe ACL access denials for production principals, trusted SID/key provisioning, Guardian-to-client server authentication, authenticated framing over the pipe, GuardianController dispatch, local Windows 11 compatibility, or desktop/ERP compatibility.
+
+The service identity/deployment choice remains gated by OWNER_REVIEW.md §F2. No JARVIS service was installed or modified. The same-user attacker requirement remains unsatisfied until the negative access-denial tests pass. Operational status remains NOT READY.
