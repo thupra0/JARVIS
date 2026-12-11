@@ -387,3 +387,5 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - AppContainer package SID alone is no longer accepted as the primary Core/Executor role identity because a same-user attacker may be able to launch a process with the same AppContainer profile. AppContainer is defense-in-depth only until exclusivity is proven.
 - Revised engineering direction: distinct virtual service accounts for Guardian, Core and Executor, each with SERVICE_SID_TYPE_RESTRICTED. A pipe peer verifier now checks the expected service SID as TokenUser, in enabled TokenGroups and in TokenRestrictedSids.
 - Contract/static tests exist; actual Windows service provisioning, service/process DACLs, token inspection and same-user access-denial tests are not yet implemented or passed. F2 owner deployment approval remains open.
+
+- Added OS-backed NT SERVICE name-to-SID lookup via LookupAccountNameW and Windows CI coverage using the built-in EventLog service. JARVIS service installation and SERVICE_SID_TYPE_RESTRICTED token verification remain unproven on a real JARVIS service.
