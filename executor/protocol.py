@@ -191,6 +191,10 @@ def validate_message(message: object) -> dict:
     # Snapshot after the small envelope check: validation and JSON
     # serialization operate on the same owned graph, not caller containers.
     message = _snapshot_json_value(message)
+    # Re-check the snapshot itself in case the caller changed top-level keys
+    # between the initial cheap envelope check and the deep copy.
+    if set(message) != _TOP_LEVEL_KEYS:
+        raise FrameRejected("MESSAGE_FIELDS_MISMATCH")
     if type(message["schema_version"]) is not int or message["schema_version"] != 1:
         raise FrameRejected("SCHEMA_VERSION_MISMATCH")
     if (
