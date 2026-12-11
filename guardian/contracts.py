@@ -329,6 +329,10 @@ class GuardianRepository(Protocol):
     def load_state(self) -> PersistedGuardianState | None:
         ...
 
+    def unresolved_action_ids(self) -> FrozenSet[str]:
+        """Return durable action starts without a terminal audit event."""
+        ...
+
     def commit(
         self,
         *,
