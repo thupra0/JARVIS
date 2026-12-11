@@ -405,3 +405,14 @@ The service-peer verifier previously converted every TokenGroups SID to a string
 **Evidence:** [Microsoft TOKEN_GROUPS](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-token_groups) documents the SID attributes; [SID Attributes in an Access Token](https://learn.microsoft.com/en-us/windows/win32/SecAuthZ/sid-attributes-in-an-access-token) explains that disabled and deny-only groups do not grant access.
 
 **Residual:** this verifies the interpretation of token data in code. It does not prove a real JARVIS service receives the expected token, that its process/service DACLs resist same-user attacks, or that the named-pipe transport is production-authenticated. All RT-31/RT-32 gates remain open.
+
+
+## RT-34 — terminate_all ignored unassigned failed-launch processes
+
+**Severity: High. Status: Code corrected; hosted Windows verification pending.**
+
+The Job Object supervisor retains a process handle in `_pending_cleanup` when launch fails and immediate termination/reaping cannot be confirmed. Such a process may not have been assigned to the Job Object. The previous `terminate_all()` terminated the Job Object and waited only for `_processes`, silently omitting `_pending_cleanup`. It could therefore return `True` while a failed-launch process remained alive outside the Job Object.
+
+**Correction:** `terminate_all()` now explicitly requests termination for every retained pending-launch process handle and waits on both the normal managed-process set and pending-cleanup set. The retained-handle wait, not the TerminateProcess return value alone, determines whether exit is confirmed. Added a mocked Windows regression test proving timeout returns false and a later signaled handle returns true.
+
+**Residual:** the supervisor remains standalone, and its Job Object handle/process DACLs, restricted token, executable handle identity, environment sanitization, and Guardian lifecycle integration remain open. This fix does not make it a sandbox or production enforcement boundary.
