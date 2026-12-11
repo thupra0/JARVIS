@@ -355,3 +355,11 @@ This confirms that on the hosted Windows runner the probe can create/derive two 
 - Added tests/test_guardian_windows_identity.py for fail-closed contracts and wrong-user, wrong-package, non-Low-integrity and invalid-handle cases. Added a static boundary check and a focused Windows CI step.
 - This is a peer-token inspection primitive, not a complete named-pipe server. Pipe creation, explicit DACL, local-only enforcement, server authentication to clients, session key provisioning, connection lifecycle, and process/service DACL isolation remain unimplemented. It is not yet wired to GuardianController and must not be treated as production IPC.
 - Initial CI status is pending. The API path must be validated on hosted Windows and on the owner's Windows 11 machine before integration.
+
+## Explicit named-pipe endpoint primitive — 2026-12-11
+
+- Extended guardian/windows_identity.py with a protected SDDL DACL builder and a native CreateNamedPipeW wrapper.
+- The endpoint is restricted to SYSTEM and the provisioned Guardian service SID for full access, plus one exact Core/Executor AppContainer package SID for generic read/write. No interactive-user or broad authenticated-user ACE is added.
+- The wrapper requires the reserved local pipe namespace, sets PIPE_REJECT_REMOTE_CLIENTS, uses FILE_FLAG_FIRST_PIPE_INSTANCE to fail on pre-existing/squatted endpoints, uses message mode, limits to one instance, disables handle inheritance, and bounds buffers.
+- Added tests for DACL shape, role SID separation, invalid endpoint names, buffer limits, and a Windows-only native creation/duplicate-first-instance test. Static checks assert the ACL and anti-remote/anti-squatting flags.
+- This still is not a complete server: no ConnectNamedPipe/ReadFile/WriteFile framing loop, client handshake, server identity verification, key bootstrap, request dispatch, disconnect/reconnect policy or GuardianController integration. The expected service SID and AppContainer SID must come from protected provisioning. Do not expose actions.
