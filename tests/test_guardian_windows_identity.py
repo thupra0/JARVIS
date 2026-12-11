@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import ctypes
 import os
+import subprocess
+import sys
 import unittest
 import uuid
 from unittest.mock import patch
@@ -290,6 +292,21 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             if client_handle is not None:
                 close_guardian_named_pipe(client_handle)
             close_guardian_named_pipe(server_handle)
+
+    @unittest.skipUnless(os.name == "nt", "native process exit validation requires Windows")
+    def test_fail_stop_terminates_subprocess_with_status_unsuccessful(self):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from guardian.windows_identity import _fail_stop_after_revert_failure; "
+                "_fail_stop_after_revert_failure()",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode & 0xFFFFFFFF, 0xC0000001)
 
     def test_client_peer_inspection_fail_stops_if_revert_to_self_fails(self):
         class StopNow(BaseException):
