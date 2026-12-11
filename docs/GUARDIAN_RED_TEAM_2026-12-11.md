@@ -462,13 +462,13 @@ Both named-pipe token inspection functions now call os._exit(0xC0000001) if Reve
 
 ## RT-38 — Pipe I/O timeout did not bound cancellation completion
 
-**Severity: High availability / shutdown-reliability risk. Status: Bounded completion and fail-stop implemented in the pipe primitives; hosted verification pending; native stuck-driver fault injection and production service integration remain OPEN.**
+**Severity: High availability / shutdown-reliability risk. Status: Bounded completion and fail-stop passed hosted Windows CI; native stuck-driver fault injection and production service integration remain OPEN.**
 
 The previous pipe read/write/connect helpers waited for an event up to the caller timeout, requested cancellation with CancelIoEx, then called GetOverlappedResult(..., bWait=True). That final call could wait indefinitely. Microsoft documents that CancelIoEx only marks an operation for cancellation and does not wait for completion.
 
 **Fix:** all six cancellation paths now use GetOverlappedResultEx with a 5,000 ms completion deadline. If the operation still has not completed at that deadline, the process fail-stops instead of releasing the OVERLAPPED structure, event or buffer while the kernel may still reference them. Completed operations preserve the existing cancellation-race and protocol-error handling. GetOverlappedResultEx is supported on Windows 8 / Server 2012 and later, including the target Windows 11 environment.
 
-**Regression:** existing connect/read/write cancellation-race tests now exercise GetOverlappedResultEx. A new fault-injection test forces the bounded drain to return WAIT_TIMEOUT and verifies that the fail-stop primitive is invoked. Native driver-level delayed cancellation remains untested.
+**Regression:** existing connect/read/write cancellation-race tests now exercise GetOverlappedResultEx. A fault-injection test forces the bounded drain to return WAIT_TIMEOUT and verifies fail-stop. Workflow [48847522379](https://github.com/thupra0/JARVIS/actions/runs/48847522379) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each. Each job passed 509 full-suite tests and 37 focused Windows identity/pipe tests, including the bounded-drain timeout and native fail-stop subprocess tests. Native driver-level delayed cancellation remains untested.
 
 **Residual:** the 5-second GetOverlappedResultEx interval excludes time spent in low-power states per Microsoft documentation, so it is not a strict wall-clock SLA across system sleep. The process-fatal timeout policy must be integrated with the real service host and SCM restart into FROZEN. This does not prove driver-level cancellation behavior or close the production IPC boundary.
 
