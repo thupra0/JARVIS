@@ -57,7 +57,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                 char = pointer[index]
                 chars.append(char)
                 index += 1
-                if len(chars) >= 2 and chars[-1] == "\\x00" and chars[-2] == "\\x00":
+                if len(chars) >= 2 and chars[-1] == "\x00" and chars[-2] == "\x00":
                     break
             captured["environment"] = "".join(chars)
             info = args[-1]._obj
@@ -82,7 +82,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                     environment={"JARVIS_TEST": "isolated"},
                 )
             self.assertTrue(captured["flags"] & windows_job.CREATE_UNICODE_ENVIRONMENT)
-            self.assertEqual(captured["environment"], "JARVIS_TEST=isolated\\x00\\x00")
+            self.assertEqual(captured["environment"], "JARVIS_TEST=isolated\x00\x00")
             self.assertEqual(process.process_id, 4222)
         finally:
             with patch.object(windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0), patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
