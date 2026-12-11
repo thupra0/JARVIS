@@ -161,3 +161,28 @@ This was hosted Windows CI, not local Windows 11 laptop execution.
 ### Remaining limitation
 
 The latch closes the local observable gate immediately, but `freeze()` itself and peer notification can still wait behind the controller lock and persistence I/O. The latch does not terminate in-flight work and does not provide authenticated cross-process FREEZE. RT-11 is partially mitigated, not closed. Guardian remains NOT READY for real desktop automation, process launch or ERP access.
+
+
+## Windows path lexical hardening and verification — 2026-12-11
+
+### Implementation
+
+- Added `guardian/windows_path_policy.py`, a platform-independent lexical validator used by the Windows supervisor for both executable and working-directory inputs.
+- Rejected UNC/device namespaces, ADS, relative and drive-relative paths, `..` traversal, control/invalid Win32 characters, reserved DOS device names, and trailing dots/spaces that can alias a different Win32 name.
+- Added seven focused unit tests and wired the validator into `guardian/windows_job.py` before filesystem checks and CreateProcess.
+
+### Verification
+
+Hosted Windows workflow [48766178683](https://github.com/thupra0/JARVIS/actions/runs/48766178683) passed **12/12 jobs** across Python 3.11, 3.12, 3.13 and 3.14, three repetitions per version.
+
+| Stage | Per job | Across 12 jobs |
+|---|---:|---:|
+| SQLite backup/recovery | 8 | 96 |
+| Guardian integration smoke suite | 118 | 1,416 |
+| Full JARVIS unittest suite | 422 | 5,064 |
+| Real Windows Job Object adapter | Pass | 12 passes |
+| Windows Job Object failure-path harness | 6 | 72 |
+
+### Remaining limitation
+
+This is lexical path validation, not handle-bound canonicalization. Parent-directory reparse points, hard links, file identity races, ACLs, and local Windows 11 behavior remain unverified. The Windows supervisor remains standalone and is not a sandbox or production enforcement boundary.
