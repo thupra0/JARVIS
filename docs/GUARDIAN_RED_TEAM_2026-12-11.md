@@ -508,3 +508,8 @@ The original state graph correctly prevented normal resume from DISENGAGED, but 
 ### RT-40 password KDF implementation update
 
 A scrypt v1 hasher/verifier adapter is now present: N=32768, r=8, p=1, random 128-bit salt, 256-bit derived key, strict record parsing and constant-time comparison. The adapter requires injected protected credential storage and durable attempt throttling. It has no insecure fallback. The OS-backed store, persistent lockout implementation, enrollment flow and wiring into the configured HumanAuthorizationVerifier are still OPEN. Therefore the master-password feature is not deployable yet and RT-40 remains Critical/Open.
+
+
+### RT-40 verification update
+
+Workflow [48808504837](https://github.com/thupra0/JARVIS/actions/runs/48808504837) passed 12/12 Windows jobs (Python 3.11–3.14, three repetitions); the 500-test full suite passed in every job (6,000 full-suite executions). Compileall, Guardian smoke, IPC fuzz/concurrency/replay, pipe identity, Job Object, supervisor failure-path and AppContainer probe steps also passed. This verifies the prototype code paths and test contracts only. It does not close the production credential-storage, durable lockout, Windows service/recovery coordinator, anti-rollback or owner-laptop gates. RT-40 remains Critical/Open.
