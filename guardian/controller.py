@@ -752,6 +752,21 @@ class GuardianController:
                 # state has not changed before beginning human authentication.
                 freeze_challenge = self._snapshot_locked()
 
+        try:
+            in_flight = self._action_registry.in_flight_action_ids()
+            if type(in_flight) is not frozenset or any(
+                type(item) is not str or not item for item in in_flight
+            ):
+                raise TypeError("action registry returned invalid evidence")
+        except Exception:
+            return ControllerOperationResult(
+                False, "ACTION_REGISTRY_UNAVAILABLE", self.snapshot()
+            )
+        if in_flight:
+            return ControllerOperationResult(
+                False, "IN_FLIGHT_ACTIONS_REMAIN", self.snapshot()
+            )
+
         with self._lock:
             if self._snapshot_locked() != freeze_challenge:
                 return ControllerOperationResult(
