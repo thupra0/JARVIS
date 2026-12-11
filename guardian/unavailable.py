@@ -31,6 +31,9 @@ class UnavailableGuardianRepository:
     def load_state(self) -> PersistedGuardianState | None:
         return None
 
+    def unresolved_action_ids(self) -> frozenset[str]:
+        return frozenset()
+
     def commit(
         self,
         *,
