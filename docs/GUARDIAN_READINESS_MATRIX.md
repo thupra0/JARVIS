@@ -357,3 +357,9 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - The AppContainer token-identity probe passed in all 12 jobs.
 - Tested code/workflow SHA: 3f51e7a6909d0908fa2c891418855e1d9821e1bba09239bd68b3298c8b0e5a84. Later commits were documentation-only.
 - Evidence is limited to distinct AppContainer package SIDs and Low integrity on launched probe processes. Guardian service identity, process DACL denials, cross-role access denial, IPC and broker security remain unproven. Overall Guardian status remains NOT READY.
+
+## Windows peer-token verifier prototype — 2026-12-11
+
+- Added a Windows adapter that inspects the impersonated connected named-pipe client's token, not a caller-supplied PID. It compares exact provisioned user and AppContainer SIDs and requires AppContainer Low integrity.
+- Pure contract tests and a focused Windows CI step are added.
+- Status: prototype primitive only. No named-pipe server/DACL, local-only pipe configuration, server authentication, key bootstrap, Guardian service identity, process DACL proof, or controller integration. No production IPC claim.
