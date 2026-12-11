@@ -89,12 +89,14 @@ The controller accepts injected authorization, coordination and evidence provide
 
 **Consequence:** no production DISENGAGED claim is justified until trusted Windows-backed providers are implemented and independently reviewed.
 
-### RT-11 — Emergency FREEZE can wait behind the controller lock and persistence I/O
-**Severity: High availability/safety concern. Status: Open.**
+### RT-11 — Emergency FREEZE completion can wait behind the controller lock and persistence I/O
+**Severity: High availability/safety concern. Status: Partially mitigated; end-to-end bounded completion remains open.**
 
-Several controller operations perform synchronous repository commits while holding the main state lock. FREEZE must acquire that same lock before changing the in-memory state. A slow SQLite operation, lock contention or storage busy timeout can therefore delay the local emergency transition.
+Several controller operations still perform synchronous repository commits while holding the main state lock, and the `freeze()` call itself can wait to acquire that lock. A slow SQLite operation can therefore delay return from FREEZE and peer notification.
 
-The action gate is fail-closed after the transition, but the claimed immediate emergency response is not yet a lock-independent guarantee. A separately linearized emergency gate and a tested lock-order design are required before claiming bounded FREEZE latency.
+A lock-independent emergency latch is now set before FREEZE attempts the controller lock. The public `action_gate_open` property checks that latch before acquiring the lock, and the serialized action-gate predicate checks it again. Thus the local observable gate closes immediately while a lock holder is blocked in persistence; action-start/consume paths deny once they reach their serialized check. A monotonic freeze-generation counter also invalidates a pending human RESUME approval if a new FREEZE arrives during authentication. Regression tests cover lock contention, completed FREEZE/RESUME and FREEZE racing pending RESUME.
+
+This does **not** provide bounded return time for `freeze()`, OS-level termination of in-flight work, or authenticated cross-process notification. Those remain open.
 
 ### RT-12 — SQLite state/audit storage is not tamper-evident or anti-rollback
 **Severity: High. Status: Open.**
@@ -189,3 +191,13 @@ All tests ran on hosted Windows runners. This does not constitute execution on t
 The smoke suite remains an in-process/reference integration suite, not a real Core/Guardian/Executor IPC test. The supervisor is still standalone and not a sandbox or production Guardian enforcement boundary.
 
 **Operational verdict remains NOT READY for real desktop automation, process launch or ERP access.** Authenticated Windows IPC and OS role identity, trusted authorization/shutdown providers, bounded emergency FREEZE latency, authenticated anti-rollback storage, production worker isolation, manual interrupted-shutdown reconciliation and local Windows 11 validation remain open.
+
+
+## Emergency gate remediation — 2026-12-11
+
+- Added a lock-independent emergency FREEZE latch to `guardian/controller.py`. The public action-gate query returns closed before attempting the controller lock when the latch is set; the serialized action-gate predicate independently checks the latch.
+- Added a freeze-generation counter protected by a dedicated short-held lock. RESUME captures the generation and rejects approval if FREEZE is requested while human authentication is outstanding. The signal lock is never held while waiting for the controller lock or repository I/O.
+- Added regression tests for lock contention, explicit resume after a completed freeze, and FREEZE superseding pending RESUME authentication.
+- Hosted Windows workflow [48765443597](https://github.com/thupra0/JARVIS/actions/runs/48765443597) passed **12/12 jobs** across Python 3.11, 3.12, 3.13 and 3.14 (three repetitions each): 8 backup/recovery tests, 118 Guardian smoke tests, 415 full-suite tests, the real Windows Job Object adapter and 6 supervisor failure-path tests per job.
+- Aggregate: 96 backup/recovery executions, 1,416 smoke executions, 4,980 full-suite executions, 12 adapter passes and 72 supervisor failure-path executions.
+- This is hosted Windows evidence only. The controller still serializes persistence, FREEZE return/peer notification can be delayed, and this latch is not process termination or a cross-process emergency channel. Production remains NOT READY.
