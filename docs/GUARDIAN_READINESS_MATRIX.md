@@ -158,3 +158,13 @@ The current Guardian is a tested reference safety core with a disabled default a
 - ShutdownEvidence requires exact immutable collections and process identity values, safe identifiers, bounded collection sizes, and signed-64-bit epochs.
 - Persisted state, audit events, ActionRequest, ProcessIdentity, AuthenticatedExecutorConnection and SQLite inputs enforce exact contract types.
 - Hosted Windows CI [48607895493](https://github.com/thupra0/JARVIS/actions/runs/48607895493) passed nine jobs, 396 tests per job, 3,564 successful executions. This remains unit/contract verification, not real IPC or OS isolation.
+
+
+## Verification update — 2026-12-11
+
+- Added verified SQLite online backup/restore reference helpers and tests for backup integrity, state/audit restoration, unresolved-action recovery and 16-way stale-revision contention.
+- The first CI run of the added tests exposed an invalid Windows test filename containing `?`. The fixture now uses valid Windows filename characters (space and `#`); the backup helper uses URI-encoded SQLite file URIs.
+- Added a focused integration smoke runner: `python -m tools.guardian_smoke_test`.
+- CI now runs the focused backup/recovery tests, the Guardian smoke suite, the complete unittest suite and the real Windows Job Object supervisor adapter harness across Python 3.11/3.12/3.13, repeated three times each.
+- Latest verification remains pending until every step in all nine jobs completes successfully. The three local commands still need to be run on the owner's Windows 11 laptop.
+- These tests exercise reference components and disposable hosted processes. They do not establish production IPC, OS role separation, process isolation, real operation adapters, secure off-device backups or production readiness.
