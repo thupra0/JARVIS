@@ -46,6 +46,7 @@ ERROR_IO_PENDING = 997
 ERROR_PIPE_CONNECTED = 535
 ERROR_OPERATION_ABORTED = 995
 ERROR_NOT_FOUND = 1168
+CANCEL_DRAIN_TIMEOUT_MS = 5000
 WAIT_OBJECT_0 = 0
 WAIT_TIMEOUT = 258
 SDDL_REVISION_1 = 1
@@ -219,6 +220,11 @@ def _windows_api():
         ctypes.POINTER(wintypes.DWORD), wintypes.BOOL,
     ]
     kernel32.GetOverlappedResult.restype = wintypes.BOOL
+    kernel32.GetOverlappedResultEx.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(_OVERLAPPED),
+        ctypes.POINTER(wintypes.DWORD), wintypes.DWORD, wintypes.BOOL,
+    ]
+    kernel32.GetOverlappedResultEx.restype = wintypes.BOOL
     kernel32.CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.POINTER(_OVERLAPPED)]
     kernel32.CancelIoEx.restype = wintypes.BOOL
     advapi32.ImpersonateNamedPipeClient.argtypes = [wintypes.HANDLE]
@@ -723,6 +729,39 @@ def open_guardian_named_pipe_client(
     return int(handle)
 
 
+def _cancel_and_drain_pipe_io(
+    kernel32,
+    pipe_handle: int,
+    operation: _OVERLAPPED,
+    transferred,
+) -> tuple[bool, int, bool, int]:
+    """Cancel one pending operation and bound completion before releasing memory.
+
+    CancelIoEx only requests cancellation. GetOverlappedResultEx then waits for
+    a bounded completion. If it times out, the kernel may still own the
+    OVERLAPPED/event/buffer, so the only safe local response is process
+    fail-stop; returning would free memory still referenced by the kernel.
+    """
+    cancelled = kernel32.CancelIoEx(
+        wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
+    )
+    cancel_error = 0 if cancelled else ctypes.get_last_error()
+    completed = kernel32.GetOverlappedResultEx(
+        wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
+        ctypes.byref(transferred), CANCEL_DRAIN_TIMEOUT_MS, False,
+    )
+    completion_error = 0 if completed else ctypes.get_last_error()
+    if not completed and completion_error == WAIT_TIMEOUT:
+        _fail_stop_after_pipe_cancel_timeout()
+    return bool(cancelled), cancel_error, bool(completed), completion_error
+
+
+def _fail_stop_after_pipe_cancel_timeout() -> None:
+    """Terminate rather than release OVERLAPPED state while I/O may still be pending."""
+    os._exit(-1073741823)  # Signed 32-bit form of NTSTATUS 0xC0000001.
+    raise WindowsPeerIdentityError("PIPE_CANCEL_DRAIN_TIMEOUT")  # defensive if replaced
+
+
 def write_guardian_pipe_message(
     pipe_handle: int,
     message: bytes,
@@ -755,13 +794,8 @@ def write_guardian_pipe_message(
                 raise WindowsPeerIdentityError(f"PIPE_WRITE_FAILED:WIN32_{error}")
             wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
             if wait_result == WAIT_TIMEOUT:
-                cancelled = kernel32.CancelIoEx(
-                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
-                )
-                cancel_error = 0 if cancelled else ctypes.get_last_error()
-                completed = kernel32.GetOverlappedResult(
-                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
-                    ctypes.byref(transferred), True,
+                cancelled, cancel_error, completed, completion_error = (
+                    _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not completed:
                     completion_error = ctypes.get_last_error()
@@ -775,13 +809,8 @@ def write_guardian_pipe_message(
                         f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
                     )
             elif wait_result != WAIT_OBJECT_0:
-                cancelled = kernel32.CancelIoEx(
-                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
-                )
-                cancel_error = 0 if cancelled else ctypes.get_last_error()
-                drained = kernel32.GetOverlappedResult(
-                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
-                    ctypes.byref(transferred), True,
+                cancelled, cancel_error, drained, completion_error = (
+                    _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not drained:
                     completion_error = ctypes.get_last_error()
@@ -850,13 +879,8 @@ def read_guardian_pipe_message(
                 raise WindowsPeerIdentityError(f"PIPE_READ_FAILED:WIN32_{error}")
             wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
             if wait_result == WAIT_TIMEOUT:
-                cancelled = kernel32.CancelIoEx(
-                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
-                )
-                cancel_error = 0 if cancelled else ctypes.get_last_error()
-                completed = kernel32.GetOverlappedResult(
-                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
-                    ctypes.byref(transferred), True,
+                cancelled, cancel_error, completed, completion_error = (
+                    _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not completed:
                     completion_error = ctypes.get_last_error()
@@ -872,13 +896,8 @@ def read_guardian_pipe_message(
                         f"PIPE_READ_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
                     )
             elif wait_result != WAIT_OBJECT_0:
-                cancelled = kernel32.CancelIoEx(
-                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
-                )
-                cancel_error = 0 if cancelled else ctypes.get_last_error()
-                drained = kernel32.GetOverlappedResult(
-                    wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
-                    ctypes.byref(transferred), True,
+                cancelled, cancel_error, drained, completion_error = (
+                    _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not drained:
                     completion_error = ctypes.get_last_error()
@@ -936,14 +955,9 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
             raise WindowsPeerIdentityError(f"PIPE_CONNECT_FAILED:WIN32_{error}")
         wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
         if wait_result == WAIT_TIMEOUT:
-            cancelled = kernel32.CancelIoEx(
-                wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
-            )
-            cancel_error = 0 if cancelled else ctypes.get_last_error()
             transferred = wintypes.DWORD()
-            completed = kernel32.GetOverlappedResult(
-                wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
-                ctypes.byref(transferred), True,
+            cancelled, cancel_error, completed, completion_error = (
+                _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
             )
             if completed:
                 # The client connected in the timeout/cancel race. The
@@ -962,14 +976,9 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
         if wait_result != WAIT_OBJECT_0:
             # ConnectNamedPipe may still own the OVERLAPPED structure and event.
             # Cancel and drain before the finally block releases either object.
-            cancelled = kernel32.CancelIoEx(
-                wintypes.HANDLE(pipe_handle), ctypes.byref(operation)
-            )
-            cancel_error = 0 if cancelled else ctypes.get_last_error()
             transferred = wintypes.DWORD()
-            completed = kernel32.GetOverlappedResult(
-                wintypes.HANDLE(pipe_handle), ctypes.byref(operation),
-                ctypes.byref(transferred), True,
+            cancelled, cancel_error, completed, completion_error = (
+                _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
             )
             if not completed:
                 completion_error = ctypes.get_last_error()
