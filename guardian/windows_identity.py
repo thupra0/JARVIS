@@ -975,15 +975,21 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
             cancelled, cancel_error, completed, completion_error = (
                 _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
             )
-            if not completed:
-                if not cancelled and cancel_error != ERROR_NOT_FOUND:
-                    raise WindowsPeerIdentityError(
-                        f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
-                    )
-                if completion_error != ERROR_OPERATION_ABORTED:
-                    raise WindowsPeerIdentityError(
-                        f"PIPE_CONNECT_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
-                    )
+            if completed:
+                # The connection won the cancellation race despite the failed
+                # wait. Do not leave an unauthenticated client attached to a
+                # handle whose accept operation is being reported as failed.
+                _disconnect_after_protocol_error(
+                    pipe_handle, f"PIPE_CONNECT_WAIT_FAILED:{wait_result}"
+                )
+            if not cancelled and cancel_error != ERROR_NOT_FOUND:
+                raise WindowsPeerIdentityError(
+                    f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
+                )
+            if completion_error != ERROR_OPERATION_ABORTED:
+                raise WindowsPeerIdentityError(
+                    f"PIPE_CONNECT_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
+                )
             raise WindowsPeerIdentityError(f"PIPE_CONNECT_WAIT_FAILED:{wait_result}")
         transferred = wintypes.DWORD()
         if not kernel32.GetOverlappedResult(
