@@ -565,8 +565,8 @@ The older status entries above are historical snapshots. The following later imp
 
 - Both named-pipe peer inspection paths now terminate the host process immediately if RevertToSelf() fails, rather than raising a catchable ordinary exception on a thread that may still carry the client's token.
 - Two mocked regression tests cover client and service token inspection and assert the process-exit status.
-- Hosted workflow [48846100907](https://github.com/thupra0/JARVIS/actions/runs/48846100907) is pending; no pass is claimed yet.
-- Native process-exit validation, real service-host restart/FROZEN behavior, and all production IPC/role-isolation integration remain OPEN. RT-37 is implementation pending verification, not closed. Operational readiness remains **NOT READY**.
+- Hosted workflow [48846839061](https://github.com/thupra0/JARVIS/actions/runs/48846839061) passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each; the native subprocess test verified the process exit status.
+- Native process-exit validation is hosted-CI verified. Real service-host restart/FROZEN behavior and production IPC/role-isolation integration remain OPEN. Operational readiness remains **NOT READY**.
 
 ## RT-37 native process-exit verification correction
 
@@ -588,3 +588,10 @@ The older status entries above are historical snapshots. The following later imp
 - Oversized reads disconnect on both immediate ERROR_MORE_DATA and cancellation-completion ERROR_MORE_DATA.
 - Short-write and empty-message tests passed in workflow [48847690276](https://github.com/thupra0/JARVIS/actions/runs/48847690276): 12/12 hosted Windows jobs, 511 full-suite and 39 focused pipe tests per job.
 - Workflow [48847996724](https://github.com/thupra0/JARVIS/actions/runs/48847996724) passed 12/12 hosted Windows jobs with 513 full-suite tests and 41 focused Windows identity/pipe tests per job; immediate and cancellation-time oversized-message tests passed. Production IPC integration and local Windows 11 validation remain OPEN.
+
+## 19. Disconnect failed peer authentication sessions
+
+- Both fixed-HELLO verification wrappers now disconnect the pipe after OS-token inspection or role validation fails. Successful teardown preserves the original identity error; failed teardown is surfaced as a separate security error.
+- Added regression tests for wrong AppContainer role and missing restricted service SID. Existing native Windows wrong-service-identity handshake test also passes.
+- Workflow [48856994971](https://github.com/thupra0/JARVIS/actions/runs/48856994971) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions; each job passed 515 full-suite tests and 43 focused Windows identity/pipe tests.
+- This does not provide mutual Guardian/server authentication, session-key establishment, request dispatch, or GuardianController integration. Service-loop integration and local Windows 11 validation remain OPEN. Operational readiness remains **NOT READY**.
