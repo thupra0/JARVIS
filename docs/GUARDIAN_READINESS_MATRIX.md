@@ -567,3 +567,9 @@ The older status entries above are historical snapshots. The following later imp
 - Two mocked regression tests cover client and service token inspection and assert the process-exit status.
 - Hosted workflow [48846100907](https://github.com/thupra0/JARVIS/actions/runs/48846100907) is pending; no pass is claimed yet.
 - Native process-exit validation, real service-host restart/FROZEN behavior, and all production IPC/role-isolation integration remain OPEN. RT-37 is implementation pending verification, not closed. Operational readiness remains **NOT READY**.
+
+## RT-37 native process-exit verification correction
+
+- Mocked fail-stop tests passed in workflow 48846100907.
+- The first native Windows subprocess test failed in workflow [48846591197](https://github.com/thupra0/JARVIS/actions/runs/48846591197): os._exit() received unsigned 0xC0000001 and the child exited with status 1. Corrected to signed -1073741823 (same 32-bit NTSTATUS bit pattern).
+- Corrected code/test SHA: `c77d8a779556d007eab995ab74d5552c32c30ba99e4f28f7ad27e652b30b0704`. Verification [48846833717](https://github.com/thupra0/JARVIS/actions/runs/48846833717) pending. RT-37 remains open until it passes and production service restart behavior is validated.
