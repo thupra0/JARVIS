@@ -444,3 +444,16 @@ The Job Object supervisor retains a process handle in `_pending_cleanup` when la
 ## Verification update — RT-33 / RT-34
 
 Hosted Windows workflow [48799260645](https://github.com/thupra0/JARVIS/actions/runs/48799260645) passed 12/12 jobs across Python 3.11–3.14 (three repetitions each). The 474-test full suite, 29 Windows identity/pipe tests, six supervisor failure-path tests, real Job Object adapter harness, AppContainer identity probe and repository-wide compileall all passed. This verifies the code-level regressions, not installed service identity or same-user OS access denial. RT-35 and RT-36 remain open. Operational verdict remains **NOT READY**.
+
+
+## RT-37 — RevertToSelf failure raises an exception but does not stop the hosting process
+
+**Severity: Critical. Status: Open; fail-stop behavior and service-host integration required.**
+
+Both named-pipe token inspection functions call `RevertToSelf()` in `finally`. If it fails, they raise `WindowsPeerIdentityError("REVERT_TO_SELF_FAILED")`. That is not itself a process fail-stop: a caller can catch the exception and continue running. Windows documents that after RevertToSelf fails, the application continues in the client's security context and explicitly says the process should shut down.
+
+**Required:** treat this condition as fatal to the entire Guardian service process, not merely a rejected request or a poisoned worker thread. The production service host must have a non-catchable fail-stop path, prevent request dispatch or thread-pool reuse, terminate the process, and rely on SCM recovery to restart into a fail-closed state. Add a Windows integration test that injects/forces revert failure in a disposable service host and proves the process exits without handling another request. Do not silently downgrade this to a logged error.
+
+**Evidence:** [Microsoft RevertToSelf](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-reverttoself) explicitly requires process shutdown on failure.
+
+**Current scope:** no production pipe server or service host is integrated yet, so the fatal process policy is not currently wired. RT-31 and RT-32 remain open as well.
