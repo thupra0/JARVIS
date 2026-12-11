@@ -334,7 +334,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 with patch("guardian.windows_identity.os._exit", side_effect=StopNow) as terminate:
                     with self.assertRaises(StopNow):
                         inspect_named_pipe_client(123)
-        terminate.assert_called_once_with(0xC0000001)
+        terminate.assert_called_once_with(-1073741823)
 
     def test_service_peer_inspection_fail_stops_if_revert_to_self_fails(self):
         class StopNow(BaseException):
@@ -370,7 +370,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                     with self.assertRaises(StopNow):
                         from guardian.windows_identity import inspect_named_pipe_service_client
                         inspect_named_pipe_service_client(456)
-        terminate.assert_called_once_with(0xC0000001)
+        terminate.assert_called_once_with(-1073741823)
 
     def test_pipe_connect_wait_failure_cancels_and_drains_before_event_close(self):
         calls = []
