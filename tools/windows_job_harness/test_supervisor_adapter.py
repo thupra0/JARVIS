@@ -26,7 +26,10 @@ def main() -> int:
                 "assert 'JARVIS_PARENT_SECRET_SENTINEL' not in os.environ; "
                 "time.sleep(300)",
             ],
-            environment={"JARVIS_ALLOWED": "yes"},
+            environment={
+                "JARVIS_ALLOWED": "yes",
+                "SystemRoot": os.environ["SystemRoot"],
+            },
         )
         print(f"[PASS] Adapter launched suspended/assigned process PID={process.process_id}")
         if not supervisor.is_member(process):
@@ -48,11 +51,13 @@ def main() -> int:
         print("WINDOWS SUPERVISOR ADAPTER TEST PASSED")
         return 0
     finally:
-        supervisor.close()
-        if previous_sentinel is None:
-            os.environ.pop(sentinel, None)
-        else:
-            os.environ[sentinel] = previous_sentinel
+        try:
+            supervisor.close()
+        finally:
+            if previous_sentinel is None:
+                os.environ.pop(sentinel, None)
+            else:
+                os.environ[sentinel] = previous_sentinel
 
 
 if __name__ == "__main__":
