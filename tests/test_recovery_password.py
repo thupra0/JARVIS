@@ -1,4 +1,6 @@
+import threading
 import unittest
+from unittest.mock import patch
 
 from guardian.contracts import AuthorizationDecision, GuardianSnapshot
 from guardian.recovery_password import (
@@ -192,6 +194,47 @@ class ScryptRecoveryPasswordTests(unittest.TestCase):
             ),
             AuthorizationDecision.DENIED,
         )
+
+    def test_memory_hard_verification_is_serialized_per_instance(self):
+        guard = MemoryAttemptGuard()
+        verifier = ScryptMasterRecoveryVerifier(
+            credential_store=MemoryCredentialStore("test-record"),
+            attempt_guard=guard,
+        )
+        entered = threading.Event()
+        release = threading.Event()
+        first_result = []
+
+        def slow_verify(_password, _record):
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError("test release was not signalled")
+            return True
+
+        with patch.object(ScryptRecoveryPassword, "verify", side_effect=slow_verify):
+            worker = threading.Thread(
+                target=lambda: first_result.append(
+                    verifier.verify_disengaged_recovery(
+                        snapshot(), master_password="correct horse battery staple"
+                    )
+                )
+            )
+            worker.start()
+            self.assertTrue(entered.wait(5))
+            try:
+                second_result = verifier.verify_disengaged_recovery(
+                    snapshot(), master_password="another correct password material"
+                )
+                self.assertIs(second_result, AuthorizationDecision.DENIED)
+                self.assertEqual(guard.started, 1)
+            finally:
+                release.set()
+            worker.join(5)
+            self.assertFalse(worker.is_alive())
+
+        self.assertEqual(first_result, [AuthorizationDecision.APPROVED])
+        self.assertEqual(guard.started, 1)
+        self.assertEqual(guard.successes, 1)
 
     def test_verifier_refuses_non_disengaged_state(self):
         record = ScryptRecoveryPassword.create_record("correct horse battery staple")
