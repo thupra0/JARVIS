@@ -91,3 +91,9 @@ The repository now exposes epoch-qualified unresolved-action identifiers. Recove
 There is intentionally no automatic action reconciliation. A process restart destroys the in-memory runtime registry; a prior ACTION_START_REQUESTED without a durable ACTION_ABORTED/ACTION_COMPLETED event may have caused an external side effect. Only a separately reviewed recovery procedure can establish what happened. Until that exists, Guardian stays blocked.
 
 The backup helper remains a local consistency primitive, not a complete disaster-recovery service. Encryption, backup authenticity, anti-rollback, off-device/offline storage, retention, scheduled backups, directory-entry power-loss durability and restore drills remain open.
+
+## Audit schema v2: original action epoch correlation
+
+The SQLite file schema is version 2. The audit table includes nullable action_epoch for lifecycle correlation. epoch continues to describe the Guardian state represented by the transaction and must match the persisted state record. action_epoch records the epoch in which a specific action was authorized/started, allowing a completion committed after FREEZE or DISENGAGE to close the correct earlier start.
+
+A transactional v1-to-v2 migration adds the nullable column. Existing v1 rows have no recoverable action-epoch field; the recovery scan falls back to the event epoch. If an old cross-epoch completion cannot be proven to match its start, the start remains unresolved and blocks resume. The migration deliberately prefers a false-positive recovery block over silently treating an unknown side effect as complete.
