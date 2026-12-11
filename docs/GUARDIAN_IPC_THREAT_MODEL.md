@@ -1,6 +1,6 @@
 # JARVIS — Guardian IPC Threat Model
 
-- Status: **design draft only**
+- Status: **design draft; same-user attacker scope owner-approved 2026-12-11; enforcement mechanism not implemented**
 - Branch: `chatgpt-work`
 - Date: 2026-12-08
 - Authority: `DECISIONS.md` and `PROJECT_RULES.md` remain authoritative.
@@ -45,7 +45,7 @@ Out of scope:
 | Other same-user process | Potentially hostile | Must not be trusted merely because it runs under the same Windows account |
 | Administrator/kernel | Out of scope for this user-mode design | Can potentially inspect, alter, or terminate local processes |
 
-Separate processes reduce accidental coupling but are not automatically a security boundary against malicious code running with the same user token. The implementation must state its attacker model and must not claim resistance to local administrator or same-user process compromise unless an OS-enforced mechanism actually provides it.
+Separate processes reduce accidental coupling but are not automatically a security boundary against malicious code running with the same user token. The owner-approved attacker model includes malicious software already running under the same standard Windows user account. The implementation must demonstrate OS-enforced isolation against that attacker; a protocol role label, PID/path check, shared SID, shared secret, or process split alone is insufficient. Protection against a fully privileged local administrator, kernel compromise, and arbitrary code already executing inside Guardian remains out of scope for this initial user-mode design.
 
 ## 4. Assets to protect
 
@@ -94,7 +94,7 @@ Separate processes reduce accidental coupling but are not automatically a securi
 
 #### Role identity decision gate
 
-The role-binding mechanism is unresolved and must be selected before IPC implementation. Candidate patterns and their limitations are recorded in `docs/IPC_ROLE_IDENTITY_OPTIONS.md`. Token-SID equality must never be described as proof that a connection is specifically Core or Executor. If the owner includes malicious same-user code in the threat model, a protocol-only role label or inherited channel is not sufficient unless an OS-enforced boundary prevents that code from opening, injecting into, or impersonating the target process.
+The role-binding mechanism is unresolved and must be selected before IPC implementation. Candidate patterns and their limitations are recorded in `docs/IPC_ROLE_IDENTITY_OPTIONS.md`. Token-SID equality must never be described as proof that a connection is specifically Core or Executor. The owner has included malicious same-user code in the threat model. A protocol-only role label or inherited channel is not sufficient unless an OS-enforced boundary prevents that code from opening, injecting into, or impersonating the target process.
 
 ### 6.3 Message framing and parsing
 
