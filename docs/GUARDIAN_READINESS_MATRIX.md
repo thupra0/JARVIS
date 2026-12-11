@@ -18,8 +18,9 @@
 | Peer handoff | Typed FREEZE, RESUME and graceful-shutdown ports with retry/acknowledgement gates | In-process fake/unavailable adapters only; no authenticated cross-process receiver |
 | SQLite repository | Transactional state + audit append, revision CAS, schema checks, quick integrity check, explicit FROZEN initialization | Candidate adapter only; no authenticated integrity, anti-rollback, approved ACL/key custody or recovery policy |
 | Disabled assembly | Default composition has no persistence/authentication/IPC/evidence providers and remains fail-closed | Unit-tested; this is the only built-in assembly and is intentionally non-operational |
-| Windows Job Object adapter | Standalone `guardian/windows_job.py`: create suspended, assign, resume; retained process handles; membership, wait, terminate and close operations | Reference adapter only; not wired into GuardianController, no creator-death/complete-descendant proof, no authenticated process identity |
+| Windows Job Object adapter | Standalone `guardian/windows_job.py`: create suspended, assign, resume; retained process handles; membership, wait, terminate and close operations; applies `guardian/windows_path_policy.py` to executable and working-directory paths | Reference adapter only; not wired into GuardianController, no creator-death/complete-descendant proof, no authenticated process identity or handle-bound path identity |
 | Windows harnesses | Standalone adapter and failure-path harnesses under `tools/windows_job_harness/` | Owner reports both harnesses passed locally on Windows 11 before the latest handle-cleanup hardening; rerun is still required on the current branch |
+| Windows path policy | `guardian/windows_path_policy.py`: lexical local-drive path validation for UNC/device namespaces, ADS, traversal, invalid/reserved components and Win32 trailing-dot/space aliases | Seven cross-platform tests; does not resolve reparse points, bind file identity to a handle or close CreateProcess TOCTOU races |
 | Core planner | Pure bounded task-graph schema and DAG validator in `core/task_graph.py` | Structural validation only; no task execution, parameter canonicalization, Guardian authorization or Executor integration |
 | Executor registry | Typed operation metadata, primitive parameter rules, strict UTF-8/format-control checks and proposal validator in `executor/registry.py`; empty default registry | Deny-by-default metadata only; no configured operations or real operation schemas |
 | Executor action digest | `executor/canonical.py`: versioned deterministic digest binds request, runtime, epoch, operation/schema, budgets and typed parameters | Builder only; Guardian must independently recompute; not Windows path/URL/object canonicalization |
@@ -260,3 +261,10 @@ The smoke suite remains an in-process/reference integration suite, not a real Co
 - FREEZE generation invalidates a RESUME approval that was already being authenticated when a new FREEZE request arrives.
 - Hosted Windows workflow [48765443597](https://github.com/thupra0/JARVIS/actions/runs/48765443597): 12/12 jobs passed across Python 3.11–3.14, three repetitions each. Per job: 8 backup/recovery, 118 smoke, 415 full-suite tests, Windows supervisor adapter pass and 6 supervisor failure-path tests.
 - Remaining limitation: `freeze()` completion and peer notification are not bounded while synchronous persistence holds the controller lock. The latch does not terminate in-flight processes and is not cross-process IPC. Operational verdict remains NOT READY.
+
+
+## Windows path lexical hardening — 2026-12-11
+
+- The standalone supervisor now applies strict lexical validation to executable and working-directory paths before filesystem checks and process creation.
+- Seven new tests passed in hosted Windows CI run [48766178683](https://github.com/thupra0/JARVIS/actions/runs/48766178683), which passed 12/12 Python 3.11–3.14 jobs. Each job passed 8 backup tests, 118 smoke tests, 422 full-suite tests, the supervisor adapter and 6 failure-path tests.
+- This does not fix reparse-point/TOCTOU races, hard links, handle-bound file identity, ACLs, or process isolation. Operational verdict remains NOT READY.
