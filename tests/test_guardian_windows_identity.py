@@ -11,6 +11,7 @@ from guardian.windows_identity import (
     WindowsPipePeerIdentity,
     WindowsServicePeerExpectation,
     WindowsServicePeerIdentity,
+    lookup_nt_service_sid,
     verify_named_pipe_service_client,
     inspect_named_pipe_client,
     verify_named_pipe_client,
@@ -81,6 +82,18 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             verify_named_pipe_client(123, self.expected)
 
 
+
+
+    def test_service_sid_lookup_rejects_invalid_service_names(self):
+        for name in ("", "NT SERVICE\\JARVISCore", "..", "a" * 81, "JARVIS/Core"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    lookup_nt_service_sid(name)
+
+    @unittest.skipUnless(os.name == "nt", "service SID lookup requires Windows")
+    def test_service_sid_lookup_resolves_builtin_windows_service(self):
+        sid = lookup_nt_service_sid("EventLog")
+        self.assertRegex(sid, r"^S-1-5-80-(?:[0-9]+-){4}[0-9]+$")
 
     def test_service_peer_expectation_requires_virtual_service_sid(self):
         for sid in ("S-1-5-21-1-2-3-1001", "S-1-5-80-1-2", "S-1-5-80-1-2-3-4-5-extra"):
