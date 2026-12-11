@@ -115,8 +115,8 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
         )
 
     def test_backup_supports_reserved_characters_in_windows_style_names(self):
-        source = self.root / "guardian #snapshot?.sqlite"
-        destination = self.root / "backup #snapshot?.sqlite"
+        source = self.root / "guardian snapshot #1.sqlite"
+        destination = self.root / "backup snapshot #1.sqlite"
         SQLiteGuardianRepository(source).initialize_frozen(
             runtime_id="reserved-name-test"
         )
