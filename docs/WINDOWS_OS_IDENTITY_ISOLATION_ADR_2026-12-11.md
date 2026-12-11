@@ -50,3 +50,9 @@ This ADR does not implement the service, AppContainer launcher, IPC, ACLs, peer 
 ## Implementation progress — 2026-12-11
 
 The first disposable AppContainer identity probe now exists at tools/windows_identity_harness/appcontainer_probe.py and is wired into the Windows safety workflow. It verifies two different package SIDs and Low integrity on harmless launched children. The initial hosted run is pending. This is not the service identity or same-user process-access proof required for acceptance.
+
+## Hosted verification result — 2026-12-11
+
+Workflow 48783930240 passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each. The AppContainer probe passed in all 12 jobs on tested code/workflow SHA 3f51e7a6909d0908fa2c891418855e1d9821e1bba09239bd68b3298c8b0e5a84. Later commits were documentation-only.
+
+The result validates only AppContainer child token identity (distinct package SIDs and Low integrity) on hosted Windows. It does not validate process DACL denial, same-user malware resistance, the Guardian service identity, IPC, or the broker. Local Windows 11 verification remains required.
