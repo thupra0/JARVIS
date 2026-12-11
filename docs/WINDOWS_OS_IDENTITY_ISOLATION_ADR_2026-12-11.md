@@ -97,3 +97,5 @@ The named-pipe service-peer verifier now checks the connected client's impersona
 This direction requires one-time administrator installation/configuration. OWNER_REVIEW.md §F2 is still OPEN; no service is installed and no privilege/deployment policy is approved by implication.
 
 The identity adapter now resolves service SIDs using LookupAccountNameW for NT SERVICE\\<name>, validates the NT SERVICE domain and S-1-5-80 SID structure, and includes a Windows test against the built-in EventLog service. It does not install JARVIS services or prove their tokens are restricted.
+
+A Windows service configuration helper now queries SERVICE_SID_INFO and can set SERVICE_SID_TYPE_RESTRICTED (3) only for the allowlisted JARVISGuardian, JARVISCore and JARVISExecutor services. It refuses to modify a running service and verifies the persisted setting. It does not install services, set their accounts or DACLs, launch service binaries, or start them.
