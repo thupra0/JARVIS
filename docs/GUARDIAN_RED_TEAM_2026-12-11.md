@@ -352,3 +352,17 @@ The prior options document listed AppContainer, a separate account/service ident
 **Attack cases to prove denied:** same-user OpenProcess requests for VM read/write, thread creation, handle duplication and termination; service stop/configuration; named-pipe squatting and remote connection; cross-AppContainer process/handle access; Core obtaining Executor-only capabilities; broker command/path/handle injection; stale handles, PID reuse, restart races and service replacement.
 
 **Important:** this is a design direction, not a passing test. Do not infer denial from the API choice. Inspect actual token SIDs, restricted SID lists, integrity labels, process/service DACLs and pipe DACLs on Windows. If desktop automation cannot fit the capability boundary, keep it disabled rather than weakening the boundary.
+
+### RT-28 — Generic write on named-pipe DACL also grants instance creation
+**Severity: High. Status: Corrected in prototype; Windows access-check verification pending.**
+
+The initial client ACE used generic read/write. Microsoft's named-pipe security documentation notes FILE_GENERIC_WRITE includes FILE_CREATE_PIPE_INSTANCE because FILE_APPEND_DATA and FILE_CREATE_PIPE_INSTANCE share a value. A client with this right may create another server instance, violating the intended client-only role.
+
+**Correction:** use only SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA (0x00100003) for the AppContainer client ACE. Keep full access limited to SYSTEM and the provisioned Guardian service SID. A unit test and static regression test forbid generic GRGW. Verify the effective DACL and access denials on Windows before production use.
+
+### RT-29 — Named-pipe impersonation requires a message read first
+**Severity: High. Status: API ordering documented and fixed in prototype; end-to-end test pending.**
+
+ImpersonateNamedPipeClient impersonates the security context associated with the last message read from the pipe. Calling it immediately after ConnectNamedPipe without reading a client message is not a valid peer-authentication sequence.
+
+**Correction:** read a bounded fixed HELLO message first, then inspect the impersonation token, compare the provisioned user/AppContainer SIDs and Low integrity, and only then permit any protocol request processing. Wrong/oversized HELLO messages disconnect the peer. The current helper is not yet wired to a server dispatch loop; no action processing is enabled.
