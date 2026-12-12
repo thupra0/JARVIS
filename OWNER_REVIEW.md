@@ -190,7 +190,7 @@ These questions must be resolved before a production GuardianController or IPC i
 
 **Owner decision: APPROVED — 2026-12-12.** The owner approved the recommended direction for all four F2 choices:
 
-1. **Guardian runtime identity:** a dedicated virtual service identity, `NT SERVICE\\JARVISGuardian`, with a restricted service SID. Guardian must not run as LocalSystem or hold a broad administrator token during normal operation.
+1. **Guardian runtime identity:** a dedicated virtual service identity, `NT SERVICE\JARVISGuardian`, with a restricted service SID. Guardian must not run as LocalSystem or hold a broad administrator token during normal operation.
 2. **Installation:** one-time administrator approval may be used to install/register the service and configure its service and IPC ACLs. Administrator privileges are not used for ordinary Guardian runtime.
 3. **Crash recovery:** Windows service recovery may restart Guardian, but every new Guardian runtime must initialize fail-closed in **FROZEN** (or remain unavailable/fail-closed if state integrity is uncertain). It must not silently restore RUNNING or reuse prior authorizations.
 4. **Updates and uninstall:** require an explicit owner-authorized maintenance process, elevated only for the narrowly required installation/maintenance steps, with an auditable record. Ordinary Core/Executor operation cannot update, replace or uninstall Guardian.
