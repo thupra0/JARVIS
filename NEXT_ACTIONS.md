@@ -388,13 +388,19 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 ## 2026-12-12 — Claude architecture review reconciliation
 
 - [x] Re-fetch current `chatgpt-work` project rules, architecture, decisions, owner review, status and relevant Guardian IPC/identity sources.
-- [x] Reconcile Claude's stated `c25fa6b` review baseline with the later current implementation snapshot recorded as `56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2`.
+- [x] Verify the live `chatgpt-work` HEAD against Claude's stated `c25fa6b` review baseline; GitHub compare confirms they are identical.
 - [x] Resolve K4 from current owner-authoritative records: current `DECISIONS.md` §§9–11 and `OWNER_REVIEW.md` §§F1–F2/F7 control; Claude branch §10 is stale engineering text and must not be merged as a decision.
 - [x] Record K1–K3 and P5/F6 dispositions in `docs/CLAUDE_ARCHITECTURE_REVIEW_RECONCILIATION_2026-12-12.md`.
-- [ ] Locate and review the exact current AppContainer launcher/caller to confirm whether Claude's K1 applies to the current code, rather than the older reviewed implementation.
+- [ ] Independently locate and review the exact current AppContainer launcher/caller to confirm Claude's K1 source trace; Claude's stated baseline is the current branch HEAD.
 - [ ] Design a disposable Windows 11 test for actual Session 0 Guardian service to interactive-session AppContainer pipe creation and server-process/token access. This remains a separately owner-approved local experiment; do not install a production service.
 - [ ] Test any `WTSSendMessage` T1 candidate for dialog owner, integrity level, input injection, lock/overlay, timeout, locked/logged-off and multi-session behaviour before considering an owner decision.
 - [ ] Keep F5 open; do not implement a broker-relayed approval assertion or accept a HUD/Core password path.
 - [ ] Keep all protected actions disabled until the cross-session identity/IPC boundary and operation-specific F6 contracts pass review and acceptance.
 
 Gate: no service installation, elevation, system-wide security change, local process/Job Object experiment, protected operation, or main merge is authorized by this review.
+
+
+### Baseline correction — 2026-12-12
+- GitHub compare verified that live `chatgpt-work` HEAD is `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`, exactly matching Claude's stated [CODE] baseline `c25fa6b`.
+- Earlier tracking references to `56f740a...` are stale relative to the live branch ref and must not be described as a later current implementation until reconciled.
+- Claude's K1–K3 code findings therefore apply to the current branch snapshot, subject to independent verification of each cited source path.
