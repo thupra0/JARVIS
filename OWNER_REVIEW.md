@@ -188,9 +188,16 @@ These questions must be resolved before a production GuardianController or IPC i
 
 ### F2. Guardian privilege and service-installation model
 
-**Current engineering direction (DECISIONS.md §10, 2026-12-11; not owner-approved):** prototype Guardian as a Windows service under the virtual service identity `NT SERVICE\\JARVISGuardian` with a restricted service SID. Guardian must not run as LocalSystem or hold a broad administrator token at runtime. One-time administrator consent may be required to install/configure the service and its ACLs. Core and Executor are separately proposed to use distinct AppContainer identities, with a narrow untrusted per-user interactive broker.
+**Owner decision: APPROVED — 2026-12-12.** The owner approved the recommended direction for all four F2 choices:
 
-**Status: OPEN — OWNER APPROVAL REQUIRED.** Approve or reject the service installation/runtime model, including the one-time administrator-consent requirement and the restricted service identity. This is not permission to install a service or run local experiments. The same-user-malware security objective cannot be claimed if Guardian remains an ordinary same-user desktop process without a demonstrated stronger boundary.
+1. **Guardian runtime identity:** a dedicated virtual service identity, `NT SERVICE\\JARVISGuardian`, with a restricted service SID. Guardian must not run as LocalSystem or hold a broad administrator token during normal operation.
+2. **Installation:** one-time administrator approval may be used to install/register the service and configure its service and IPC ACLs. Administrator privileges are not used for ordinary Guardian runtime.
+3. **Crash recovery:** Windows service recovery may restart Guardian, but every new Guardian runtime must initialize fail-closed in **FROZEN** (or remain unavailable/fail-closed if state integrity is uncertain). It must not silently restore RUNNING or reuse prior authorizations.
+4. **Updates and uninstall:** require an explicit owner-authorized maintenance process, elevated only for the narrowly required installation/maintenance steps, with an auditable record. Ordinary Core/Executor operation cannot update, replace or uninstall Guardian.
+
+Core and Executor remain planned for distinct, minimally capable AppContainer identities, with a narrow untrusted per-user interactive broker. AppContainer compatibility and the same-user-malware boundary still require native Windows proof.
+
+**Approval boundary:** this approves the architecture direction only. It does **not** authorize installing a service, changing the owner's machine, running new local experiments, enabling desktop actions, or claiming the boundary is implemented. The detailed service DACLs, service configuration protections, update-signing/verification, recovery mechanics and IPC identity proof remain engineering gates.
 
 ### F3. IPC transport and server identity
 
