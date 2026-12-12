@@ -1434,7 +1434,9 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         inspect_token.return_value = self.identity
         self.assertEqual(inspect_process_appcontainer_identity(123), self.identity)
         self.assertEqual(advapi.asserted, (123, 0x0008))
-        inspect_token.assert_called_once_with(advapi, ctypes.c_void_p(456))
+        self.assertIs(inspect_token.call_args.args[0], advapi)
+        self.assertEqual(inspect_token.call_args.args[1].value, 456)
+        inspect_token.assert_called_once()
 
     @patch("guardian.windows_identity._token_buffer")
     @patch("guardian.windows_identity._windows_api")
