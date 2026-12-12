@@ -151,6 +151,11 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     def test_get_process_session_id_uses_session_of_held_process_handle(self):
         class Kernel:
+            def WaitForSingleObject(self, handle, timeout):
+                if handle.value != 1234 or timeout != 0:
+                    raise AssertionError("unexpected retained process wait")
+                return 258  # WAIT_TIMEOUT: the original process is still alive
+
             def GetProcessId(self, handle):
                 if handle.value != 1234:
                     raise AssertionError("unexpected retained process handle")
