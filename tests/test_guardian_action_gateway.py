@@ -272,9 +272,24 @@ class GuardianActionGatewayTests(unittest.TestCase):
                 parameters=(),
             ),
         ))
+        mutating_policy = GuardianActionPolicy(
+            mutating,
+            allowed_executor_principals=frozenset({"executor"}),
+        )
+        mutating_controller = GuardianController(
+            repository=MemoryRepository(),
+            authorization=AllowHumanAuth(),
+            action_registry=InMemoryActionRuntimeRegistry(),
+            shutdown_evidence=CompleteEvidence(),
+            shutdown_coordinator=AcceptedShutdown(),
+            freeze_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredResume(),
+            max_queued_actions=4,
+            action_authorization_policy=mutating_policy,
+        )
         with self.assertRaisesRegex(ValueError, "READ_ONLY"):
             GuardianActionGateway(
-                controller=self.controller,
+                controller=mutating_controller,
                 operation_registry=mutating,
                 handlers={"files.write": lambda context, params: None},
             )
