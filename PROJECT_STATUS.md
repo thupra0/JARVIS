@@ -36,3 +36,11 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - The owner laptop is unavailable, so **no Windows 11 local test was run**. No AppContainer profile was provisioned on the owner's laptop, no local process/Job Object experiment was run, no service was installed, and no elevation or system security change occurred.
 - Local scratch-copy validation only: 5 pure product-classification cases passed and Python syntax compilation passed. This is not a Windows test and not a run of the repository's actual GitHub CI workflow.
 - Production service K1–K3 testing remains blocked pending a separate, narrowly scoped owner-approved service experiment. Protected actions remain disabled; readiness remains NOT PRODUCTION-READY.
+
+
+### Hosted Windows CI evidence — 2026-12-12
+- GitHub Actions run [48982255282](https://github.com/thupra0/JARVIS/actions/runs/48982255282): **13/13 jobs passed** (one host inventory job plus 12 matrix jobs).
+- Matrix: Python 3.11/3.12/3.13/3.14, three repetitions each. Full suite: 693 tests per job, 8,316 full-suite executions total. Guardian smoke: 129 tests per job. Windows Job Object adapter passed; failure-path tests ran 6 tests; AppContainer identity, process/thread DACL and integrated pipe probes passed.
+- Inventory exact result: Windows Server 2025 Datacenter, build 10.0.26100, UBR 33828, 24H2, GitHub image `windows-2025-vs2026` version `20261207.335.1`, Python 3.13.17 x64, process session ID 2.
+- Classification is **HOSTED-WINDOWS-CI**, emphatically not WIN11-LOCAL. The AppContainer and pipe tests ran in the hosted server environment; they do not validate the owner's Windows 11 build or actual Session 0 Guardian service.
+- Windows 11 local acceptance remains NOT RUN because the laptop is unavailable. K1–K3 actual service/cross-session boundary remains blocked. Protected actions remain disabled.
