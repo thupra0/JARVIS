@@ -3,11 +3,23 @@ from __future__ import annotations
 import unittest
 from unittest.mock import Mock, patch
 
+from executor.dispatcher import DispatchStatus
+from executor.guardian_runtime import GuardianBoundExecutor
+from executor.registry import (
+    OperationProposal,
+    OperationRegistry,
+    OperationRisk,
+    OperationSpec,
+    ParameterKind,
+    ParameterRule,
+    RetryPolicy,
+)
 from executor.windows_client import (
     ExecutorGuardianClient,
+    ExecutorGuardianCompletion,
     ExecutorGuardianDenial,
     ExecutorGuardianGrant,
-    ExecutorGuardianResult,
+    ExecutorGuardianStart,
 )
 from guardian.windows_identity import (
     WindowsPipeServerIdentity,
@@ -16,28 +28,20 @@ from guardian.windows_identity import (
 )
 from guardian.windows_ipc import GuardianExecutorChannel
 from ipc.authenticated_protocol import AuthenticatedSession
-from tests.test_guardian_action_gateway import (
-    GuardianActionGatewayTests,
-    KEY,
-    SESSION,
-)
+from tests.test_guardian_action_gateway import GuardianActionGatewayTests, KEY, SESSION, request_message
 
 
-EXPECTED_GUARDIAN = WindowsServicePeerExpectation(
-    service_sid="S-1-5-80-5-4-3-2-1"
-)
+EXPECTED_GUARDIAN = WindowsServicePeerExpectation(service_sid="S-1-5-80-5-4-3-2-1")
+PIPE = r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor"
 
 
 class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
-    """Join Executor client, directional HMAC sessions, Gateway and Controller."""
+    """Join Executor client, directional HMAC sessions, Guardian gate and local handler."""
 
     def setUp(self):
         super().setUp()
         self.client_session = AuthenticatedSession(
-            key=KEY,
-            session_id=SESSION,
-            local_id="executor",
-            peer_id="guardian",
+            key=KEY, session_id=SESSION, local_id="executor", peer_id="guardian"
         )
         service_identity = WindowsPipeServerIdentity(
             process_id=777,
@@ -47,20 +51,21 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
                 restricted_sids=frozenset({EXPECTED_GUARDIAN.service_sid}),
             ),
         )
+        self._pending_response = None
+        self._last_message_type = None
+        self._lose_response_for = None
+        self._sent_message_types = []
         self.client_channel = GuardianExecutorChannel(
             pipe_handle=456,
             session=self.client_session,
             peer_identity=service_identity,
         )
-        self.client_channel.close = Mock()
-        self._pending_response = None
 
         def send_from_executor(message, *, timeout_ms=5000):
-            # Encode/decode using the real directional HMAC framing. The
-            # in-memory bridge substitutes only for the Windows pipe bytes.
-            decoded = self.channel.session.decode(
-                self.client_session.encode(message)
-            )
+            kind = message["message_type"]
+            self._last_message_type = kind
+            self._sent_message_types.append(kind)
+            decoded = self.channel.session.decode(self.client_session.encode(message))
             response = self.gateway.handle_message(self.channel, decoded)
             self._pending_response = self.client_session.decode(
                 self.channel.session.encode(response)
@@ -71,13 +76,18 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
                 raise RuntimeError("no Guardian response is available")
             response = self._pending_response
             self._pending_response = None
+            if self._last_message_type == self._lose_response_for:
+                raise TimeoutError("injected lost Guardian response")
             return response
+
+        def close_client_channel():
+            self.gateway.drop_connection(self.connection)
 
         self.client_channel.send_message = send_from_executor
         self.client_channel.receive_message = receive_for_executor
-
+        self.client_channel.close = Mock(side_effect=close_client_channel)
         self.client = ExecutorGuardianClient(
-            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            pipe_name=PIPE,
             expected_guardian=EXPECTED_GUARDIAN,
         )
         with patch(
@@ -86,57 +96,75 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
         ) as connect:
             self.client.connect()
         connect.assert_called_once_with(
-            r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
-            expected_guardian=EXPECTED_GUARDIAN,
-            timeout_ms=5000,
+            PIPE, expected_guardian=EXPECTED_GUARDIAN, timeout_ms=5000
+        )
+
+        self.handler_calls = []
+        executor_registry = OperationRegistry((
+            OperationSpec(
+                operation_id="files.read",
+                schema_version=1,
+                description="Read a bounded text fixture",
+                risk=OperationRisk.READ_ONLY,
+                retry_policy=RetryPolicy.IDEMPOTENT,
+                requires_human_approval=False,
+                max_timeout_ms=1000,
+                max_output_bytes=512,
+                parameters=(
+                    ParameterRule("path", ParameterKind.STRING, min_length=1, max_length=128),
+                ),
+            ),
+        ))
+
+        def read_handler(context, parameters):
+            context.checkpoint()
+            self.handler_calls.append(parameters["path"])
+            return ("read:" + parameters["path"]).encode("utf-8")
+
+        self.runtime = GuardianBoundExecutor(
+            registry=executor_registry,
+            handlers={"files.read": read_handler},
+            guardian_client=self.client,
         )
 
     def tearDown(self):
         self.client.close()
         super().tearDown()
 
-    def authorize_remote(self, request_id="e2e-001"):
-        return self.client.authorize_read_only(
-            request_id=request_id,
+    def proposal(self, request_id="ignored"):
+        return OperationProposal(
+            "files.read",
+            1,
+            {"path": r"C:\safe\readme.txt"},
+            500,
+            512,
+        )
+
+    def test_authenticated_executor_runs_local_handler_only_after_guardian_started(self):
+        result = self.runtime.dispatch(self.proposal())
+        self.assertEqual(result.status, DispatchStatus.SUCCEEDED)
+        self.assertEqual(result.output, b"read:C:\\safe\\readme.txt")
+        self.assertEqual(self.handler_calls, [r"C:\safe\readme.txt"])
+        self.assertIn("ACTION_EXECUTE", self._sent_message_types)
+        self.assertIn("ACTION_COMPLETE", self._sent_message_types)
+        self.assertEqual(self.gateway.in_flight_request_ids, frozenset())
+        self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
+
+    def test_freeze_after_authorize_denies_start_before_handler(self):
+        grant = self.client.authorize_read_only(
+            request_id="e2e-freeze",
             operation_id="files.read",
             schema_version=1,
             timeout_ms=500,
             max_output_bytes=512,
             parameters={"path": r"C:\safe\readme.txt"},
         )
-
-    def test_authenticated_executor_request_crosses_guardian_before_handler(self):
-        grant = self.authorize_remote()
-        self.assertIsInstance(grant, ExecutorGuardianGrant)
-        self.assertEqual(self.calls, [])
-
-        result = self.client.execute_authorized(grant)
-
-        self.assertIsInstance(result, ExecutorGuardianResult)
-        self.assertEqual(result.status, "SUCCEEDED")
-        self.assertEqual(result.operation_id, "files.read")
-        self.assertEqual(result.result["characters"], len(r"C:\safe\readme.txt"))
-        self.assertEqual(len(self.calls), 1)
-        self.assertEqual(
-            self.controller._action_registry.in_flight_action_ids(),
-            frozenset(),
-        )
-
-    def test_freeze_between_authorize_and_execute_has_zero_handler_calls(self):
-        grant = self.authorize_remote("e2e-freeze")
         self.assertIsInstance(grant, ExecutorGuardianGrant)
         self.controller.freeze()
-
-        denied = self.client.execute_authorized(grant)
-
-        self.assertEqual(denied, ExecutorGuardianDenial(
-            "e2e-freeze", "ACTION_GATE_CLOSED"
-        ))
-        self.assertEqual(self.calls, [])
-        self.assertEqual(
-            self.controller._action_registry.in_flight_action_ids(),
-            frozenset(),
-        )
+        start = self.client.start_authorized(grant)
+        self.assertEqual(start, ExecutorGuardianDenial("e2e-freeze", "ACTION_GATE_CLOSED"))
+        self.assertEqual(self.handler_calls, [])
+        self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
 
     def test_unknown_operation_is_denied_over_authenticated_channel(self):
         denied = self.client.authorize_read_only(
@@ -147,19 +175,28 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
             max_output_bytes=512,
             parameters={},
         )
-        self.assertEqual(denied, ExecutorGuardianDenial(
-            "e2e-unknown", "UNKNOWN_OPERATION"
-        ))
-        self.assertEqual(self.calls, [])
+        self.assertEqual(denied, ExecutorGuardianDenial("e2e-unknown", "UNKNOWN_OPERATION"))
+        self.assertEqual(self.handler_calls, [])
 
-    def test_client_replay_is_rejected_without_second_gateway_call(self):
-        grant = self.authorize_remote("e2e-once")
-        self.assertIsInstance(grant, ExecutorGuardianGrant)
-        first = self.client.execute_authorized(grant)
-        self.assertIsInstance(first, ExecutorGuardianResult)
-        with self.assertRaisesRegex(Exception, "GRANT_NOT_ISSUED_BY_THIS_CLIENT"):
-            self.client.execute_authorized(grant)
-        self.assertEqual(len(self.calls), 1)
+    def test_lost_started_response_never_runs_handler_and_keeps_action_inflight(self):
+        self._lose_response_for = "ACTION_EXECUTE"
+        result = self.runtime.dispatch(self.proposal())
+        self.assertEqual(result.status, DispatchStatus.AUTHORITY_UNRESOLVED)
+        self.assertEqual(self.handler_calls, [])
+        self.assertEqual(len(self.gateway.in_flight_request_ids), 1)
+        self.assertEqual(len(self.controller._action_registry.in_flight_action_ids()), 1)
+        self.assertFalse(self.client.connected)
+
+    def test_lost_completion_response_is_not_retried(self):
+        self._lose_response_for = "ACTION_COMPLETE"
+        result = self.runtime.dispatch(self.proposal())
+        self.assertEqual(result.status, DispatchStatus.AUTHORITY_UNRESOLVED)
+        self.assertEqual(self.handler_calls, [r"C:\safe\readme.txt"])
+        self.assertEqual(self._sent_message_types.count("ACTION_COMPLETE"), 1)
+        # Guardian processed the completion before its response was dropped.
+        self.assertEqual(self.gateway.in_flight_request_ids, frozenset())
+        self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
+        self.assertFalse(self.client.connected)
 
 
 if __name__ == "__main__":

@@ -1,38 +1,40 @@
 from __future__ import annotations
 
+import hashlib
 import unittest
 from unittest.mock import Mock, patch
-from types import MappingProxyType
 
 from executor.windows_client import (
+    ExecutorGuardianAbort,
     ExecutorGuardianClient,
     ExecutorGuardianClientError,
+    ExecutorGuardianCompletion,
     ExecutorGuardianDenial,
     ExecutorGuardianGrant,
-    ExecutorGuardianResult,
+    ExecutorGuardianStart,
 )
 from guardian.windows_identity import (
     WindowsPipeServerIdentity,
-    WindowsServicePeerExpectation,
     WindowsServicePeerIdentity,
+    WindowsServicePeerExpectation,
 )
 from guardian.windows_ipc import GuardianExecutorChannel
 from ipc.authenticated_protocol import AuthenticatedSession
 
 
-EXPECTED = WindowsServicePeerExpectation(
-    service_sid="S-1-5-80-1-2-3-4-5"
-)
+EXPECTED = WindowsServicePeerExpectation(service_sid="S-1-5-80-5-4-3-2-1")
 PIPE = r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor"
+KEY = b"K" * 32
+SESSION = b"S" * 16
 
 
 def envelope(kind, request_id, body):
-    return MappingProxyType({
+    return {
         "schema_version": 1,
         "message_type": kind,
         "request_id": request_id,
-        "body": MappingProxyType(body),
-    })
+        "body": body,
+    }
 
 
 def make_channel(responses):
@@ -47,8 +49,7 @@ def make_channel(responses):
     channel = GuardianExecutorChannel(
         pipe_handle=123,
         session=AuthenticatedSession(
-            key=b"K" * 32, session_id=b"S" * 16,
-            local_id="executor", peer_id="guardian",
+            key=KEY, session_id=SESSION, local_id="executor", peer_id="guardian"
         ),
         peer_identity=server_identity,
     )
@@ -58,48 +59,66 @@ def make_channel(responses):
     return channel
 
 
+def grant_response(request_id="req-001", capability="C" * 48):
+    return envelope("ACTION_AUTHORIZED", request_id, {
+        "operation_id": "files.read",
+        "capability": capability,
+        "state_epoch": 7,
+        "runtime_id": "runtime-1",
+    })
+
+
+def start_response(request_id="req-001"):
+    return envelope("ACTION_STARTED", request_id, {
+        "operation_id": "files.read",
+        "state_epoch": 7,
+        "runtime_id": "runtime-1",
+    })
+
+
+def completed_response(request_id="req-001", output=b"hello"):
+    return envelope("ACTION_COMPLETED", request_id, {
+        "operation_id": "files.read",
+        "status": "SUCCEEDED",
+        "output_bytes": len(output),
+        "output_sha256": hashlib.sha256(output).hexdigest(),
+    })
+
+
 class ExecutorGuardianClientTests(unittest.TestCase):
+    def new_client(self, channel):
+        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
+            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
+            client.connect()
+        return client
+
+    def authorize(self, client, request_id="req-001"):
+        return client.authorize_read_only(
+            request_id=request_id,
+            operation_id="files.read",
+            schema_version=1,
+            timeout_ms=300,
+            max_output_bytes=512,
+            parameters={"path": r"C:\safe\report.txt"},
+        )
+
     def test_client_connects_only_to_verified_service_identity(self):
         channel = make_channel([])
         with patch(
             "executor.windows_client.connect_executor_to_guardian",
             return_value=channel,
         ) as connect:
-            client = ExecutorGuardianClient(
-                pipe_name=PIPE, expected_guardian=EXPECTED
-            )
+            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
             client.connect()
         self.assertTrue(client.connected)
-        connect.assert_called_once_with(
-            PIPE, expected_guardian=EXPECTED, timeout_ms=5000
-        )
+        connect.assert_called_once_with(PIPE, expected_guardian=EXPECTED, timeout_ms=5000)
         client.close()
         channel.close.assert_called_once()
 
     def test_client_sends_strict_proposal_and_parses_guardian_grant(self):
-        response = envelope("ACTION_AUTHORIZED", "req-001", {
-            "operation_id": "files.read",
-            "capability": "C" * 48,
-            "state_epoch": 7,
-            "runtime_id": "runtime-1",
-        })
-        channel = make_channel([response])
-        with patch(
-            "executor.windows_client.connect_executor_to_guardian",
-            return_value=channel,
-        ):
-            client = ExecutorGuardianClient(
-                pipe_name=PIPE, expected_guardian=EXPECTED
-            )
-            client.connect()
-            grant = client.authorize_read_only(
-                request_id="req-001",
-                operation_id="files.read",
-                schema_version=1,
-                timeout_ms=300,
-                max_output_bytes=512,
-                parameters={"path": r"C:\safe\report.txt"},
-            )
+        channel = make_channel([grant_response()])
+        client = self.new_client(channel)
+        grant = self.authorize(client)
         self.assertEqual(grant, ExecutorGuardianGrant(
             "req-001", "files.read", "C" * 48, 7, "runtime-1"
         ))
@@ -109,163 +128,166 @@ class ExecutorGuardianClientTests(unittest.TestCase):
 
     def test_client_rejects_request_id_reuse_before_transport_send(self):
         channel = make_channel([
-            envelope("ACTION_DENIED", "req-001", {"reason_code":"UNKNOWN_OPERATION"})
+            envelope("ACTION_DENIED", "req-001", {"reason_code": "UNKNOWN_OPERATION"})
         ])
-        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
-            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
-            client.connect()
-            client.authorize_read_only(
-                request_id="req-001", operation_id="files.read",
-                schema_version=1, timeout_ms=300, max_output_bytes=512,
-                parameters={},
-            )
-            with self.assertRaisesRegex(ExecutorGuardianClientError, "REQUEST_ID_REUSED"):
-                client.authorize_read_only(
-                    request_id="req-001", operation_id="files.read",
-                    schema_version=1, timeout_ms=300, max_output_bytes=512,
-                    parameters={},
-                )
+        client = self.new_client(channel)
+        self.authorize(client)
+        with self.assertRaisesRegex(ExecutorGuardianClientError, "REQUEST_ID_REUSED"):
+            self.authorize(client)
         self.assertEqual(channel.send_message.call_count, 1)
 
-    def test_client_sends_only_the_capability_for_execution(self):
-        denied = envelope("ACTION_DENIED", "req-002", {"reason_code":"ACTION_GATE_CLOSED"})
-        channel = make_channel([
-            envelope("ACTION_AUTHORIZED", "req-002", {
-                "operation_id":"files.read", "capability":"D"*48,
-                "state_epoch":9, "runtime_id":"runtime-2",
-            }),
-            denied,
-        ])
-        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
-            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
-            client.connect()
-            grant = client.authorize_read_only(
-                request_id="req-002", operation_id="files.read",
-                schema_version=1, timeout_ms=300, max_output_bytes=512,
-                parameters={"path":"C:\\report.txt"},
-            )
-            result = client.execute_authorized(grant)
-        self.assertEqual(result, ExecutorGuardianDenial("req-002","ACTION_GATE_CLOSED"))
+    def test_start_sends_only_capability_and_waits_for_started_ack(self):
+        channel = make_channel([grant_response(), start_response()])
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        started = client.start_authorized(grant)
+        self.assertEqual(started, ExecutorGuardianStart(
+            "req-001", "files.read", 7, "runtime-1"
+        ))
         sent = channel.send_message.call_args.args[0]
         self.assertEqual(sent["message_type"], "ACTION_EXECUTE")
         self.assertEqual(set(sent["body"]), {"capability"})
+        self.assertEqual(sent["body"]["capability"], grant.capability)
 
-    def test_client_parses_guardian_read_only_result(self):
-        grant_response = envelope("ACTION_AUTHORIZED", "req-003", {
-            "operation_id":"files.read","capability":"E"*48,
-            "state_epoch":10,"runtime_id":"runtime-3",
-        })
-        result_response = envelope("ACTION_RESULT", "req-003", {
-            "status":"SUCCEEDED","operation_id":"files.read",
-            "completion_proof":"SYNCHRONOUS_TERMINAL_HANDLER",
-            "result":{"bytes":12},
-        })
-        channel = make_channel([grant_response,result_response])
-        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
-            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
-            client.connect()
-            grant = client.authorize_read_only(
-                request_id="req-003", operation_id="files.read",
-                schema_version=1, timeout_ms=300, max_output_bytes=512,
-                parameters={},
-            )
-            result = client.execute_authorized(grant)
-        self.assertEqual(result.status, "SUCCEEDED")
-        self.assertEqual(result.result["bytes"], 12)
+    def test_start_grant_is_one_use(self):
+        channel = make_channel([grant_response(), start_response()])
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        client.start_authorized(grant)
+        with self.assertRaisesRegex(ExecutorGuardianClientError, "GRANT_NOT_ISSUED_BY_THIS_CLIENT"):
+            client.start_authorized(grant)
+        self.assertEqual(channel.send_message.call_count, 2)
 
-    def test_client_rejects_modified_capability_for_known_request(self):
-        grant_response = envelope("ACTION_AUTHORIZED", "req-bound", {
-            "operation_id":"files.read","capability":"G"*48,
-            "state_epoch":2,"runtime_id":"runtime-1",
-        })
-        channel = make_channel([grant_response])
-        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
-            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
-            client.connect()
-            grant = client.authorize_read_only(
-                request_id="req-bound",operation_id="files.read",
-                schema_version=1,timeout_ms=300,max_output_bytes=512,
-                parameters={},
-            )
-            forged = ExecutorGuardianGrant(
-                grant.request_id,grant.operation_id,"H"*48,
-                grant.state_epoch,grant.runtime_id,
-            )
-            with self.assertRaisesRegex(
-                ExecutorGuardianClientError,"GRANT_BINDING_MISMATCH"
-            ):
-                client.execute_authorized(forged)
-        channel.send_message.assert_called_once()
+    def test_complete_sends_terminal_receipt_and_parses_ack(self):
+        output = b"read-only output"
+        channel = make_channel([grant_response(), start_response(), completed_response(output=output)])
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        client.start_authorized(grant)
+        completion = client.complete_action(grant, status="SUCCEEDED", output=output)
+        self.assertEqual(completion, ExecutorGuardianCompletion(
+            "req-001", "files.read", "SUCCEEDED", len(output),
+            hashlib.sha256(output).hexdigest(),
+        ))
+        sent = channel.send_message.call_args.args[0]
+        self.assertEqual(sent["message_type"], "ACTION_COMPLETE")
+        self.assertEqual(sent["body"]["output_sha256"], hashlib.sha256(output).hexdigest())
+        self.assertEqual(sent["body"]["output_bytes"], len(output))
 
-    def test_client_never_retries_a_one_use_grant_after_a_response(self):
-        grant_response = envelope("ACTION_AUTHORIZED", "req-once", {
-            "operation_id":"files.read","capability":"I"*48,
-            "state_epoch":3,"runtime_id":"runtime-1",
-        })
-        denied = envelope("ACTION_DENIED","req-once",{"reason_code":"ACTION_GATE_CLOSED"})
-        channel = make_channel([grant_response,denied])
-        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
-            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
-            client.connect()
-            grant = client.authorize_read_only(
-                request_id="req-once",operation_id="files.read",
-                schema_version=1,timeout_ms=300,max_output_bytes=512,
-                parameters={},
-            )
-            client.execute_authorized(grant)
-            with self.assertRaisesRegex(
-                ExecutorGuardianClientError,"GRANT_NOT_ISSUED_BY_THIS_CLIENT"
-            ):
-                client.execute_authorized(grant)
-        self.assertEqual(channel.send_message.call_count,2)
+    def test_completion_receipt_is_not_retried_after_ack(self):
+        output = b"one-time"
+        channel = make_channel([
+            grant_response(), start_response(), completed_response(output=output)
+        ])
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        client.start_authorized(grant)
+        client.complete_action(grant, status="SUCCEEDED", output=output)
+        with self.assertRaisesRegex(ExecutorGuardianClientError, "GRANT_NOT_STARTED_BY_THIS_CLIENT"):
+            client.complete_action(grant, status="SUCCEEDED", output=output)
+        self.assertEqual(channel.send_message.call_count, 3)
 
-    def test_client_rejects_capability_from_another_connection(self):
+    def test_abort_sends_only_unused_capability(self):
+        channel = make_channel([
+            grant_response(),
+            envelope("ACTION_ABORTED", "req-001", {"operation_id": "files.read"}),
+        ])
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        aborted = client.abort_action(grant)
+        self.assertEqual(aborted, ExecutorGuardianAbort("req-001", "files.read"))
+        sent = channel.send_message.call_args.args[0]
+        self.assertEqual(sent["message_type"], "ACTION_ABORT")
+        self.assertEqual(set(sent["body"]), {"capability"})
+
+    def test_lost_started_ack_closes_channel_and_does_not_retry(self):
+        channel = make_channel([grant_response()])
+        channel.receive_message.side_effect = [
+            grant_response(),
+            TimeoutError("lost ACTION_STARTED"),
+        ]
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        with self.assertRaisesRegex(ExecutorGuardianClientError, "GUARDIAN_TRANSPORT_FAILED"):
+            client.start_authorized(grant)
+        self.assertFalse(client.connected)
+        channel.close.assert_called_once()
+        self.assertEqual(channel.send_message.call_count, 2)
+
+    def test_lost_completion_ack_closes_channel_and_does_not_retry(self):
+        channel = make_channel([grant_response(), start_response()])
+        channel.receive_message.side_effect = [
+            grant_response(),
+            start_response(),
+            TimeoutError("lost ACTION_COMPLETED"),
+        ]
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        client.start_authorized(grant)
+        with self.assertRaisesRegex(ExecutorGuardianClientError, "GUARDIAN_TRANSPORT_FAILED"):
+            client.complete_action(grant, status="SUCCEEDED", output=b"x")
+        self.assertFalse(client.connected)
+        channel.close.assert_called_once()
+        self.assertEqual(channel.send_message.call_count, 3)
+
+    def test_client_rejects_foreign_grant(self):
         channel = make_channel([])
-        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
-            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
-            client.connect()
-            foreign = ExecutorGuardianGrant(
-                "req-foreign","files.read","F"*48,1,"runtime-foreign"
-            )
-            with self.assertRaisesRegex(
-                ExecutorGuardianClientError, "GRANT_NOT_ISSUED_BY_THIS_CLIENT"
-            ):
-                client.execute_authorized(foreign)
+        client = self.new_client(channel)
+        foreign = ExecutorGuardianGrant(
+            "foreign-001", "files.read", "F" * 48, 1, "runtime-foreign"
+        )
+        with self.assertRaisesRegex(
+            ExecutorGuardianClientError, "GRANT_NOT_ISSUED_BY_THIS_CLIENT"
+        ):
+            client.start_authorized(foreign)
         channel.send_message.assert_not_called()
 
     def test_invalid_proposal_types_are_rejected_before_transport(self):
         channel = make_channel([])
-        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
-            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
-            client.connect()
-            invalid = (
-                {"path": 1.0},
-                {"Path": "C:\\secret"},
-                {1: "C:\\secret"},
-            )
-            for parameters in invalid:
-                with self.subTest(parameters=parameters):
-                    with self.assertRaises(ValueError):
-                        client.authorize_read_only(
-                            request_id="req-"+str(len(invalid)),
-                            operation_id="files.read", schema_version=1,
-                            timeout_ms=300,max_output_bytes=512,
-                            parameters=parameters,
-                        )
+        client = self.new_client(channel)
+        invalid = ({"path": 1.0}, {"Path": "C:\secret"}, {1: "C:\secret"})
+        for parameters in invalid:
+            with self.subTest(parameters=parameters):
+                with self.assertRaises(ValueError):
+                    client.authorize_read_only(
+                        request_id="req-invalid",
+                        operation_id="files.read",
+                        schema_version=1,
+                        timeout_ms=300,
+                        max_output_bytes=512,
+                        parameters=parameters,
+                    )
         channel.send_message.assert_not_called()
 
-    def test_transport_failure_closes_the_session_and_fails_closed(self):
+    def test_completion_rejects_non_bytes_and_unknown_status_before_transport(self):
+        channel = make_channel([grant_response(), start_response()])
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        client.start_authorized(grant)
+        with self.assertRaises(TypeError):
+            client.complete_action(grant, status="SUCCEEDED", output="not bytes")
+        with self.assertRaises(ValueError):
+            client.complete_action(grant, status="UNKNOWN", output=b"x")
+        self.assertEqual(channel.send_message.call_count, 2)
+
+    def test_abort_cannot_be_replayed(self):
+        channel = make_channel([
+            grant_response(),
+            envelope("ACTION_ABORTED", "req-001", {"operation_id": "files.read"}),
+        ])
+        client = self.new_client(channel)
+        grant = self.authorize(client)
+        client.abort_action(grant)
+        with self.assertRaisesRegex(ExecutorGuardianClientError, "GRANT_NOT_ISSUED_BY_THIS_CLIENT"):
+            client.abort_action(grant)
+        self.assertEqual(channel.send_message.call_count, 2)
+
+    def test_transport_failure_closes_session(self):
         channel = make_channel([])
         channel.send_message.side_effect = OSError("broken pipe")
-        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
-            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
-            client.connect()
-            with self.assertRaisesRegex(ExecutorGuardianClientError, "GUARDIAN_TRANSPORT_FAILED"):
-                client.authorize_read_only(
-                    request_id="req-err",operation_id="files.read",
-                    schema_version=1,timeout_ms=300,max_output_bytes=512,
-                    parameters={},
-                )
+        client = self.new_client(channel)
+        with self.assertRaisesRegex(ExecutorGuardianClientError, "GUARDIAN_TRANSPORT_FAILED"):
+            self.authorize(client)
         channel.close.assert_called_once()
         self.assertFalse(client.connected)
 
