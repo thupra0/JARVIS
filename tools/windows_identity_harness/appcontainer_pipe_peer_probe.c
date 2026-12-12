@@ -23,7 +23,7 @@ int wmain(int argc, wchar_t **argv) {
     while (GetTickCount64() < deadline) {
         pipe = CreateFileW(
             pipe_name,
-            0x00100003, /* SYNCHRONIZE | FILE_READ_DATA | FILE_WRITE_DATA */
+            0x0012019B, /* PIPE_ACCESS_RIGHTS_READ_WRITE_SYNCHRONIZE */
             0,
             NULL,
             OPEN_EXISTING,
