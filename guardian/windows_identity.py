@@ -789,7 +789,10 @@ def get_process_session_id(process_handle: int) -> int:
     if type(process_handle) is not int or process_handle <= 0:
         raise ValueError("process_handle must be a positive native handle")
     kernel32, _ = _windows_api()
-    process_id = kernel32.GetProcessId(wintypes.HANDLE(process_handle))
+    handle = wintypes.HANDLE(process_handle)
+    if kernel32.WaitForSingleObject(handle, 0) != WAIT_TIMEOUT:
+        raise WindowsPeerIdentityError("PROCESS_EXITED_BEFORE_SESSION_QUERY")
+    process_id = kernel32.GetProcessId(handle)
     if not process_id:
         raise _last_error("PROCESS_ID_FROM_HANDLE_FAILED")
     session_id = wintypes.DWORD()
@@ -797,6 +800,11 @@ def get_process_session_id(process_handle: int) -> int:
         process_id, ctypes.byref(session_id)
     ):
         raise _last_error("PROCESS_SESSION_ID_QUERY_FAILED")
+    # PID-based ProcessIdToSessionId is safe here only while the retained
+    # process object is still signaled as running. Recheck after the lookup so
+    # an exit/PID-reuse race cannot bind the replacement process's session.
+    if kernel32.WaitForSingleObject(handle, 0) != WAIT_TIMEOUT:
+        raise WindowsPeerIdentityError("PROCESS_EXITED_DURING_SESSION_QUERY")
     return int(session_id.value)
 
 
