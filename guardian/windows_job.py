@@ -414,12 +414,12 @@ class WindowsJobSupervisor:
     ) -> ManagedProcess:
         """Create an AppContainer worker with process DACLs and creation-time job assignment.
 
-        package_sid and denied_user_sid must come from protected provisioning.
-        Optional AppContainer capabilities are intentionally not accepted here.
-        The current process TokenUser must match the child TokenUser. A denied
-        interactive-user SID is placed before the package allow ACE, so merely
-        creating another AppContainer with the same package SID under that
-        interactive account does not grant it process-object access.
+        package_sid must come from protected provisioning. Optional
+        AppContainer capabilities are intentionally not accepted here. The
+        current process TokenUser must match the child TokenUser. The package
+        SID and object owner receive query/synchronize/read-control only; the
+        child itself uses pseudo-handles while Guardian retains the original
+        full-access creation handles.
 
         PROC_THREAD_ATTRIBUTE_JOB_LIST assigns the process during CreateProcessW;
         the worker is still created suspended and is not resumed until membership,
