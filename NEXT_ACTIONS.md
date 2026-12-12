@@ -311,3 +311,44 @@ This section supersedes stale checklist statements above where later commits hav
 - No merge, rebase, force-push, cherry-pick or history rewrite was performed. `main` remains untouched.
 
 - Main-side `tests/test_guardian_runtime_phases.py` imports `guardian.runtime`, but the main tree currently has no `guardian/runtime.py`. The current `chatgpt-work` branch has that module and its own lifecycle test suite. Reconcile this stale/incompatible test before any integration; do not merge the six main-side commits blindly.
+
+
+---
+
+## 2026-12-12 — Live repository reconciliation (supersedes stale queue snapshots above)
+
+Verified against GitHub branch `chatgpt-work`, head `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`. The current `PROJECT_STATUS.md` and `SESSION_LOG.md` are newer than several historical checklist sections above; treat this section and those current-status files as authoritative where older entries conflict.
+
+### Verified hosted evidence
+- [x] Re-fetched the current branch's `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, `PROJECT_STATUS.md` and `SESSION_LOG.md`.
+- [x] Verified GitHub Actions push run [48960599218](https://github.com/thupra0/JARVIS/actions/runs/48960599218): completed successfully, 12/12 Windows jobs across Python 3.11, 3.12, 3.13 and 3.14 with three repetitions each. All listed stages passed, including the 662-test full suite, Guardian/IPC/Executor lifecycle tests, Windows Job Object tests, native AppContainer process/pipe probes and AppContainer launch probe.
+- [x] Verified the run's job records and successful step conclusions through GitHub. This is hosted Windows evidence, not a local Windows 11 rerun or production deployment.
+- [x] Reconciled the current implementation boundary: Guardian named-pipe/identity and action-gateway prototypes exist; Executor has a phased Guardian-authorized read-only reference runtime. Default Guardian/Executor operation registries remain empty. No production service or real desktop action is enabled.
+- [x] Rechecked branch comparison: `chatgpt-work` and `main` are diverged; GitHub compare reports 1,310 commits ahead and 11 behind. Current `main` head is `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`. Do not merge, rebase, cherry-pick or rewrite history without explicit owner direction. The main-side history includes a revert of unintended recovery-password files; reconcile this deliberately rather than blindly integrating.
+
+### P0 — Close production-critical Guardian gates (design/review first)
+- [ ] Resolve the Session 0 Guardian service versus interactive-session Executor named-pipe namespace/binding design. Current native pipe evidence is same-session only.
+- [ ] Complete the Guardian service deployment design: installer, protected service/process DACLs, narrowly scoped maintenance principal, service-control denial tests and rollback/uninstall procedure. Do not install or modify a service without the required owner consent.
+- [ ] Define protected production provisioning and rotation for service/role SIDs and per-connection keys. Do not treat test keys or in-memory bootstrap as production key custody.
+- [ ] Implement authenticated cross-process FREEZE/RESUME/DISENGAGE delivery and recovery semantics; test disconnect, restart, stale epoch and peer loss.
+- [ ] Design authenticated state/audit integrity and anti-rollback protection, Windows ACLs, backup authenticity and recovery. SQLite remains a candidate only.
+- [ ] Resolve recovery for consumed/started actions with lost acknowledgements or ambiguous side effects. Executor completion receipts are attestations, not independent proof that arbitrary work stopped.
+- [ ] Resolve creator-death windows, complete descendant accounting, process/thread handle inheritance/theft, and operation-specific terminal evidence before integrating production process supervision.
+- [ ] Obtain independent security review of the integrated service, IPC, process isolation and action lifecycle before any protected operation is enabled.
+
+### P1 — Complete the constrained Core/Executor product foundation
+- [ ] Build actual Core and Executor product process loops only after the approved OS identity prototype and session-boundary tests are complete.
+- [ ] Keep AppContainer Core/Executor identities as an offline prototype direction only; test same-user process-object access, handle duplication/inheritance, injection, session separation and compatibility without broadening capabilities.
+- [ ] Add operation-specific synthetic schemas and Guardian-side validation. Keep the default operation registry empty; do not register real filesystem, process, browser or UI actions yet.
+- [ ] Implement the optional-provider/Core conversation interface with a clean no-paid-API/no-local-model fallback.
+- [ ] Keep browser/ERP work synthetic and offline; no real ERP access or school-data processing is authorized.
+
+### P2 — Local validation and repository governance
+- [ ] Owner runs the current documented test/smoke commands on the actual Windows 11 laptop after pulling the exact tested commit; record the exact commit, OS build, Python version and output.
+- [ ] Complete local Windows 11 adversarial validation for service identity, process/service DACLs, AppContainer cross-role denial, Session 0 pipe binding and restart/failure paths.
+- [ ] Complete full reachable-history secret/privacy scanning across branches and tags; current-tree pattern scans are not enough.
+- [ ] Review CI workflow path filters, action pins and repository permissions against the latest branch.
+- [ ] Prepare selective branch integration only when explicitly requested. Preserve Git history and all contributor branches; do not merge to `main`.
+
+### Explicit readiness verdict
+JARVIS remains **NOT READY** for production desktop automation or ERP access. The 662-test hosted suite and native hosted probes validate the tested prototype paths only. The two primary acceptance goals remain open: validate the rules against real running production components, and prove that no unauthorized action can bypass Guardian with zero side effects.
