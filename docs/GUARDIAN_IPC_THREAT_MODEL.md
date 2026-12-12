@@ -368,3 +368,8 @@ The native hosted test creates a disposable Guardian pipe and attempts to open i
 The implementation adds OS process-token preflight immediately after connection and before HELLO. The preflight uses the pipe-supplied PID only to open a query-limited process handle, checks the token through that handle and its creation FILETIME, checks the session reported by the connected pipe handle, and re-reads the pipe PID. The no-HELLO attack harness verifies the server rejects the same-user process without waiting for its message. This change passed hosted Windows run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504).
 
 Residual risk: authentication rejection is not a connection ACL boundary. A malicious same-user process can still attempt repeated connections. Connection-rate limiting, simultaneous-connect stress and service availability under flood remain mandatory before production.
+
+
+### 14.7 Repeated same-user connection attempts
+
+Hosted Windows run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906) performed three sequential full-trust same-user pipe-open attempts against fresh disposable pipe instances. All three were rejected before HELLO/session establishment with no HMAC bootstrap, and the subsequent legitimate AppContainer worker connected successfully. This confirms repeatability for three sequential attempts only. It is not a sustained or concurrent connection-flood test and does not validate production service rate limiting or emergency-control responsiveness.
