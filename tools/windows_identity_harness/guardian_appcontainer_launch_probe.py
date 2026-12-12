@@ -22,6 +22,7 @@ from guardian.windows_identity import (
     close_guardian_named_pipe,
     connect_guardian_named_pipe,
     create_guardian_named_pipe,
+    inspect_current_process_user_sid,
     receive_guardian_hello_and_verify,
     write_guardian_pipe_message,
 )
@@ -126,6 +127,7 @@ def main() -> int:
             pipe_handle = create_guardian_named_pipe(
                 pipe_name,
                 service_sid="S-1-5-80-1-2-3-4-5",
+                client_user_sid=inspect_current_process_user_sid(),
                 client_role_sid=executor_sid,
             )
             try:

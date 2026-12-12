@@ -168,6 +168,7 @@ def create_guardian_executor_pipe(
     pipe_name: str,
     *,
     guardian_service_sid: str,
+    executor_user_sid: str,
     executor_appcontainer_sid: str,
     input_buffer_bytes: int = 65536,
     output_buffer_bytes: int = 65536,
@@ -176,6 +177,7 @@ def create_guardian_executor_pipe(
     return create_guardian_named_pipe(
         pipe_name,
         service_sid=guardian_service_sid,
+        client_user_sid=executor_user_sid,
         client_role_sid=executor_appcontainer_sid,
         input_buffer_bytes=input_buffer_bytes,
         output_buffer_bytes=output_buffer_bytes,

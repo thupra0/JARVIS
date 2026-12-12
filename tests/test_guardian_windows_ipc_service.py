@@ -138,6 +138,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         create.assert_called_once_with(
             r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
             guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            executor_user_sid=EXPECTED.user_sid,
             executor_appcontainer_sid=EXPECTED.appcontainer_sid,
             input_buffer_bytes=65536,
             output_buffer_bytes=65536,

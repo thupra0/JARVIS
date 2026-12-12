@@ -891,8 +891,20 @@ def verify_process_appcontainer_identity(
     return identity
 
 
-def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
-    """Build a protected DACL for SYSTEM, the server service, and one client role SID."""
+def build_guardian_pipe_sddl(
+    service_sid: str,
+    client_user_sid: str,
+    client_role_sid: str,
+) -> str:
+    """Build the DACL and Low-IL label for one exact AppContainer client.
+
+    AppContainer access is the intersection of ordinary user/group SIDs and
+    AppContainer package/capability SIDs. The client therefore needs the same
+    narrow data-I/O grant on BOTH its TokenUser SID and exact package SID. A
+    same-user process without the package SID fails the second access check.
+    The Low mandatory label permits a Low-IL AppContainer to write to the pipe;
+    the DACL remains the authority boundary.
+    """
     if (
         type(service_sid) is not str
         or len(service_sid) > MAX_SID_STRING_CHARS
@@ -900,23 +912,37 @@ def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
     ):
         raise ValueError("service_sid must be a bounded NT SERVICE SID")
     if (
+        type(client_user_sid) is not str
+        or len(client_user_sid) > MAX_SID_STRING_CHARS
+        or re.fullmatch(r"S-1-(?:[0-9]+-)*[0-9]+", client_user_sid) is None
+        or client_user_sid.startswith("S-1-15-2-")
+    ):
+        raise ValueError("client_user_sid must be a bounded non-AppContainer user SID")
+    if (
         type(client_role_sid) is not str
         or len(client_role_sid) > MAX_SID_STRING_CHARS
         or re.fullmatch(r"S-1-15-2-[0-9]+(?:-[0-9]+)*", client_role_sid) is None
     ):
         raise ValueError("client_role_sid must be a bounded AppContainer SID")
-    if service_sid == client_role_sid:
-        raise ValueError("service and client identities must be distinct")
-    # D:P protects the DACL from inheriting permissive ACEs. No interactive
-    # user/group ACE is present. The client role gets only data I/O + synchronize,
-    # never FILE_CREATE_PIPE_INSTANCE (which aliases FILE_APPEND_DATA).
-    return f"D:P(A;;GA;;;SY)(A;;GA;;;{service_sid})(A;;0x{PIPE_CLIENT_ACCESS:08X};;;{client_role_sid})"
+    if client_user_sid == client_role_sid or service_sid == client_role_sid:
+        raise ValueError("service, user, and AppContainer identities must be distinct")
 
+    user_access = f"(A;;0x{PIPE_CLIENT_ACCESS:08X};;;{client_user_sid})"
+    package_access = f"(A;;0x{PIPE_CLIENT_ACCESS:08X};;;{client_role_sid})"
+    # The object is explicitly Low IL with No-Write-Up. The DACL still decides
+    # which principals receive data I/O; the label only removes the Low-vs-Medium
+    # mandatory integrity conflict for the intended LowBox client.
+    return (
+        f"D:P(A;;GA;;;SY)(A;;GA;;;{service_sid})"
+        f"{user_access}{package_access}"
+        "S:(ML;;NW;;;LW)"
+    )
 
 def create_guardian_named_pipe(
     pipe_name: str,
     *,
     service_sid: str,
+    client_user_sid: str,
     client_role_sid: str,
     input_buffer_bytes: int = 65536,
     output_buffer_bytes: int = 65536,
@@ -937,7 +963,9 @@ def create_guardian_named_pipe(
     ):
         if type(value) is not int or not 1024 <= value <= 1024 * 1024:
             raise ValueError(f"{name} must be between 1 KiB and 1 MiB")
-    sddl = build_guardian_pipe_sddl(service_sid, client_role_sid)
+    sddl = build_guardian_pipe_sddl(
+        service_sid, client_user_sid, client_role_sid
+    )
     kernel32, advapi32 = _windows_api()
     security_descriptor = ctypes.c_void_p()
     if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(

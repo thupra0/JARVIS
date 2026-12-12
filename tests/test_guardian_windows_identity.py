@@ -593,41 +593,64 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         with self.assertRaisesRegex(WindowsPeerIdentityError, "SERVICE_SID_NOT_ENABLED"):
             verify_named_pipe_service_client(456, expected)
 
-    def test_pipe_dacl_is_protected_and_grants_only_system_service_and_role(self):
+    def test_pipe_dacl_requires_both_user_and_package_principals_and_low_label(self):
+        service_sid = "S-1-5-80-111-222-333-444-555"
         sddl = build_guardian_pipe_sddl(
-            "S-1-5-80-111-222-333-444-555",
+            service_sid,
+            self.expected.user_sid,
             self.expected.appcontainer_sid,
         )
         self.assertTrue(sddl.startswith("D:P"))
         self.assertIn("(A;;GA;;;SY)", sddl)
-        self.assertIn("(A;;GA;;;S-1-5-80-111-222-333-444-555)", sddl)
+        self.assertIn(f"(A;;GA;;;{service_sid})", sddl)
+        self.assertIn(f"(A;;0x00100003;;;{self.expected.user_sid})", sddl)
         self.assertIn(f"(A;;0x00100003;;;{self.expected.appcontainer_sid})", sddl)
+        self.assertTrue(sddl.endswith("S:(ML;;NW;;;LW)"))
         self.assertNotIn("GRGW", sddl)
-        self.assertNotIn(self.expected.user_sid, sddl)
         self.assertNotIn("WD", sddl)
         self.assertNotIn("AU", sddl)
 
-    def test_pipe_dacl_requires_nt_service_and_appcontainer_sid_types(self):
+    def test_pipe_dacl_rejects_wrong_sid_authorities_and_unbounded_values(self):
+        service_sid = "S-1-5-80-111-222-333-444-555"
         with self.assertRaisesRegex(ValueError, "NT SERVICE SID"):
             build_guardian_pipe_sddl(
-                self.expected.appcontainer_sid, self.expected.appcontainer_sid + "-1"
+                self.expected.appcontainer_sid,
+                self.expected.user_sid,
+                self.expected.appcontainer_sid,
+            )
+        with self.assertRaisesRegex(ValueError, "user SID"):
+            build_guardian_pipe_sddl(
+                service_sid,
+                self.expected.appcontainer_sid,
+                self.expected.appcontainer_sid,
             )
         with self.assertRaisesRegex(ValueError, "AppContainer SID"):
             build_guardian_pipe_sddl(
-                "S-1-5-80-111-222-333-444-555", self.expected.user_sid
+                service_sid,
+                self.expected.user_sid,
+                self.expected.user_sid,
             )
         with self.assertRaisesRegex(ValueError, "NT SERVICE SID"):
             build_guardian_pipe_sddl(
-                "S-1-5-18", self.expected.appcontainer_sid
+                "S-1-5-18", self.expected.user_sid, self.expected.appcontainer_sid
             )
         with self.assertRaisesRegex(ValueError, "AppContainer SID"):
+            build_guardian_pipe_sddl(service_sid, self.expected.user_sid, "S-1-15-2")
+        with self.assertRaises(ValueError):
             build_guardian_pipe_sddl(
-                "S-1-5-80-111-222-333-444-555", "S-1-15-2"
+                service_sid,
+                "S-1-15-2-" + "1" * 200,
+                self.expected.appcontainer_sid,
             )
 
-    def test_pipe_dacl_rejects_shared_service_and_client_identity(self):
+    def test_pipe_dacl_does_not_confuse_user_and_package_principals(self):
+        service_sid = "S-1-5-80-111-222-333-444-555"
         with self.assertRaises(ValueError):
-            build_guardian_pipe_sddl(self.expected.appcontainer_sid, self.expected.appcontainer_sid)
+            build_guardian_pipe_sddl(
+                service_sid,
+                self.expected.appcontainer_sid,
+                self.expected.appcontainer_sid,
+            )
 
     def test_pipe_creation_rejects_unreserved_names_before_windows_api(self):
         for name in (
@@ -641,6 +664,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                     create_guardian_named_pipe(
                         name,
                         service_sid="S-1-5-80-111-222-333-444-555",
+                        client_user_sid=self.expected.user_sid,
                         client_role_sid=self.expected.appcontainer_sid,
                     )
 
@@ -649,6 +673,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             create_guardian_named_pipe(
                 r"\\.\pipe\LOCAL\JARVIS.Guardian.v1",
                 service_sid="S-1-5-80-111-222-333-444-555",
+                client_user_sid=self.expected.user_sid,
                 client_role_sid=self.expected.appcontainer_sid,
                 input_buffer_bytes=2 * 1024 * 1024,
             )
@@ -661,6 +686,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         handle = create_guardian_named_pipe(
             pipe_name,
             service_sid=service_sid,
+            client_user_sid=self.expected.user_sid,
             client_role_sid=self.expected.appcontainer_sid,
         )
         self.assertGreater(handle, 0)
@@ -671,6 +697,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 create_guardian_named_pipe(
                     pipe_name,
                     service_sid=service_sid,
+                    client_user_sid=self.expected.user_sid,
                     client_role_sid=self.expected.appcontainer_sid,
                 )
         finally:

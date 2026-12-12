@@ -174,6 +174,7 @@ class GuardianExecutorPipeService:
             pipe_handle = create_guardian_executor_pipe(
                 self._pipe_name,
                 guardian_service_sid=self._guardian_service_sid,
+                executor_user_sid=self._expected_executor.user_sid,
                 executor_appcontainer_sid=self._expected_executor.appcontainer_sid,
                 input_buffer_bytes=self._input_buffer_bytes,
                 output_buffer_bytes=self._output_buffer_bytes,
