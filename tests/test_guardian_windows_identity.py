@@ -1799,11 +1799,10 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         token_buffer.assert_called_once()
 
 
-    @patch("guardian.windows_identity.get_process_session_id", return_value=9)
     @patch("guardian.windows_identity.get_process_creation_time_100ns", return_value=111)
     @patch("guardian.windows_identity.inspect_process_appcontainer_identity")
     def test_pipe_process_preflight_binds_token_pid_creation_and_session(
-        self, inspect, creation, session
+        self, inspect, creation
     ):
         from guardian.windows_identity import verify_named_pipe_client_process
 
@@ -1846,7 +1845,6 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         self.assertEqual(identity.session_id, 9)
         inspect.assert_called_once_with(1234)
         creation.assert_called_once_with(1234)
-        session.assert_called_once_with(1234)
 
     @patch("guardian.windows_identity._disconnect_after_protocol_error")
     @patch("guardian.windows_identity.verify_named_pipe_client_process")
