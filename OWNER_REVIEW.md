@@ -228,3 +228,20 @@ Some earlier status text in this brief predates the current source tree. This re
 - The adapter is not wired into GuardianController. Creator-death windows, complete process-creation/descendant accounting, external process creation routes, authenticated process identity, and production shutdown evidence remain unresolved.
 - The approval in §A for setup defaults still does **not** approve any additional local harness stage or optional/race test. No such approval is inferred here.
 - The current operational verdict remains NOT READY FOR DESKTOP AUTOMATION OR REAL ERP ACCESS.
+
+
+## F7. Core/Executor identity prototype direction
+
+**Owner delegation decision (2026-12-12): APPROVED FOR PROTOTYPING.** The owner explicitly delegated selection of the safest engineering direction to the assistant and instructed that this trust must not be misused. The selected first prototype is **distinct AppContainer identities for Core and Executor**, while retaining Guardian as the already-approved restricted Windows service identity `NT SERVICE\\JARVISGuardian`.
+
+- Create separate, stable AppContainer profiles and distinct package SIDs for Core and Executor.
+- Give each role zero optional capabilities by default; add only individually justified capabilities after review.
+- Guardian must authenticate the actual OS token identity on each connection and bind the role to the provisioned package SID. A caller-supplied role string, PID, executable path, shared secret or protocol label is not sufficient.
+- Keep the production operation registry empty and protected actions disabled until the isolation, IPC, key-provisioning and compatibility gates pass.
+- Treat the interactive broker, if required, as untrusted and narrowly typed. It must not become a generic command, shell, filesystem or process proxy.
+- Preserve the same-user malware threat model in §F1. AppContainer is a prototype direction, not proof that same-user malware cannot open, inject into, duplicate handles from, or impersonate the target process. Process-object DACLs, handle inheritance, launch races, endpoint ACLs and server authentication require independent tests.
+- Test whether desktop automation, browser control, child-process management, file selection and required networking can work without broadening capabilities. If they cannot, keep the affected operation disabled and revisit the architecture rather than weakening isolation silently.
+
+**Approval boundary:** this authorizes offline design, harmless disposable probes and synthetic tests of distinct AppContainer identities. It does not authorize production deployment, installation of services, elevation, enabling real automation, access to ERP/school accounts, or any test that changes system-wide security settings. No three-service topology or broad broker authority is approved.
+
+**Acceptance gate:** the prototype must demonstrate distinct OS token SIDs and expected integrity levels; deny cross-role process/handle access under a same-user standard-token attacker; authenticate both IPC directions; reject role confusion, endpoint squatting, replay and stale authorization; and fail closed on Guardian loss. Hosted CI is supplemental. Windows 11 local adversarial evidence is required before any production-readiness claim.

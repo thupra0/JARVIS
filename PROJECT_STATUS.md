@@ -1,3 +1,11 @@
+## 2026-12-12 — Core/Executor identity prototype selected
+
+- The owner delegated the engineering choice; selected distinct AppContainer identities for Core and Executor as the safest first prototype, retaining Guardian's separately approved restricted Windows service identity. Recorded the bounded approval in OWNER_REVIEW.md §F7 and docs/IPC_ROLE_IDENTITY_OPTIONS.md.
+- This is prototype authorization only. It does not approve production deployment, service installation, elevation, three-service topology, a broad broker, real desktop automation or ERP access.
+- Existing appcontainer_probe.py is a harmless identity probe: it checks that two launched children have distinct AppContainer SIDs and Low integrity. It does not prove cross-role process/handle denial, same-user malware resistance, Guardian service isolation, authenticated IPC or desktop automation compatibility.
+- Next validation gate: add OS-level negative tests for cross-role process/handle access and verify process DACL/handle inheritance/launch races on Windows 11. Then implement mutually authenticated Guardian IPC and exact one-use authorization consumption. Keep all production operation registries empty and protected actions disabled until the evidence passes.
+- Current readiness remains NOT READY for real desktop automation or ERP access.
+
 # JARVIS — Current Project Status
 
 ## Current Executor update — 2026-12-12

@@ -1,3 +1,12 @@
+## 2026-12-12 — Owner-delegated Core/Executor identity prototype selection
+
+- The owner explicitly delegated selection of the safest engineering direction. Selected distinct AppContainer identities for Core and Executor as the first prototype; Guardian remains the already-approved restricted `NT SERVICE\\JARVISGuardian` service.
+- Recorded the bounded prototype decision in OWNER_REVIEW.md §F7 and docs/IPC_ROLE_IDENTITY_OPTIONS.md.
+- Reviewed the existing `tools/windows_identity_harness/appcontainer_probe.py`: it launches harmless processes under two AppContainer profiles and verifies distinct package SIDs plus Low integrity. It does not test cross-role process/handle access, same-user malware resistance, Guardian service identity, authenticated IPC or desktop automation compatibility.
+- The decision authorizes harmless disposable probes and synthetic tests only. No service installation, elevation, production deployment, real automation, ERP access or system-wide security changes are authorized.
+- Acceptance requires negative OS-level access tests, process DACL/handle/launch-race review, mutual IPC authentication, replay and role-confusion tests, capability/compatibility review, and local Windows 11 adversarial evidence. Keep protected operation registries empty until these gates pass.
+- No other branch was modified. Operational readiness remains NOT READY.
+
 # JARVIS — Major Session Log
 
 A concise chronology of major changes and handoffs. This is not a transcript; detailed requirements remain in source documents.

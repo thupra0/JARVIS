@@ -1,6 +1,6 @@
 # JARVIS — Core/Executor Role Identity Options
 
-- Status: Guardian service identity approved 2026-12-12; Core/Executor role identity options only; no Core/Executor mechanism selected or implemented
+- Status: distinct Core/Executor AppContainer identities selected for prototyping by owner delegation 2026-12-12; not production-approved or implemented
 - Branch: `chatgpt-work`
 - Date: 2026-12-08
 - Authority: `PROJECT_RULES.md`, `DECISIONS.md` and `OWNER_REVIEW.md`
@@ -117,3 +117,19 @@ The earlier statement that no candidate was selected is superseded only as to th
 ## 2026-12-12 owner-decision clarification
 
 The owner has separately approved Guardian's dedicated restricted service identity and deployment model, recorded in `OWNER_REVIEW.md` §F2 and `DECISIONS.md` §11. This does **not** select the identity mechanism for Core or Executor. Options A–D above remain design alternatives for the Core/Executor role-separation problem. In particular, neither a three-service topology nor AppContainer-based Core/Executor identities are owner-approved. The same-user attacker requirement remains unsatisfied until an OS-enforced design passes negative access and impersonation tests.
+
+
+## 2026-12-12 owner-delegated prototype selection
+
+The owner delegated selection of the safest engineering direction. The selected prototype is **Option A: distinct AppContainer identities for Core and Executor**, with Guardian retaining its separately approved restricted Windows service identity. This selection is recorded in `OWNER_REVIEW.md` §F7.
+
+Prototype rules:
+- Provision separate stable AppContainer profiles and verify their package SIDs from actual process tokens.
+- Start with no optional capabilities. Add capabilities only after documenting why a role needs them and testing the resulting access.
+- Guardian must bind each role to the provisioned AppContainer SID from the OS token, not to a message field, PID, executable path or shared secret.
+- Test both directions of IPC authentication, endpoint ownership/ACLs, local-only behaviour, duplicate-instance handling, replay resistance and one-use action binding.
+- Test process-object access, handle inheritance/duplication, injection, launch races and same-user attacker access. Distinct AppContainer SIDs alone do not prove these protections.
+- Test desktop UI, browser, file selection, child-process and network compatibility. A capability or broker must not be broadened merely to make a feature work.
+- If a required operation cannot run safely within the boundary, leave that operation disabled pending a reviewed alternative.
+
+This is an engineering prototype direction only. It does not approve production deployment, a three-service topology, a generic privileged broker, service installation, real desktop automation or ERP access. The existing `tools/windows_identity_harness/appcontainer_probe.py` checks distinct AppContainer SIDs and Low integrity for harmless child processes; it does **not** currently test cross-role `OpenProcess`/handle denial, Guardian service isolation, IPC, same-user malware resistance or desktop automation compatibility.
