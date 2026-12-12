@@ -140,7 +140,6 @@ class GuardianExecutorPipeService:
             while processed < max_messages:
                 self._gateway.serve_once(channel, timeout_ms=timeout_ms)
                 processed += 1
-            return GuardianIpcServiceResult(True, processed, reason)
         except (WindowsPeerIdentityError, GuardianIpcHandshakeRejected):
             reason = "PEER_OR_HANDSHAKE_REJECTED"
         except (TimeoutError, OSError):

@@ -9,26 +9,28 @@ class WindowsAppContainerLaunchContractTests(unittest.TestCase):
         from guardian.windows_job import build_appcontainer_object_sddl
         return build_appcontainer_object_sddl
 
-    def test_process_dacl_denies_interactive_user_before_package_allow(self):
+    def test_process_dacl_limits_same_package_to_query_sync_and_read_control(self):
         build = self._builder()
         package = "S-1-15-2-123-456"
         user = "S-1-5-21-10-20-30-1001"
         sddl = build(package)
         self.assertEqual(
             sddl,
-            f"D:P(A;;GA;;;{package})"
+            f"D:P(A;;0x00121000;;;{package})"
             "(A;;0x00121000;;;OW)(A;;GA;;;SY)",
         )
         self.assertNotIn(user, sddl)
         self.assertLess(
-            sddl.index(f"(A;;GA;;;{package})"),
+            sddl.index(f"(A;;0x00121000;;;{package})"),
             sddl.index("(A;;0x00121000;;;OW)"),
         )
 
     def test_thread_dacl_uses_limited_owner_rights(self):
         build = self._builder()
         sddl = build("S-1-15-2-123-456", thread=True)
+        self.assertIn("(A;;0x00120800;;;S-1-15-2-123-456)", sddl)
         self.assertIn("(A;;0x00120800;;;OW)", sddl)
+        self.assertNotIn("GA", sddl)
         self.assertNotIn("(D;;", sddl)
 
     def test_rejects_role_sid_confusion_and_unbounded_values(self):

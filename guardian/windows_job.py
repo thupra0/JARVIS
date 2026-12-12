@@ -998,21 +998,22 @@ def build_appcontainer_object_sddl(
 ) -> str:
     """Build a least-privilege AppContainer process/thread DACL.
 
-    The package SID is granted access to its own role-specific objects. The
-    OWNER RIGHTS ACE suppresses default owner WRITE_DAC and limits the owner
-    (normally the Guardian service account) to query/synchronize/read-control.
-    A standard same-user process has the owner SID but lacks the package SID,
-    so it receives only this limited owner grant. No deny ACE is placed on the
-    shared user SID: AppContainer access is evaluated against both the user
-    and package principals, and denying the user SID would also deny the child.
-    SYSTEM retains administrative recovery access.
+    The package SID receives only query/synchronize/read-control, never
+    terminate, create-thread, VM-write, duplicate-handle or DACL-owner rights.
+    This is deliberate: another process with the same AppContainer package SID
+    must not gain control over its peer. The child uses its own process/thread
+    pseudo-handles; Guardian retains the original full-access creation handles.
+    OWNER RIGHTS independently suppresses default owner WRITE_DAC. SYSTEM
+    retains recovery access. No deny ACE is placed on the shared user SID,
+    because AppContainer access checks also evaluate the user principal.
     """
     _validate_appcontainer_sid(package_sid, "package_sid")
     if type(thread) is not bool:
         raise TypeError("thread must be an exact bool")
-    owner_rights = "0x00120800" if thread else "0x00121000"
+    package_rights = "0x00120800" if thread else "0x00121000"
+    owner_rights = package_rights
     return (
-        f"D:P(A;;GA;;;{package_sid})"
+        f"D:P(A;;{package_rights};;;{package_sid})"
         f"(A;;{owner_rights};;;OW)"
         f"(A;;GA;;;SY)"
     )
