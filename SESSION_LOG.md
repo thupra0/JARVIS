@@ -136,3 +136,9 @@
 - GitHub compare of `chatgpt-work` to this branch reports base commit `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`; this confirms Claude's stated `c25fa6b` [CODE] baseline is the live `chatgpt-work` HEAD.
 - Corrected the initial reconciliation draft, which had incorrectly treated the tracked `56f740a...` snapshot as a later current code revision. That snapshot reference is stale relative to the live branch ref.
 - Claude's K1–K3 findings are therefore current-branch findings, pending independent source-level verification of exact call paths. No code fix is claimed.
+
+
+### K1 source-level confirmation
+- Inspected `guardian/windows_job.py`: `WindowsJobSupervisor.launch_appcontainer()` uses `CreateProcessW` and requires the child TokenUser SID to equal the current process TokenUser SID. `appcontainer_peer_expectation()` derives the expected user SID from the current process and verifies the child against it.
+- Therefore this standalone launch adapter cannot be reused unchanged by the Session 0 Guardian service to create the logged-on user's interactive desktop Executor. It creates under the caller's security context; AppContainer SID assignment does not switch the process to the interactive user's logon/session/desktop.
+- The adapter is not wired into GuardianController, so this is a confirmed blocker for the proposed reuse, not a claim that production service launch is already implemented.
