@@ -407,7 +407,6 @@ class WindowsJobSupervisor:
         executable: str | os.PathLike[str],
         *,
         package_sid: str,
-        denied_user_sid: str,
         args: Sequence[str] = (),
         working_directory: str | os.PathLike[str] | None = None,
         environment: dict[str, str] | None = None,
@@ -438,7 +437,6 @@ class WindowsJobSupervisor:
                 "AppContainer launch requires an explicit trusted SystemRoot environment variable"
             )
         _validate_appcontainer_sid(package_sid, "package_sid")
-        _validate_non_appcontainer_sid(denied_user_sid, "denied_user_sid")
 
         from guardian.windows_identity import (
             WindowsPipePeerExpectation,
@@ -540,10 +538,10 @@ class WindowsJobSupervisor:
             registered = False
             try:
                 process_sddl = build_appcontainer_object_sddl(
-                    package_sid, denied_user_sid, thread=False
+                    package_sid, thread=False
                 )
                 thread_sddl = build_appcontainer_object_sddl(
-                    package_sid, denied_user_sid, thread=True
+                    package_sid, thread=True
                 )
                 process_descriptor = ctypes.c_void_p()
                 thread_descriptor = ctypes.c_void_p()
@@ -993,41 +991,32 @@ def _validate_appcontainer_sid(value: str, field: str) -> None:
         raise ValueError(f"{field} must be a bounded AppContainer SID")
 
 
-def _validate_non_appcontainer_sid(value: str, field: str) -> None:
-    if (
-        type(value) is not str
-        or len(value) > 184
-        or re.fullmatch(r"S-1-(?:[0-9]+-)*[0-9]+", value) is None
-        or value.startswith("S-1-15-2-")
-    ):
-        raise ValueError(f"{field} must be a bounded non-AppContainer SID")
-
-
 def build_appcontainer_object_sddl(
     package_sid: str,
-    denied_user_sid: str,
     *,
     thread: bool = False,
 ) -> str:
-    """Build the explicit worker process/thread DACL used by the supervisor."""
+    """Build a least-privilege AppContainer process/thread DACL.
+
+    The package SID is granted access to its own role-specific objects. The
+    OWNER RIGHTS ACE suppresses default owner WRITE_DAC and limits the owner
+    (normally the Guardian service account) to query/synchronize/read-control.
+    A standard same-user process has the owner SID but lacks the package SID,
+    so it receives only this limited owner grant. No deny ACE is placed on the
+    shared user SID: AppContainer access is evaluated against both the user
+    and package principals, and denying the user SID would also deny the child.
+    SYSTEM retains administrative recovery access.
+    """
     _validate_appcontainer_sid(package_sid, "package_sid")
-    _validate_non_appcontainer_sid(denied_user_sid, "denied_user_sid")
-    if package_sid == denied_user_sid:
-        raise ValueError("package_sid and denied_user_sid must be distinct")
     if type(thread) is not bool:
         raise TypeError("thread must be an exact bool")
-
-    # Canonical order is important: deny the interactive owner's SID first,
-    # then grant the exact package SID, limit implicit owner rights, and allow
-    # SYSTEM. The production Guardian must run under a different service account
-    # from the interactive user whose SID is denied here.
     owner_rights = "0x00120800" if thread else "0x00121000"
     return (
-        f"D:P(D;;GA;;;{denied_user_sid})"
-        f"(A;;GA;;;{package_sid})"
+        f"D:P(A;;GA;;;{package_sid})"
         f"(A;;{owner_rights};;;OW)"
         f"(A;;GA;;;SY)"
     )
+
 
 
 def _check_handle(handle: HANDLE, operation: str) -> int:

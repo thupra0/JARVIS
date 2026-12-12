@@ -11,7 +11,6 @@ import os
 if os.name != "nt":
     raise SystemExit("Windows only")
 
-from guardian.windows_identity import inspect_current_process_user_sid
 from guardian.windows_job import WindowsJobSupervisor
 from tools.windows_identity_harness import appcontainer_probe as base
 from tools.windows_identity_harness.appcontainer_access_probe import (
@@ -22,7 +21,6 @@ from tools.windows_identity_harness.appcontainer_access_probe import (
 
 def main() -> int:
     disable_se_debug_privilege()
-    owner_user_sid = inspect_current_process_user_sid()
     executable = os.path.join(
         os.environ.get("WINDIR", r"C:\Windows"), "System32", "whoami.exe"
     )
@@ -42,7 +40,6 @@ def main() -> int:
                 executable,
                 args=("/user",),
                 package_sid=package_sid,
-                denied_user_sid=owner_user_sid,
                 environment={
                     "SystemRoot": os.environ["SystemRoot"],
                     "WINDIR": os.environ["SystemRoot"],
