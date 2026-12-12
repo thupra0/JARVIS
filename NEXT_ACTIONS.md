@@ -1,7 +1,7 @@
 # JARVIS — Next Actions
 
 Last updated: 2026-12-12
-Working branch: chatgpt-work
+Working branch: chatgpt/claude-architecture-reconciliation
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
@@ -383,3 +383,18 @@ JARVIS remains **NOT READY** for production desktop automation or ERP access. Th
 7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
 
 Three sequential same-user unauthenticated pipe attempts are now rejected before HELLO in the hosted harness; sustained/concurrent flood handling and service rate limiting remain open. The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
+
+
+## 2026-12-12 — Claude architecture review reconciliation
+
+- [x] Re-fetch current `chatgpt-work` project rules, architecture, decisions, owner review, status and relevant Guardian IPC/identity sources.
+- [x] Reconcile Claude's stated `c25fa6b` review baseline with the later current implementation snapshot recorded as `56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2`.
+- [x] Resolve K4 from current owner-authoritative records: current `DECISIONS.md` §§9–11 and `OWNER_REVIEW.md` §§F1–F2/F7 control; Claude branch §10 is stale engineering text and must not be merged as a decision.
+- [x] Record K1–K3 and P5/F6 dispositions in `docs/CLAUDE_ARCHITECTURE_REVIEW_RECONCILIATION_2026-12-12.md`.
+- [ ] Locate and review the exact current AppContainer launcher/caller to confirm whether Claude's K1 applies to the current code, rather than the older reviewed implementation.
+- [ ] Design a disposable Windows 11 test for actual Session 0 Guardian service to interactive-session AppContainer pipe creation and server-process/token access. This remains a separately owner-approved local experiment; do not install a production service.
+- [ ] Test any `WTSSendMessage` T1 candidate for dialog owner, integrity level, input injection, lock/overlay, timeout, locked/logged-off and multi-session behaviour before considering an owner decision.
+- [ ] Keep F5 open; do not implement a broker-relayed approval assertion or accept a HUD/Core password path.
+- [ ] Keep all protected actions disabled until the cross-session identity/IPC boundary and operation-specific F6 contracts pass review and acceptance.
+
+Gate: no service installation, elevation, system-wide security change, local process/Job Object experiment, protected operation, or main merge is authorized by this review.
