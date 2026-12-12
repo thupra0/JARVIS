@@ -988,12 +988,12 @@ def _bind_appcontainer_object_path_to_session(
     session_id: int,
 ) -> str:
     """Bind the AppContainer namespace path to the target worker's session."""
-    if type(object_path) is not str or not object_path.strip("\\\\"):
+    if type(object_path) is not str or not object_path.strip("\\"):
         raise ValueError("object_path must be a non-empty Windows object path")
     if type(session_id) is not int or not 0 <= session_id <= 0xFFFFFFFF:
         raise ValueError("session_id must be an unsigned 32-bit integer")
-    path = object_path.strip("\\\\")
-    parts = path.split("\\\\")
+    path = object_path.strip("\\")
+    parts = path.split("\\")
     if parts[0].casefold() == "sessions":
         if (
             len(parts) < 3
@@ -1001,12 +1001,12 @@ def _bind_appcontainer_object_path_to_session(
             or parts[2].casefold() != "appcontainernamedobjects"
         ):
             raise WindowsPeerIdentityError("APPCONTAINER_OBJECT_PATH_INVALID")
-        suffix = "\\\\".join(parts[2:])
+        suffix = "\\".join(parts[2:])
     else:
         if parts[0].casefold() != "appcontainernamedobjects":
             raise WindowsPeerIdentityError("APPCONTAINER_OBJECT_PATH_INVALID")
         suffix = path
-    return f"Sessions\\\\{session_id}\\\\{suffix}"
+    return f"Sessions\\{session_id}\\{suffix}"
 
 
 def _qualify_appcontainer_local_pipe_name(
