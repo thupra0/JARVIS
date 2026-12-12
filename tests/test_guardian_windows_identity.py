@@ -175,6 +175,29 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                         SERVICE_WIN32_OWN_PROCESS, account
                     )
 
+    def test_guardian_sid_configuration_refuses_shared_process_before_mutation(self):
+        for service_type, start_name, expected_code in (
+            (0x20, r"NT SERVICE\JARVISGuardian", "GUARDIAN_MUST_RUN_AS_OWN_PROCESS"),
+            (SERVICE_WIN32_OWN_PROCESS, "LocalSystem", "GUARDIAN_MUST_USE_VIRTUAL_SERVICE_ACCOUNT"),
+        ):
+            with self.subTest(service_type=service_type, start_name=start_name):
+                with patch("guardian.windows_identity._windows_api") as windows_api, patch(
+                    "guardian.windows_identity._query_service_configuration",
+                    return_value=(service_type, start_name),
+                ):
+                    kernel32 = Mock()
+                    advapi32 = Mock()
+                    windows_api.return_value = (kernel32, advapi32)
+                    advapi32.OpenSCManagerW.return_value = 100
+                    advapi32.OpenServiceW.return_value = 200
+                    with self.assertRaisesRegex(
+                        WindowsPeerIdentityError, expected_code
+                    ):
+                        configure_jarvis_service_sid_restricted("JARVISGuardian")
+                    advapi32.ChangeServiceConfig2W.assert_not_called()
+                    advapi32.QueryServiceStatus.assert_not_called()
+                    self.assertEqual(advapi32.CloseServiceHandle.call_count, 2)
+
     def test_guardian_sid_configuration_requests_status_query_access(self):
         with patch("guardian.windows_identity._windows_api") as windows_api, patch(
             "guardian.windows_identity._query_service_configuration",
