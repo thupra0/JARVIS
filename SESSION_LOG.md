@@ -99,3 +99,13 @@
 - Cross-process FREEZE/RESUME, protected key provisioning/rotation, authenticated anti-rollback persistence, complete crash recovery, creator-death/descendant accounting, independent terminal evidence and integrated independent red-team review remain open.
 - Default Guardian and Executor operation registries remain empty. No protected action, real desktop automation, browser automation or ERP access was enabled.
 - Operational readiness remains NOT PRODUCTION-READY. Hosted prototype CI is not proof of the complete production trust boundary or the required zero-side-effect acceptance criterion.
+
+
+## 2026-12-12 — Repeat same-user IPC attempt validation
+
+- Extended the native AppContainer launch/pipe harness to perform three sequential same-user full-trust pipe-open attempts against fresh disposable pipe instances before connecting the legitimate AppContainer worker.
+- Hosted Windows run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906) passed **12/12 jobs** across Python 3.11–3.14, three repetitions each, with **688 full-suite tests per job**.
+- Inspected a completed job log: all three standard-token attempts were rejected before HELLO/session establishment (TOKEN_SID_MISSING); the legitimate AppContainer worker then connected, sent HELLO and matched its PID, creation FILETIME and session.
+- This is three sequential attempts only. Sustained/concurrent connection floods, service rate limiting, endpoint starvation and emergency-control responsiveness remain open.
+- Latest tested branch snapshot for this harness change: 56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2. Documentation commits after it update the worklist, readiness matrix, threat model, README, project status and next actions.
+- No SCM service was installed, no administrator elevation was performed, no production key material or service DACL was provisioned, and no protected operation was enabled.
