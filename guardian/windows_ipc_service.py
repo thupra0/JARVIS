@@ -1,0 +1,172 @@
+"""Bounded Windows service-side host for one authenticated Executor pipe session.
+
+This adapter is called by the approved Guardian Windows service runtime. It
+never starts a service or installs itself. It creates the protected LOCAL pipe,
+authenticates the exact AppContainer role using the existing Windows identity
+adapter, serves a bounded message count, and revokes unused connection grants
+on every disconnect/failure path.
+
+The service host must supply the expected SIDs from protected provisioning.
+This adapter does not accept caller-provided identity claims from the peer.
+"""
+from __future__ import annotations
+
+import re
+import threading
+from dataclasses import dataclass
+
+from guardian.action_gateway import GuardianActionGateway
+from guardian.windows_identity import (
+    WindowsPeerIdentityError,
+    WindowsPipePeerExpectation,
+    WindowsServicePeerExpectation,
+)
+from guardian.windows_ipc import (
+    GuardianExecutorChannel,
+    GuardianIpcHandshakeRejected,
+    accept_guardian_executor_channel,
+    create_guardian_executor_pipe,
+)
+
+
+_PIPE_NAME = re.compile(
+    r"^\\\\\.\\pipe\\LOCAL\\JARVIS\.Guardian\.[A-Za-z0-9._-]{1,64}$"
+)
+_MAX_MESSAGES_PER_CONNECTION = 4096
+_MAX_PIPE_BUFFER = 1024 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class GuardianIpcServiceResult:
+    accepted: bool
+    messages_processed: int
+    reason_code: str
+
+    def __post_init__(self) -> None:
+        if type(self.accepted) is not bool:
+            raise TypeError("accepted must be an exact bool")
+        if type(self.messages_processed) is not int or not 0 <= self.messages_processed <= _MAX_MESSAGES_PER_CONNECTION:
+            raise ValueError("messages_processed is out of range")
+        if type(self.reason_code) is not str or not re.fullmatch(
+            r"[A-Z][A-Z0-9_]{0,63}", self.reason_code
+        ):
+            raise ValueError("reason_code must be a bounded uppercase code")
+
+
+class GuardianExecutorPipeService:
+    """Single-session server adapter intended to run inside JARVISGuardian.
+
+    Calls are serialized so this adapter never creates overlapping pipe
+    instances or concurrent connections for the same Guardian/Executor role.
+    A service manager can call serve_next_connection() again after it returns.
+    """
+
+    def __init__(
+        self,
+        *,
+        pipe_name: str,
+        guardian_service_sid: str,
+        expected_executor: WindowsPipePeerExpectation,
+        gateway: GuardianActionGateway,
+        input_buffer_bytes: int = 65536,
+        output_buffer_bytes: int = 65536,
+    ) -> None:
+        if type(pipe_name) is not str or not _PIPE_NAME.fullmatch(pipe_name):
+            raise ValueError("pipe_name must use the reserved LOCAL Guardian namespace")
+        # Reuse strict SID value objects instead of trusting free-form strings.
+        WindowsServicePeerExpectation(guardian_service_sid)
+        if type(expected_executor) is not WindowsPipePeerExpectation:
+            raise TypeError("expected_executor must be an exact WindowsPipePeerExpectation")
+        if type(gateway) is not GuardianActionGateway:
+            raise TypeError("gateway must be an exact GuardianActionGateway")
+        for value, label in (
+            (input_buffer_bytes, "input_buffer_bytes"),
+            (output_buffer_bytes, "output_buffer_bytes"),
+        ):
+            if type(value) is not int or not 1024 <= value <= _MAX_PIPE_BUFFER:
+                raise ValueError(f"{label} must be between 1 KiB and 1 MiB")
+
+        self._pipe_name = pipe_name
+        self._guardian_service_sid = guardian_service_sid
+        self._expected_executor = expected_executor
+        self._gateway = gateway
+        self._input_buffer_bytes = input_buffer_bytes
+        self._output_buffer_bytes = output_buffer_bytes
+        self._serve_lock = threading.Lock()
+
+    def serve_next_connection(
+        self,
+        *,
+        timeout_ms: int = 5000,
+        max_messages: int = 512,
+    ) -> GuardianIpcServiceResult:
+        """Accept at most one client and serve a bounded number of messages.
+
+        A timeout, disconnect, protocol error or handler failure ends the
+        connection. The service must re-enter this method to create a fresh
+        first-instance pipe. The pipe handle is transferred to the handshake
+        function, which closes it on every failed-authentication path.
+        """
+        if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
+            raise ValueError("timeout_ms must be between 1 and 120000")
+        if type(max_messages) is not int or not 1 <= max_messages <= _MAX_MESSAGES_PER_CONNECTION:
+            raise ValueError("max_messages is out of range")
+
+        if not self._serve_lock.acquire(blocking=False):
+            return GuardianIpcServiceResult(False, 0, "SERVICE_SESSION_ALREADY_ACTIVE")
+
+        pipe_handle: int | None = None
+        channel: GuardianExecutorChannel | None = None
+        accepted = False
+        processed = 0
+        reason = "SESSION_ENDED"
+        try:
+            pipe_handle = create_guardian_executor_pipe(
+                self._pipe_name,
+                guardian_service_sid=self._guardian_service_sid,
+                executor_appcontainer_sid=self._expected_executor.appcontainer_sid,
+                input_buffer_bytes=self._input_buffer_bytes,
+                output_buffer_bytes=self._output_buffer_bytes,
+            )
+            transferred_handle = pipe_handle
+            pipe_handle = None
+            channel = accept_guardian_executor_channel(
+                transferred_handle,
+                expected_executor=self._expected_executor,
+                timeout_ms=timeout_ms,
+            )
+            accepted = True
+            reason = "MESSAGE_LIMIT_REACHED"
+            while processed < max_messages:
+                self._gateway.serve_once(channel, timeout_ms=timeout_ms)
+                processed += 1
+            return GuardianIpcServiceResult(True, processed, reason)
+        except (WindowsPeerIdentityError, GuardianIpcHandshakeRejected):
+            reason = "PEER_OR_HANDSHAKE_REJECTED"
+        except (TimeoutError, OSError):
+            reason = "CONNECTION_CLOSED_OR_TIMED_OUT"
+        except Exception:
+            # Storage, gateway or transport failures never become permission.
+            reason = "SESSION_FAILED_CLOSED"
+        finally:
+            if channel is not None:
+                connection = channel.executor_connection
+                if connection is not None:
+                    try:
+                        self._gateway.drop_connection(connection)
+                    except Exception:
+                        reason = "CONNECTION_GRANT_REVOCATION_FAILED"
+                try:
+                    channel.close()
+                except Exception:
+                    reason = "CHANNEL_CLOSE_FAILED"
+            elif pipe_handle is not None:
+                # Covers failures before ownership transfers to the handshake.
+                from guardian.windows_identity import close_guardian_named_pipe
+                try:
+                    close_guardian_named_pipe(pipe_handle)
+                except Exception:
+                    reason = "PIPE_CLOSE_FAILED"
+            self._serve_lock.release()
+
+        return GuardianIpcServiceResult(accepted, processed, reason)

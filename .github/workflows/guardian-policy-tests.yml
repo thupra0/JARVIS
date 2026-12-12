@@ -78,6 +78,9 @@ jobs:
       - name: Run authenticated Guardian Windows IPC handshake tests
         run: python -m unittest tests.test_guardian_windows_ipc -v
       
+      - name: Run Guardian Windows IPC service host tests
+        run: python -m unittest tests.test_guardian_windows_ipc_service -v
+      
       - name: Run Guardian authenticated action gateway tests
         run: python -m unittest tests.test_guardian_action_gateway tests.test_guardian_capability_revoke_connection -v
 
