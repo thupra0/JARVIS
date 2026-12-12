@@ -132,12 +132,16 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         # server obtains the client PID from the connected pipe handle and
         # compares its creation FILETIME with the supervisor's retained handle.
         self.assertIn("GetNamedPipeClientProcessId", source)
+        self.assertIn("GetNamedPipeClientSessionId", source)
         self.assertIn("GetNamedPipeServerProcessId", source)
         self.assertIn("GetProcessTimes", source)
+        self.assertIn("verify_named_pipe_client_process", source)
+        self.assertIn("PROCESS_EXITED_DURING_SESSION_QUERY", source)
+        self.assertIn("PIPE_CLIENT_PROCESS_SESSION_MISMATCH", source)
         self.assertIn("process_creation_time_100ns", source)
         self.assertIn("UNEXPECTED_PIPE_CLIENT_PROCESS_ID", source)
         self.assertIn("UNEXPECTED_PIPE_CLIENT_PROCESS_INSTANCE", source)
-        self.assertEqual(source.count("kernel32.OpenProcess("), 2)
+        self.assertEqual(source.count("kernel32.OpenProcess("), 3)
         self.assertIn(
             "PROCESS_QUERY_LIMITED_INFORMATION, False, client_pid.value", source
         )
