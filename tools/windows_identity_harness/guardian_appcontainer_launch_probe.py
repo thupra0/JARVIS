@@ -32,6 +32,25 @@ from tools.windows_identity_harness.appcontainer_access_probe import (
 )
 
 
+def _describe_native_pipe_exit(exit_code: int | None) -> str:
+    if exit_code is None:
+        return "STILL_RUNNING_AFTER_3S"
+    if exit_code == 0:
+        return "EXITED_SUCCESSFULLY"
+    stages = {
+        1: "CREATEFILE_RETRY_EXHAUSTED",
+        2: "CREATEFILE_FAILED",
+        3: "WAITNAMEDPIPE_FAILED",
+        4: "WRITEFILE_FAILED",
+        5: "READFILE_FAILED",
+    }
+    if exit_code >= 0x10000:
+        stage = (exit_code >> 16) & 0xFFFF
+        win_error = exit_code & 0xFFFF
+        return f"{stages.get(stage, 'UNKNOWN_NATIVE_STAGE')}:WIN32_{win_error}"
+    return f"NATIVE_EXIT_{exit_code}"
+
+
 def main() -> int:
     disable_se_debug_privilege()
     executable = os.path.join(
@@ -134,7 +153,8 @@ def main() -> int:
                     peer_exit = supervisor.wait(pipe_peer, timeout_ms=3000)
                     raise AssertionError(
                         f"native AppContainer pipe client did not connect: "
-                        f"server_error={pipe_error}, peer_exit={peer_exit}"
+                        f"server_error={pipe_error}, "
+                        f"peer_exit={_describe_native_pipe_exit(peer_exit)}"
                     ) from pipe_error
                 peer_identity = receive_guardian_hello_and_verify(
                     pipe_handle, expected_peer, timeout_ms=10000
