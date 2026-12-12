@@ -101,6 +101,18 @@ class ExecutorGuardianCompletion:
 
 
 @dataclass(frozen=True, slots=True)
+class ExecutorGuardianAbort:
+    request_id: str
+    operation_id: str
+
+    def __post_init__(self) -> None:
+        if type(self.request_id) is not str or not _IDENTIFIER.fullmatch(self.request_id):
+            raise ValueError("request_id is invalid")
+        if type(self.operation_id) is not str or not _OPERATION_ID.fullmatch(self.operation_id):
+            raise ValueError("operation_id is invalid")
+
+
+@dataclass(frozen=True, slots=True)
 class ExecutorGuardianDenial:
     request_id: str
     reason_code: str
@@ -286,7 +298,7 @@ class ExecutorGuardianClient:
     def abort_action(
         self,
         grant: ExecutorGuardianGrant,
-    ) -> ExecutorGuardianCompletion | ExecutorGuardianDenial:
+    ) -> ExecutorGuardianAbort | ExecutorGuardianDenial:
         """Revoke an unused grant when Executor knows it never requested STARTED."""
         if type(grant) is not ExecutorGuardianGrant:
             raise TypeError("grant must be an exact ExecutorGuardianGrant")
@@ -309,9 +321,9 @@ class ExecutorGuardianClient:
                     timeout_ms=self._timeout_ms,
                 )
                 response = channel.receive_message(timeout_ms=self._timeout_ms)
-                return self._parse_completion_response(
+                return self._parse_abort_response(
                     response, request_id=grant.request_id,
-                    operation_id=grant.operation_id, expected_type="ACTION_ABORTED",
+                    operation_id=grant.operation_id,
                 )
             except Exception as exc:
                 self._close_after_transport_failure()
@@ -512,6 +524,23 @@ class ExecutorGuardianClient:
             )
         except (TypeError, ValueError) as exc:
             raise ExecutorGuardianClientError("INVALID_GUARDIAN_START") from exc
+
+    @classmethod
+    def _parse_abort_response(
+        cls,
+        response,
+        *,
+        request_id: str,
+        operation_id: str,
+    ) -> ExecutorGuardianAbort | ExecutorGuardianDenial:
+        kind, body = cls._parse_envelope(response, request_id=request_id)
+        if kind == "ACTION_DENIED" and set(body.keys()) == {"reason_code"}:
+            return ExecutorGuardianDenial(request_id, body["reason_code"])
+        if kind != "ACTION_ABORTED" or set(body.keys()) != {"operation_id"}:
+            raise ExecutorGuardianClientError("UNEXPECTED_GUARDIAN_RESPONSE")
+        if body.get("operation_id") != operation_id:
+            raise ExecutorGuardianClientError("GUARDIAN_OPERATION_MISMATCH")
+        return ExecutorGuardianAbort(request_id, operation_id)
 
     @classmethod
     def _parse_completion_response(
