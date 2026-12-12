@@ -396,3 +396,18 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [ ] Design and review a distinct, narrow Session 0-to-interactive-session launch mechanism; do not assume `CreateProcessW` can do this.
 - [ ] Prove real restricted Guardian service pipe creation and mutual authentication with an interactive-session peer on Windows 11.
 - [ ] Keep all protected operations disabled until the full production acceptance matrix passes.
+
+
+
+## 2026-12-12 — Verified Session 0 and IPC hardening follow-up
+
+- [x] Add a fail-closed Session 0 guard to the AppContainer CreateProcessW launcher and verify the child session before resume.
+- [x] Add standard-user context assertion to the AppContainer identity probe.
+- [x] Add a disposable hosted Windows standard-user job; run the integrated process-object, same-package and pipe probes under a non-administrator account.
+- [x] Add a nonblocking Guardian IPC token bucket: five initial connection attempts, then one token per second; failed authentication consumes budget.
+- [x] Fail closed and release the IPC service lock if rate-limiter evaluation fails.
+- [x] Add seven session-policy tests, seven token-bucket tests, three service integration tests and two static launcher-order tests.
+- [x] Verify final hosted run 48984011146: 13/13 jobs passed; 707 full-suite tests per Python matrix job; 10 explicit rate-limit tests; standard-user AppContainer job passed.
+- [ ] Perform sustained/concurrent connection-flood, endpoint-squatting and service-responsiveness testing against a real restricted Guardian service.
+- [ ] Implement and verify a separate, narrow Session 0-to-interactive-session launch path; the existing CreateProcessW path intentionally refuses Session 0.
+- [ ] Complete real service installation/DACL, key custody, authenticated persistence, cross-process emergency controls, process containment, operation-specific cancellation and local Windows 11 acceptance before any production-readiness claim.
