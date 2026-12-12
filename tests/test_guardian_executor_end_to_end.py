@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import unittest
 from unittest.mock import Mock, patch
 
@@ -165,6 +166,43 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
         self.assertEqual(start, ExecutorGuardianDenial("e2e-freeze", "ACTION_GATE_CLOSED"))
         self.assertEqual(self.handler_calls, [])
         self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
+
+    def test_freeze_racing_consumed_capability_before_started_denies_without_handler(self):
+        """A freeze between capability consumption and STARTED must be side-effect free."""
+        entered_start = threading.Event()
+        release_start = threading.Event()
+        original_start = self.controller.start_authorized_action
+        results = []
+
+        def pause_before_start_commit(**kwargs):
+            entered_start.set()
+            if not release_start.wait(timeout=3):
+                raise TimeoutError("test did not release the start barrier")
+            return original_start(**kwargs)
+
+        self.controller.start_authorized_action = pause_before_start_commit
+        worker = threading.Thread(
+            target=lambda: results.append(self.runtime.dispatch(self.proposal())),
+            daemon=True,
+        )
+        worker.start()
+        self.assertTrue(
+            entered_start.wait(timeout=3),
+            "Executor never reached Guardian's serialized STARTED boundary",
+        )
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied, frozen.reason_code)
+        release_start.set()
+        worker.join(timeout=3)
+
+        self.assertFalse(worker.is_alive(), "dispatch remained blocked after release")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].status, DispatchStatus.DENIED)
+        self.assertEqual(self.handler_calls, [])
+        self.assertEqual(self.gateway.in_flight_request_ids, frozenset())
+        self.assertEqual(self.gateway.unresolved_request_ids, frozenset())
+        self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
+        self.assertEqual(self.controller.snapshot().state.value, "FROZEN")
 
     def test_unknown_operation_is_denied_over_authenticated_channel(self):
         denied = self.client.authorize_read_only(
