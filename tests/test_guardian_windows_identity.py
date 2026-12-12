@@ -1644,13 +1644,18 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read_guardian_pipe_message(1, timeout_ms=timeout)
 
+    @patch("guardian.windows_identity.verify_named_pipe_client_process")
     @patch("guardian.windows_identity.verify_named_pipe_client")
     @patch("guardian.windows_identity.read_guardian_pipe_message")
-    def test_fixed_hello_is_read_before_peer_token_verification(self, read_message, verify):
+    def test_process_identity_is_checked_before_hello_and_impersonation_after(
+        self, read_message, verify, preflight
+    ):
         read_message.return_value = PIPE_HELLO
+        preflight.return_value = self.identity
         verify.return_value = self.identity
         result = receive_guardian_hello_and_verify(123, self.expected, timeout_ms=250)
         self.assertEqual(result, self.identity)
+        preflight.assert_called_once_with(123, self.expected)
         read_message.assert_called_once_with(123, max_bytes=len(PIPE_HELLO), timeout_ms=250)
         verify.assert_called_once_with(123, self.expected)
 
@@ -1671,12 +1676,14 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         verify.assert_called_once_with(789, expected)
 
     @patch("guardian.windows_identity._disconnect_after_protocol_error")
+    @patch("guardian.windows_identity.verify_named_pipe_client_process")
     @patch("guardian.windows_identity.verify_named_pipe_client")
     @patch("guardian.windows_identity.read_guardian_pipe_message")
     def test_failed_appcontainer_peer_verification_disconnects(
-        self, read_message, verify, disconnect
+        self, read_message, verify, preflight, disconnect
     ):
         read_message.return_value = PIPE_HELLO
+        preflight.return_value = self.identity
         verify.side_effect = WindowsPeerIdentityError("UNEXPECTED_APPCONTAINER_SID")
         disconnect.side_effect = WindowsPeerIdentityError(
             "PIPE_PEER_AUTHENTICATION_FAILED"
@@ -1712,8 +1719,12 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         )
 
     @patch("guardian.windows_identity._disconnect_after_protocol_error")
+    @patch("guardian.windows_identity.verify_named_pipe_client_process")
     @patch("guardian.windows_identity.read_guardian_pipe_message")
-    def test_wrong_hello_disconnects_before_peer_verification(self, read_message, disconnect):
+    def test_wrong_hello_disconnects_before_impersonation_verification(
+        self, read_message, preflight, disconnect
+    ):
+        preflight.return_value = self.identity
         read_message.return_value = b"not-the-hello"
         with self.assertRaisesRegex(WindowsPeerIdentityError, "UNEXPECTED_PIPE_HELLO"):
             receive_guardian_hello_and_verify(123, self.expected)
@@ -1787,6 +1798,55 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         sid_string.assert_called_once()
         token_buffer.assert_called_once()
 
+
+    @patch("guardian.windows_identity.get_process_session_id", return_value=9)
+    @patch("guardian.windows_identity.get_process_creation_time_100ns", return_value=111)
+    @patch("guardian.windows_identity.inspect_process_appcontainer_identity")
+    def test_pipe_process_preflight_binds_token_pid_creation_and_session(
+        self, inspect, creation, session
+    ):
+        from guardian.windows_identity import verify_named_pipe_client_process
+
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            process_id=4321,
+            process_creation_time_100ns=111,
+            session_id=9,
+        )
+        inspect.return_value = self.identity
+        class Kernel:
+            def __init__(self):
+                self.pid_calls = 0
+            def GetNamedPipeClientProcessId(self, _pipe, output):
+                self.pid_calls += 1
+                ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32)).contents.value = 4321
+                return True
+            def OpenProcess(self, rights, inherit, pid):
+                if rights != PROCESS_QUERY_LIMITED_INFORMATION or inherit or pid != 4321:
+                    raise AssertionError("unexpected client process open")
+                return 1234
+            def GetProcessId(self, handle):
+                if handle.value != 1234:
+                    raise AssertionError("wrong retained client process handle")
+                return 4321
+            def GetNamedPipeClientSessionId(self, _pipe, output):
+                ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32)).contents.value = 9
+                return True
+            def CloseHandle(self, handle):
+                return True
+
+        with patch(
+            "guardian.windows_identity._windows_api",
+            return_value=(Kernel(), None),
+        ):
+            identity = verify_named_pipe_client_process(88, expected)
+        self.assertEqual(identity.process_id, 4321)
+        self.assertEqual(identity.process_creation_time_100ns, 111)
+        self.assertEqual(identity.session_id, 9)
+        inspect.assert_called_once_with(1234)
+        creation.assert_called_once_with(1234)
+        session.assert_called_once_with(1234)
 
     def test_expectation_type_is_not_duck_typed(self):
         with self.assertRaises(TypeError):
