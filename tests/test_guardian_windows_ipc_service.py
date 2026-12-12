@@ -30,6 +30,7 @@ EXPECTED = WindowsPipePeerExpectation(
     appcontainer_sid="S-1-15-2-10-20-30",
     process_id=567,
     process_creation_time_100ns=123456789,
+    session_id=1,
 )
 
 
@@ -89,6 +90,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             appcontainer_sid=EXPECTED.appcontainer_sid,
             process_id=987,
             process_creation_time_100ns=987654321,
+            session_id=7,
         )
         supervisor = mock.Mock()
         managed_process = object()
@@ -139,6 +141,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             guardian_service_sid="S-1-5-80-1-2-3-4-5",
             executor_user_sid=EXPECTED.user_sid,
             executor_appcontainer_sid=EXPECTED.appcontainer_sid,
+            client_session_id=EXPECTED.session_id,
             input_buffer_bytes=65536,
             output_buffer_bytes=65536,
         )
