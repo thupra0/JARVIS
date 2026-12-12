@@ -10,6 +10,7 @@ Run: python -m tools.windows_identity_harness.appcontainer_access_probe
 from __future__ import annotations
 import ctypes
 import os
+import subprocess
 from ctypes import wintypes
 
 if os.name != "nt":
@@ -299,6 +300,10 @@ def cleanup(job):
 
 def main():
     disable_se_debug_privilege()
+    for args in (["whoami", "/user"], ["whoami", "/priv"]):
+        result = subprocess.run(args, capture_output=True, text=True, check=False)
+        print("[ATTACKER TOKEN]", " ".join(args))
+        print(result.stdout.strip())
     targets = []
     try:
         for role, profile in (
