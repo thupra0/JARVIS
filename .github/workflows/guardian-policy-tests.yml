@@ -86,6 +86,9 @@ jobs:
       
       - name: Run Executor authenticated Guardian client tests
         run: python -m unittest tests.test_executor_windows_client -v
+      
+      - name: Run authenticated Executor to Guardian action integration tests
+        run: python -m unittest tests.test_guardian_executor_end_to_end -v
 
       - name: Compile all Python source and test modules
         run: python -m compileall -q guardian core executor ipc protocol tests tools
