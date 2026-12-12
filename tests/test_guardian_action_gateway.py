@@ -231,6 +231,34 @@ class GuardianActionGatewayTests(unittest.TestCase):
         self.assertEqual(denied["message_type"], "ACTION_DENIED")
         self.assertEqual(self.calls, [])
 
+    def test_gateway_rejects_policy_registry_identity_mismatch(self):
+        other_registry = GuardianOperationRegistry((
+            GuardianOperationSpec(
+                operation_id="files.read",
+                schema_version=1,
+                risk="READ_ONLY",
+                retry_policy="IDEMPOTENT",
+                requires_human_approval=False,
+                max_timeout_ms=1000,
+                max_output_bytes=1024,
+                parameters=(
+                    GuardianParameterRule(
+                        "path",
+                        GuardianParameterKind.STRING,
+                        min_length=1,
+                        max_length=128,
+                    ),
+                ),
+            ),
+        ))
+        with self.assertRaisesRegex(ValueError, "share the exact"):
+            GuardianActionGateway(
+                controller=self.controller,
+                operation_registry=other_registry,
+                handlers={"files.read": self.handler},
+            )
+        self.assertEqual(self.calls, [])
+
     def test_mutating_operation_cannot_enter_initial_broker(self):
         mutating = GuardianOperationRegistry((
             GuardianOperationSpec(

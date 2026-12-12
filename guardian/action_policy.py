@@ -164,6 +164,11 @@ class GuardianActionPolicy:
         self._allowed_principals = allowed_executor_principals
         self._approval_verifier = approval_verifier
 
+    @property
+    def registry(self) -> GuardianOperationRegistry:
+        """The immutable operation registry used by this policy."""
+        return self._registry
+
     def authorize_action(
         self,
         snapshot: GuardianSnapshot,

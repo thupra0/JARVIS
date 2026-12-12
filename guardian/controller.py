@@ -118,6 +118,7 @@ class GuardianController:
         self._lock = threading.RLock()
         self._repository = repository
         self._authorization = authorization
+        self._action_authorization_policy = action_authorization_policy
         self._disengaged_recovery = disengaged_recovery
         self._disengaged_recovery_lock = threading.Lock()
         self._action_registry = action_registry
@@ -217,6 +218,11 @@ class GuardianController:
             self._storage_healthy = False
             self._startup_recovery_required = True
             self._startup_reason = "STATE_UNAVAILABLE_FAIL_CLOSED"
+
+    @property
+    def action_authorization_policy(self) -> ActionAuthorizationPolicy | None:
+        """Guardian-owned policy used by the capability ledger, if configured."""
+        return self._action_authorization_policy
 
     @property
     def state(self) -> GuardianState:

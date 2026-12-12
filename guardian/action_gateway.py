@@ -161,6 +161,14 @@ class GuardianActionGateway:
             raise TypeError("controller must be an exact GuardianController")
         if type(operation_registry) is not GuardianOperationRegistry:
             raise TypeError("operation_registry must be an exact GuardianOperationRegistry")
+        policy = controller.action_authorization_policy
+        if (
+            type(policy) is not GuardianActionPolicy
+            or policy.registry is not operation_registry
+        ):
+            raise ValueError(
+                "Guardian gateway and controller must share the exact GuardianActionPolicy registry"
+            )
         if type(handlers) is not dict:
             raise TypeError("handlers must be an exact dict")
         if type(max_pending_actions) is not int or not 1 <= max_pending_actions <= _MAX_PENDING_ACTIONS:
