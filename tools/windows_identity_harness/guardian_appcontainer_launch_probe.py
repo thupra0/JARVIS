@@ -7,7 +7,6 @@ not install the Guardian service or prove the production service identity.
 from __future__ import annotations
 
 import os
-import sys
 
 if os.name != "nt":
     raise SystemExit("Windows only")
@@ -88,52 +87,81 @@ def main() -> int:
             },
             resume_immediately=False,
         )
+        powershell = os.path.join(
+            os.environ["SystemRoot"],
+            "System32",
+            "WindowsPowerShell",
+            "v1.0",
+            "powershell.exe",
+        )
         peer_attack = r"""
-import ctypes
-import sys
+$ErrorActionPreference = 'Stop'
+$source = @'
+using System;
+using System.Runtime.InteropServices;
 
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
-kernel32.OpenProcess.restype = ctypes.c_void_p
-kernel32.OpenThread.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
-kernel32.OpenThread.restype = ctypes.c_void_p
-kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-kernel32.CloseHandle.restype = ctypes.c_int
+public static class JarvisPeerAccessProbe
+{
+    [DllImport("kernel32.dll", SetLastError=true)]
+    private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
 
-pid = int(sys.argv[1])
-tid = int(sys.argv[2])
-process_rights = (
-    0x0001, 0x0002, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
-    0x0100, 0x0200, 0x0400, 0x0800, 0x00040000, 0x00080000,
-)
-thread_rights = (
-    0x0001, 0x0002, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
-    0x0100, 0x0200, 0x0400, 0x00040000, 0x00080000,
-)
-for rights in process_rights:
-    handle = kernel32.OpenProcess(rights, False, pid)
-    if handle:
-        kernel32.CloseHandle(handle)
-        raise SystemExit(31)
-    if ctypes.get_last_error() != 5:
-        raise SystemExit(32)
-for rights in thread_rights:
-    handle = kernel32.OpenThread(rights, False, tid)
-    if handle:
-        kernel32.CloseHandle(handle)
-        raise SystemExit(41)
-    if ctypes.get_last_error() != 5:
-        raise SystemExit(42)
-raise SystemExit(0)
+    [DllImport("kernel32.dll", SetLastError=true)]
+    private static extern IntPtr OpenThread(uint access, bool inherit, uint tid);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    public static int Run(uint pid, uint tid)
+    {
+        uint[] processRights = {
+            0x0001, 0x0002, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
+            0x0100, 0x0200, 0x0400, 0x0800, 0x00040000, 0x00080000
+        };
+        uint[] threadRights = {
+            0x0001, 0x0002, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
+            0x0100, 0x0200, 0x0400, 0x00040000, 0x00080000
+        };
+        foreach (uint access in processRights)
+        {
+            IntPtr handle = OpenProcess(access, false, pid);
+            if (handle != IntPtr.Zero)
+            {
+                CloseHandle(handle);
+                return 31;
+            }
+            if (Marshal.GetLastWin32Error() != 5)
+                return 32;
+        }
+        foreach (uint access in threadRights)
+        {
+            IntPtr handle = OpenThread(access, false, tid);
+            if (handle != IntPtr.Zero)
+            {
+                CloseHandle(handle);
+                return 41;
+            }
+            if (Marshal.GetLastWin32Error() != 5)
+                return 42;
+        }
+        return 0;
+    }
+}
+'@
+Add-Type -TypeDefinition $source -Language CSharp | Out-Null
+$targetPid = [uint32]::Parse($env:JARVIS_TARGET_PID)
+$targetTid = [uint32]::Parse($env:JARVIS_TARGET_TID)
+exit [JarvisPeerAccessProbe]::Run($targetPid, $targetTid)
 """
         attacker = supervisor.launch_appcontainer(
-            sys.executable,
-            args=("-I", "-c", peer_attack, str(target.process_id), str(target.thread_id)),
+            powershell,
+            args=("-NoLogo", "-NoProfile", "-NonInteractive", "-Command", peer_attack),
             package_sid=executor_sid,
             environment={
                 "SystemRoot": os.environ["SystemRoot"],
                 "WINDIR": os.environ["SystemRoot"],
                 "PATH": os.path.join(os.environ["SystemRoot"], "System32"),
+                "JARVIS_TARGET_PID": str(target.process_id),
+                "JARVIS_TARGET_TID": str(target.thread_id),
             },
             resume_immediately=False,
         )
