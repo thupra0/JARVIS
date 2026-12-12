@@ -31,6 +31,7 @@ from guardian.contracts import (
     CapabilityIssueDecision,
 )
 from guardian.controller import GuardianController
+from guardian.windows_identity import WindowsPipePeerIdentity
 from ipc.protocol import encode_frame
 
 
@@ -202,7 +203,7 @@ class GuardianActionGateway:
             if (
                 channel.session.local_id != "guardian"
                 or channel.session.peer_id != "executor"
-                or type(channel.peer_identity).__name__ != "WindowsPipePeerIdentity"
+                or type(channel.peer_identity) is not WindowsPipePeerIdentity
             ):
                 raise GuardianActionGatewayRejected("UNAUTHENTICATED_CHANNEL")
             if not isinstance(message, Mapping):
@@ -228,10 +229,9 @@ class GuardianActionGateway:
             raise GuardianActionGatewayRejected("UNSUPPORTED_MESSAGE_TYPE")
         except GuardianActionGatewayRejected as exc:
             return _deny(request_id, exc.code)
-        except Exception as exc:
-            # Keep diagnostics to a stable exception class only; never expose
-            # attacker-controlled messages or handler contents on the wire.
-            return _deny(request_id, "GATE_ERROR_" + type(exc).__name__)
+        except Exception:
+            # Exceptions from parsing, storage, or policy are not permission.
+            return _deny(request_id, "GUARDIAN_ACTION_GATE_UNAVAILABLE")
 
     def serve_once(self, channel: Any, *, timeout_ms: int = 5000) -> dict[str, Any]:
         """Receive, authorize/execute, and send exactly one framed request."""

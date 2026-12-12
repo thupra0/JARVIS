@@ -36,6 +36,15 @@ class AuthenticatedProtocolTests(unittest.TestCase):
             callback()
         self.assertEqual(caught.exception.code, code)
 
+    def test_local_and_peer_protocol_identities_are_read_only(self):
+        session = endpoint("guardian", "executor")
+        self.assertEqual(session.local_id, "guardian")
+        self.assertEqual(session.peer_id, "executor")
+        with self.assertRaises(AttributeError):
+            session.local_id = "executor"
+        with self.assertRaises(AttributeError):
+            session.peer_id = "guardian"
+
     def test_round_trip_and_independent_directional_sequences(self):
         guardian = endpoint("guardian", "executor")
         executor = endpoint("executor", "guardian")

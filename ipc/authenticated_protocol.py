@@ -79,6 +79,16 @@ class AuthenticatedSession:
         self._receive_lock = threading.Lock()
 
     @property
+    def local_id(self) -> str:
+        """Configured local protocol identity; never treated as OS authentication."""
+        return self._local_id
+
+    @property
+    def peer_id(self) -> str:
+        """Configured remote protocol identity; never treated as OS authentication."""
+        return self._peer_id
+
+    @property
     def next_send_sequence(self) -> int:
         with self._send_lock:
             return self._send_sequence
