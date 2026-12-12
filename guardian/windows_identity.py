@@ -1005,6 +1005,11 @@ def _current_windows_session_id() -> int:
     return int(session_id.value)
 
 
+def inspect_current_process_session_id() -> int:
+    """Return the caller's session ID for launch-policy enforcement."""
+    return _current_windows_session_id()
+
+
 def _bind_appcontainer_object_path_to_session(
     object_path: str,
     session_id: int,
