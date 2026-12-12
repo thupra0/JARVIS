@@ -3,6 +3,23 @@
 Last updated: 2026-12-12
 Working branch: chatgpt-work
 
+## Current security-hardening sprint checkpoint
+
+- [x] Fetch current refs and inspect the development base, related branches and open PRs; do not modify open PR #5's service-session budget implementation.
+- [x] Read the required project governance, architecture, decision, owner-review and continuity documents, plus the full Guardian worklist/readiness matrix.
+- [x] Review the Windows IPC pipe resolver and channel lifecycle; fix target-session rebinding and shared-handle close ordering; add deterministic regressions.
+- [x] Compare named pipes, AF_UNIX, RPC `ncalrpc`/`ncacn_np` and TCP loopback against the approved same-user threat model; document trade-offs and sources.
+- [ ] Run the full hosted Windows/Python matrix on the review branch and record the exact run and test count.
+- [ ] Complete same-user connection flood, slow-client, endpoint-squatting and FREEZE responsiveness tests; remain blocked on real service integration and bounded unauthenticated connection policy.
+- [x] Add and run `tools/Scan-JARVIS-Secrets.ps1` across tracked files and reachable Git history for common AWS/GitHub/private-key/Slack/Google/OpenAI-style credentials; no matches. PowerShell 5.1/7 checks passed, including a synthetic finding that reported location only, suppressed the value and exited 1.
+- [x] Inspect declared dependency configuration and GitHub Actions pins: no Python dependency manifest or third-party runtime package is present; workflow actions are pinned to commit SHAs.
+- [ ] Complete a maintained-scanner and manual sensitive-data review across every reachable ref/history; the dependency-free sweep is deliberately limited and not a complete secret/privacy audit.
+- [x] Review the detailed gated Windows 11 acceptance plan in open draft PR [#8](https://github.com/thupra0/JARVIS/pull/8); do not create a duplicate plan.
+- [ ] Add the new target-session path and full-duplex close regressions to the plan after PR #8's plan is integrated or the owner chooses a shared documentation branch.
+- [ ] Assemble the final independent-review bundle after branch commit and hosted CI; no reviewer is appointed by the owner.
+
+Hosted CI pending. Keep default operation registries empty, protected actions disabled, and all machine-level tests gated as documented.
+
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
 ## P0 — Complete static security review and reconciliation
@@ -56,7 +73,9 @@ Gate: no protected desktop action, production IPC or process-control implementat
 - [ ] Defer any real ERP pilot pending explicit owner approval and policy/privacy gates.
 
 ## P4 — Repository privacy/security
-- [ ] Perform reproducible secret and sensitive-data scanning across tracked files and reachable history.
+- [x] Add/run the bounded common-credential sweep `tools/Scan-JARVIS-Secrets.ps1 -ScanReachableHistory`; no matches were found in tracked files or reachable Git history. PowerShell 5.1/7 checks and a positive synthetic redaction/exit-code check passed. This is not a complete scanner.
+- [x] Inventory dependency manifests and workflow action pins; no dependency manifest or third-party runtime packages were found, and GitHub Actions references use immutable commit SHAs.
+- [ ] Complete dedicated maintained-scanner and manual sensitive-data review across every reachable ref/history.
 - [x] Recheck main, chatgpt-work, claude-work and gemini-work branch metadata; all four were unprotected at the time of the check.
 - [ ] Decide future commit author email policy (GitHub noreply is an option).
 - [ ] If history cleanup is desired, prepare coordinated plan for all branches, tags, clones and active reviewers.

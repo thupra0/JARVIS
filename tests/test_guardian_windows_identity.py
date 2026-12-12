@@ -803,8 +803,10 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                         required, ctypes.POINTER(ctypes.c_uint32)
                     ).contents.value = 64
                     return False
+                # A Guardian Windows service may resolve this path while in
+                # Session 0 even though the target Executor is in Session 1.
                 buffer.value = (
-                    r"\Sessions\1\AppContainerNamedObjects\S-1-15-2-123"
+                    r"\Sessions\0\AppContainerNamedObjects\S-1-15-2-123"
                 )
                 ctypes.cast(
                     required, ctypes.POINTER(ctypes.c_uint32)

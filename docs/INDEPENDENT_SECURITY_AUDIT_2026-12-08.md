@@ -357,6 +357,18 @@ The built-in `create_disabled_guardian_controller()` deliberately remains FROZEN
 - Hosted run [48126744008](https://github.com/thupra0/JARVIS/actions/runs/48126744008) passed 92 tests per Python 3.11, 3.12 and 3.13 (276 executions) on Windows Server 2025.
 
 
+### 2026-12-12 supplemental static review — branch changes and scan boundary
+
+On the dedicated `codex/guardian-hardening-2026-12-12` branch based on `chatgpt-work` at `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`, static review found two additional prototype issues:
+
+- The AppContainer pipe path resolver did not use its existing helper to replace a session prefix returned for the Guardian's current session with the target Executor session. A correction and regression were added; hosted CI and real Session 0 service testing are pending.
+- `GuardianExecutorChannel.close()` could close the shared native pipe while its concurrent read/write calls still owned overlapped I/O state. Close now blocks new operations, waits for active operations to return, and then closes the handle. A deterministic mocked full-duplex teardown regression was added; hosted CI and native Windows cancellation testing are pending.
+
+Repository configuration review found no Python dependency manifest or third-party runtime package; workflow actions are pinned to immutable commit SHAs. `tools/Scan-JARVIS-Secrets.ps1 -ScanReachableHistory` found no matches for six selected common credential formats in tracked text files or reachable Git history. This bounded pattern sweep does not cover all secret formats, binary/untracked data, all sensitive personal information, or replace a maintained scanner and manual review.
+
+No Python interpreter was accessible in this checkout, so the new regressions were not run locally. No service was installed, no elevation or system security change was made, and no local Windows test was run. This remains a static review and bounded pattern scan, not an independent penetration test. Production Guardian readiness remains **NOT READY**.
+
+
 ### In-flight action reservation and one-use capability update
 
 - Added a bounded runtime registry and one-use short-lived capability ledger.

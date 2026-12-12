@@ -1,5 +1,17 @@
 # JARVIS Current Project Status
 
+## 2026-12-12 — Guardian IPC lifecycle/session-path hardening (feature branch; CI pending)
+
+- Base: `chatgpt-work` at `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`; implementation is being prepared on `codex/guardian-hardening-2026-12-12`.
+- The previously documented `56f740a...` hosted run is not the live branch tip; GitHub reports no `push` run for current head `c25fa6b...`. Treat run 48964900906 as historical evidence only, not as current-head verification.
+- Static review found that the AppContainer pipe resolver did not replace a session prefix returned by Windows with the target Executor session. This matters when the service resolves in Session 0 and the Executor is interactive. The resolver now calls the existing session-binding helper; the regression supplies a Session 0-qualified namespace path and requests session 1.
+- Static review also found that `GuardianExecutorChannel.close()` could close its shared native pipe handle while full-duplex overlapped read/write calls still owned operation state. Close now stops new I/O, waits for active operations to return, then closes the handle. A deterministic mocked simultaneous read/write teardown regression was added.
+- Added and ran `tools/Scan-JARVIS-Secrets.ps1 -ScanReachableHistory`: six common credential formats produced no matches in tracked text files or reachable Git history. PowerShell 5.1/7 checks passed, including a synthetic positive fixture that printed only its file/line, suppressed the value and returned exit code 1. This limited regex sweep is not a complete secret/privacy audit. No Python dependency manifest or third-party runtime package was found; workflow actions are pinned to commit SHAs.
+- Reviewed the detailed gated Windows 11 acceptance plan in open draft PR [#8](https://github.com/thupra0/JARVIS/pull/8); this branch avoids duplicating it. No local test, service installation or elevation was performed.
+- Hosted tests have **not yet run for these edits**. The checkout has no accessible Python interpreter. A draft PR targeting `chatgpt-work` is planned to run the repository's hosted Windows matrix; exact results will be recorded only after they appear.
+- The independent Windows Session 0-to-interactive-service acceptance remains open. No service installation, elevation, machine security changes, protected operations or real desktop actions were performed.
+- This patch does not close flood/rate-limit, mutual server authentication, production key provisioning, crash recovery, authenticated persistence/anti-rollback, process creator-death/descendant accounting, independent shutdown evidence, reviewer or local Windows 11 gates. Operational status remains **NOT PRODUCTION-READY**.
+
 ## 2026-12-12 — Guardian authenticated IPC preflight and same-user red-team update
 
 - Latest verified branch snapshot: `56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2` on `chatgpt-work`. The Guardian implementation baseline is `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511`; the later harness-only change clarifies the production service boundary.

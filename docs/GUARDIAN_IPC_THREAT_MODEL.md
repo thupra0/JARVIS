@@ -373,3 +373,12 @@ Residual risk: authentication rejection is not a connection ACL boundary. A mali
 ### 14.7 Repeated same-user connection attempts
 
 Hosted Windows run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906) performed three sequential full-trust same-user pipe-open attempts against fresh disposable pipe instances. All three were rejected before HELLO/session establishment with no HMAC bootstrap, and the subsequent legitimate AppContainer worker connected successfully. This confirms repeatability for three sequential attempts only. It is not a sustained or concurrent connection-flood test and does not validate production service rate limiting or emergency-control responsiveness.
+
+
+### 14.8 Follow-up static review: target-session path and channel handle lifetime
+
+The resolver now passes the path returned by `GetAppContainerNamedObjectPath` through `_bind_appcontainer_object_path_to_session`. This replaces a current-session prefix (for example `Sessions\0\...`) with the Executor's expected session instead of preserving the Guardian service's session. A regression now models Session 0 resolution with an interactive target session. Hosted CI and a real Session 0 service test are pending.
+
+`GuardianExecutorChannel.close()` now marks the channel closed before waiting for active send/receive calls, rejects new work, and closes its owned native pipe only after active overlapped I/O helpers return. Its regression blocks simultaneous mocked read and write calls while another thread closes the channel. This test does not replace native Windows cancellation-race, delayed-completion, or stuck-I/O validation; RT-38's fail-stop rule and owner Windows 11 acceptance remain relevant.
+
+These changes fix prototype path/lifecycle defects only. They do not complete an authenticated service dispatcher, bounded connection-flood policy, production key custody, or any production-readiness gate.

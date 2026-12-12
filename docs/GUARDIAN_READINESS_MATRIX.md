@@ -1,4 +1,16 @@
-## 2026-12-12 — Current implementation snapshot: AppContainer, authenticated IPC and split Guardian/Executor action lifecycle
+## 2026-12-12 — Pending hosted verification: IPC lifecycle and target-session binding
+
+Static review of the current development base found two prototype defects and adds regressions for both:
+
+- `guardian/windows_identity.py` now rebinds a `GetAppContainerNamedObjectPath` result to the target Executor session even if the returned path already contains the Guardian's current session prefix. This closes a path-construction omission in code; it does not establish real service-to-interactive-session reachability.
+- `guardian/windows_ipc.py` now prevents `GuardianExecutorChannel.close()` from releasing its shared native handle while simultaneous read/write helpers still own overlapped state. A mocked deterministic regression exercises close during full-duplex I/O.
+- `tools/Scan-JARVIS-Secrets.ps1 -ScanReachableHistory` found no matches for six selected common credential formats in tracked text files or reachable Git history. It does not replace a maintained scanner or manual review. No Python dependency manifest or third-party runtime package was found; workflow Actions are SHA-pinned.
+
+The tests have not yet run in this branch. No Python runtime is available in the checkout; hosted Windows CI is pending. Keep the Session 0 integration and native cancellation/handle-lifetime tests open. All production blockers and the **NOT READY** verdict below remain.
+
+## 2026-12-12 — Previously verified implementation snapshot: AppContainer, authenticated IPC and split Guardian/Executor action lifecycle
+
+The snapshots and run links in this historical section describe earlier evidence. GitHub currently reports `chatgpt-work` at `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`; run 48964900906 belongs to prior commit `56f740a...` and is not verification of the live branch tip.
 
 - Latest branch head: `chatgpt-work` commit `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`. The implementation baseline is `82932c445cc4b3c81a0dcfd1de431b38efb13f05dba0d0e69c952b3926f89dd`; later changes include a static-boundary test adjustment.
 - Hosted Windows Actions run [48960057844](https://github.com/thupra0/JARVIS/actions/runs/48960057844) passed **12/12 jobs**: Python 3.11–3.14, three repetitions each. Each job passed the **662-test full suite**, focused Guardian/IPC/Executor lifecycle tests, Windows Job Object harnesses and native AppContainer probes.
