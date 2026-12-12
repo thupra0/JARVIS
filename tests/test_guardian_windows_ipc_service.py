@@ -53,7 +53,6 @@ def make_gateway():
     return GuardianActionGateway(
         controller=controller,
         operation_registry=registry,
-        handlers={},
     )
 
 
