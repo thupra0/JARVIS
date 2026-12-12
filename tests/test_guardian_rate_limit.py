@@ -29,7 +29,7 @@ class TokenBucketTests(unittest.TestCase):
         self.assertFalse(bucket.try_acquire())
         clock.value += 1.0
         self.assertFalse(bucket.try_acquire())
-        clock.value += 1.0
+        clock.value = 101.0
         self.assertTrue(bucket.try_acquire())
 
     def test_refill_is_capped_at_capacity(self):
