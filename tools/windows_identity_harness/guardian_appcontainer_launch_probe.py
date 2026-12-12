@@ -35,7 +35,6 @@ from guardian.windows_identity import (
     inspect_current_process_user_sid,
     receive_guardian_hello_and_verify,
     write_guardian_pipe_message,
-    PIPE_HELLO,
 )
 from tools.windows_identity_harness import appcontainer_probe as base
 from tools.windows_identity_harness.appcontainer_access_probe import (
@@ -146,17 +145,18 @@ def _probe_same_user_standard_token_pipe_access(
                     f"(Win32 {error})."
                 )
             else:
-                write_guardian_pipe_message(client_handle, PIPE_HELLO, timeout_ms=1500)
-                worker.join(timeout=4)
+                worker.join(timeout=2)
                 if worker.is_alive():
-                    raise AssertionError("Guardian did not reject standard-token pipe peer")
+                    raise AssertionError(
+                        "Guardian waited for HELLO instead of rejecting the standard-token peer"
+                    )
                 if "accepted" in result or "error" in result:
                     raise AssertionError(f"unexpected standard-token pipe result: {result}")
                 if "rejected" not in result:
                     raise AssertionError(f"no authentication rejection recorded: {result}")
                 print(
                     "[PASS] Same-user standard-token pipe connection was rejected "
-                    f"before session establishment ({result['rejected']})."
+                    f"before HELLO/session establishment ({result['rejected']})."
                 )
     finally:
         if client_handle and client_handle != INVALID_HANDLE_VALUE:
