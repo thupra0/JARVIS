@@ -25,3 +25,10 @@
 7. Complete integrated independent red-team review and owner-laptop acceptance before enabling any protected operation.
 
 See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_ACTIONS.md` for the engineering queue.
+
+
+## 2026-12-12 — Repository hygiene and full project survey
+
+A remote GitHub survey inspected all 10 pre-existing branch refs and the current `chatgpt-work` source tree. The documentation-only survey branch was then created as the 11th ref and separately checked for duplicate blob paths. No same-content/different-path duplicate files or obvious random scratch files were found in the active tracked tree. The three closed Executor CI experiment branches contain a temporary `executor/CI_VALIDATION_TRIGGER.md` marker and are archive/prune candidates; two old minimal contributor refs and two older divergent review refs were preserved. No branch was deleted, force-pushed or merged. All eleven refs report unprotected.
+
+The survey report is `docs/REPOSITORY_HYGIENE_AND_PROJECT_SURVEY_2026-12-12.md`. Estimated completion against the complete polished-product definition: Guardian 55%, Core 5%, Executor 25%, whole JARVIS 18%. These are engineering estimates, not test-coverage percentages. Guardian remains not production-ready; Core is only a task-graph validator; Executor remains a reference engine without real production action adapters. The report records the branch inventory, duplicate scan, evidence boundaries, remaining blockers and recommended sequence.
