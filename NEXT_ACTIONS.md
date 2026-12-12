@@ -383,3 +383,17 @@ JARVIS remains **NOT READY** for production desktop automation or ERP access. Th
 7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
 
 Three sequential same-user unauthenticated pipe attempts are now rejected before HELLO in the hosted harness; sustained/concurrent flood handling and service rate limiting remain open. The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
+
+
+## 2026-12-12 — Windows 11 acceptance preparation (laptop unavailable)
+
+- [x] Re-read current project rules, architecture, decisions and owner-review gates before preparing tests.
+- [x] Confirmed F7 authorizes harmless offline AppContainer prototype probes only; DECISIONS §8 / OWNER_REVIEW §A continue to require separate local approval for each Job Object stage and optional/race test.
+- [x] Added `docs/WINDOWS11_ACCEPTANCE_TEST_PLAN.md` with WIN11-LOCAL / HOSTED-WINDOWS-CI / STATIC / SYNTHETIC / BLOCKED evidence labels and explicit approval boundaries.
+- [x] Added a read-only Windows host inventory script and pure classification tests; CI now records the exact Windows product/build/runtime instead of implying `windows-latest` is Windows 11.
+- [ ] Review hosted CI run after this PR is opened; report its actual OS classification and job results.
+- [ ] Run the authorized AppContainer prototype probes on the owner's actual Windows 11 host when it is available, under a standard-user session and with exact build/runtime evidence.
+- [ ] Obtain separate approval before any local Job Object Stage 1/2/3–6/7 process experiment; do not batch-gate them.
+- [ ] Prepare a separate service experiment approval packet for real K1–K3 Session 0 tests; no production service install/elevation is authorized by this plan.
+
+Current limitation: owner laptop is unavailable. Windows 11 local acceptance is NOT RUN. Hosted Windows CI is supplemental and must not be called Windows 11 unless the inventory explicitly identifies it as such.
