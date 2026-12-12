@@ -136,6 +136,10 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("GetNamedPipeServerProcessId", source)
         self.assertIn("GetProcessTimes", source)
         self.assertIn("verify_named_pipe_client_process", source)
+        self.assertLess(
+            source.index("process_identity = verify_named_pipe_client_process"),
+            source.index("_receive_fixed_pipe_hello", source.index("def receive_guardian_hello_and_verify")),
+        )
         self.assertIn("PROCESS_EXITED_DURING_SESSION_QUERY", source)
         self.assertIn("PIPE_CLIENT_PROCESS_SESSION_MISMATCH", source)
         self.assertIn("process_creation_time_100ns", source)
