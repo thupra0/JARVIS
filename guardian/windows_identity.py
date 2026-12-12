@@ -1629,20 +1629,39 @@ def receive_guardian_hello_and_verify(
     *,
     timeout_ms: int = 5000,
 ) -> WindowsPipePeerIdentity:
-    """Read the fixed first message, then verify its sender's OS token.
+    """Pre-authenticate the process, read HELLO, then verify pipe impersonation.
 
-    ImpersonateNamedPipeClient uses the security context associated with the
-    last message read from the pipe. This helper enforces that ordering: no
-    peer token is inspected until the bounded fixed HELLO has been received.
+    The preflight rejects unauthorized processes before waiting for a message.
+    The subsequent message-bound impersonation check ensures the peer did not
+    change between preflight and HELLO. No session key is issued by this helper.
     """
     if type(expected) is not WindowsPipePeerExpectation:
         raise TypeError("expected must be a WindowsPipePeerExpectation")
+    try:
+        process_identity = verify_named_pipe_client_process(pipe_handle, expected)
+    except Exception as authentication_error:
+        try:
+            _disconnect_after_protocol_error(
+                pipe_handle, "PIPE_PEER_PROCESS_AUTHENTICATION_FAILED"
+            )
+        except WindowsPeerIdentityError as disconnect_result:
+            if disconnect_result.code == "PIPE_PEER_PROCESS_AUTHENTICATION_FAILED":
+                raise authentication_error
+            raise disconnect_result from authentication_error
+        raise authentication_error
+
     _receive_fixed_pipe_hello(pipe_handle, timeout_ms=timeout_ms)
     try:
-        return verify_named_pipe_client(pipe_handle, expected)
+        identity = verify_named_pipe_client(pipe_handle, expected)
+        if (
+            identity.process_id != process_identity.process_id
+            or identity.process_creation_time_100ns
+            != process_identity.process_creation_time_100ns
+            or identity.session_id != process_identity.session_id
+        ):
+            raise WindowsPeerIdentityError("PIPE_PEER_CHANGED_AFTER_PREFLIGHT")
+        return identity
     except Exception as authentication_error:
-        # A failed peer identity check poisons this session. Preserve the
-        # identity error if teardown succeeds; never hide a teardown failure.
         try:
             _disconnect_after_protocol_error(
                 pipe_handle, "PIPE_PEER_AUTHENTICATION_FAILED"
@@ -1651,6 +1670,7 @@ def receive_guardian_hello_and_verify(
             if disconnect_result.code == "PIPE_PEER_AUTHENTICATION_FAILED":
                 raise authentication_error
             raise disconnect_result from authentication_error
+        raise authentication_error
 
 
 def inspect_named_pipe_service_client(pipe_handle: int) -> WindowsServicePeerIdentity:
@@ -1785,28 +1805,16 @@ def open_verified_guardian_named_pipe_client(
     return pipe_handle, server
 
 
-def verify_named_pipe_client(
-    pipe_handle: int,
+def _verify_expected_pipe_identity(
+    identity: WindowsPipePeerIdentity,
     expected: WindowsPipePeerExpectation,
 ) -> WindowsPipePeerIdentity:
-    """Return verified peer identity or fail closed.
-
-    A client message must have been read first. Prefer
-    receive_guardian_hello_and_verify() to enforce the fixed initial HELLO.
-    Expected SIDs must come from Guardian's protected provisioning/configuration
-    store, not from the request or the connecting client.
-    """
-    if type(expected) is not WindowsPipePeerExpectation:
-        raise TypeError("expected must be a WindowsPipePeerExpectation")
-    identity = inspect_named_pipe_client(pipe_handle)
     if identity.user_sid != expected.user_sid:
         raise WindowsPeerIdentityError("UNEXPECTED_USER_SID")
     if identity.appcontainer_sid != expected.appcontainer_sid:
         raise WindowsPeerIdentityError("UNEXPECTED_APPCONTAINER_SID")
     if not identity.is_appcontainer:
         raise WindowsPeerIdentityError("PEER_NOT_APPCONTAINER")
-    # AppContainer should run at Low integrity. Do not silently accept a
-    # higher-integrity peer because it may have a broader write surface.
     if identity.integrity_rid != 0x1000:
         raise WindowsPeerIdentityError("UNEXPECTED_INTEGRITY_LEVEL")
     if expected.session_id is not None and identity.session_id != expected.session_id:
@@ -1817,3 +1825,80 @@ def verify_named_pipe_client(
         if identity.process_creation_time_100ns != expected.process_creation_time_100ns:
             raise WindowsPeerIdentityError("UNEXPECTED_PIPE_CLIENT_PROCESS_INSTANCE")
     return identity
+
+
+def verify_named_pipe_client_process(
+    pipe_handle: int,
+    expected: WindowsPipePeerExpectation,
+) -> WindowsPipePeerIdentity:
+    """Authenticate the connected client process before waiting for its HELLO.
+
+    This process-handle preflight prevents a same-user non-AppContainer client
+    from holding the single pipe instance while the server waits for a message.
+    The pipe PID is read both before and after token inspection, and the opened
+    process handle supplies the creation time and session identity.
+    """
+    if type(expected) is not WindowsPipePeerExpectation:
+        raise TypeError("expected must be a WindowsPipePeerExpectation")
+    if type(pipe_handle) is not int or pipe_handle <= 0:
+        raise ValueError("pipe_handle must be a positive native handle")
+    kernel32, _ = _windows_api()
+    client_pid = wintypes.DWORD()
+    if not kernel32.GetNamedPipeClientProcessId(
+        wintypes.HANDLE(pipe_handle), ctypes.byref(client_pid)
+    ):
+        raise _last_error("PIPE_CLIENT_PID_QUERY_FAILED")
+    if client_pid.value <= 0:
+        raise WindowsPeerIdentityError("PIPE_CLIENT_PID_INVALID")
+
+    process = kernel32.OpenProcess(
+        PROCESS_QUERY_LIMITED_INFORMATION, False, client_pid.value
+    )
+    if not process:
+        raise _last_error("PIPE_CLIENT_PROCESS_OPEN_FAILED")
+    try:
+        process_handle = int(process)
+        handle_pid = kernel32.GetProcessId(wintypes.HANDLE(process_handle))
+        if handle_pid != client_pid.value:
+            raise WindowsPeerIdentityError("PIPE_CLIENT_PROCESS_HANDLE_MISMATCH")
+        identity = inspect_process_appcontainer_identity(process_handle)
+        creation_time = get_process_creation_time_100ns(process_handle)
+        process_session = get_process_session_id(process_handle)
+
+        pipe_session = wintypes.DWORD()
+        if not kernel32.GetNamedPipeClientSessionId(
+            wintypes.HANDLE(pipe_handle), ctypes.byref(pipe_session)
+        ):
+            raise _last_error("PIPE_CLIENT_SESSION_ID_QUERY_FAILED")
+        if pipe_session.value != process_session:
+            raise WindowsPeerIdentityError("PIPE_CLIENT_PROCESS_SESSION_MISMATCH")
+
+        final_pid = wintypes.DWORD()
+        if not kernel32.GetNamedPipeClientProcessId(
+            wintypes.HANDLE(pipe_handle), ctypes.byref(final_pid)
+        ):
+            raise _last_error("PIPE_CLIENT_PID_RECHECK_FAILED")
+        if final_pid.value != client_pid.value:
+            raise WindowsPeerIdentityError("PIPE_CLIENT_CHANGED_DURING_AUTHENTICATION")
+
+        verified = replace(
+            identity,
+            process_id=int(client_pid.value),
+            process_creation_time_100ns=creation_time,
+            session_id=process_session,
+        )
+        return _verify_expected_pipe_identity(verified, expected)
+    finally:
+        kernel32.CloseHandle(process)
+
+
+def verify_named_pipe_client(
+    pipe_handle: int,
+    expected: WindowsPipePeerExpectation,
+) -> WindowsPipePeerIdentity:
+    """Verify the message-bound impersonation token and exact pipe client."""
+    if type(expected) is not WindowsPipePeerExpectation:
+        raise TypeError("expected must be a WindowsPipePeerExpectation")
+    identity = inspect_named_pipe_client(pipe_handle)
+    return _verify_expected_pipe_identity(identity, expected)
+
