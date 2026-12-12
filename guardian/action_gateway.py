@@ -23,7 +23,7 @@ from types import MappingProxyType
 from typing import Any
 
 from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
-from guardian.action_policy import GuardianOperationRegistry
+from guardian.action_policy import GuardianActionPolicy, GuardianOperationRegistry
 from guardian.contracts import (
     ActionRequest,
     AuthenticatedExecutorConnection,
