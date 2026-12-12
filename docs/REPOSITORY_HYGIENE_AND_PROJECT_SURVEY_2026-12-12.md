@@ -6,19 +6,20 @@ Repository: `thupra0/JARVIS`
 Primary implementation branch inspected: `chatgpt-work`  
 Primary implementation HEAD: `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`  
 Survey branch: `chatgpt/repository-hygiene-survey`  
-Remote refs inventoried: 10  
+Pre-survey remote refs inventoried: 10; this report branch was created afterward, bringing the current total to 11.  
 Tracked tree counts were read from GitHub recursive Git trees. Branch relationships were checked with GitHub compare endpoints. The current branch's project rules, architecture, decisions, owner review, Guardian readiness/worklist, Core/Executor plan, task board, project status, source modules and test inventory were inspected.
 
 This is a repository-level survey. It does not inspect local untracked files on the owner's laptop, run local Windows tests, or certify a production installation.
 
 ## 1. Branch inventory and disposition
 
-All ten remote branches currently report `protected=false`. No branch was deleted, force-pushed, rebased or merged. This preserves contributor history and avoids destroying potentially useful work.
+All eleven remote branches currently report `protected=false` (the survey branch was created after the initial ten-branch inventory). No branch was deleted, force-pushed, rebased or merged. This preserves contributor history and avoids destroying potentially useful work.
 
 | Branch | HEAD | Tracked files | Finding / disposition |
 |---|---|---:|---|
 | `main` | `af15d02f` | 7 | Minimal historical baseline; highly diverged from the active implementation branch. Do not merge the active branch into it without the owner's explicit approval and a deliberate integration plan. |
 | `chatgpt-work` | `c25fa6bd` | 125 | Current integration/development baseline inspected for this survey. |
+| `chatgpt/repository-hygiene-survey` | `0bc2925d` | 126 | This survey's documentation-only branch; draft PR #6 targets `chatgpt-work`. Created after the ten-branch inventory and separately checked for duplicate blob paths. |
 | `chatgpt/guardian-session-budget` | `f798f183` | 126 | Active two-commit candidate; draft PR #5 targets `chatgpt-work`. Contains the bounded authenticated IPC session-lifetime change and its regression tests. CI passed 12/12 jobs, 690 tests per job. Not merged. |
 | `chatgpt/ipc-doc-reconciliation` | `22e0a7e7` | 105 | Older divergent snapshot with unique documentation, including HUD scan planning and IPC/owner-decision reconciliation. It omits 22 paths now present on `chatgpt-work`; do not merge the branch wholesale. Review individual unique documents if still needed. |
 | `claude/appcontainer-feasibility-review` | `f9ad3886` | 105 | Older divergent review snapshot with a unique Claude AppContainer feasibility report. It omits the same 22 newer paths; preserve as review evidence, do not merge wholesale. |
@@ -39,7 +40,7 @@ All ten remote branches currently report `protected=false`. No branch was delete
 
 ### Duplicate and suspicious-file scan
 
-- Recursive tracked-file trees were checked for repeated blob hashes under different paths within each branch. No same-content/different-path duplicate files were found in any of the ten branch trees.
+- Recursive tracked-file trees were checked for repeated blob hashes under different paths within each of the ten pre-survey branch trees and the new survey branch. No same-content/different-path duplicate files were found.
 - The two small Executor modules `executor/protocol.py` and `executor/authenticated_protocol.py` are documented compatibility re-export shims over the shared `ipc/` implementations. They are intentional compatibility surfaces, not duplicate parsers or cryptographic implementations.
 - No malformed pasted-command filenames, obvious random-name files, or accidental scratch files were found in the tracked `chatgpt-work` tree.
 - The only obvious temporary tracked artifact found is `executor/CI_VALIDATION_TRIGGER.md` on the three closed CI experiment branches.
