@@ -714,6 +714,32 @@ def _inspect_service_token(advapi32, token) -> WindowsServicePeerIdentity:
     )
 
 
+def inspect_current_process_service_identity() -> WindowsServicePeerIdentity:
+    """Inspect the current process token as a restricted virtual service identity."""
+    kernel32, advapi32 = _windows_api()
+    kernel32.GetCurrentProcess.argtypes = []
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    token = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(
+        kernel32.GetCurrentProcess(), TOKEN_QUERY, ctypes.byref(token)
+    ):
+        raise _last_error("CURRENT_SERVICE_TOKEN_OPEN_FAILED")
+    try:
+        return _inspect_service_token(advapi32, token)
+    finally:
+        kernel32.CloseHandle(token)
+
+
+def verify_current_process_service_identity(
+    expected: WindowsServicePeerExpectation,
+) -> WindowsServicePeerIdentity:
+    """Require this process to be the exact provisioned restricted service account."""
+    if type(expected) is not WindowsServicePeerExpectation:
+        raise TypeError("expected must be an exact WindowsServicePeerExpectation")
+    identity = inspect_current_process_service_identity()
+    return _verify_expected_service_identity(identity, expected)
+
+
 def get_process_creation_time_100ns(process_handle: int) -> int:
     """Return the creation FILETIME for a retained process handle."""
     if type(process_handle) is not int or process_handle <= 0:

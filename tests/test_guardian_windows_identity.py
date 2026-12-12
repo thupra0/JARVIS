@@ -91,6 +91,33 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             is_appcontainer=True,
         )
 
+    @patch("guardian.windows_identity.inspect_current_process_service_identity")
+    def test_current_process_service_identity_checks_expected_restricted_sid(self, inspect):
+        from guardian.windows_identity import verify_current_process_service_identity
+
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        identity = WindowsServicePeerIdentity(
+            user_sid=expected.service_sid,
+            group_sids=frozenset({expected.service_sid}),
+            restricted_sids=frozenset({expected.service_sid}),
+        )
+        inspect.return_value = identity
+        self.assertEqual(verify_current_process_service_identity(expected), identity)
+        inspect.assert_called_once_with()
+
+    @patch("guardian.windows_identity.inspect_current_process_service_identity")
+    def test_current_process_service_identity_rejects_nonrestricted_service(self, inspect):
+        from guardian.windows_identity import verify_current_process_service_identity
+
+        expected = WindowsServicePeerExpectation("S-1-5-80-111-222-333-444-555")
+        inspect.return_value = WindowsServicePeerIdentity(
+            user_sid=expected.service_sid,
+            group_sids=frozenset({expected.service_sid}),
+            restricted_sids=frozenset(),
+        )
+        with self.assertRaisesRegex(WindowsPeerIdentityError, "SERVICE_SID_NOT_RESTRICTED"):
+            verify_current_process_service_identity(expected)
+
     def test_pipe_expectation_requires_process_id_and_creation_time_together(self):
         with self.assertRaises(ValueError):
             WindowsPipePeerExpectation(

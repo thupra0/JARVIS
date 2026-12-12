@@ -20,6 +20,7 @@ from guardian.windows_identity import (
     WindowsPeerIdentityError,
     WindowsPipePeerExpectation,
     WindowsServicePeerExpectation,
+    verify_current_process_service_identity,
 )
 from guardian.windows_ipc import (
     GuardianExecutorChannel,
@@ -74,7 +75,10 @@ class GuardianExecutorPipeService:
         if type(pipe_name) is not str or not _PIPE_NAME.fullmatch(pipe_name):
             raise ValueError("pipe_name must use the reserved LOCAL Guardian namespace")
         # Reuse strict SID value objects instead of trusting free-form strings.
-        WindowsServicePeerExpectation(guardian_service_sid)
+        expected_guardian = WindowsServicePeerExpectation(guardian_service_sid)
+        # Do not trust the configured service SID string alone. The live host
+        # must actually run as that restricted virtual service account.
+        verify_current_process_service_identity(expected_guardian)
         if type(expected_executor) is not WindowsPipePeerExpectation:
             raise TypeError("expected_executor must be an exact WindowsPipePeerExpectation")
         if expected_executor.process_id is None:
@@ -95,6 +99,50 @@ class GuardianExecutorPipeService:
         self._input_buffer_bytes = input_buffer_bytes
         self._output_buffer_bytes = output_buffer_bytes
         self._serve_lock = threading.Lock()
+
+    @classmethod
+    def for_managed_executor(
+        cls,
+        *,
+        pipe_name: str,
+        guardian_service_sid: str,
+        executor_supervisor,
+        executor_process,
+        expected_appcontainer_sid: str,
+        gateway: GuardianActionGateway,
+        input_buffer_bytes: int = 65536,
+        output_buffer_bytes: int = 65536,
+    ) -> "GuardianExecutorPipeService":
+        """Bind the pipe service to the exact worker owned by the supervisor.
+
+        expected_appcontainer_sid must come from Guardian's protected provisioning.
+        The supervisor inspects the retained process handle and supplies the PID
+        + creation FILETIME binding. The child is never allowed to supply these.
+        """
+        expectation_factory = getattr(
+            executor_supervisor, "appcontainer_peer_expectation", None
+        )
+        if not callable(expectation_factory):
+            raise TypeError("executor_supervisor must provide appcontainer_peer_expectation")
+        expected = expectation_factory(
+            executor_process,
+            expected_appcontainer_sid=expected_appcontainer_sid,
+        )
+        if (
+            type(expected) is not WindowsPipePeerExpectation
+            or expected.process_id is None
+            or expected.process_creation_time_100ns is None
+            or expected.appcontainer_sid != expected_appcontainer_sid
+        ):
+            raise ValueError("supervisor did not return the exact provisioned Executor identity")
+        return cls(
+            pipe_name=pipe_name,
+            guardian_service_sid=guardian_service_sid,
+            expected_executor=expected,
+            gateway=gateway,
+            input_buffer_bytes=input_buffer_bytes,
+            output_buffer_bytes=output_buffer_bytes,
+        )
 
     def serve_next_connection(
         self,

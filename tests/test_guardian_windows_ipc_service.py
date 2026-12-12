@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 from unittest.mock import patch
 
 from guardian.windows_identity import (
@@ -69,6 +70,11 @@ class FakeChannel:
 
 class GuardianWindowsIpcServiceTests(unittest.TestCase):
     def setUp(self):
+        self.service_identity_patch = patch(
+            "guardian.windows_ipc_service.verify_current_process_service_identity"
+        )
+        self.service_identity_patch.start()
+        self.addCleanup(self.service_identity_patch.stop)
         self.gateway = make_gateway()
         self.service = GuardianExecutorPipeService(
             pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
@@ -77,6 +83,46 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             gateway=self.gateway,
         )
         self.channel = FakeChannel()
+
+    def test_factory_derives_process_pinned_identity_from_supervisor(self):
+        expected = WindowsPipePeerExpectation(
+            user_sid=EXPECTED.user_sid,
+            appcontainer_sid=EXPECTED.appcontainer_sid,
+            process_id=987,
+            process_creation_time_100ns=987654321,
+        )
+        supervisor = mock.Mock()
+        managed_process = object()
+        supervisor.appcontainer_peer_expectation.return_value = expected
+        service = GuardianExecutorPipeService.for_managed_executor(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            executor_supervisor=supervisor,
+            executor_process=managed_process,
+            expected_appcontainer_sid=EXPECTED.appcontainer_sid,
+            gateway=self.gateway,
+        )
+        supervisor.appcontainer_peer_expectation.assert_called_once_with(
+            managed_process,
+            expected_appcontainer_sid=EXPECTED.appcontainer_sid,
+        )
+        self.assertEqual(service._expected_executor, expected)
+        self.assertEqual(service._expected_executor.process_id, 987)
+
+    def test_constructor_requires_current_restricted_service_identity(self):
+        with patch(
+            "guardian.windows_ipc_service.verify_current_process_service_identity",
+            side_effect=WindowsPeerIdentityError("SERVICE_SID_NOT_RESTRICTED"),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "SERVICE_SID_NOT_RESTRICTED"
+            ):
+                GuardianExecutorPipeService(
+                    pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+                    guardian_service_sid="S-1-5-80-1-2-3-4-5",
+                    expected_executor=EXPECTED,
+                    gateway=self.gateway,
+                )
 
     def test_service_creates_local_role_pipe_and_serves_bounded_messages(self):
         with (

@@ -709,27 +709,37 @@ class WindowsJobSupervisor:
     def appcontainer_peer_expectation(
         self,
         process: ManagedProcess,
+        *,
+        expected_appcontainer_sid: str,
     ):
-        """Create a pipe expectation pinned to this supervisor-owned process handle."""
+        """Create a pipe expectation from a retained process handle and provisioned role SID.
+
+        The SID is supplied by Guardian's protected provisioning, not read from
+        the child and then blindly trusted. The process token must match the
+        current Guardian service user's SID and the exact provisioned AppContainer
+        package SID before PID + creation FILETIME are bound into the expectation.
+        """
         from guardian.windows_identity import (
             WindowsPipePeerExpectation,
             get_process_creation_time_100ns,
-            inspect_process_appcontainer_identity,
+            inspect_current_process_user_sid,
+            verify_process_appcontainer_identity,
         )
 
         with self._lock:
             self._require_owned(process)
-            identity = inspect_process_appcontainer_identity(process._handle)
-            if (
-                not identity.is_appcontainer
-                or identity.integrity_rid != 0x1000
-                or identity.appcontainer_sid.startswith("S-1-15-2-") is False
-            ):
-                raise RuntimeError("managed process is not the expected Low AppContainer worker")
+            expected_user_sid = inspect_current_process_user_sid()
+            expected = WindowsPipePeerExpectation(
+                user_sid=expected_user_sid,
+                appcontainer_sid=expected_appcontainer_sid,
+            )
+            identity = verify_process_appcontainer_identity(
+                process._handle, expected
+            )
             creation_time = get_process_creation_time_100ns(process._handle)
             return WindowsPipePeerExpectation(
-                user_sid=identity.user_sid,
-                appcontainer_sid=identity.appcontainer_sid,
+                user_sid=expected_user_sid,
+                appcontainer_sid=expected_appcontainer_sid,
                 process_id=process.process_id,
                 process_creation_time_100ns=creation_time,
             )
