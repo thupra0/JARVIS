@@ -878,6 +878,25 @@ def open_guardian_named_pipe_client(
     return int(handle)
 
 
+def set_guardian_pipe_message_mode(pipe_handle: int) -> None:
+    """Set a client pipe handle to message-read mode before framed IPC reads."""
+    if type(pipe_handle) is not int or pipe_handle <= 0:
+        raise ValueError("pipe_handle must be a positive native handle")
+    kernel32, _ = _windows_api()
+    mode = wintypes.DWORD(PIPE_READMODE_MESSAGE)
+    kernel32.SetNamedPipeHandleState.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    kernel32.SetNamedPipeHandleState.restype = wintypes.BOOL
+    if not kernel32.SetNamedPipeHandleState(
+        wintypes.HANDLE(pipe_handle), ctypes.byref(mode), None, None
+    ):
+        raise _last_error("PIPE_SET_MESSAGE_MODE_FAILED")
+
+
 def _cancel_and_drain_pipe_io(
     kernel32,
     pipe_handle: int,
