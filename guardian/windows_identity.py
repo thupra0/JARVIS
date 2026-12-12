@@ -1863,15 +1863,17 @@ def verify_named_pipe_client_process(
             raise WindowsPeerIdentityError("PIPE_CLIENT_PROCESS_HANDLE_MISMATCH")
         identity = inspect_process_appcontainer_identity(process_handle)
         creation_time = get_process_creation_time_100ns(process_handle)
-        process_session = get_process_session_id(process_handle)
 
         pipe_session = wintypes.DWORD()
         if not kernel32.GetNamedPipeClientSessionId(
             wintypes.HANDLE(pipe_handle), ctypes.byref(pipe_session)
         ):
             raise _last_error("PIPE_CLIENT_SESSION_ID_QUERY_FAILED")
-        if pipe_session.value != process_session:
-            raise WindowsPeerIdentityError("PIPE_CLIENT_PROCESS_SESSION_MISMATCH")
+        if (
+            expected.session_id is not None
+            and pipe_session.value != expected.session_id
+        ):
+            raise WindowsPeerIdentityError("UNEXPECTED_PIPE_CLIENT_SESSION")
 
         final_pid = wintypes.DWORD()
         if not kernel32.GetNamedPipeClientProcessId(
@@ -1885,7 +1887,7 @@ def verify_named_pipe_client_process(
             identity,
             process_id=int(client_pid.value),
             process_creation_time_100ns=creation_time,
-            session_id=process_session,
+            session_id=int(pipe_session.value),
         )
         return _verify_expected_pipe_identity(verified, expected)
     finally:
