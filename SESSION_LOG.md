@@ -117,3 +117,16 @@
 - The main branch head remains af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b.
 - No merge, rebase, cherry-pick, force-push or main-branch change was made. All implementation and documentation work remains on chatgpt-work.
 - The latest Guardian worklist and project status explicitly retain NOT PRODUCTION-READY status and the owner-laptop/owner-decision gates.
+
+
+## 2026-12-12 — Claude architecture review reconciliation
+
+- Worked on `chatgpt/claude-architecture-reconciliation`, created from current `chatgpt-work`; did not modify `main` or Claude's branch.
+- Re-read current project rules, architecture and decisions, plus owner review, next actions, project status, Guardian completion worklist, IPC threat model, storage design, process-supervision contract, recovery architecture, Guardian controller, Windows identity and authenticated IPC sources.
+- Reconciled Claude's review baseline (`c25fa6b`) against the later current implementation snapshot recorded in the project docs (`56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2`). The supplied review excerpt was incomplete, so omitted P6 material was not assessed.
+- Inspected current `guardian/windows_identity.py`: server authentication obtains the server PID from the connected pipe, opens the process with `PROCESS_QUERY_LIMITED_INFORMATION`, and opens its token with `TOKEN_QUERY`. This is a concrete cross-session access dependency; its success under the production restricted service and AppContainer tokens is not established.
+- Current project docs already state that target-session pipe namespace binding exists in the prototype while actual Session 0-to-interactive-session service communication remains unvalidated.
+- Reconciled K4: current `chatgpt-work` `DECISIONS.md` §§9–11 and `OWNER_REVIEW.md` §§F1–F2/F7 supersede stale engineering wording on Claude's branch. F2 Guardian service deployment is owner-approved; F7 distinct Core/Executor AppContainer identities are approved for offline prototyping only. Neither authorizes production installation or real automation.
+- Created `docs/CLAUDE_ARCHITECTURE_REVIEW_RECONCILIATION_2026-12-12.md` and updated continuity queue/status on this branch.
+- No application code or owner decisions changed. No local Python tests, stress tests, service installation, elevation, process experiments or Windows 11 acceptance were performed. No protected operation was enabled. No merge/rebase/cherry-pick/force-push/main change occurred.
+- Remaining work: locate/review exact current AppContainer launcher and caller; design the per-stage-approved disposable Session 0 and token-access tests; evaluate any T1 UI candidate without implementing it; preserve fail-closed operation gates.
