@@ -122,6 +122,13 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 **Evidence / boundary:** controller logic forces ordinary RUNNING/FROZEN startup into FROZEN and keeps interrupted DISENGAGING blocked; DISENGAGED recovery requires a separate human-authorised recovery path and evidence. SQLite backup/recovery candidates exist. There is no approved production first-install/recovery workflow, complete consumed/started-action recovery across crashes, protected authoritative state, service installer/updater, maintenance executable or uninstall flow. Corrupt/missing/ambiguous state must remain fail-closed.
 
+## Availability hardening checkpoint — bounded authenticated IPC sessions
+
+- [x] Add a finite wall-clock budget to each authenticated Guardian/Executor IPC session; default 30 seconds, strict configurable range 1–120 seconds.
+- [x] Reduce each receive/send timeout to fit the remaining session budget and close/revoke the connection after expiry.
+- [ ] Validate the change in the hosted Windows matrix and on the owner's Windows 11 laptop.
+- [ ] Continue unauthenticated connection-flood, simultaneous-open, slow-client, endpoint-squatting and emergency-responsiveness tests. This change does not rate-limit unauthenticated connection attempts and does not establish production availability.
+
 # 8. Full security testing and red-teaming
 
 **Test and CI groundwork exists • full acceptance remains**
