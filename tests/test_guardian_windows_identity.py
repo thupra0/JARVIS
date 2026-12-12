@@ -18,6 +18,7 @@ from guardian.windows_identity import (
     PROCESS_QUERY_LIMITED_INFORMATION,
     verify_named_pipe_service_server,
     inspect_named_pipe_service_server,
+    open_verified_guardian_named_pipe_client,
     lookup_nt_service_sid,
     query_service_sid_type,
     configure_jarvis_service_sid_restricted,
@@ -207,6 +208,58 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             advapi32.OpenProcessToken.assert_called_once()
             inspect_token.assert_called_once_with(advapi32, unittest.mock.ANY)
             self.assertEqual(kernel32.CloseHandle.call_count, 2)
+
+    def test_verified_client_opener_returns_only_after_server_authentication(self):
+        expected = WindowsServicePeerExpectation(
+            "S-1-5-80-111-222-333-444-555"
+        )
+        server = WindowsPipeServerIdentity(
+            4321,
+            WindowsServicePeerIdentity(
+                user_sid=expected.service_sid,
+                group_sids=frozenset({expected.service_sid}),
+                restricted_sids=frozenset({expected.service_sid}),
+            ),
+        )
+        with patch(
+            "guardian.windows_identity.open_guardian_named_pipe_client",
+            return_value=77,
+        ) as open_pipe, patch(
+            "guardian.windows_identity.verify_named_pipe_service_server",
+            return_value=server,
+        ) as verify_server:
+            handle, verified = open_verified_guardian_named_pipe_client(
+                r"\\.\pipe\JARVIS.Guardian.test",
+                expected_server=expected,
+                timeout_ms=1234,
+            )
+        self.assertEqual((handle, verified), (77, server))
+        open_pipe.assert_called_once_with(
+            r"\\.\pipe\JARVIS.Guardian.test", timeout_ms=1234
+        )
+        verify_server.assert_called_once_with(77, expected)
+
+    def test_verified_client_opener_closes_pipe_on_server_authentication_failure(self):
+        expected = WindowsServicePeerExpectation(
+            "S-1-5-80-111-222-333-444-555"
+        )
+        with patch(
+            "guardian.windows_identity.open_guardian_named_pipe_client",
+            return_value=77,
+        ), patch(
+            "guardian.windows_identity.verify_named_pipe_service_server",
+            side_effect=WindowsPeerIdentityError("UNEXPECTED_SERVICE_USER_SID"),
+        ), patch(
+            "guardian.windows_identity.close_guardian_named_pipe"
+        ) as close_pipe:
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "UNEXPECTED_SERVICE_USER_SID"
+            ):
+                open_verified_guardian_named_pipe_client(
+                    r"\\.\pipe\JARVIS.Guardian.test",
+                    expected_server=expected,
+                )
+        close_pipe.assert_called_once_with(77)
 
     def test_client_rejects_pipe_server_with_wrong_service_identity(self):
         expected = WindowsServicePeerExpectation(

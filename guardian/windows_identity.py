@@ -1044,7 +1044,7 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
 
 
 def close_guardian_named_pipe(pipe_handle: int) -> None:
-    """Close a handle returned by create_guardian_named_pipe."""
+    """Close a server or client named-pipe handle."""
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
     kernel32, _ = _windows_api()
@@ -1262,6 +1262,36 @@ def verify_named_pipe_service_server(
     server = inspect_named_pipe_service_server(pipe_handle)
     _verify_expected_service_identity(server.service_identity, expected)
     return server
+
+
+def open_verified_guardian_named_pipe_client(
+    pipe_name: str,
+    *,
+    expected_server: WindowsServicePeerExpectation,
+    timeout_ms: int = 5000,
+) -> tuple[int, WindowsPipeServerIdentity]:
+    """Open the Guardian pipe and return it only after OS-token server verification.
+
+    On every verification failure, close the newly opened client handle before
+    propagating the error. Callers that need server authentication must use
+    this function rather than open_guardian_named_pipe_client() directly.
+    """
+    if type(expected_server) is not WindowsServicePeerExpectation:
+        raise TypeError("expected_server must be a WindowsServicePeerExpectation")
+    pipe_handle = open_guardian_named_pipe_client(
+        pipe_name, timeout_ms=timeout_ms
+    )
+    try:
+        server = verify_named_pipe_service_server(pipe_handle, expected_server)
+    except BaseException as authentication_error:
+        try:
+            close_guardian_named_pipe(pipe_handle)
+        except BaseException as close_error:
+            raise WindowsPeerIdentityError(
+                "UNVERIFIED_PIPE_HANDLE_CLOSE_FAILED"
+            ) from close_error
+        raise authentication_error
+    return pipe_handle, server
 
 
 def verify_named_pipe_client(

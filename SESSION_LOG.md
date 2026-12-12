@@ -36,6 +36,12 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Added tests for valid Guardian service identity, wrong service identity and invalid pipe handles. Updated RT-31/readiness docs to distinguish the new primitive from production connection integration and cryptographic authentication.
 - The verifier is not wired into a client lifecycle yet. Real service token/process DACL access, protected key provisioning, authenticated dispatch and local Windows 11 verification remain open.
 
+## 2026-12-12 — Gate client pipe handles on Guardian server identity
+- Added `open_verified_guardian_named_pipe_client()`: it opens the local Guardian pipe, verifies the server process token against the provisioned Guardian service SID, and returns the handle only after successful verification.
+- If server identity verification fails, the helper closes the client pipe handle before propagating the failure; a close failure is surfaced as a separate fail-closed error.
+- Updated the RT-31/readiness records to distinguish this verified reference opener from a production Core/client lifecycle. The raw opener remains a low-level primitive and must not be used where server authentication is required.
+- Added mocked tests for successful gated open and failure teardown. Hosted Windows CI is required; actual service process-token access remains unverified.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
