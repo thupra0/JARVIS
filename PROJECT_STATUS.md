@@ -7,7 +7,7 @@
 - Authenticated session framing is version 2 and MAC-binds intended recipient identity in addition to sender, session, sequence and payload. v1 and v2 are wire-incompatible. A fresh per-connection key/session still requires a separate trusted bootstrap.
 - Output capture now uses one bounded bytearray to avoid per-fragment Python-object overhead. Authenticated-frame decoding rejects frames exceeding its calculated maximum size before deeper parsing.
 - Commit `d2e7e7d005280598bb2a02cc72df7f79e51e342a233ff65d474401b12cc3c744` passed all 12 hosted Windows CI jobs across Python 3.11-3.14, each repeated three times. This verifies the recipient-binding and buffer/frame-size changes, not the newer adapter-registry commit below.
-- Current adapter-registry commit: `7fa33c1e2453071e102b510a765224fd810b4c3e6ec42d6890511ba102aaee3b`. Its 12-job hosted Windows matrix has started; results are pending.
+- Adapter-registry commit `7fa33c1e2453071e102b510a765224fd810b4c3e6ec42d6890511ba102aaee3b` passed all 12 hosted Windows jobs across Python 3.11-3.14, with three repetitions per version: [run 48940577203](https://github.com/thupra0/JARVIS/actions/runs/48940577203).
 - The adapter registry is static wiring validation, not a sandbox or OS trust boundary. The dispatcher remains in-process and cooperative. Default operation and adapter registries remain empty.
 - Operational verdict remains **NOT READY** for real desktop automation or ERP access. Production worker isolation, real IPC, Windows peer identity, key custody, hard cancellation/supervision, durable receipts/recovery, OS-backed target validation, owner-approved operation specs and local Windows 11 adversarial tests remain open.
 
