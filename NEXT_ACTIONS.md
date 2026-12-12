@@ -383,3 +383,25 @@ JARVIS remains **NOT READY** for production desktop automation or ERP access. Th
 7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
 
 Three sequential same-user unauthenticated pipe attempts are now rejected before HELLO in the hosted harness; sustained/concurrent flood handling and service rate limiting remain open. The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
+
+
+## 2026-12-12 — Windows 11 acceptance preparation (laptop unavailable)
+
+- [x] Re-read current project rules, architecture, decisions and owner-review gates before preparing tests.
+- [x] Confirmed F7 authorizes harmless offline AppContainer prototype probes only; DECISIONS §8 / OWNER_REVIEW §A continue to require separate local approval for each Job Object stage and optional/race test.
+- [x] Added `docs/WINDOWS11_ACCEPTANCE_TEST_PLAN.md` with WIN11-LOCAL / HOSTED-WINDOWS-CI / STATIC / SYNTHETIC / BLOCKED evidence labels and explicit approval boundaries.
+- [x] Added a read-only Windows host inventory script and pure classification tests; CI now records the exact Windows product/build/runtime instead of implying `windows-latest` is Windows 11.
+- [x] Review hosted CI run after PR creation; 13/13 jobs passed and exact OS classification recorded as Windows Server 2025, not Windows 11.
+- [ ] Run the authorized AppContainer prototype probes on the owner's actual Windows 11 host when it is available, under a standard-user session and with exact build/runtime evidence.
+- [ ] Obtain separate approval before any local Job Object Stage 1/2/3–6/7 process experiment; do not batch-gate them.
+- [ ] Prepare a separate service experiment approval packet for real K1–K3 Session 0 tests; no production service install/elevation is authorized by this plan.
+
+Current limitation: owner laptop is unavailable. Windows 11 local acceptance is NOT RUN. Hosted Windows CI is supplemental and must not be called Windows 11 unless the inventory explicitly identifies it as such.
+
+
+### Hosted CI result — 2026-12-12
+- [x] PR #8 triggered workflow run 48982255282; verified all 13/13 jobs succeeded (inventory + 12 Python matrix jobs).
+- [x] Inventory confirms the hosted environment is Windows Server 2025 Datacenter, build 10.0.26100 UBR 33828, image windows-2025-vs2026 version 20261207.335.1, Python 3.13.17 x64, session ID 2.
+- [x] Each of the 12 matrix jobs completed the 693-test full suite; 8,316 full-suite test executions total. Guardian smoke: 129 tests per job. Job Object supervisor adapter passed; failure-path suite ran 6 tests; AppContainer identity/DACL/pipe probes passed.
+- [ ] Owner-laptop Windows 11 acceptance remains pending until device access returns. Do not label hosted Windows Server evidence as Windows 11.
+- [ ] Real Session 0 Guardian service / interactive-session K1–K3 test remains separately gated and is not part of this hosted run.
