@@ -17,8 +17,8 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 ## Current evidence baseline
 
 - Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
-- Latest code/test baseline: `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511` on `chatgpt-work`. Subsequent documentation/harness-output commits do not change the tested implementation.
-- Hosted Windows CI run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504): **12/12 jobs passed**, Python 3.11–3.14, three repetitions per version, **688 full-suite tests per job**, plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes.
+- Latest verified branch snapshot: `6ef6962aad16bbe4d8cc57ac135da5379cdb3c4b8d62007aac90f8a724e62f66` on `chatgpt-work`. The Guardian implementation baseline is `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511`; the later harness-only change clarifies the untested production service boundary.
+- Latest hosted Windows CI run [48964626110](https://github.com/thupra0/JARVIS/actions/runs/48964626110): **12/12 jobs passed**, Python 3.11–3.14, three repetitions per version, **688 full-suite tests per job**, plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes.
 - Hosted run [48963742011](https://github.com/thupra0/JARVIS/actions/runs/48963742011) also passed 12/12 jobs with 686 tests per job after the FREEZE-versus-STARTED race regression.
 - Hosted run [48963898578](https://github.com/thupra0/JARVIS/actions/runs/48963898578) confirmed that a same-user full-trust process can open the AppContainer-qualified pipe path but is rejected before authenticated session establishment. The pre-HELLO process-token preflight was subsequently validated in run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504).
 - Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, real Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
