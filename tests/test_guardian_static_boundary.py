@@ -129,7 +129,13 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("TOKEN_APPCONTAINER_SID_CLASS", source)
         self.assertIn("TOKEN_INTEGRITY_LEVEL_CLASS", source)
         self.assertNotIn("GetNamedPipeClientProcessId", source)
-        self.assertNotIn("OpenProcess(", source)
+        # The client may open only the server PID obtained from the pipe
+        # handle, and only with query-limited rights to inspect its token.
+        self.assertIn("GetNamedPipeServerProcessId", source)
+        self.assertEqual(source.count("kernel32.OpenProcess("), 1)
+        self.assertIn(
+            "PROCESS_QUERY_LIMITED_INFORMATION, False, server_pid.value", source
+        )
         self.assertIn("UNEXPECTED_APPCONTAINER_SID", source)
         self.assertIn("UNEXPECTED_USER_SID", source)
         self.assertIn("UNEXPECTED_INTEGRITY_LEVEL", source)
