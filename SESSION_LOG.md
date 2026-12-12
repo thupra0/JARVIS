@@ -1,3 +1,10 @@
+## 2026-12-12 — Explicit AppContainer process/thread DACL probe passes hosted Windows CI
+
+- Hosted run 48946467523 passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each.
+- The probe disables `SeDebugPrivilege`, launches suspended Core/Executor AppContainer children with explicit process and thread DACLs, assigns each to a kill-on-job-close cleanup job, closes the original full-access process/thread creation handles, and tests each sensitive process/thread access right separately.
+- Every tested direct same-user `OpenProcess` and `OpenThread` request was denied for both roles. This is a positive result for this specific DACL prototype, not proof of complete same-user isolation or production Guardian enforcement.
+- Still open: local Windows 11 rerun; Guardian service-SID access in the process DACL; handle theft/inheritance/duplication from the real Guardian service; cross-role attacker code; production launch integration; authenticated IPC and zero-side-effect authorization bypass tests.
+
 ## 2026-12-12 — Red-team discovery: AppContainer process DACL is not isolated by default
 
 - Hosted Windows run 48946114227 failed because the standard-user harness reopened an AppContainer child with sensitive process access. Follow-up run 48946176548 specifically reproduced `PROCESS_CREATE_THREAD`.

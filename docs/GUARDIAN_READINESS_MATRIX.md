@@ -1,3 +1,11 @@
+## 2026-12-12 — Explicit AppContainer process/thread DACL probe passed hosted Windows CI
+
+- Hosted run [48946467523](https://github.com/thupra0/JARVIS/actions/runs/48946467523) passed all 12/12 Windows jobs across Python 3.11–3.14, three repetitions each.
+- In each job, the harness disabled `SeDebugPrivilege`, launched harmless suspended Core/Executor AppContainer children with explicit process and thread security descriptors, assigned them to a kill-on-job-close cleanup Job Object, and closed the original full-access creation handles before attack checks.
+- The harness then attempted each sensitive process right separately (`PROCESS_TERMINATE`, `PROCESS_CREATE_THREAD`, VM read/write/operation, `PROCESS_DUP_HANDLE`, process creation, quota/information/query, suspend/resume, `WRITE_DAC`, `WRITE_OWNER`) and sensitive primary-thread rights (termination, suspend/resume, context, information, token, impersonation, DACL/owner changes). Windows denied every tested open for both roles.
+- This is a positive prototype result for direct same-user process/thread-object reopen attempts under the tested standard-token context. It does not prove handle theft from the real Guardian service, cross-role code execution, all injection paths, production process launch, Guardian service-SID access, IPC authentication or action authorization. The production bypass-proof checkbox remains OPEN.
+- Local Windows 11 rerun is required. The DACL prototype still needs integration into the Guardian-controlled production launcher with the provisioned Guardian service SID and review of handle inheritance/duplication.
+
 ## 2026-12-12 — AppContainer same-user access test found a real bypass
 
 - Hosted run [48946114227](https://github.com/thupra0/JARVIS/actions/runs/48946114227) failed: a standard-user process could reopen a Core AppContainer child with sensitive process rights. The follow-up run [48946176548](https://github.com/thupra0/JARVIS/actions/runs/48946176548) independently reproduced this for `PROCESS_CREATE_THREAD`.

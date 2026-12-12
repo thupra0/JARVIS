@@ -1,3 +1,10 @@
+## 2026-12-12 — Explicit AppContainer process/thread DACL probe passed hosted CI
+
+- Hosted Windows Actions run [48946467523](https://github.com/thupra0/JARVIS/actions/runs/48946467523) passed 12/12 jobs across Python 3.11–3.14, three repetitions each.
+- The new probe disables `SeDebugPrivilege`, creates suspended Core/Executor AppContainer children with explicit process/thread DACLs, assigns them to a kill-on-job-close Job Object, closes full-access creation handles, and verifies that a same-user standard-token process is denied every individually tested sensitive process and primary-thread right.
+- This validates a narrow DACL prototype only. It does not validate handle theft from the real Guardian service, cross-role malicious code, IPC, Guardian capability enforcement or production side effects. The main Guardian bypass-proof task remains NOT COMPLETE.
+- Next: rerun the probe locally on Windows 11; integrate the DACL policy into a Guardian-owned launcher with a narrowly scoped Guardian service-SID ACE; test handle inheritance/duplication and launch races; then build authenticated Guardian IPC and prove forged/expired/replayed requests produce zero side effects.
+
 ## 2026-12-12 — Same-user AppContainer access failure and DACL mitigation
 
 - Hosted Windows run [48946114227](https://github.com/thupra0/JARVIS/actions/runs/48946114227) exposed a real failure: a same-user standard-token process could reopen an AppContainer child with sensitive process rights. Follow-up run [48946176548](https://github.com/thupra0/JARVIS/actions/runs/48946176548) reproduced access to `PROCESS_CREATE_THREAD`.
