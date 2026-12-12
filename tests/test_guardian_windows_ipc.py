@@ -27,12 +27,16 @@ CONNECTION = "0123456789abcdef0123456789abcdef"
 EXECUTOR_EXPECTATION = WindowsPipePeerExpectation(
     user_sid="S-1-5-80-1-2-3-4-5",
     appcontainer_sid="S-1-15-2-10-20-30",
+    process_id=567,
+    process_creation_time_100ns=123456789,
 )
 EXECUTOR_IDENTITY = WindowsPipePeerIdentity(
     user_sid=EXECUTOR_EXPECTATION.user_sid,
     appcontainer_sid=EXECUTOR_EXPECTATION.appcontainer_sid,
     integrity_rid=0x1000,
     is_appcontainer=True,
+    process_id=567,
+    process_creation_time_100ns=123456789,
 )
 GUARDIAN_EXPECTATION = WindowsServicePeerExpectation(
     service_sid="S-1-5-80-5-4-3-2-1"

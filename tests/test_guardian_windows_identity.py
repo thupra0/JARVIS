@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+from dataclasses import replace
 import os
 import subprocess
 import sys
@@ -89,6 +90,63 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             integrity_rid=0x1000,
             is_appcontainer=True,
         )
+
+    def test_pipe_expectation_requires_process_id_and_creation_time_together(self):
+        with self.assertRaises(ValueError):
+            WindowsPipePeerExpectation(
+                self.expected.user_sid,
+                self.expected.appcontainer_sid,
+                process_id=123,
+            )
+        with self.assertRaises(ValueError):
+            WindowsPipePeerExpectation(
+                self.expected.user_sid,
+                self.expected.appcontainer_sid,
+                process_creation_time_100ns=123,
+            )
+        with self.assertRaises(ValueError):
+            WindowsPipePeerExpectation(
+                self.expected.user_sid,
+                self.expected.appcontainer_sid,
+                process_id=0,
+                process_creation_time_100ns=123,
+            )
+
+    @patch("guardian.windows_identity.inspect_named_pipe_client")
+    def test_verify_named_pipe_client_rejects_same_role_different_pid(self, inspect):
+        inspect.return_value = replace(
+            self.identity,
+            process_id=999,
+            process_creation_time_100ns=987654321,
+        )
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            process_id=123,
+            process_creation_time_100ns=987654321,
+        )
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "UNEXPECTED_PIPE_CLIENT_PROCESS_ID"
+        ):
+            verify_named_pipe_client(456, expected)
+
+    @patch("guardian.windows_identity.inspect_named_pipe_client")
+    def test_verify_named_pipe_client_rejects_pid_reuse_creation_time_mismatch(self, inspect):
+        inspect.return_value = replace(
+            self.identity,
+            process_id=123,
+            process_creation_time_100ns=222,
+        )
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            process_id=123,
+            process_creation_time_100ns=111,
+        )
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "UNEXPECTED_PIPE_CLIENT_PROCESS_INSTANCE"
+        ):
+            verify_named_pipe_client(456, expected)
 
     def test_expectation_rejects_unbounded_or_non_sid_values(self):
         for value in ("", "user", "S-1-" + "1" * 200):

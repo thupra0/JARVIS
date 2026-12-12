@@ -27,6 +27,8 @@ from guardian.runtime import InMemoryActionRuntimeRegistry
 EXPECTED = WindowsPipePeerExpectation(
     user_sid="S-1-5-80-1-2-3-4-5",
     appcontainer_sid="S-1-15-2-10-20-30",
+    process_id=567,
+    process_creation_time_100ns=123456789,
 )
 
 

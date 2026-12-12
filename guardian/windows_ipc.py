@@ -196,6 +196,8 @@ def accept_guardian_executor_channel(
     """
     if type(expected_executor) is not WindowsPipePeerExpectation:
         raise TypeError("expected_executor must be WindowsPipePeerExpectation")
+    if expected_executor.process_id is None:
+        raise ValueError("production Executor IPC requires an exact provisioned process instance")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= _MAX_HANDSHAKE_TIMEOUT_MS:
         raise ValueError("timeout_ms is out of range")
     try:

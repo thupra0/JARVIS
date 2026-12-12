@@ -77,6 +77,8 @@ class GuardianExecutorPipeService:
         WindowsServicePeerExpectation(guardian_service_sid)
         if type(expected_executor) is not WindowsPipePeerExpectation:
             raise TypeError("expected_executor must be an exact WindowsPipePeerExpectation")
+        if expected_executor.process_id is None:
+            raise ValueError("Guardian service requires the exact launched Executor process instance")
         if type(gateway) is not GuardianActionGateway:
             raise TypeError("gateway must be an exact GuardianActionGateway")
         for value, label in (

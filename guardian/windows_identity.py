@@ -21,7 +21,7 @@ import ctypes
 import os
 import re
 from ctypes import wintypes
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 TOKEN_QUERY = 0x0008
@@ -121,12 +121,37 @@ class _OVERLAPPED(ctypes.Structure):
     ]
 
 
+class _FILETIME(ctypes.Structure):
+    _fields_ = [("dwLowDateTime", wintypes.DWORD), ("dwHighDateTime", wintypes.DWORD)]
+
+
 @dataclass(frozen=True, slots=True)
 class WindowsPipePeerIdentity:
     user_sid: str
     appcontainer_sid: str
     integrity_rid: int
     is_appcontainer: bool
+    process_id: int | None = None
+    process_creation_time_100ns: int | None = None
+
+    def __post_init__(self) -> None:
+        if type(self.user_sid) is not str or type(self.appcontainer_sid) is not str:
+            raise TypeError("peer SID fields must be exact strings")
+        if type(self.integrity_rid) is not int or not 0 <= self.integrity_rid <= 0xFFFFFFFF:
+            raise ValueError("integrity_rid is out of range")
+        if type(self.is_appcontainer) is not bool:
+            raise TypeError("is_appcontainer must be an exact bool")
+        if (self.process_id is None) != (self.process_creation_time_100ns is None):
+            raise ValueError("process ID and creation time must be present together")
+        if self.process_id is not None and (
+            type(self.process_id) is not int or not 1 <= self.process_id <= 0xFFFFFFFF
+        ):
+            raise ValueError("process_id must be a positive unsigned 32-bit integer")
+        if self.process_creation_time_100ns is not None and (
+            type(self.process_creation_time_100ns) is not int
+            or not 1 <= self.process_creation_time_100ns <= 0xFFFFFFFFFFFFFFFF
+        ):
+            raise ValueError("process_creation_time_100ns must be a positive unsigned 64-bit integer")
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,10 +192,12 @@ class WindowsServicePeerExpectation:
 
 @dataclass(frozen=True, slots=True)
 class WindowsPipePeerExpectation:
-    """Provisioned values held by Guardian, never supplied by the peer."""
+    """Provisioned token and optional exact-process identity held by Guardian."""
 
     user_sid: str
     appcontainer_sid: str
+    process_id: int | None = None
+    process_creation_time_100ns: int | None = None
 
     def __post_init__(self) -> None:
         for value, name in (
@@ -185,6 +212,17 @@ class WindowsPipePeerExpectation:
                 raise ValueError(f"{name} must be a bounded Windows SID string")
         if not self.appcontainer_sid.startswith("S-1-15-2-"):
             raise ValueError("appcontainer_sid must use the AppContainer SID authority")
+        if (self.process_id is None) != (self.process_creation_time_100ns is None):
+            raise ValueError("process ID and creation time must be provisioned together")
+        if self.process_id is not None and (
+            type(self.process_id) is not int or not 1 <= self.process_id <= 0xFFFFFFFF
+        ):
+            raise ValueError("process_id must be a positive unsigned 32-bit integer")
+        if self.process_creation_time_100ns is not None and (
+            type(self.process_creation_time_100ns) is not int
+            or not 1 <= self.process_creation_time_100ns <= 0xFFFFFFFFFFFFFFFF
+        ):
+            raise ValueError("process_creation_time_100ns must be a positive unsigned 64-bit integer")
 
 
 class WindowsPeerIdentityError(RuntimeError):
@@ -241,6 +279,18 @@ def _windows_api():
         wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD),
     ]
     kernel32.GetNamedPipeServerProcessId.restype = wintypes.BOOL
+    kernel32.GetNamedPipeClientProcessId.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.GetNamedPipeClientProcessId.restype = wintypes.BOOL
+    kernel32.GetProcessTimes.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(_FILETIME),
+        ctypes.POINTER(_FILETIME),
+        ctypes.POINTER(_FILETIME),
+        ctypes.POINTER(_FILETIME),
+    ]
+    kernel32.GetProcessTimes.restype = wintypes.BOOL
     kernel32.OpenProcess.argtypes = [
         wintypes.DWORD, wintypes.BOOL, wintypes.DWORD,
     ]
@@ -662,6 +712,53 @@ def _inspect_service_token(advapi32, token) -> WindowsServicePeerIdentity:
             advapi32, token, TOKEN_RESTRICTED_SIDS_CLASS
         ),
     )
+
+
+def get_process_creation_time_100ns(process_handle: int) -> int:
+    """Return the creation FILETIME for a retained process handle."""
+    if type(process_handle) is not int or process_handle <= 0:
+        raise ValueError("process_handle must be a positive native handle")
+    kernel32, _ = _windows_api()
+    creation = _FILETIME()
+    exit_time = _FILETIME()
+    kernel_time = _FILETIME()
+    user_time = _FILETIME()
+    if not kernel32.GetProcessTimes(
+        wintypes.HANDLE(process_handle),
+        ctypes.byref(creation),
+        ctypes.byref(exit_time),
+        ctypes.byref(kernel_time),
+        ctypes.byref(user_time),
+    ):
+        raise _last_error("PROCESS_CREATION_TIME_QUERY_FAILED")
+    value = (int(creation.dwHighDateTime) << 32) | int(creation.dwLowDateTime)
+    if value <= 0:
+        raise WindowsPeerIdentityError("PROCESS_CREATION_TIME_INVALID")
+    return value
+
+
+def _inspect_named_pipe_client_process(
+    pipe_handle: int,
+) -> tuple[int, int]:
+    """Query client PID from the pipe and bind it to the current process instance."""
+    kernel32, _ = _windows_api()
+    client_pid = wintypes.DWORD()
+    if not kernel32.GetNamedPipeClientProcessId(
+        wintypes.HANDLE(pipe_handle), ctypes.byref(client_pid)
+    ):
+        raise _last_error("PIPE_CLIENT_PID_QUERY_FAILED")
+    if client_pid.value <= 0:
+        raise WindowsPeerIdentityError("PIPE_CLIENT_PID_INVALID")
+    process = kernel32.OpenProcess(
+        PROCESS_QUERY_LIMITED_INFORMATION, False, client_pid.value
+    )
+    if not process:
+        raise _last_error("PIPE_CLIENT_PROCESS_OPEN_FAILED")
+    try:
+        creation_time = get_process_creation_time_100ns(int(process))
+        return int(client_pid.value), creation_time
+    finally:
+        kernel32.CloseHandle(process)
 
 
 def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
@@ -1221,6 +1318,7 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
     kernel32, advapi32 = _windows_api()
     token = wintypes.HANDLE()
     impersonated = False
+    identity = None
     try:
         if not advapi32.ImpersonateNamedPipeClient(wintypes.HANDLE(pipe_handle)):
             raise _last_error("PIPE_CLIENT_IMPERSONATION_FAILED")
@@ -1229,7 +1327,7 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
             kernel32.GetCurrentThread(), TOKEN_QUERY, True, ctypes.byref(token)
         ):
             raise _last_error("PIPE_CLIENT_TOKEN_OPEN_FAILED")
-        return _inspect_token(advapi32, token)
+        identity = _inspect_token(advapi32, token)
     finally:
         if token:
             kernel32.CloseHandle(token)
@@ -1237,6 +1335,15 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
             # Reverting impersonation is a security boundary. Raising a normal
             # Exception would let a request loop continue as the client token.
             _fail_stop_after_revert_failure()
+
+    # Query the process only after RevertToSelf, under the Guardian service
+    # identity. The creation FILETIME closes the PID-reuse ambiguity.
+    process_id, creation_time = _inspect_named_pipe_client_process(pipe_handle)
+    return replace(
+        identity,
+        process_id=process_id,
+        process_creation_time_100ns=creation_time,
+    )
 
 
 def _receive_fixed_pipe_hello(pipe_handle: int, *, timeout_ms: int) -> None:
@@ -1460,4 +1567,9 @@ def verify_named_pipe_client(
     # higher-integrity peer because it may have a broader write surface.
     if identity.integrity_rid != 0x1000:
         raise WindowsPeerIdentityError("UNEXPECTED_INTEGRITY_LEVEL")
+    if expected.process_id is not None:
+        if identity.process_id != expected.process_id:
+            raise WindowsPeerIdentityError("UNEXPECTED_PIPE_CLIENT_PROCESS_ID")
+        if identity.process_creation_time_100ns != expected.process_creation_time_100ns:
+            raise WindowsPeerIdentityError("UNEXPECTED_PIPE_CLIENT_PROCESS_INSTANCE")
     return identity

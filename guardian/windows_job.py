@@ -706,6 +706,34 @@ class WindowsJobSupervisor:
                 for descriptor in descriptors:
                     kernel32.LocalFree(ctypes.c_void_p(descriptor))
 
+    def appcontainer_peer_expectation(
+        self,
+        process: ManagedProcess,
+    ):
+        """Create a pipe expectation pinned to this supervisor-owned process handle."""
+        from guardian.windows_identity import (
+            WindowsPipePeerExpectation,
+            get_process_creation_time_100ns,
+            inspect_process_appcontainer_identity,
+        )
+
+        with self._lock:
+            self._require_owned(process)
+            identity = inspect_process_appcontainer_identity(process._handle)
+            if (
+                not identity.is_appcontainer
+                or identity.integrity_rid != 0x1000
+                or identity.appcontainer_sid.startswith("S-1-15-2-") is False
+            ):
+                raise RuntimeError("managed process is not the expected Low AppContainer worker")
+            creation_time = get_process_creation_time_100ns(process._handle)
+            return WindowsPipePeerExpectation(
+                user_sid=identity.user_sid,
+                appcontainer_sid=identity.appcontainer_sid,
+                process_id=process.process_id,
+                process_creation_time_100ns=creation_time,
+            )
+
     def resume(self, process: ManagedProcess) -> None:
         """Resume only a still-owned AppContainer worker created by this supervisor."""
         with self._lock:
