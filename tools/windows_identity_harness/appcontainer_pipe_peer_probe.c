@@ -10,7 +10,9 @@ int wmain(int argc, wchar_t **argv) {
     const wchar_t *pipe_name = argv[1];
     HANDLE pipe = INVALID_HANDLE_VALUE;
     DWORD last_error = ERROR_SUCCESS;
-    ULONGLONG deadline = GetTickCount64() + 10000;
+    /* Exit before the Python-side 5 s accept timeout so it can report our
+       exact Win32 failure code instead of merely seeing a still-running child. */
+    ULONGLONG deadline = GetTickCount64() + 3500;
 
     /*
      * WaitNamedPipe only waits for an instance with a pending
@@ -36,7 +38,7 @@ int wmain(int argc, wchar_t **argv) {
         if (last_error != ERROR_PIPE_BUSY &&
             last_error != ERROR_FILE_NOT_FOUND &&
             last_error != ERROR_SEM_TIMEOUT) {
-            return 120 + (int)(last_error % 100);
+            return 0x20000 + (int)last_error;
         }
 
         if (!WaitNamedPipeW(pipe_name, 100)) {
@@ -44,14 +46,14 @@ int wmain(int argc, wchar_t **argv) {
             if (last_error != ERROR_PIPE_BUSY &&
                 last_error != ERROR_FILE_NOT_FOUND &&
                 last_error != ERROR_SEM_TIMEOUT) {
-                return 100 + (int)(last_error % 100);
+                return 0x30000 + (int)last_error;
             }
         }
         Sleep(10);
     }
 
     if (pipe == INVALID_HANDLE_VALUE) {
-        return 110 + (int)(last_error % 100);
+        return 0x10000 + (int)last_error;
     }
 
     static const char hello[] = "JARVIS-GUARDIAN-HELLO/1";
@@ -61,7 +63,7 @@ int wmain(int argc, wchar_t **argv) {
     )) {
         DWORD error = GetLastError();
         CloseHandle(pipe);
-        return 140 + (int)(error % 100);
+        return 0x40000 + (int)error;
     }
     if (written != (DWORD)(sizeof(hello) - 1)) {
         CloseHandle(pipe);
@@ -73,7 +75,7 @@ int wmain(int argc, wchar_t **argv) {
     if (!ReadFile(pipe, acknowledgement, sizeof(acknowledgement), &received, NULL)) {
         DWORD error = GetLastError();
         CloseHandle(pipe);
-        return 160 + (int)(error % 100);
+        return 0x50000 + (int)error;
     }
     CloseHandle(pipe);
     if (received != 2 || acknowledgement[0] != 'O' || acknowledgement[1] != 'K') {
