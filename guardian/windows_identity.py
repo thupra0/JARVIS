@@ -62,6 +62,8 @@ SERVICE_CONFIG_SERVICE_SID_INFO = 5
 SERVICE_SID_TYPE_RESTRICTED = 0x00000003
 SERVICE_STOPPED = 0x00000001
 MAX_PIPE_MESSAGE_BYTES = 1024 * 1024
+MAX_TOKEN_INFO_BYTES = 1024 * 1024
+MAX_SID_STRING_CHARS = 184
 PIPE_HELLO = b"JARVIS-GUARDIAN-HELLO/1"
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
@@ -134,10 +136,14 @@ class WindowsServicePeerExpectation:
     service_sid: str
 
     def __post_init__(self) -> None:
-        if type(self.service_sid) is not str or re.fullmatch(
-            r"S-1-5-80-(?:[0-9]+-){4}[0-9]+", self.service_sid
-        ) is None:
-            raise ValueError("service_sid must be a valid NT SERVICE SID")
+        if (
+            type(self.service_sid) is not str
+            or len(self.service_sid) > MAX_SID_STRING_CHARS
+            or re.fullmatch(
+                r"S-1-5-80-(?:[0-9]+-){4}[0-9]+", self.service_sid
+            ) is None
+        ):
+            raise ValueError("service_sid must be a bounded valid NT SERVICE SID")
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,8 +158,14 @@ class WindowsPipePeerExpectation:
             (self.user_sid, "user_sid"),
             (self.appcontainer_sid, "appcontainer_sid"),
         ):
-            if type(value) is not str or len(value) > 184 or re.fullmatch(r"S-1-(?:[0-9]+-)*[0-9]+", value) is None:
+            if (
+                type(value) is not str
+                or len(value) > MAX_SID_STRING_CHARS
+                or re.fullmatch(r"S-1-(?:[0-9]+-)*[0-9]+", value) is None
+            ):
                 raise ValueError(f"{name} must be a bounded Windows SID string")
+        if not self.appcontainer_sid.startswith("S-1-15-2-"):
+            raise ValueError("appcontainer_sid must use the AppContainer SID authority")
 
 
 class WindowsPeerIdentityError(RuntimeError):
@@ -530,6 +542,8 @@ def _token_buffer(advapi32, token, info_class: int) -> ctypes.Array:
     advapi32.GetTokenInformation(token, info_class, None, 0, ctypes.byref(needed))
     if not needed.value:
         raise _last_error("TOKEN_INFO_SIZE_FAILED")
+    if needed.value > MAX_TOKEN_INFO_BYTES:
+        raise WindowsPeerIdentityError("TOKEN_INFO_SIZE_EXCEEDED")
     buffer = ctypes.create_string_buffer(needed.value)
     if not advapi32.GetTokenInformation(
         token, info_class, buffer, needed, ctypes.byref(needed)
@@ -546,7 +560,10 @@ def _sid_string(advapi32, sid: ctypes.c_void_p) -> str:
         raise _last_error("SID_CONVERSION_FAILED")
     try:
         value = result.value or ""
-        if not value.startswith("S-1-"):
+        if (
+            len(value) > MAX_SID_STRING_CHARS
+            or re.fullmatch(r"S-1-(?:[0-9]+-)*[0-9]+", value) is None
+        ):
             raise WindowsPeerIdentityError("TOKEN_SID_INVALID")
         return value
     finally:

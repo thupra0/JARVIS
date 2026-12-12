@@ -18,6 +18,8 @@ from guardian.windows_identity import (
     PROCESS_QUERY_LIMITED_INFORMATION,
     verify_named_pipe_service_server,
     inspect_named_pipe_service_server,
+    _token_buffer,
+    TOKEN_USER_CLASS,
     open_verified_guardian_named_pipe_client,
     lookup_nt_service_sid,
     query_service_sid_type,
@@ -62,6 +64,12 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     WindowsPipePeerExpectation(value, self.expected.appcontainer_sid)
+        for value in ("S-1-5-18", "S-1-15-2-" + "1" * 200):
+            with self.subTest(appcontainer_sid=value):
+                with self.assertRaises(ValueError):
+                    WindowsPipePeerExpectation(
+                        self.expected.user_sid, value
+                    )
 
     def test_pipe_handle_must_be_a_positive_exact_integer(self):
         for value in (0, -1, True, "123", None):
@@ -283,6 +291,25 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         for handle in (0, -1, True, "99", None):
             with self.subTest(handle=handle), self.assertRaises(ValueError):
                 inspect_named_pipe_service_server(handle)
+
+    def test_service_peer_expectation_rejects_unbounded_sid(self):
+        oversized = "S-1-5-80-" + "-".join(["1"] * 100)
+        with self.assertRaises(ValueError):
+            WindowsServicePeerExpectation(oversized)
+
+    def test_token_buffer_rejects_os_reported_oversized_allocation(self):
+        def report_oversized_size(token, info_class, buffer, size, needed):
+            ctypes.cast(
+                needed, ctypes.POINTER(ctypes.c_uint32)
+            ).contents.value = 1024 * 1024 + 1
+            return False
+
+        get_token_information = Mock(side_effect=report_oversized_size)
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "TOKEN_INFO_SIZE_EXCEEDED"
+        ):
+            _token_buffer(get_token_information, 123, TOKEN_USER_CLASS)
+        get_token_information.assert_called_once()
 
     def test_service_peer_expectation_requires_virtual_service_sid(self):
         for sid in ("S-1-5-21-1-2-3-1001", "S-1-5-80-1-2", "S-1-5-80-1-2-3-4-5-extra"):

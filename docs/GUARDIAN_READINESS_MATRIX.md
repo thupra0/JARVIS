@@ -661,3 +661,11 @@ The 2026-12-11 status snapshots in earlier sections are historical. The current 
 A client can now use `open_verified_guardian_named_pipe_client()` to open the named pipe and return the handle only after querying the server PID directly from that pipe handle, opening the process with `PROCESS_QUERY_LIMITED_INFORMATION`, opening its token with `TOKEN_QUERY`, and verifying the expected Guardian virtual service SID as TokenUser, enabled TokenGroups and TokenRestrictedSids. The helper closes the client handle on any verification failure. The PID is diagnostic only; authorization uses the token identity. Platform-independent mocked tests cover the expected identity, wrong service identity and invalid handles; a native Windows test creates a real local pipe and confirms the server PID/token are obtained from the connected client handle.
 
 **Still open:** this primitive is not wired into a production Core/client connection lifecycle; actual Guardian service token and process DACL access must be verified on Windows. It does not provide cryptographic server authentication, session-key provisioning, authenticated message dispatch, or same-user process-object isolation. Operational verdict remains **NOT READY**.
+
+
+### 10. Bound token metadata and role-SID configuration inputs — 2026-12-12
+
+- Service identity expectations now reject SID strings longer than 184 characters.
+- AppContainer peer expectations require the AppContainer SID authority prefix `S-1-15-2-`, rather than accepting any syntactically valid Windows SID as a package SID.
+- Token-information allocations are capped at 1 MiB before allocating Python buffers, and token SID strings are checked for bounded length and SID syntax after conversion.
+- Regression tests cover oversized service SID, wrong AppContainer SID authority and oversized OS-reported token metadata. These checks harden parsing/configuration inputs; they do not replace OS token verification or production provisioning.
