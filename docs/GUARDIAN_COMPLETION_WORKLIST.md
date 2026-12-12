@@ -1,0 +1,180 @@
+# JARVIS GUARDIAN — Completion Worklist
+
+**Engineering checklist • Scope, remaining work, and completion order**
+
+Purpose: track the work required to turn Guardian's existing foundations and prototypes into a tested security supervisor for JARVIS. A checked foundation does not mean the feature is production-ready.
+
+**Tracking rule:** update this worklist only when implementation and evidence justify a status change. A passing unit test, prototype, design decision, or hosted CI run alone is not proof of production security.
+
+## Status legend
+
+| Status | Meaning |
+|---|---|
+| **Foundation / decision exists** | Some groundwork or an owner decision exists; production completion is not implied. |
+| **Remaining** | Implementation, integration, or proof is still required. |
+| **Future feature** | Intentionally deferred until Core and Executor exist. |
+
+## Current evidence baseline
+
+- Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
+- Code/test baseline: `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`.
+- Hosted Windows CI run [48960599218](https://github.com/thupra0/JARVIS/actions/runs/48960599218): 12/12 jobs passed, Python 3.11–3.14, three repetitions per version, 662 full-suite tests per job plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle and Job Object/AppContainer probes.
+- A further regression test for FREEZE racing the consumed-capability/STARTED boundary was added in commit `11d5818e4705a10d2ab9f2f3402b620136bcb66164929fffa59ffabbd52aee8a`; hosted run [48963231713](https://github.com/thupra0/JARVIS/actions/runs/48963231713) was queued at the time this worklist was created. Do not count this new test as passing until the run completes successfully.
+- Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
+- Operational readiness: **NOT PRODUCTION-READY** for real desktop automation or ERP access.
+
+---
+
+# 1. Guardian's brain and security rules
+
+**Foundation built • validation remains**
+
+- [x] Basic security states and transitions.
+- [x] Permission and capability foundations.
+- [x] Approval and action-policy foundations.
+- [ ] Validate all rules against real running components.
+- [ ] Prove that no unauthorised action can bypass Guardian.
+
+**Evidence / boundary:** Guardian's controller, policy, capability ledger, authenticated named-pipe/HMAC prototype, action gateway and phased Executor client/runtime exist. Hosted end-to-end tests exercise a synthetic read-only operation and verify that the local handler runs only after a valid Guardian `ACTION_STARTED` response. A lost STARTED acknowledgement does not run the handler and leaves authority unresolved. The new FREEZE-versus-STARTED race regression is awaiting CI. These are prototypes and test fixtures, not a production deployment. No complete proof exists for every rule against installed, independently running production components or for zero-side-effect rejection across all attack paths.
+
+# 2. Actual Windows service identity
+
+**Partially implemented • production installation remains**
+
+- [x] Choose dedicated identity: `NT SERVICE\\JARVISGuardian`.
+- [x] Restrict service-configuration helpers to Guardian.
+- [ ] Implement actual Guardian Windows service installation.
+- [ ] Configure restricted service permissions.
+- [ ] Verify the real service identity on the owner's Windows laptop.
+- [ ] Test that other processes cannot impersonate Guardian.
+
+**Evidence / boundary:** the owner approved the dedicated restricted virtual service identity and one-time administrator approval for initial installation. The service-side IPC host checks its current process service identity and is designed to run inside Guardian. It is not registered, installed or started through the Windows Service Control Manager. Service-object DACLs, SCM configuration restrictions, maintenance principal, installer and local identity validation remain incomplete.
+
+# 3. Secure communication (IPC)
+
+**Prototype foundations exist • production IPC remains**
+
+- [x] Initial named-pipe and token-inspection prototypes.
+- [x] Strict server/client SID validation in the pipe ACL builder.
+- [x] Authenticated message-protocol groundwork.
+- [ ] Implement production Windows named-pipe communication.
+- [ ] Verify the connecting process identity.
+- [ ] Bind identities to actual Core and Executor roles.
+- [ ] Prevent impersonation and unauthorised connections.
+- [ ] Test race conditions, PID reuse, and handle cleanup.
+
+**Evidence / boundary:** the prototype creates a protected local named pipe, validates service/AppContainer token identity, binds the peer to PID plus process-creation time, and establishes fresh per-connection HMAC framing with sequence/replay checks. Hosted native probes cover the tested same-session path. Production service-to-interactive-session binding remains unproved: a real service normally runs in Session 0 while Executor is interactive. The Core/Executor identities have an approved offline prototype direction (distinct AppContainers), not production approval. Endpoint squatting, service endpoint authentication, handle theft/inheritance and full PID-reuse/race acceptance remain open.
+
+# 4. Secure key provisioning
+
+**Remaining**
+
+- [ ] Secure first-time key generation.
+- [ ] Secure key delivery to authorised components.
+- [ ] Protected key storage.
+- [ ] Key rotation.
+- [ ] Revocation and recovery.
+- [ ] Prevent unauthorised components from obtaining keys.
+
+**Evidence / boundary:** handshake code currently creates fresh session keys in memory. That is per-session cryptographic groundwork, not a protected first-install provisioning, persistent key-custody, rotation, revocation or recovery system. No production key store is selected or approved.
+
+# 5. Process isolation and containment
+
+**Job Object groundwork exists • production isolation remains**
+
+- [x] Windows Job Object groundwork.
+- [ ] Decide Core and Executor Windows identities.
+- [ ] Implement actual process isolation.
+- [ ] Prevent unauthorised process access.
+- [ ] Implement hard cancellation and timeouts.
+- [ ] Contain child processes.
+- [ ] Prove Guardian can terminate misbehaving processes.
+- [ ] Test containment against malicious behaviour.
+
+**Evidence / boundary:** the owner approved distinct Core and Executor AppContainer identities for offline prototyping only. A Windows launch prototype uses suspended creation, explicit process/thread DACLs, creation-time Job Object assignment and token checks before resume. Hosted probes deny the specific tested process/thread rights. This is not a full same-user malware isolation proof. Core/Executor production identity deployment, descendant accounting, creator-death windows, handle duplication/inheritance/theft, hard cancellation and production termination evidence remain open. No three-service topology or broad broker architecture is approved.
+
+# 6. Permanent security records
+
+**Persistence groundwork exists • authoritative records remain**
+
+- [x] Basic persistence groundwork.
+- [x] SQLite repository foundations.
+- [ ] Implement authoritative security receipts.
+- [ ] Protect records against tampering.
+- [ ] Prevent rollback to old security states.
+- [ ] Verify recovery after crashes.
+- [ ] Audit approvals, denials, freezes, and restarts.
+
+**Evidence / boundary:** the SQLite candidate provides transactional state-plus-audit commits, revision compare-and-swap and schema checks; backup/recovery helpers and tests exist. It is not authenticated, anti-rollback protected or proven with production Windows ACLs and protected key custody. Executor completion receipts are authenticated Executor attestations, not independent proof that arbitrary work stopped. The repository is not selected as authoritative production storage.
+
+# 7. Crash recovery and maintenance
+
+**Policy decisions approved • implementation remains**
+
+- [x] Recovery policy: restart into FROZEN.
+- [x] Human authorisation required before automation resumes.
+- [x] Separate owner-authorised maintenance concept.
+- [ ] Implement production crash recovery.
+- [ ] Test corrupted state and interrupted updates.
+- [ ] Implement authorised maintenance and uninstall procedures.
+- [ ] Verify recovery never silently re-enables automation.
+
+**Evidence / boundary:** controller logic forces ordinary RUNNING/FROZEN startup into FROZEN and keeps interrupted DISENGAGING blocked; DISENGAGED recovery requires a separate human-authorised recovery path and evidence. SQLite backup/recovery candidates exist. There is no approved production first-install/recovery workflow, complete consumed/started-action recovery across crashes, protected authoritative state, service installer/updater, maintenance executable or uninstall flow. Corrupt/missing/ambiguous state must remain fail-closed.
+
+# 8. Full security testing and red-teaming
+
+**Test and CI groundwork exists • full acceptance remains**
+
+- [x] Unit-test and CI groundwork.
+- [x] Multiple Python-version CI testing.
+- [ ] Impersonation attacks.
+- [ ] IPC message tampering.
+- [ ] Replay attacks.
+- [ ] Permission-bypass attempts.
+- [ ] Malicious Core/Executor behaviour.
+- [ ] Crash and forced-termination tests.
+- [ ] Recovery and persistence attacks.
+- [ ] Full Windows 11 laptop acceptance testing.
+
+**Evidence / boundary:** existing tests include authenticated-frame tampering/replay/sequence checks, identity contract checks, AppContainer access probes, gateway authorization/replay/connection-binding tests, lost-acknowledgement handling, Job Object harnesses and recovery tests. The checklist remains open because the entire attack matrix is not complete and hosted CI is not local Windows 11 acceptance. Same-user attacker coverage is finite and must not be overstated. A full integrated independent red-team review remains required.
+
+# 9. Guardian security scanner in the HUD
+
+**Future feature • defer until Core and Executor exist**
+
+- [ ] Add a Guardian scan button to the HUD.
+- [ ] Scan Core for malicious or suspicious code.
+- [ ] Scan Executor for malicious or suspicious code.
+- [ ] Detect unexpected file changes.
+- [ ] Check component integrity.
+- [ ] Check security configurations.
+- [ ] Display findings and severity.
+- [ ] Require human approval for remediation.
+
+**Evidence / boundary:** intentionally deferred. Do not build a HUD scanner before Core and Executor exist as real components and the scanner's trust boundary, signing/integrity model and remediation authorization are designed.
+
+# Recommended completion order
+
+1. Validate Guardian's rules against real running components and prove that unauthorised actions cannot bypass Guardian. This is the first engineering task.
+2. Secure IPC and component identity.
+3. Secure key provisioning.
+4. Implement and verify the real Windows Guardian service.
+5. Implement Core and Executor process isolation and containment.
+6. Complete permanent security records and crash recovery.
+7. Run full red-team testing and Windows laptop acceptance.
+8. Build the HUD security scanner after Core and Executor exist.
+
+# Owner decisions and boundaries
+
+- Guardian's runtime identity is the dedicated restricted service identity `NT SERVICE\\JARVISGuardian`.
+- Initial installation requires one-time administrator approval; normal runtime should be restricted.
+- After a crash/restart, Guardian returns to FROZEN and automation remains disabled until explicit human authorisation.
+- Updates and uninstall require owner-authorised maintenance through a separate elevated maintenance process, with auditing and explicit uninstall approval.
+- These decisions apply to Guardian only. Core and Executor identity architecture is still undecided for production; distinct AppContainer identities are approved for offline prototyping only.
+- Do not treat AppContainer, a three-service topology, or a broker architecture as approved for production.
+
+# Current readiness warning
+
+**Guardian is NOT production-ready for real desktop automation or ERP access.** Existing components include foundations and prototypes, but there is not yet a proven production Guardian-to-Core/Executor trust boundary, trusted key provisioning, verified installed service identities, or complete process isolation and recovery.
+
+The owner must run local Windows 11 acceptance commands and approve separately gated machine-level actions. No production service installation, administrator elevation, protected-action enablement, real desktop automation or ERP access is authorised by this worklist.
