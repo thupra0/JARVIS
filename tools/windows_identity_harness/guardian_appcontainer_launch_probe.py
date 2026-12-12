@@ -57,7 +57,7 @@ def main() -> int:
     executable = os.path.join(
         os.environ.get("WINDIR", r"C:\Windows"), "System32", "whoami.exe"
     )
-    supervisor = WindowsJobSupervisor(max_processes=4, max_job_processes=8)
+    supervisor = WindowsJobSupervisor(max_processes=6, max_job_processes=8)
     try:
         for role, profile in (
             ("Core", "JARVIS.Core.IdentityProbe"),
