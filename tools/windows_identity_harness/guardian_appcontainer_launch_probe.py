@@ -8,11 +8,23 @@ from __future__ import annotations
 
 import ctypes
 import os
+import shutil
+import uuid
 
 if os.name != "nt":
     raise SystemExit("Windows only")
 
-from guardian.windows_job import WindowsJobSupervisor
+from guardian.windows_job import (
+    WindowsJobSupervisor,
+    get_appcontainer_local_data_path,
+)
+from guardian.windows_identity import (
+    close_guardian_named_pipe,
+    connect_guardian_named_pipe,
+    create_guardian_named_pipe,
+    receive_guardian_hello_and_verify,
+    write_guardian_pipe_message,
+)
 from tools.windows_identity_harness import appcontainer_probe as base
 from tools.windows_identity_harness.appcontainer_access_probe import (
     assert_denied,
@@ -76,6 +88,75 @@ def main() -> int:
             executor_sid = base._sid_text(executor_sid_ptr)
         finally:
             base.advapi32.FreeSid(executor_sid_ptr)
+
+        native_probe = os.environ.get("JARVIS_APPCONTAINER_PIPE_PROBE")
+        if native_probe and os.path.isfile(native_probe):
+            # The native client uses only Kernel32, so it can run under the
+            # LowBox token without depending on Python/.NET runtime DLLs.
+            profile_local = get_appcontainer_local_data_path(executor_sid)
+            profile_temp = os.path.join(profile_local, "Temp")
+            os.makedirs(profile_temp, exist_ok=True)
+            appcontainer_probe = os.path.join(
+                profile_temp, "JarvisPipePeerProbe.exe"
+            )
+            shutil.copyfile(native_probe, appcontainer_probe)
+
+            pipe_name = (
+                rf"\\.\pipe\LOCAL\JARVIS.Guardian.Probe-{uuid.uuid4().hex}"
+            )
+            pipe_handle = create_guardian_named_pipe(
+                pipe_name,
+                service_sid="S-1-5-80-1-2-3-4-5",
+                client_role_sid=executor_sid,
+            )
+            try:
+                pipe_peer = supervisor.launch_appcontainer(
+                    appcontainer_probe,
+                    args=(pipe_name,),
+                    package_sid=executor_sid,
+                    environment={
+                        "SystemRoot": os.environ["SystemRoot"],
+                        "WINDIR": os.environ["SystemRoot"],
+                        "PATH": os.path.join(os.environ["SystemRoot"], "System32"),
+                    },
+                    resume_immediately=False,
+                )
+                expected_peer = supervisor.appcontainer_peer_expectation(
+                    pipe_peer,
+                    expected_appcontainer_sid=executor_sid,
+                )
+                supervisor.resume(pipe_peer)
+                connect_guardian_named_pipe(pipe_handle, timeout_ms=10000)
+                peer_identity = receive_guardian_hello_and_verify(
+                    pipe_handle, expected_peer, timeout_ms=10000
+                )
+                if (
+                    peer_identity.process_id != pipe_peer.process_id
+                    or peer_identity.process_creation_time_100ns
+                    != expected_peer.process_creation_time_100ns
+                ):
+                    raise AssertionError(
+                        "named-pipe identity did not match retained process instance"
+                    )
+                write_guardian_pipe_message(
+                    pipe_handle, b"OK", timeout_ms=10000
+                )
+                pipe_exit = supervisor.wait(pipe_peer, timeout_ms=10000)
+                if pipe_exit != 0:
+                    raise AssertionError(
+                        f"native AppContainer named-pipe peer failed: {pipe_exit}"
+                    )
+                print(
+                    "[PASS] Real AppContainer worker connected to LOCAL pipe, "
+                    "sent HELLO, and matched exact PID + creation FILETIME"
+                )
+            finally:
+                close_guardian_named_pipe(pipe_handle)
+        else:
+            print(
+                "[SKIP] Native AppContainer pipe client was not compiled; "
+                "token-based DACL access checks still run."
+            )
 
         target = supervisor.launch_appcontainer(
             executable,

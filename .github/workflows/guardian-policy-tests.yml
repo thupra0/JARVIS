@@ -108,5 +108,21 @@ jobs:
       - name: Run same-user AppContainer process-object access probe
         run: python -m tools.windows_identity_harness.appcontainer_access_probe
       
+      - name: Build native AppContainer named-pipe peer probe
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "vswhere.exe was not found." }
+          $installPath = & $vswhere -latest -products "*" -requires "Microsoft.VisualStudio.Component.VC.Tools.x86.x64" -property installationPath
+          if (-not $installPath) { throw "MSVC x64 C++ tools were not found." }
+          $vcvars = Join-Path $installPath "VC\Auxiliary\Build\vcvars64.bat"
+          $source = Join-Path $PWD "tools\windows_identity_harness\appcontainer_pipe_peer_probe.c"
+          $output = Join-Path $env:RUNNER_TEMP "jarvis_appcontainer_pipe_peer_probe.exe"
+          if (-not (Test-Path $vcvars)) { throw "vcvars64.bat was not found." }
+          $command = 'call "' + $vcvars + '" >nul && cl.exe /nologo /O2 /MT /W4 "' + $source + '" /Fe:"' + $output + '"'
+          cmd.exe /d /s /c $command
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) { throw "Native peer probe compilation failed." }
+          Add-Content -Path $env:GITHUB_ENV -Value "JARVIS_APPCONTAINER_PIPE_PROBE=$output"
+      
       - name: Run AppContainer creation-time Job Object and DACL launch probe
         run: python -m tools.windows_identity_harness.guardian_appcontainer_launch_probe
