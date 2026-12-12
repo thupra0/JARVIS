@@ -183,6 +183,51 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn("configure_jarvis_service_sid_restricted", source)
         self.assertIn("SERVICE_MUST_BE_STOPPED_FOR_SID_CHANGE", source)
 
+    def test_guardian_gateway_has_no_executor_handler_or_dispatch_surface(self):
+        gateway_path = GUARDIAN_ROOT / "action_gateway.py"
+        source = gateway_path.read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=str(gateway_path))
+
+        imported_roots = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported_roots.update(alias.name.split(".", 1)[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported_roots.add(node.module.split(".", 1)[0])
+        self.assertNotIn("executor", imported_roots)
+        self.assertNotIn("InProcessDispatcher", source)
+        self.assertNotIn("self._handlers", source)
+        self.assertNotIn("GuardianActionExecutionContext", source)
+
+        gateway_class = next(
+            node for node in tree.body
+            if isinstance(node, ast.ClassDef) and node.name == "GuardianActionGateway"
+        )
+        constructor = next(
+            node for node in gateway_class.body
+            if isinstance(node, ast.FunctionDef) and node.name == "__init__"
+        )
+        constructor_parameters = {
+            argument.arg for argument in constructor.args.args
+        }
+        self.assertNotIn("handlers", constructor_parameters)
+        self.assertEqual(
+            constructor_parameters,
+            {"self", "controller", "operation_registry", "max_pending_actions", "clock"},
+        )
+        attributes = {
+            node.attr for node in ast.walk(gateway_class)
+            if isinstance(node, ast.Attribute)
+        }
+        self.assertNotIn("_handlers", attributes)
+
+    def test_guardian_and_executor_default_operation_registries_are_empty(self):
+        from executor.registry import DEFAULT_OPERATION_REGISTRY
+        from guardian.action_policy import GuardianOperationRegistry
+
+        self.assertEqual(DEFAULT_OPERATION_REGISTRY.operation_ids, frozenset())
+        self.assertEqual(GuardianOperationRegistry().operation_ids, frozenset())
+
     def test_default_guardian_assembly_remains_non_operational(self):
         controller = create_disabled_guardian_controller()
         snapshot = controller.snapshot()

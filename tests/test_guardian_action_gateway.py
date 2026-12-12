@@ -304,6 +304,118 @@ class GuardianActionGatewayTests(unittest.TestCase):
         self.assertEqual(self.gateway.in_flight_request_ids, frozenset({"started-001"}))
         self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset({"started-001"}))
 
+    def test_abort_after_start_is_denied_and_preserves_inflight(self):
+        authorization = self.authorize()
+        self.execute("action-001", authorization["body"]["capability"])
+        denied = self.gateway.handle_message(
+            self.channel,
+            request_message(
+                "action-001", "ACTION_ABORT",
+                {"capability": authorization["body"]["capability"]},
+            ),
+        )
+        self.assertEqual(denied["message_type"], "ACTION_DENIED")
+        self.assertEqual(
+            denied["body"]["reason_code"],
+            "UNKNOWN_OR_ALREADY_CONSUMED_REQUEST",
+        )
+        self.assertEqual(self.gateway.in_flight_request_ids, frozenset({"action-001"}))
+        self.assertEqual(
+            self.controller._action_registry.in_flight_action_ids(),
+            frozenset({"action-001"}),
+        )
+
+    def test_completion_from_a_different_authenticated_connection_is_denied(self):
+        authorization = self.authorize()
+        self.execute("action-001", authorization["body"]["capability"])
+        foreign_connection = AuthenticatedExecutorConnection(
+            principal_id="executor", connection_id="authenticated-pipe-foreign"
+        )
+        foreign_channel = GuardianExecutorChannel(
+            pipe_handle=125,
+            session=AuthenticatedSession(
+                key=b"F" * 32, session_id=b"Q" * 16,
+                local_id="guardian", peer_id="executor",
+            ),
+            peer_identity=PEER,
+            executor_connection=foreign_connection,
+        )
+        body = {
+            "operation_id": "files.read",
+            "status": "SUCCEEDED",
+            "completion_proof": COMPLETION_PROOF,
+            "output_bytes": 2,
+            "output_sha256": hashlib.sha256(b"ok").hexdigest(),
+        }
+        denied = self.gateway.handle_message(
+            foreign_channel,
+            request_message("action-001", "ACTION_COMPLETE", body),
+        )
+        self.assertEqual(denied["message_type"], "ACTION_DENIED")
+        self.assertEqual(
+            denied["body"]["reason_code"],
+            "UNKNOWN_OR_NOT_STARTED_REQUEST",
+        )
+        self.assertEqual(self.gateway.in_flight_request_ids, frozenset({"action-001"}))
+        foreign_channel._closed = True
+
+    def test_duplicate_completion_after_success_is_rejected(self):
+        authorization = self.authorize()
+        self.execute("action-001", authorization["body"]["capability"])
+        first = self.complete("action-001")
+        second = self.complete("action-001")
+        self.assertEqual(first["message_type"], "ACTION_COMPLETED")
+        self.assertEqual(second["message_type"], "ACTION_DENIED")
+        self.assertEqual(
+            second["body"]["reason_code"],
+            "UNKNOWN_OR_NOT_STARTED_REQUEST",
+        )
+        self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
+
+    def test_invalid_terminal_status_or_digest_never_completes_action(self):
+        authorization = self.authorize()
+        self.execute("action-001", authorization["body"]["capability"])
+        bad_status = self.complete("action-001", status="MAYBE")
+        self.assertEqual(bad_status["message_type"], "ACTION_DENIED")
+        self.assertEqual(bad_status["body"]["reason_code"], "INVALID_TERMINAL_STATUS")
+        bad_digest = self.complete("action-001", output_sha256="A" * 64)
+        self.assertEqual(bad_digest["message_type"], "ACTION_DENIED")
+        self.assertEqual(bad_digest["body"]["reason_code"], "INVALID_COMPLETION_RECEIPT")
+        self.assertEqual(self.gateway.in_flight_request_ids, frozenset({"action-001"}))
+
+    def test_concurrent_duplicate_completion_can_close_action_only_once(self):
+        authorization = self.authorize()
+        self.execute("action-001", authorization["body"]["capability"])
+        barrier = threading.Barrier(3)
+        responses = []
+        response_lock = threading.Lock()
+
+        def worker():
+            barrier.wait()
+            response = self.complete("action-001")
+            with response_lock:
+                responses.append(response)
+
+        first = threading.Thread(target=worker)
+        second = threading.Thread(target=worker)
+        first.start()
+        second.start()
+        barrier.wait()
+        first.join(timeout=3)
+        second.join(timeout=3)
+        self.assertFalse(first.is_alive())
+        self.assertFalse(second.is_alive())
+        self.assertEqual(
+            sum(response["message_type"] == "ACTION_COMPLETED" for response in responses),
+            1,
+        )
+        self.assertEqual(
+            sum(response["message_type"] == "ACTION_DENIED" for response in responses),
+            1,
+        )
+        self.assertEqual(self.gateway.in_flight_request_ids, frozenset())
+        self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
+
     def test_only_one_active_action_is_allowed_per_connection(self):
         first = self.authorize("first-001")
         self.assertEqual(first["message_type"], "ACTION_AUTHORIZED")
