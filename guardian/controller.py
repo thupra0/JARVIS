@@ -332,6 +332,24 @@ class GuardianController:
                 return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
         return self._capability_ledger.issue(executor=executor, request=request)
 
+    def revoke_executor_connection(
+        self,
+        *,
+        executor: AuthenticatedExecutorConnection,
+    ) -> int:
+        """Revoke all unconsumed grants bound to a disconnected IPC connection.
+
+        This method never clears or completes actions that already crossed the
+        RESERVED -> STARTED boundary. Those remain in-flight for trusted
+        operation-specific reconciliation, including after FREEZE.
+        """
+        if type(executor) is not AuthenticatedExecutorConnection:
+            raise TypeError("executor must be an authenticated connection identity")
+        if self._capability_ledger is None:
+            return 0
+        with self._lock:
+            return self._capability_ledger.revoke_connection(executor)
+
     def consume_action_capability(
         self,
         *,

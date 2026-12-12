@@ -403,6 +403,32 @@ class ActionCapabilityLedger:
         with self._lock:
             self._active.clear()
 
+    def revoke_connection(
+        self,
+        executor: AuthenticatedExecutorConnection,
+    ) -> int:
+        """Revoke unconsumed grants for one authenticated pipe connection.
+
+        Seen request IDs and token hashes are deliberately retained, so a
+        disconnected Executor cannot reuse a request ID or token after reconnect.
+        Already-consumed/in-flight reservations are not modified.
+        """
+        if type(executor) is not AuthenticatedExecutorConnection:
+            raise TypeError("executor must be an AuthenticatedExecutorConnection")
+        with self._lock:
+            revoked = [
+                token_hash
+                for token_hash, grant in self._active.items()
+                if (
+                    grant.executor_principal_id == executor.principal_id
+                    and grant.executor_connection_id == executor.connection_id
+                )
+            ]
+            for token_hash in revoked:
+                del self._active[token_hash]
+            return len(revoked)
+
+
     def _safe_snapshot(self) -> GuardianSnapshot:
         snapshot = self._snapshot_provider.snapshot()
         if type(snapshot) is not GuardianSnapshot:
