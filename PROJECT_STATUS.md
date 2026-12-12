@@ -25,3 +25,14 @@
 7. Complete integrated independent red-team review and owner-laptop acceptance before enabling any protected operation.
 
 See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_ACTIONS.md` for the engineering queue.
+
+
+## 2026-12-12 — Windows 11 acceptance preparation
+
+- Added `docs/WINDOWS11_ACCEPTANCE_TEST_PLAN.md` covering current AppContainer prototype checks, Job Object stage gates, Session 0 K1–K3 blockers, synthetic persistence tests and human-presence UI candidate evaluation.
+- Added `tools/windows_identity_harness/windows_environment_report.py`, a read-only inventory of Windows product/edition/build/UBR, Python runtime/bitness and process session ID. It classifies Windows 11 by explicit ProductName and Windows Server separately; it does not infer from build number alone.
+- Added pure classification tests in `tests/test_windows_environment_report.py` and a one-run hosted inventory job to `.github/workflows/guardian-policy-tests.yml`.
+- The existing workflow's `windows-latest` runner is not assumed to be Windows 11. The new job emits the actual product/build and runner image for evidence classification.
+- The owner laptop is unavailable, so **no Windows 11 local test was run**. No AppContainer profile was provisioned on the owner's laptop, no local process/Job Object experiment was run, no service was installed, and no elevation or system security change occurred.
+- Local scratch-copy validation only: 5 pure product-classification cases passed and Python syntax compilation passed. This is not a Windows test and not a run of the repository's actual GitHub CI workflow.
+- Production service K1–K3 testing remains blocked pending a separate, narrowly scoped owner-approved service experiment. Protected actions remain disabled; readiness remains NOT PRODUCTION-READY.
