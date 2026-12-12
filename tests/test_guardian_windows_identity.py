@@ -655,87 +655,60 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
     def test_appcontainer_pipe_server_path_is_resolved_to_package_namespace(self):
         from guardian.windows_identity import _qualify_appcontainer_local_pipe_name
 
-        with (
-            patch("guardian.windows_identity._windows_api") as windows_api,
-            patch("guardian.windows_identity.ctypes.WinDLL") as win_dll,
-        ):
+        with patch("guardian.windows_identity._windows_api") as windows_api, patch(
+            "guardian.windows_identity.ctypes.WinDLL"
+        ) as win_dll:
             class Kernel:
-                def LocalFree(self, pointer):
-                    return pointer
-
-                def GetCurrentProcessId(self):
-                    return 100
-
-                def ProcessIdToSessionId(self, pid, output):
-                    ctypes.cast(
-                        output, ctypes.POINTER(ctypes.c_uint32)
-                    ).contents.value = 1
-                    return True
-
-                def GetAppContainerNamedObjectPath(
-                    self, token, sid, capacity, buffer, required
-                ):
-                    self.object_path_calls = getattr(self, "object_path_calls", 0) + 1
-                    if buffer is None:
-                        ctypes.cast(
-                            required, ctypes.POINTER(ctypes.c_uint32)
-                        ).contents.value = 32
-                        return False
-                    ctypes.cast(buffer, ctypes.c_wchar_p).value = (
-                        r"\\Sessions\\1\\AppContainerNamedObjects\\S-1-15-2-123"
-                    )
-                    ctypes.cast(
-                        required, ctypes.POINTER(ctypes.c_uint32)
-                    ).contents.value = 32
-                    return True
+                pass
 
             class Advapi:
-                def ConvertStringSidToSidW(self, sid, output):
-                    ctypes.cast(
-                        output, ctypes.POINTER(ctypes.c_void_p)
-                    ).contents.value = 0x1234
-                    return True
-
-            class Userenv:
-                def __init__(self):
-                    self.calls = 0
-
-                def GetAppContainerNamedObjectPath(
-                    self, token, sid, capacity, buffer, required
-                ):
-                    self.calls += 1
-                    if buffer is None:
-                        ctypes.cast(
-                            required, ctypes.POINTER(ctypes.c_uint32)
-                        ).contents.value = 32
-                        return False
-                    ctypes.cast(buffer, ctypes.c_wchar_p).value = (
-                        r"\Sessions\1\AppContainerNamedObjects\S-1-15-2-123"
-                    )
-                    ctypes.cast(
-                        required, ctypes.POINTER(ctypes.c_uint32)
-                    ).contents.value = 32
-                    return True
+                pass
 
             kernel = Kernel()
             advapi = Advapi()
-            userenv = Userenv()
 
-            def load_dll(name, **kwargs):
-                return advapi if name == "advapi32" else userenv
+            def convert_sid(sid, output):
+                ctypes.cast(
+                    output, ctypes.POINTER(ctypes.c_void_p)
+                ).contents.value = 0x1234
+                return True
 
-            win_dll.side_effect = load_dll
+            advapi.ConvertStringSidToSidW = Mock(side_effect=convert_sid)
+            kernel.LocalFree = Mock(side_effect=lambda pointer: pointer)
+            object_path_calls = []
+
+            def get_object_path(token, sid, capacity, buffer, required):
+                object_path_calls.append((token, sid, capacity))
+                if buffer is None:
+                    ctypes.cast(
+                        required, ctypes.POINTER(ctypes.c_uint32)
+                    ).contents.value = 64
+                    return False
+                ctypes.cast(buffer, ctypes.c_wchar_p).value = (
+                    r"\Sessions\1\AppContainerNamedObjects\S-1-15-2-123"
+                )
+                ctypes.cast(
+                    required, ctypes.POINTER(ctypes.c_uint32)
+                ).contents.value = 64
+                return True
+
+            kernel.GetAppContainerNamedObjectPath = Mock(side_effect=get_object_path)
             windows_api.return_value = (kernel, advapi)
+            win_dll.return_value = advapi
 
             resolved = _qualify_appcontainer_local_pipe_name(
                 r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
                 "S-1-15-2-123",
                 session_id=1,
             )
+
         self.assertEqual(
             resolved,
             r"\\.\pipe\Sessions\1\AppContainerNamedObjects\S-1-15-2-123\JARVIS.Guardian.Executor",
         )
+        self.assertEqual(len(object_path_calls), 2)
+        self.assertEqual(kernel.GetAppContainerNamedObjectPath.call_count, 2)
+
 
     def test_pipe_creation_rejects_unreserved_names_before_windows_api(self):
         for name in (
@@ -766,27 +739,50 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "native named-pipe creation requires Windows")
     def test_windows_creates_explicit_local_pipe_and_rejects_second_instance(self):
+        from tools.windows_identity_harness import appcontainer_probe as profile_api
+        from guardian.windows_identity import inspect_current_process_user_sid
+
+        profile_name = "JARVIS.Guardian.PipeNativeTest-" + uuid.uuid4().hex
+        package_sid_pointer = profile_api._profile_sid(profile_name)
+        package_sid = profile_api._sid_text(package_sid_pointer)
+        profile_api.advapi32.FreeSid(package_sid_pointer)
+        user_sid = inspect_current_process_user_sid()
         pipe_name = rf"\\.\pipe\LOCAL\JARVIS.Guardian.test-{uuid.uuid4().hex}"
         service_sid = "S-1-5-80-111-222-333-444-555"
-        handle = create_guardian_named_pipe(
-            pipe_name,
-            service_sid=service_sid,
-            client_user_sid=self.expected.user_sid,
-            client_role_sid=self.expected.appcontainer_sid,
-        )
-        self.assertGreater(handle, 0)
+        userenv = ctypes.WinDLL("userenv", use_last_error=True)
+        userenv.DeleteAppContainerProfile.argtypes = [ctypes.c_wchar_p]
+        userenv.DeleteAppContainerProfile.restype = ctypes.c_long
+
+        handle = None
         try:
-            with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_CONNECT_TIMEOUT"):
+            handle = create_guardian_named_pipe(
+                pipe_name,
+                service_sid=service_sid,
+                client_user_sid=user_sid,
+                client_role_sid=package_sid,
+            )
+            self.assertGreater(handle, 0)
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_CONNECT_TIMEOUT"
+            ):
                 connect_guardian_named_pipe(handle, timeout_ms=50)
-            with self.assertRaisesRegex(WindowsPeerIdentityError, "PIPE_CREATE_FAILED"):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_CREATE_FAILED"
+            ):
                 create_guardian_named_pipe(
                     pipe_name,
                     service_sid=service_sid,
-                    client_user_sid=self.expected.user_sid,
-                    client_role_sid=self.expected.appcontainer_sid,
+                    client_user_sid=user_sid,
+                    client_role_sid=package_sid,
                 )
         finally:
-            close_guardian_named_pipe(handle)
+            if handle is not None:
+                close_guardian_named_pipe(handle)
+            delete_hr = userenv.DeleteAppContainerProfile(profile_name)
+            if delete_hr < 0:
+                raise OSError(
+                    f"DeleteAppContainerProfile failed with HRESULT 0x{delete_hr & 0xFFFFFFFF:08X}"
+                )
 
 
 
