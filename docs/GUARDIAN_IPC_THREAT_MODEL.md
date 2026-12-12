@@ -334,7 +334,11 @@ This closes a known path-construction omission in the prototype. It does **not**
 
 The pipe DACL grants the narrowly scoped data-I/O rights to the interactive user's SID and the exact AppContainer package SID. Both principals are needed for an AppContainer access check: Microsoft documents that AppContainer access is the intersection of ordinary user/group and AppContainer package/capability grants. The user-SID ACE therefore must not be described as proof that a same-user full-trust process cannot open the endpoint.
 
-A same-user standard process may be able to reach the named-object path and attempt a connection if it can resolve that path. The server's token inspection should reject it before the authenticated session key is released, but that does not by itself prevent connection-slot exhaustion or denial of service. This must be tested directly with a same-user non-AppContainer client, including repeated slow/no-HELLO connections. If the test demonstrates access, the service needs an explicit bounded unauthenticated-connection/availability policy. Do not weaken the AppContainer access intersection or claim the endpoint is inaccessible to all same-user processes without native evidence.
+Hosted Windows run [48963898578](https://github.com/thupra0/JARVIS/actions/runs/48963898578) has now confirmed that a same-user full-trust standard process can open the AppContainer-qualified pipe path when the user-SID ACE is present. The peer token was rejected as \`TOKEN_SID_MISSING\` before an authenticated session was established, so no HMAC session key was released. This proves authentication rejection, **not endpoint inaccessibility**.
+
+To reduce the unauthenticated connection-slot window, the server now performs a process-handle preflight immediately after ConnectNamedPipe and before waiting for HELLO: it obtains the client PID from the pipe handle, opens the process with query-limited rights, verifies the AppContainer token, creation FILETIME and session, then rechecks the pipe PID. It only reads HELLO and performs message-bound impersonation after that preflight passes. The pre-HELLO change and its native no-HELLO test are in hosted run [48964153977](https://github.com/thupra0/JARVIS/actions/runs/48964153977), which was pending when this addendum was written; do not mark it validated until the run succeeds.
+
+A same-user process can still repeatedly connect and force Guardian to perform a bounded OS identity check. Repeated connection floods, simultaneous endpoint opens, service restart starvation and rate-limit behaviour remain open availability tests. The production service needs a bounded unauthenticated-connection policy and must preserve emergency-control responsiveness. Do not weaken the AppContainer access intersection or claim the endpoint is inaccessible to all same-user processes.
 
 Also evaluate the logon SID in the pipe DACL. Microsoft recommends logon-SID ACL scoping to prevent access from other terminal-services sessions. The current session-qualified object path and client-session check are useful controls, but the logon-SID boundary has not yet been implemented or independently verified.
 
@@ -355,3 +359,12 @@ Also evaluate the logon SID in the pipe DACL. Microsoft recommends logon-SID ACL
 - Microsoft Learn, [GetAppContainerNamedObjectPath](https://learn.microsoft.com/en-us/windows/win32/api/securityappcontainer/nf-securityappcontainer-getappcontainernamedobjectpath): retrieves the named-object namespace path for an AppContainer.
 - Microsoft Learn, [Impersonating a Named Pipe Client](https://learn.microsoft.com/en-us/windows/win32/ipc/impersonating-a-named-pipe-client): server-side client identity is obtained by impersonating the client associated with the last message read, and failures must not be treated as an authenticated client.
 
+
+
+### 14.6 Same-user full-trust named-pipe test result
+
+The native hosted test creates a disposable Guardian pipe and attempts to open its fully qualified AppContainer namespace path from the ordinary same-user CI process. The attempt **succeeds at the pipe-open layer**, confirming the user-SID ACE permits connection. The first implementation rejected the client only after it sent the fixed HELLO, with \`TOKEN_SID_MISSING\`, before issuing the HMAC session bootstrap.
+
+The next implementation change adds OS process-token preflight immediately after connection and before HELLO. The preflight uses the pipe-supplied PID only to open a query-limited process handle, then checks the token through that handle, creation FILETIME, process session and a second pipe-PID read. The no-HELLO attack harness verifies the server rejects the same-user process without waiting for its message. This latest change is awaiting hosted CI run [48964153977](https://github.com/thupra0/JARVIS/actions/runs/48964153977).
+
+Residual risk: authentication rejection is not a connection ACL boundary. A malicious same-user process can still attempt repeated connections. Connection-rate limiting, simultaneous-connect stress and service availability under flood remain mandatory before production.
