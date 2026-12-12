@@ -71,6 +71,61 @@ adv.FreeSid.argtypes = [ctypes.c_void_p]
 adv.FreeSid.restype = ctypes.c_void_p
 
 
+
+TOKEN_ADJUST_PRIVILEGES = 0x0020
+TOKEN_QUERY = 0x0008
+ERROR_NOT_ALL_ASSIGNED = 1300
+
+
+class LUID(ctypes.Structure):
+    _fields_ = [("LowPart", DWORD), ("HighPart", wintypes.LONG)]
+
+
+class LUID_AND_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [("Luid", LUID), ("Attributes", DWORD)]
+
+
+class TOKEN_PRIVILEGES(ctypes.Structure):
+    _fields_ = [("PrivilegeCount", DWORD), ("Privileges", LUID_AND_ATTRIBUTES * 1)]
+
+
+k32.GetCurrentProcess.argtypes = []
+k32.GetCurrentProcess.restype = HANDLE
+adv.OpenProcessToken.argtypes = [HANDLE, DWORD, ctypes.POINTER(HANDLE)]
+adv.OpenProcessToken.restype = BOOL
+adv.LookupPrivilegeValueW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.POINTER(LUID)]
+adv.LookupPrivilegeValueW.restype = BOOL
+adv.AdjustTokenPrivileges.argtypes = [HANDLE, BOOL, ctypes.POINTER(TOKEN_PRIVILEGES), DWORD, ctypes.c_void_p, ctypes.c_void_p]
+adv.AdjustTokenPrivileges.restype = BOOL
+
+
+def disable_se_debug_privilege():
+    """Ensure this probe does not accidentally bypass DACLs via SeDebugPrivilege."""
+    token = HANDLE()
+    if not adv.OpenProcessToken(k32.GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, ctypes.byref(token)):
+        raise ctypes.WinError(ctypes.get_last_error(), "OpenProcessToken")
+    try:
+        luid = LUID()
+        if not adv.LookupPrivilegeValueW(None, "SeDebugPrivilege", ctypes.byref(luid)):
+            raise ctypes.WinError(ctypes.get_last_error(), "LookupPrivilegeValueW(SeDebugPrivilege)")
+        privileges = TOKEN_PRIVILEGES()
+        privileges.PrivilegeCount = 1
+        privileges.Privileges[0].Luid = luid
+        privileges.Privileges[0].Attributes = 0  # disabled
+        ctypes.set_last_error(0)
+        if not adv.AdjustTokenPrivileges(token, False, ctypes.byref(privileges), ctypes.sizeof(privileges), None, None):
+            raise ctypes.WinError(ctypes.get_last_error(), "AdjustTokenPrivileges")
+        error = ctypes.get_last_error()
+        if error == ERROR_NOT_ALL_ASSIGNED:
+            print("[INFO] SeDebugPrivilege is not present in the probe token.")
+        elif error:
+            raise ctypes.WinError(error, "AdjustTokenPrivileges(SeDebugPrivilege)")
+        else:
+            print("[PASS] SeDebugPrivilege disabled for DACL attack checks.")
+    finally:
+        k32.CloseHandle(token)
+
+
 class SECURITY_ATTRIBUTES(ctypes.Structure):
     _fields_ = [("nLength", DWORD), ("lpSecurityDescriptor", ctypes.c_void_p), ("bInheritHandle", BOOL)]
 
@@ -243,6 +298,7 @@ def cleanup(job):
 
 
 def main():
+    disable_se_debug_privilege()
     targets = []
     try:
         for role, profile in (
