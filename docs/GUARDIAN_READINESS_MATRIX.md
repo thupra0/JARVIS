@@ -1,6 +1,6 @@
 ## 2026-12-12 — Current implementation snapshot: AppContainer, authenticated IPC and split Guardian/Executor action lifecycle
 
-- Code baseline: `chatgpt-work` commit `82932c445cc4b3c81a0dcfd1de431b38efb13f05dba0d0e69c952b3926f89dd`.
+- Latest branch head: `chatgpt-work` commit `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`. The implementation baseline is `82932c445cc4b3c81a0dcfd1de431b38efb13f05dba0d0e69c952b3926f89dd`; later changes include a static-boundary test adjustment.
 - Hosted Windows Actions run [48960057844](https://github.com/thupra0/JARVIS/actions/runs/48960057844) passed **12/12 jobs**: Python 3.11–3.14, three repetitions each. Each job passed the **662-test full suite**, focused Guardian/IPC/Executor lifecycle tests, Windows Job Object harnesses and native AppContainer probes.
 - `guardian/windows_job.py` has a bounded AppContainer launch prototype: explicit process/thread DACLs, AppContainer security capabilities, creation-time Job Object assignment via `PROC_THREAD_ATTRIBUTE_JOB_LIST`, suspended initial thread, retained handles, profile-local TEMP paths, and token/job checks before resume.
 - Hosted process-object probes denied each tested sensitive process/thread right to both a same-user standard-token attacker and a second same-package AppContainer attacker. `SeDebugPrivilege` is disabled for the relevant checks. This is a finite rights/access-check result, not proof against every same-user malware path, inherited/duplicated-handle theft, kernel/admin actors, or compromised Guardian code.

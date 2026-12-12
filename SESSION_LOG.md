@@ -1,3 +1,16 @@
+## 2026-12-12 — Continuation checkpoint: implementation paused for owner questions
+
+- Confirmed latest `chatgpt-work` head: `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`. The preceding implementation record and readiness matrix already describe the Guardian/Executor lifecycle work and its limitations; this entry records the exact pause point.
+- Rechecked hosted Windows Actions run [48960057844](https://github.com/thupra0/JARVIS/actions/runs/48960057844): **12/12 jobs passed**, Python 3.11–3.14 with three repetitions each; **662 tests per job** plus focused Windows process, Job Object, AppContainer, IPC and Executor lifecycle probes.
+- The latest commit after the implementation baseline is a static-boundary test adjustment for the Guardian gateway's keyword-only constructor arguments. No production service deployment or mutating operation was enabled by that change.
+- Implementation order reached: (1) AppContainer process/thread DACL and Job Object launch prototype; (2) authenticated local named-pipe peer binding and HMAC framing; (3) handler-free Guardian action gateway; (4) phased Executor authorize/STARTED/handler/completion reference runtime; (5) adversarial lifecycle tests.
+- Remaining hard boundaries: Guardian is not installed/launched by SCM; production role/key provisioning and rotation, Session 0 to interactive-session IPC, real Core/Executor product processes, cross-process FREEZE/RESUME, crash reconciliation, handle theft/inheritance, compromised Executor containment and independent completion evidence remain unresolved.
+- Default Guardian/Executor registries remain empty. Only a synthetic read-only operation is used in the reference test. Mutating/external-side-effect operations remain disabled.
+- **Both primary acceptance items remain OPEN**: validate every rule against real running production components; prove no unauthorized action can bypass Guardian with zero side effects. Hosted prototype CI does not prove either.
+- Work is paused here for owner questions. Resume on `chatgpt-work` only; do not touch other branches or claim production readiness.
+
+---
+
 ## 2026-12-12 — Move action execution out of Guardian and verify the Executor lifecycle
 
 - Replaced the initial Guardian handler-map gateway with a handler-free `GuardianActionGateway`. Guardian now validates and reconstructs the action, issues and consumes the one-use grant, crosses the controller STARTED boundary, and tracks pending/in-flight work. There is no Guardian-owned Executor handler map.
