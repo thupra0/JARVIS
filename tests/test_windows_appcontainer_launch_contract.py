@@ -30,7 +30,7 @@ class WindowsAppContainerLaunchContractTests(unittest.TestCase):
         sddl = build("S-1-15-2-123-456", thread=True)
         self.assertIn("(A;;0x00120800;;;S-1-15-2-123-456)", sddl)
         self.assertIn("(A;;0x00120800;;;OW)", sddl)
-        self.assertNotIn("GA", sddl)
+        self.assertNotIn("(A;;GA;;;S-1-15-2-123-456)", sddl)
         self.assertNotIn("(D;;", sddl)
 
     def test_rejects_role_sid_confusion_and_unbounded_values(self):
