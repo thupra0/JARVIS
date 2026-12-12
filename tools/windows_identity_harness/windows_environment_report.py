@@ -55,11 +55,11 @@ def _session_id() -> int | None:
 
 def classify_windows_product(product_name: str, installation_type: str) -> str:
     """Classify by the product identity, never by a build-number guess."""
-    product = product_name.strip()
-    install_type = installation_type.strip().lower()
-    if "Windows 11" in product and "Server" not in product:
+    product = product_name.strip().casefold()
+    install_type = installation_type.strip().casefold()
+    if "windows 11" in product and "server" not in product:
         return "windows-11"
-    if "Server" in product or install_type == "server":
+    if "server" in product or install_type == "server":
         return "windows-server"
     return "other-windows-or-unclassified"
 
