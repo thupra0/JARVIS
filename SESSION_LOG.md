@@ -26,3 +26,16 @@
 
 ---
 
+
+
+## 2026-12-12 — ChatGPT continuation: repository verification and documentation reconciliation
+
+- Re-read the current GitHub branch versions of `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md` and the existing session log before editing.
+- Verified current `chatgpt-work` head from `PROJECT_STATUS.md`: `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`.
+- Verified GitHub Actions run [48960599218](https://github.com/thupra0/JARVIS/actions/runs/48960599218) completed successfully with 12/12 jobs. The jobs cover Python 3.11–3.14, three repetitions each, the 662-test full suite, focused IPC/Gateway/Executor tests, Windows Job Object tests, and native AppContainer/pipe/process probes.
+- Inspected current Guardian recovery-password, SQLite backup/repository, Windows identity/named-pipe, authenticated framing, Guardian IPC service, action-gateway and Executor client/registry sources, plus the Guardian and Executor red-team reports and identity-isolation ADR. This was a remote static review only; no local checkout or Python test execution occurred in this session.
+- Verified branch divergence using GitHub compare: `chatgpt-work` is reported 1,310 commits ahead and 11 behind `main`; histories are diverged. Current `main` head is `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`. No merge, rebase, cherry-pick, force-push, or main-branch change was performed.
+- Updated `NEXT_ACTIONS.md` with a current, prioritized queue and explicit prototype-only readiness verdict. Historical checklist entries were preserved.
+- Updated `README.md` to reflect the current named-pipe/IPC/gateway/Executor prototypes and the latest verified hosted run, correcting stale claims that no IPC transport prototype existed.
+- No source code, owner decisions, security settings, service configuration, or production operation registry was changed. No protected action was enabled.
+- Remaining blockers include Session 0/interactive-session pipe binding, production service installation and DACL/maintenance design, protected key/SID provisioning, cross-process emergency control, authenticated anti-rollback storage, ambiguous action recovery, process creator-death/descendant accounting, handle theft/inheritance, independent review, and local Windows 11 validation. Operational verdict remains NOT READY.
