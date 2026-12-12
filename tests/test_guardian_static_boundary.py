@@ -141,7 +141,7 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
             source.index("_receive_fixed_pipe_hello", source.index("def receive_guardian_hello_and_verify")),
         )
         self.assertIn("PROCESS_EXITED_DURING_SESSION_QUERY", source)
-        self.assertIn("PIPE_CLIENT_PROCESS_SESSION_MISMATCH", source)
+        self.assertIn("UNEXPECTED_PIPE_CLIENT_SESSION", source)
         self.assertIn("process_creation_time_100ns", source)
         self.assertIn("UNEXPECTED_PIPE_CLIENT_PROCESS_ID", source)
         self.assertIn("UNEXPECTED_PIPE_CLIENT_PROCESS_INSTANCE", source)
