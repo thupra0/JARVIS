@@ -440,14 +440,27 @@ class WindowsJobSupervisor:
 
         from guardian.windows_identity import (
             WindowsPipePeerExpectation,
+            get_process_session_id,
+            inspect_current_process_session_id,
             inspect_current_process_user_sid,
             verify_process_appcontainer_identity,
         )
+        from guardian.session_policy import (
+            require_interactive_session_id,
+            require_same_session,
+        )
 
+        # CreateProcessW inherits the caller's session. A service in Session 0
+        # cannot use this path to create a desktop Executor in the logged-on
+        # user's session. Refuse before profile, temp-directory or process work.
+        creator_session_id = require_interactive_session_id(
+            inspect_current_process_session_id()
+        )
         creator_user_sid = inspect_current_process_user_sid()
         expected_identity = WindowsPipePeerExpectation(
             user_sid=creator_user_sid,
             appcontainer_sid=package_sid,
+            session_id=creator_session_id,
         )
 
         with self._lock:
@@ -673,6 +686,11 @@ class WindowsJobSupervisor:
                     or not identity.is_appcontainer
                 ):
                     raise RuntimeError("AppContainer worker token verification failed")
+
+                # Verify the actual child process object is still in the
+                # interactive session before its primary thread is resumed.
+                actual_session_id = get_process_session_id(managed._handle)
+                require_same_session(creator_session_id, actual_session_id)
 
                 if resume_immediately:
                     self.resume(managed)
