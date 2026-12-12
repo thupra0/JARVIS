@@ -491,8 +491,30 @@ class WindowsJobSupervisor:
             if command_units >= 32767:
                 raise ValueError("command line exceeds the Windows CreateProcessW limit")
             command_buffer = ctypes.create_unicode_buffer(command)
+
+            local_data_path = get_appcontainer_local_data_path(package_sid)
+            local_data = Path(validate_windows_path_syntax(
+                local_data_path, purpose="working_directory"
+            ))
+            reject_windows_reparse_points(
+                local_data, purpose="working_directory"
+            )
+            if not local_data.is_dir():
+                raise RuntimeError("AppContainer local-data directory is missing")
+            temp_path = local_data / "Temp"
+            if temp_path.exists():
+                if not temp_path.is_dir():
+                    raise RuntimeError("AppContainer TEMP path is not a directory")
+            else:
+                temp_path.mkdir()
+            reject_windows_reparse_points(
+                temp_path, purpose="working_directory"
+            )
+            child_environment = build_appcontainer_environment(
+                environment, str(local_data)
+            )
             environment_buffer = ctypes.create_unicode_buffer(
-                _build_environment_block(environment)
+                _build_environment_block(child_environment)
             )
 
             advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
@@ -867,6 +889,99 @@ class WindowsJobSupervisor:
     def _ensure_open(self) -> None:
         if self._closed or not self._job:
             raise RuntimeError("supervisor is closed")
+
+
+def get_appcontainer_local_data_path(package_sid: str) -> str:
+    """Resolve LOCALAPPDATA for a provisioned AppContainer SID via Userenv."""
+    _validate_appcontainer_sid(package_sid, "package_sid")
+    userenv = ctypes.WinDLL("userenv", use_last_error=True)
+    ole32 = ctypes.WinDLL("ole32", use_last_error=True)
+    userenv.GetAppContainerFolderPath.argtypes = [
+        wintypes.LPCWSTR, ctypes.POINTER(wintypes.LPWSTR)
+    ]
+    userenv.GetAppContainerFolderPath.restype = ctypes.c_long
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole32.CoTaskMemFree.restype = None
+    folder = wintypes.LPWSTR()
+    result = int(userenv.GetAppContainerFolderPath(package_sid, ctypes.byref(folder)))
+    if result != 0:
+        raise OSError(
+            f"GetAppContainerFolderPath failed with HRESULT 0x{result & 0xFFFFFFFF:08X}"
+        )
+    try:
+        value = folder.value
+        if type(value) is not str or not value or len(value) > 32767:
+            raise RuntimeError("GetAppContainerFolderPath returned an invalid path")
+        return value
+    finally:
+        if folder:
+            ole32.CoTaskMemFree(ctypes.cast(folder, ctypes.c_void_p))
+
+
+def build_appcontainer_environment(
+    environment: dict[str, str],
+    local_data_path: str,
+) -> dict[str, str]:
+    """Create a minimal worker environment with the OS-required AppContainer paths.
+
+    Parent/user-specific values are never inherited. The caller must supply an
+    explicit SystemRoot; PATH is constrained to System32 and AppContainer
+    LOCALAPPDATA/TEMP/TMP are taken from the OS profile API, not caller input.
+    """
+    if type(environment) is not dict:
+        raise ValueError("environment must be an exact dict")
+    values: dict[str, str] = {}
+    for name, value in environment.items():
+        if (
+            type(name) is not str
+            or type(value) is not str
+            or not name
+            or "=" in name
+            or "\x00" in name
+            or "\x00" in value
+        ):
+            raise ValueError("environment keys and values must be exact NUL-free strings")
+        folded = name.casefold()
+        if folded in values:
+            raise ValueError("environment variable names must be case-insensitively unique")
+        values[folded] = value
+
+    system_root = values.get("systemroot")
+    if type(system_root) is not str or not system_root:
+        raise ValueError("environment must include a trusted SystemRoot")
+    if (
+        len(system_root) > 32767
+        or not os.path.isabs(system_root)
+        or any(character in system_root for character in ('"', "\x00"))
+    ):
+        raise ValueError("SystemRoot must be a bounded absolute local path")
+    if (
+        type(local_data_path) is not str
+        or not local_data_path
+        or len(local_data_path) > 32767
+        or not os.path.isabs(local_data_path)
+        or any(character in local_data_path for character in ('"', "\x00"))
+    ):
+        raise ValueError("AppContainer local-data path must be a bounded absolute path")
+
+    temp_path = os.path.join(local_data_path, "Temp")
+    result = {
+        name: value
+        for name, value in (
+            (name, values[name.casefold()])
+            for name in environment
+            if name.casefold() not in {"localappdata", "temp", "tmp", "windir", "path"}
+        )
+    }
+    result.update({
+        "SystemRoot": system_root,
+        "WINDIR": system_root,
+        "PATH": os.path.join(system_root, "System32"),
+        "LOCALAPPDATA": local_data_path,
+        "TEMP": temp_path,
+        "TMP": temp_path,
+    })
+    return result
 
 
 def _validate_appcontainer_sid(value: str, field: str) -> None:

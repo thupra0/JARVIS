@@ -6,8 +6,6 @@ import unittest
 
 class WindowsAppContainerLaunchContractTests(unittest.TestCase):
     def _builder(self):
-        if os.name != "nt":
-            self.skipTest("WindowsJobSupervisor is Windows-only")
         from guardian.windows_job import build_appcontainer_object_sddl
         return build_appcontainer_object_sddl
 
@@ -56,6 +54,47 @@ class WindowsAppContainerLaunchContractTests(unittest.TestCase):
         self.assertIn("environment", inspect.signature(
             WindowsJobSupervisor.launch_appcontainer
         ).parameters)
+
+    def test_appcontainer_environment_uses_profile_paths_not_caller_values(self):
+        from guardian.windows_job import build_appcontainer_environment
+
+        env = build_appcontainer_environment(
+            {
+                "SystemRoot": r"C:\\Windows",
+                "PATH": r"C:\\malicious",
+                "LOCALAPPDATA": r"C:\\attacker",
+                "TEMP": r"C:\\attacker\\Temp",
+                "TMP": r"C:\\attacker\\Temp",
+                "JARVIS_ALLOWED": "yes",
+            },
+            r"C:\\Users\\svc\\AppData\\Local\\Packages\\JARVIS.Core\\AC",
+        )
+        self.assertEqual(env["SystemRoot"], r"C:\\Windows")
+        self.assertEqual(env["WINDIR"], r"C:\\Windows")
+        self.assertEqual(env["PATH"], r"C:\\Windows\\System32")
+        self.assertEqual(
+            env["LOCALAPPDATA"],
+            r"C:\\Users\\svc\\AppData\\Local\\Packages\\JARVIS.Core\\AC",
+        )
+        expected_temp = (
+            r"C:\\Users\\svc\\AppData\\Local\\Packages\\JARVIS.Core\\AC\\Temp"
+        )
+        self.assertEqual(env["TEMP"], expected_temp)
+        self.assertEqual(env["TMP"], expected_temp)
+        self.assertEqual(env["JARVIS_ALLOWED"], "yes")
+
+    def test_appcontainer_environment_requires_systemroot_and_absolute_paths(self):
+        from guardian.windows_job import build_appcontainer_environment
+
+        invalid = (
+            ({}, r"C:\\AppContainer"),
+            ({"SystemRoot": "relative"}, r"C:\\AppContainer"),
+            ({"SystemRoot": r"C:\\Windows"}, "relative"),
+        )
+        for environment, profile_path in invalid:
+            with self.subTest(environment=environment, profile_path=profile_path):
+                with self.assertRaises(ValueError):
+                    build_appcontainer_environment(environment, profile_path)
 
     def test_thread_argument_is_exact_boolean(self):
         build = self._builder()
