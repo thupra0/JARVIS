@@ -496,6 +496,24 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         self.assertNotIn("WD", sddl)
         self.assertNotIn("AU", sddl)
 
+    def test_pipe_dacl_requires_nt_service_and_appcontainer_sid_types(self):
+        with self.assertRaisesRegex(ValueError, "NT SERVICE SID"):
+            build_guardian_pipe_sddl(
+                self.expected.appcontainer_sid, self.expected.appcontainer_sid + "-1"
+            )
+        with self.assertRaisesRegex(ValueError, "AppContainer SID"):
+            build_guardian_pipe_sddl(
+                "S-1-5-80-111-222-333-444-555", self.expected.user_sid
+            )
+        with self.assertRaisesRegex(ValueError, "NT SERVICE SID"):
+            build_guardian_pipe_sddl(
+                "S-1-5-18", self.expected.appcontainer_sid
+            )
+        with self.assertRaisesRegex(ValueError, "AppContainer SID"):
+            build_guardian_pipe_sddl(
+                "S-1-5-80-111-222-333-444-555", "S-1-15-2"
+            )
+
     def test_pipe_dacl_rejects_shared_service_and_client_identity(self):
         with self.assertRaises(ValueError):
             build_guardian_pipe_sddl(self.expected.appcontainer_sid, self.expected.appcontainer_sid)

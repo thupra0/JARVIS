@@ -91,6 +91,11 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Corrected the module overview: service DACL inspection remains available, but DACL mutation is disabled pending the approved narrow maintenance principal. The previous overview incorrectly said the module both applied and refused DACL changes.
 - Reaffirmed that named-pipe and token helpers are primitives, not an integrated production IPC boundary.
 
+## 2026-12-12 — Type-check both named-pipe DACL principals
+- Tightened the pipe SDDL builder: the server principal must be a bounded NT SERVICE SID (`S-1-5-80-...`), and the client principal must be a bounded AppContainer SID (`S-1-15-2-...`).
+- This prevents callers from accidentally constructing an ACL with an ordinary user/group SID or swapping role classes while still passing generic SID syntax validation.
+- Added negative tests for wrong SID authorities and malformed AppContainer prefixes.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.

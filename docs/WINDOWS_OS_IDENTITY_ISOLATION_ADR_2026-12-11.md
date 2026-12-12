@@ -127,3 +127,8 @@ The Guardian SID configuration helper now checks the installed service configura
 This is required because Windows documents that `SERVICE_SID_TYPE_RESTRICTED` adds the service SID to the process token's restricted SID list and, if multiple services share a process and one is restricted, all services in that process must be restricted. A dedicated own-process service avoids applying Guardian's restricted-token policy to unrelated services. The check does not install the service or prove the resulting token; native service verification remains open.
 
 References: [Microsoft SERVICE_SID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-service_sid_info), [Microsoft QUERY_SERVICE_CONFIGW](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-query_service_configw), [Microsoft QueryServiceConfigW](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/nf-winsvc-queryserviceconfigw).
+
+
+### Named-pipe ACL principal typing — 2026-12-12
+
+The SDDL builder now requires an NT SERVICE SID for the Guardian server ACE and an AppContainer SID for the client role ACE. Generic syntactically valid SIDs are not accepted for either role. This narrows configuration mistakes; it does not prove the supplied SIDs were securely provisioned or bind them to a specific Core/Executor process.

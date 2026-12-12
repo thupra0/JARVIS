@@ -709,14 +709,18 @@ def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
 
 def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
     """Build a protected DACL for SYSTEM, the server service, and one client role SID."""
-    for value, name in (
-        (service_sid, "service_sid"),
-        (client_role_sid, "client_role_sid"),
+    if (
+        type(service_sid) is not str
+        or len(service_sid) > MAX_SID_STRING_CHARS
+        or re.fullmatch(r"S-1-5-80-(?:[0-9]+-){4}[0-9]+", service_sid) is None
     ):
-        if type(value) is not str or len(value) > 184 or re.fullmatch(
-            r"S-1-(?:[0-9]+-)*[0-9]+", value
-        ) is None:
-            raise ValueError(f"{name} must be a bounded Windows SID string")
+        raise ValueError("service_sid must be a bounded NT SERVICE SID")
+    if (
+        type(client_role_sid) is not str
+        or len(client_role_sid) > MAX_SID_STRING_CHARS
+        or re.fullmatch(r"S-1-15-2-(?:[0-9]+-)+[0-9]+", client_role_sid) is None
+    ):
+        raise ValueError("client_role_sid must be a bounded AppContainer SID")
     if service_sid == client_role_sid:
         raise ValueError("service and client identities must be distinct")
     # D:P protects the DACL from inheriting permissive ACEs. No interactive
