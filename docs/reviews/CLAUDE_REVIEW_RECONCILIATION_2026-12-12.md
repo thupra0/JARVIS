@@ -32,7 +32,7 @@ The report says OWNER_REVIEW §F2 remains open. That status is stale against the
 
 ### K2 — client authentication of Guardian
 
-The review's predicted access-denied failure is an inference, not an observed failure. The inspected `guardian/windows_identity.py` contains client-side server-token inspection and a helper that opens the pipe then verifies the server against an expected restricted service identity (`inspect_named_pipe_service_server`, `verify_named_pipe_service_server`, `open_verified_guardian_named_pipe_client`). That does not establish that every production client call path uses the verified helper, that the expected service SID is correctly provisioned, or that a real Session 0 service is queryable from the interactive AppContainer. Call-site wiring and actual cross-session access remain unverified.
+The review's predicted access-denied failure is an inference, not an observed failure. The inspected `guardian/windows_identity.py` contains client-side server-token inspection and a helper that opens the pipe then verifies the server against an expected restricted service identity (`inspect_named_pipe_service_server`, `verify_named_pipe_service_server`, `open_verified_guardian_named_pipe_client`). The inspected `guardian/windows_ipc.py` handshake path calls `open_verified_guardian_named_pipe_client()` before exchanging HELLO/bootstrap messages, so client-side server-token verification is wired into this reference handshake path. That does not establish that the expected service SID is correctly provisioned, that all future clients use this path, or that a real Session 0 service is queryable from the interactive AppContainer. Actual cross-session access remains unverified.
 
 ### K3 — cross-session named-pipe access
 
