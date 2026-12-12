@@ -23,10 +23,13 @@ The service now applies a finite session budget (30 seconds by default; strict c
 
 ## Validation
 
-- Static editing/anchor checks performed by the repository-editing script: pending final diff review.
-- Unit tests: NOT RUN in this environment.
-- Hosted Windows CI: PENDING.
+- Reviewed the committed source and test diff from GitHub; exact implementation commit: `1b369b71663de1f46303bea4b34518cb670ab0894f3e293d657fe67672963b94`.
+- Hosted Windows CI run [48976638718](https://github.com/thupra0/JARVIS/actions/runs/48976638718): **12/12 jobs passed**, covering Python 3.11, 3.12, 3.13 and 3.14 with three repetitions each.
+- The complete unittest suite reported **690 tests passed in every job**. The focused Guardian IPC service test module reported 10 tests passed, including both new session-budget tests.
+- All workflow stages passed, including compileall, Guardian/Executor integration tests, Job Object supervisor harnesses, disposable AppContainer identity and process-object probes, native named-pipe peer probe build, and the integrated AppContainer launch/pipe probe.
+- Hosted runner environment: Windows Server 2025 (build 10.0.26100). This is hosted Windows evidence, not the owner's Windows 11 laptop.
 - Owner Windows 11 validation: PENDING.
+- Production service installation, Session 0 integration, unauthenticated flood resistance, endpoint-squatting resistance and production readiness: NOT ESTABLISHED.
 
 ## Limitations
 

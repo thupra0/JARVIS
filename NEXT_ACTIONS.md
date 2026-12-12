@@ -391,5 +391,6 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - Each request's per-I/O timeout is reduced to fit the remaining session budget. When the budget expires, the host exits the message loop and follows the existing connection grant-revocation and channel-close path.
 - Added deterministic service-host tests for a slow authenticated peer, reduced per-I/O timeouts, budget validation and managed-executor factory forwarding.
 - This is a bounded-session control only. It does not solve unauthenticated connection floods, simultaneous connection starvation, endpoint squatting, Session 0 integration or production service availability.
-- Hosted CI and owner-laptop validation are pending. No test pass is claimed for this change.
+- Hosted Windows CI run [48976638718](https://github.com/thupra0/JARVIS/actions/runs/48976638718) completed successfully: 12/12 jobs across Python 3.11–3.14, three repetitions per version. The full 690-test unittest suite passed in every job; the focused Guardian IPC service tests, compileall, Job Object harnesses, AppContainer identity/process-object probes, native named-pipe peer probe and integrated AppContainer launch probe also passed.
+- This is hosted Windows Server 2025 evidence, not an owner-laptop Windows 11 rerun or production service acceptance. Owner-laptop validation remains pending. No production-readiness claim is made.
 - Work is isolated on `chatgpt/guardian-session-budget`, based on `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`. No changes to `main`.

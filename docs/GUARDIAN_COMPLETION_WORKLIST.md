@@ -126,7 +126,8 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 - [x] Add a finite wall-clock budget to each authenticated Guardian/Executor IPC session; default 30 seconds, strict configurable range 1–120 seconds.
 - [x] Reduce each receive/send timeout to fit the remaining session budget and close/revoke the connection after expiry.
-- [ ] Validate the change in the hosted Windows matrix and on the owner's Windows 11 laptop.
+- [x] Validate the change in hosted Windows CI run [48976638718](https://github.com/thupra0/JARVIS/actions/runs/48976638718): 12/12 jobs passed across Python 3.11–3.14 (three repetitions per version); the full 690-test suite passed in every job and the native Windows probes completed successfully.
+- [ ] Owner-laptop Windows 11 rerun remains pending.
 - [ ] Continue unauthenticated connection-flood, simultaneous-open, slow-client, endpoint-squatting and emergency-responsiveness tests. This change does not rate-limit unauthenticated connection attempts and does not establish production availability.
 
 # 8. Full security testing and red-teaming
