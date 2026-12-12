@@ -25,3 +25,28 @@
 7. Complete integrated independent red-team review and owner-laptop acceptance before enabling any protected operation.
 
 See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_ACTIONS.md` for the engineering queue.
+
+
+## 2026-12-12 — Claude architecture review reconciliation
+
+- Created `docs/CLAUDE_ARCHITECTURE_REVIEW_RECONCILIATION_2026-12-12.md` on branch `chatgpt/claude-architecture-reconciliation`.
+- Reconciled Claude's older stated code baseline (`c25fa6b`) against the later implementation snapshot tracked by current project docs (`56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2`).
+- K4 is a stale-branch-document issue, not an unresolved owner decision: current `chatgpt-work` `DECISIONS.md` §§9–11 and `OWNER_REVIEW.md` §§F1–F2/F7 are controlling. Claude branch §10 predates the approved F2 Guardian service model and current F7 prototype delegation.
+- K1 is credible and production-blocking, but the exact current AppContainer launcher/caller still needs locating and review. No claim that the target-session pipe changes solve desktop process launching.
+- K2 remains an unproven cross-session process/token access dependency. Current `guardian/windows_identity.py` opens the server process with query-limited rights and opens its token; production restricted-service ACL compatibility is not demonstrated.
+- K3 remains open: current target-session namespace binding and same-session hosted probes do not prove an actual Session 0 service to interactive-session pipe connection.
+- P5 `WTSSendMessage` is an experiment candidate only, not an approved human-authentication mechanism. F5 remains open. F6 safe interim constraints remain in force.
+- No application code, owner decision, service configuration, system security setting or operation registry was changed. No tests were run in this remote reconciliation. No service was installed or elevated; no local experiment was run; no protected action was enabled.
+- Operational verdict remains **NOT PRODUCTION-READY**.
+
+
+### Live branch baseline correction
+- GitHub compare confirms live `chatgpt-work` HEAD is `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`, exactly Claude's stated [CODE] baseline `c25fa6b`.
+- Previously tracked `56f740a...` snapshot references are stale relative to the live branch ref and should not be represented as newer current code without reconciliation.
+- Claude's K1–K3 review must be assessed against the current branch. The exact K1 launcher definition still needs independent source-location review.
+
+
+### K1 source-level confirmation
+- Inspected `guardian/windows_job.py`: `WindowsJobSupervisor.launch_appcontainer()` uses `CreateProcessW` and requires the child TokenUser SID to equal the current process TokenUser SID. `appcontainer_peer_expectation()` derives the expected user SID from the current process and verifies the child against it.
+- Therefore this standalone launch adapter cannot be reused unchanged by the Session 0 Guardian service to create the logged-on user's interactive desktop Executor. It creates under the caller's security context; AppContainer SID assignment does not switch the process to the interactive user's logon/session/desktop.
+- The adapter is not wired into GuardianController, so this is a confirmed blocker for the proposed reuse, not a claim that production service launch is already implemented.
