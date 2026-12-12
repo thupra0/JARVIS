@@ -20,10 +20,16 @@ from tools.windows_identity_harness import appcontainer_probe as base
 DWORD, BOOL, HANDLE = wintypes.DWORD, wintypes.BOOL, wintypes.HANDLE
 CREATE_SUSPENDED = 0x00000004
 ERROR_ACCESS_DENIED = 5
-SENSITIVE = (
-    0x0002 | 0x0008 | 0x0010 | 0x0020 | 0x0040 |
-    0x0001 | 0x0800 | 0x0200
-)
+SENSITIVE_RIGHTS = {
+    "PROCESS_CREATE_THREAD": 0x0002,
+    "PROCESS_VM_OPERATION": 0x0008,
+    "PROCESS_VM_READ": 0x0010,
+    "PROCESS_VM_WRITE": 0x0020,
+    "PROCESS_DUP_HANDLE": 0x0040,
+    "PROCESS_TERMINATE": 0x0001,
+    "PROCESS_SUSPEND_RESUME": 0x0800,
+    "PROCESS_SET_INFORMATION": 0x0200,
+}
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 adv = ctypes.WinDLL("advapi32", use_last_error=True)
 
@@ -88,15 +94,22 @@ def launch_suspended(profile):
 
 
 def assert_denied(role, pid):
-    ctypes.set_last_error(0)
-    h = k32.OpenProcess(SENSITIVE, False, pid)
-    if h:
-        k32.CloseHandle(h)
-        raise AssertionError(f"{role}: same-user process reopened target with sensitive rights 0x{SENSITIVE:X}")
-    err = ctypes.get_last_error()
-    if err != ERROR_ACCESS_DENIED:
-        raise OSError(f"{role}: expected ERROR_ACCESS_DENIED, got WinError {err}; denial is unproven")
-    print(f"[PASS] {role}: same-user sensitive OpenProcess denied (WinError 5)")
+    for right_name, access_mask in SENSITIVE_RIGHTS.items():
+        ctypes.set_last_error(0)
+        handle = k32.OpenProcess(access_mask, False, pid)
+        if handle:
+            k32.CloseHandle(handle)
+            raise AssertionError(
+                f"{role}: same-user process reopened target with {right_name} "
+                f"(0x{access_mask:X})"
+            )
+        error = ctypes.get_last_error()
+        if error != ERROR_ACCESS_DENIED:
+            raise OSError(
+                f"{role}: {right_name}: expected ERROR_ACCESS_DENIED, "
+                f"got WinError {error}; denial is unproven"
+            )
+        print(f"[PASS] {role}: {right_name} denied")
 
 
 def cleanup(pi):
