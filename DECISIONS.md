@@ -141,7 +141,7 @@ The owner has not appointed an ongoing independent reviewer. A prior one-off Gem
 
 **Owner-approved architecture direction (implementation and production verification still pending):**
 
-1. Guardian should run as a Windows service under its own virtual service identity (NT SERVICE\\JARVISGuardian) with a restricted service SID. It must not run as LocalSystem or receive broad administrator rights at runtime.
+1. Guardian should run as a Windows service under its own virtual service identity (NT SERVICE\JARVISGuardian) with a restricted service SID. It must not run as LocalSystem or receive broad administrator rights at runtime.
 2. Core and Executor must not share a Windows security principal. Prototype distinct AppContainer identities with minimal, separately reviewed capability sets. AppContainer is a candidate boundary for those untrusted roles, not a substitute for protecting Guardian's service identity.
 3. A per-user interactive broker is a separate, untrusted component. It may relay narrowly typed user interaction requests, but must never accept arbitrary commands, paths, scripts, process handles, or caller-selected service operations.
 4. Guardian's service endpoint must use an explicit DACL granting only the required broker/service principals, reject remote clients, authenticate the peer token, and bind every request to a role-specific OS identity. Default named-pipe ACLs are forbidden.
