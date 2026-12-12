@@ -455,9 +455,10 @@ def main() -> int:
 
         print("[PASS] Both worker roles passed the integrated AppContainer launch probe.")
         print(
-            "LIMIT: service-account installation, Guardian service SID, protected "
-            "provisioning, creator termination inside CreateProcessW, IPC, and "
-            "production handle theft remain untested."
+            "LIMIT: real SCM service installation, execution under the restricted "
+            "Guardian service SID, protected production provisioning, Session 0 "
+            "to interactive-session service IPC, service-object DACLs, creator "
+            "termination inside CreateProcessW, and production handle theft remain untested."
         )
         return 0
     finally:
