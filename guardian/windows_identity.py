@@ -970,7 +970,7 @@ def _qualify_appcontainer_local_pipe_name(
     literal LOCAL\\ name to CreateNamedPipeW creates a different object and
     causes the AppContainer client to see ERROR_FILE_NOT_FOUND.
     """
-    prefix = r"\\\\.\\pipe\\LOCAL\\"
+    prefix = "\\\\.\\pipe\\LOCAL\\"
     if type(pipe_name) is not str or not pipe_name.startswith(prefix):
         raise ValueError("pipe_name must use the reserved LOCAL AppContainer namespace")
     if type(session_id) is not int or not 0 <= session_id <= 0xFFFFFFFF:
@@ -1021,12 +1021,12 @@ def _qualify_appcontainer_local_pipe_name(
         ):
             raise _last_error("APPCONTAINER_OBJECT_PATH_LOOKUP_FAILED")
 
-        object_path = object_path_buffer.value.strip("\\\\")
+        object_path = object_path_buffer.value.strip("\\")
         if not object_path:
             raise WindowsPeerIdentityError("APPCONTAINER_OBJECT_PATH_EMPTY")
         if not object_path.casefold().startswith("sessions\\"):
             object_path = f"Sessions\\{session_id}\\{object_path}"
-        return rf"\\.\\pipe\\{object_path}\\{unqualified_name}"
+        return "\\\\.\\pipe\\" + object_path + "\\" + unqualified_name
     finally:
         kernel32.LocalFree(package_sid_pointer)
 
