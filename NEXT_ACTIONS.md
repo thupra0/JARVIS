@@ -352,3 +352,34 @@ Verified against GitHub branch `chatgpt-work`; code/test baseline at the start o
 
 ### Explicit readiness verdict
 JARVIS remains **NOT READY** for production desktop automation or ERP access. The 662-test hosted suite and native hosted probes validate the tested prototype paths only. The two primary acceptance goals remain open: validate the rules against real running production components, and prove that no unauthorized action can bypass Guardian with zero side effects.
+
+
+---
+
+## 2026-12-12 — Latest verified Guardian work checkpoint
+
+**Verified code/test baseline:** \`f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511\`.
+
+**Hosted verification:** run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504) passed 12/12 Windows jobs, Python 3.11–3.14, three repetitions each, with 688 full-suite tests per job and focused native AppContainer, named-pipe, identity, Job Object and Guardian/Executor lifecycle probes.
+
+### Completed in this checkpoint
+
+- Added an end-to-end FREEZE race regression: if FREEZE wins after capability consumption but before Guardian's serialized STARTED boundary, the request is denied, the synthetic Executor handler is not called, and no in-flight reservation remains.
+- Derived the expected Executor Windows session from the supervisor's retained process handle and used it to construct the AppContainer named-object pipe path.
+- Added actual connected-pipe session verification using GetNamedPipeClientSessionId and PID recheck.
+- Added a process-token preflight before HELLO: Guardian opens a query-limited handle to the pipe-reported client PID, checks the AppContainer token and process creation FILETIME, verifies the pipe session, and rechecks the PID. Message-bound impersonation remains a second check after HELLO.
+- Added a native same-user full-trust pipe-open probe. It confirmed the standard-token process can open the pipe path due the user-SID ACE, but the server rejects it before HELLO and before issuing the HMAC session bootstrap.
+- Re-ran the legitimate AppContainer pipe probe; the worker connected, sent HELLO and matched its expected PID, creation FILETIME and session.
+- Updated the Guardian completion worklist, IPC threat model, readiness matrix, architecture, README and project status with the actual evidence and remaining gates.
+
+### Remaining first-order work
+
+1. **Availability:** test repeated unauthenticated connections, connection floods, simultaneous opens, endpoint squatting and service responsiveness. The user-SID ACE permits same-user connection attempts even though preflight rejects the process.
+2. **Real cross-session IPC:** validate Session 0 Guardian service to interactive-session Executor on the owner's Windows 11 machine. The prototype namespace path and pipe session check are hosted same-session evidence, not proof of installed service operation.
+3. **Production service:** implement and review SCM installation, restricted service identity, service-object DACLs, maintenance principal, update and uninstall. No service installation has been performed.
+4. **Key provisioning:** design protected first-install provisioning, key storage, rotation, revocation and recovery. Current HMAC keys are ephemeral per connection; no production key custody exists.
+5. **Containment:** resolve service-to-worker launch identity/session, creator-death, complete descendant accounting, process/thread handle inheritance and theft, hard cancellation and independent termination evidence.
+6. **Persistence/recovery:** authenticate security receipts and state, add anti-rollback, validate ACLs and complete crash recovery for ambiguous consumed/started actions.
+7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
+
+The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
