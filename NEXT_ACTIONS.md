@@ -383,3 +383,14 @@ JARVIS remains **NOT READY** for production desktop automation or ERP access. Th
 7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
 
 Three sequential same-user unauthenticated pipe attempts are now rejected before HELLO in the hosted harness; sustained/concurrent flood handling and service rate limiting remain open. The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
+
+
+## 2026-12-12 — Guardian IPC session availability hardening
+
+- Added a finite authenticated-session wall-clock budget to `GuardianExecutorPipeService` (30 seconds by default; configurable from 1 to 120 seconds).
+- Each request's per-I/O timeout is reduced to fit the remaining session budget. When the budget expires, the host exits the message loop and follows the existing connection grant-revocation and channel-close path.
+- Added deterministic service-host tests for a slow authenticated peer, reduced per-I/O timeouts, budget validation and managed-executor factory forwarding.
+- This is a bounded-session control only. It does not solve unauthenticated connection floods, simultaneous connection starvation, endpoint squatting, Session 0 integration or production service availability.
+- Hosted Windows CI run [48976638718](https://github.com/thupra0/JARVIS/actions/runs/48976638718) completed successfully: 12/12 jobs across Python 3.11–3.14, three repetitions per version. The full 690-test unittest suite passed in every job; the focused Guardian IPC service tests, compileall, Job Object harnesses, AppContainer identity/process-object probes, native named-pipe peer probe and integrated AppContainer launch probe also passed.
+- This is hosted Windows Server 2025 evidence, not an owner-laptop Windows 11 rerun or production service acceptance. Owner-laptop validation remains pending. No production-readiness claim is made.
+- Work is isolated on `chatgpt/guardian-session-budget`, based on `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`. No changes to `main`.

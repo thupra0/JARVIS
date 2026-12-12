@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import re
 import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from guardian.action_gateway import GuardianActionGateway
@@ -35,6 +37,8 @@ _PIPE_NAME = re.compile(
 )
 _MAX_MESSAGES_PER_CONNECTION = 4096
 _MAX_PIPE_BUFFER = 1024 * 1024
+_MAX_SESSION_DURATION_MS = 120000
+_DEFAULT_SESSION_DURATION_MS = 30000
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +75,8 @@ class GuardianExecutorPipeService:
         gateway: GuardianActionGateway,
         input_buffer_bytes: int = 65536,
         output_buffer_bytes: int = 65536,
+        max_session_duration_ms: int = _DEFAULT_SESSION_DURATION_MS,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if type(pipe_name) is not str or not _PIPE_NAME.fullmatch(pipe_name):
             raise ValueError("pipe_name must use the reserved LOCAL Guardian namespace")
@@ -98,8 +104,20 @@ class GuardianExecutorPipeService:
         self._guardian_service_sid = guardian_service_sid
         self._expected_executor = expected_executor
         self._gateway = gateway
+        if (
+            type(max_session_duration_ms) is not int
+            or not 1000 <= max_session_duration_ms <= _MAX_SESSION_DURATION_MS
+        ):
+            raise ValueError(
+                "max_session_duration_ms must be between 1000 and 120000"
+            )
+        if not callable(clock):
+            raise TypeError("clock must be callable")
+
         self._input_buffer_bytes = input_buffer_bytes
         self._output_buffer_bytes = output_buffer_bytes
+        self._max_session_duration_ms = max_session_duration_ms
+        self._clock = clock
         self._serve_lock = threading.Lock()
 
     @classmethod
@@ -114,6 +132,8 @@ class GuardianExecutorPipeService:
         gateway: GuardianActionGateway,
         input_buffer_bytes: int = 65536,
         output_buffer_bytes: int = 65536,
+        max_session_duration_ms: int = _DEFAULT_SESSION_DURATION_MS,
+        clock: Callable[[], float] = time.monotonic,
     ) -> "GuardianExecutorPipeService":
         """Bind the pipe service to the exact worker owned by the supervisor.
 
@@ -144,6 +164,8 @@ class GuardianExecutorPipeService:
             gateway=gateway,
             input_buffer_bytes=input_buffer_bytes,
             output_buffer_bytes=output_buffer_bytes,
+            max_session_duration_ms=max_session_duration_ms,
+            clock=clock,
         )
 
     def serve_next_connection(
@@ -191,8 +213,26 @@ class GuardianExecutorPipeService:
             )
             accepted = True
             reason = "MESSAGE_LIMIT_REACHED"
+            # Bound the lifetime of an authenticated session, not just the
+            # number of messages. Each gateway call performs one receive and
+            # one send, so give each I/O at most half the remaining budget.
+            # This prevents a slow peer from pinning the single-session host
+            # indefinitely by stretching every request to its timeout.
+            session_deadline = (
+                self._clock() + self._max_session_duration_ms / 1000.0
+            )
             while processed < max_messages:
-                self._gateway.serve_once(channel, timeout_ms=timeout_ms)
+                remaining_seconds = session_deadline - self._clock()
+                if remaining_seconds <= 0:
+                    reason = "SESSION_TIME_BUDGET_EXHAUSTED"
+                    break
+                per_io_timeout_ms = max(
+                    1,
+                    min(timeout_ms, int(remaining_seconds * 500)),
+                )
+                self._gateway.serve_once(
+                    channel, timeout_ms=per_io_timeout_ms
+                )
                 processed += 1
         except (WindowsPeerIdentityError, GuardianIpcHandshakeRejected):
             reason = "PEER_OR_HANDSHAKE_REJECTED"

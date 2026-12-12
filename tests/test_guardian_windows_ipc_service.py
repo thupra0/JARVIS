@@ -196,6 +196,72 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         finally:
             self.service._serve_lock.release()
 
+    def test_session_time_budget_bounds_a_slow_authenticated_peer(self):
+        now = [0.0]
+
+        def clock():
+            return now[0]
+
+        self.service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=self.gateway,
+            max_session_duration_ms=1000,
+            clock=clock,
+        )
+
+        def slow_message(_channel, *, timeout_ms):
+            # Simulate a peer consuming time on each request. The second
+            # iteration receives a smaller I/O budget; the third is not run.
+            now[0] += 0.6
+            return {"message_type": "ACTION_DENIED", "timeout_ms": timeout_ms}
+
+        with (
+            patch("guardian.windows_ipc_service.create_guardian_executor_pipe", return_value=103),
+            patch("guardian.windows_ipc_service.accept_guardian_executor_channel", return_value=self.channel),
+            patch.object(self.gateway, "serve_once", side_effect=slow_message) as serve,
+            patch.object(self.gateway, "drop_connection", return_value=0),
+        ):
+            result = self.service.serve_next_connection(
+                timeout_ms=1000, max_messages=5
+            )
+
+        self.assertTrue(result.accepted)
+        self.assertEqual(result.messages_processed, 2)
+        self.assertEqual(result.reason_code, "SESSION_TIME_BUDGET_EXHAUSTED")
+        self.assertEqual(
+            [call.kwargs["timeout_ms"] for call in serve.call_args_list],
+            [500, 200],
+        )
+        self.assertTrue(self.channel.closed)
+
+    def test_session_budget_is_validated_and_factory_forwards_it(self):
+        for invalid in (True, 999, 120001):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    GuardianExecutorPipeService(
+                        pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+                        guardian_service_sid="S-1-5-80-1-2-3-4-5",
+                        expected_executor=EXPECTED,
+                        gateway=self.gateway,
+                        max_session_duration_ms=invalid,
+                    )
+
+        expected = EXPECTED
+        supervisor = mock.Mock()
+        supervisor.appcontainer_peer_expectation.return_value = expected
+        service = GuardianExecutorPipeService.for_managed_executor(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            executor_supervisor=supervisor,
+            executor_process=object(),
+            expected_appcontainer_sid=EXPECTED.appcontainer_sid,
+            gateway=self.gateway,
+            max_session_duration_ms=45000,
+        )
+        self.assertEqual(service._max_session_duration_ms, 45000)
+
     def test_invalid_pipe_names_and_unbounded_settings_are_rejected(self):
         with self.assertRaises(ValueError):
             GuardianExecutorPipeService(
