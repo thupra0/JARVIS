@@ -1848,6 +1848,23 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         creation.assert_called_once_with(1234)
         session.assert_called_once_with(1234)
 
+    @patch("guardian.windows_identity._disconnect_after_protocol_error")
+    @patch("guardian.windows_identity.verify_named_pipe_client_process")
+    @patch("guardian.windows_identity.read_guardian_pipe_message")
+    def test_unauthorized_process_is_disconnected_before_hello_read(
+        self, read_message, preflight, disconnect
+    ):
+        preflight.side_effect = WindowsPeerIdentityError("TOKEN_SID_MISSING")
+        disconnect.side_effect = WindowsPeerIdentityError(
+            "PIPE_PEER_PROCESS_AUTHENTICATION_FAILED"
+        )
+        with self.assertRaisesRegex(WindowsPeerIdentityError, "TOKEN_SID_MISSING"):
+            receive_guardian_hello_and_verify(123, self.expected, timeout_ms=100)
+        read_message.assert_not_called()
+        disconnect.assert_called_once_with(
+            123, "PIPE_PEER_PROCESS_AUTHENTICATION_FAILED"
+        )
+
     def test_expectation_type_is_not_duck_typed(self):
         with self.assertRaises(TypeError):
             verify_named_pipe_client(123, object())
