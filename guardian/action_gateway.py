@@ -1,25 +1,21 @@
-"""Guardian-side complete-mediation gateway for authenticated Executor requests.
+"""Guardian-side capability and lifecycle gate for authenticated Executor requests.
 
-Only explicitly registered Guardian-owned read-only handlers are enabled by
-this initial broker. Mutating and external-side-effect operations are rejected
-until owner-approved human authentication, operation-specific terminal-state
-verification, and lost-response reconciliation are integrated.
-
-Executor code supplies an untrusted proposal, never a handler or authorization
-callback. The gateway rebuilds the canonical action from Guardian-owned
-operation metadata, issues and consumes the one-use capability, crosses the
-GuardianController start boundary, then calls a handler held inside Guardian.
+Guardian validates proposals and owns the action state machine. It never owns or
+calls an Executor operation handler. The Executor must wait for ACTION_STARTED
+before invoking its local read-only handler, then send a single completion
+attestation. Completion claims are not a cryptographic proof of arbitrary
+side-effect termination; the initial registry therefore admits READ_ONLY and
+IDEMPOTENT operations only. Unresolved STARTED actions remain visible to
+Guardian shutdown/recovery.
 """
 from __future__ import annotations
 
 import hmac
-import json
 import re
 import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Any
 
 from guardian.action_canonical import GuardianActionDescription, guardian_action_digest
@@ -32,16 +28,20 @@ from guardian.contracts import (
 )
 from guardian.controller import GuardianController
 from guardian.windows_identity import WindowsPipePeerIdentity
-from ipc.protocol import encode_frame
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _MAX_PENDING_ACTIONS = 128
 _MAX_PARAMETERS = 64
-_TERMINAL_PROOFS = frozenset({
-    "SYNCHRONOUS_TERMINAL_HANDLER",
-    "NATIVE_HANDLE_WAIT_CONFIRMED",
-    "OPERATION_STATUS_VERIFIED",
+_MAX_OUTPUT_BYTES = 1_048_576
+_COMPLETION_PROOF = "EXECUTOR_READ_ONLY_HANDLER_RETURNED"
+_TERMINAL_STATUSES = frozenset({
+    "SUCCEEDED",
+    "HANDLER_FAILED",
+    "CANCELLED",
+    "TIMED_OUT",
+    "OUTPUT_LIMIT_EXCEEDED",
 })
 
 
@@ -49,59 +49,10 @@ class GuardianActionGatewayRejected(RuntimeError):
     """Stable fail-closed action gateway error."""
 
     def __init__(self, code: str) -> None:
+        if type(code) is not str or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
+            raise ValueError("invalid gateway rejection code")
         self.code = code
         super().__init__(code)
-
-
-class GuardianActionTimeout(TimeoutError):
-    pass
-
-
-@dataclass(frozen=True, slots=True)
-class GuardianActionExecutionContext:
-    """Cooperative deadline/output contract for a trusted Guardian handler."""
-
-    deadline_monotonic: float
-    max_output_bytes: int
-
-    def __post_init__(self) -> None:
-        if type(self.deadline_monotonic) not in (int, float):
-            raise TypeError("deadline_monotonic must be numeric")
-        if type(self.max_output_bytes) is not int or not 0 <= self.max_output_bytes <= 1_048_576:
-            raise ValueError("max_output_bytes is out of range")
-
-    def checkpoint(self) -> None:
-        """Trusted handlers call before/after blocking work; this is cooperative."""
-        if time.monotonic() >= self.deadline_monotonic:
-            raise GuardianActionTimeout("GUARDIAN_ACTION_DEADLINE_EXCEEDED")
-
-
-@dataclass(frozen=True, slots=True)
-class GuardianActionExecutionResult:
-    """Handler result with an explicit operation-terminal assertion."""
-
-    output: dict[str, Any]
-    terminal_confirmed: bool
-    completion_proof: str
-
-    def __post_init__(self) -> None:
-        if type(self.output) is not dict:
-            raise TypeError("output must be an exact dict")
-        if type(self.terminal_confirmed) is not bool:
-            raise TypeError("terminal_confirmed must be an exact bool")
-        if type(self.completion_proof) is not str or self.completion_proof not in _TERMINAL_PROOFS:
-            raise ValueError("completion_proof is not an approved terminal-proof code")
-        # Validate the complete result against the actual wire codec, and take
-        # an owned JSON snapshot so a handler cannot mutate the result later.
-        encoded = encode_frame({
-            "schema_version": 1,
-            "message_type": "HANDLER_RESULT",
-            "request_id": "handler-result",
-            "body": {"output": self.output},
-        })
-        payload = json.loads(encoded[10:].decode("utf-8"))
-        copied = payload["body"]["output"]
-        object.__setattr__(self, "output", copied)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,12 +65,6 @@ class _PendingGuardianAction:
     expires_at_monotonic: float
     timeout_ms: int
     max_output_bytes: int
-
-
-GuardianActionHandler = Callable[
-    [GuardianActionExecutionContext, Mapping[str, Any]],
-    GuardianActionExecutionResult,
-]
 
 
 def _message(
@@ -141,11 +86,11 @@ def _deny(request_id: str, reason: str) -> dict[str, Any]:
 
 
 class GuardianActionGateway:
-    """One-use, Guardian-controlled request gateway for authenticated channels.
+    """One-use Guardian authorization and lifecycle gate.
 
-    The same GuardianOperationRegistry instance must be supplied to the
-    GuardianActionPolicy used when constructing GuardianController. The gateway
-    requires a one-to-one mapping between those operations and handlers.
+    The operation registry must be the exact same object as the registry held
+    by the controller's GuardianActionPolicy. No Executor handler, callback,
+    process launcher or side-effect adapter is accepted by this class.
     """
 
     def __init__(
@@ -153,7 +98,6 @@ class GuardianActionGateway:
         *,
         controller: GuardianController,
         operation_registry: GuardianOperationRegistry,
-        handlers: dict[str, GuardianActionHandler],
         max_pending_actions: int = _MAX_PENDING_ACTIONS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -169,36 +113,54 @@ class GuardianActionGateway:
             raise ValueError(
                 "Guardian gateway and controller must share the exact GuardianActionPolicy registry"
             )
-        if type(handlers) is not dict:
-            raise TypeError("handlers must be an exact dict")
         if type(max_pending_actions) is not int or not 1 <= max_pending_actions <= _MAX_PENDING_ACTIONS:
             raise ValueError("max_pending_actions must be between 1 and 128")
         if not callable(clock):
             raise TypeError("clock must be callable")
-        if set(handlers) != set(operation_registry.operation_ids):
-            raise ValueError("Guardian handlers must exactly match the Guardian operation allowlist")
-        for operation_id, spec in ((item, operation_registry.get(item)) for item in operation_registry.operation_ids):
-            if spec is None or spec.risk != "READ_ONLY" or spec.retry_policy != "IDEMPOTENT":
+        for operation_id in operation_registry.operation_ids:
+            spec = operation_registry.get(operation_id)
+            if (
+                spec is None
+                or spec.risk != "READ_ONLY"
+                or spec.retry_policy != "IDEMPOTENT"
+            ):
                 raise ValueError(
                     "initial IPC broker permits only Guardian-allowlisted READ_ONLY/IDEMPOTENT operations"
                 )
-            if not callable(handlers[operation_id]):
-                raise TypeError("every Guardian operation handler must be callable")
 
         self._controller = controller
         self._registry = operation_registry
-        self._handlers = MappingProxyType(dict(handlers))
         self._max_pending = max_pending_actions
         self._clock = clock
         self._lock = threading.RLock()
         self._pending: dict[tuple[str, str], _PendingGuardianAction] = {}
+        self._in_flight: dict[tuple[str, str], _PendingGuardianAction] = {}
+        # Consumed grants for which Guardian could not prove the start/abort
+        # outcome remain tracked for owner/recovery reconciliation.
+        self._unresolved: dict[tuple[str, str], _PendingGuardianAction] = {}
+
+    @property
+    def in_flight_request_ids(self) -> frozenset[str]:
+        with self._lock:
+            return frozenset(item.request.request_id for item in self._in_flight.values())
+
+    @property
+    def unresolved_request_ids(self) -> frozenset[str]:
+        with self._lock:
+            return frozenset(item.request.request_id for item in self._unresolved.values())
+
+    @property
+    def pending_count(self) -> int:
+        with self._lock:
+            self._prune_expired_locked()
+            return len(self._pending)
 
     def handle_message(
         self,
         channel: Any,
         message: Mapping[str, Any],
     ) -> dict[str, Any]:
-        """Handle one authenticated message; unsupported/malformed requests deny."""
+        """Handle one authenticated message; malformed requests always deny."""
         request_id = "invalid-request"
         try:
             from guardian.windows_ipc import GuardianExecutorChannel
@@ -229,20 +191,24 @@ class GuardianActionGateway:
             body = message.get("body")
             if not isinstance(body, Mapping):
                 raise GuardianActionGatewayRejected("MALFORMED_BODY")
-            message_type = message["message_type"]
-            if message_type == "ACTION_AUTHORIZE":
+
+            kind = message["message_type"]
+            if kind == "ACTION_AUTHORIZE":
                 return self._authorize(connection, request_id, body)
-            if message_type == "ACTION_EXECUTE":
+            if kind == "ACTION_EXECUTE":
                 return self._execute(connection, request_id, body)
+            if kind == "ACTION_ABORT":
+                return self._abort(connection, request_id, body)
+            if kind == "ACTION_COMPLETE":
+                return self._complete(connection, request_id, body)
             raise GuardianActionGatewayRejected("UNSUPPORTED_MESSAGE_TYPE")
         except GuardianActionGatewayRejected as exc:
             return _deny(request_id, exc.code)
         except Exception:
-            # Exceptions from parsing, storage, or policy are not permission.
             return _deny(request_id, "GUARDIAN_ACTION_GATE_UNAVAILABLE")
 
     def serve_once(self, channel: Any, *, timeout_ms: int = 5000) -> dict[str, Any]:
-        """Receive, authorize/execute, and send exactly one framed request."""
+        """Receive, gate, and send exactly one authenticated request."""
         try:
             incoming = channel.receive_message(timeout_ms=timeout_ms)
             response = self.handle_message(channel, incoming)
@@ -255,7 +221,7 @@ class GuardianActionGateway:
             raise
 
     def drop_connection(self, executor: AuthenticatedExecutorConnection) -> int:
-        """Forget pending requests and revoke this connection's unused grants."""
+        """Revoke unused grants but preserve STARTED work for reconciliation."""
         if type(executor) is not AuthenticatedExecutorConnection:
             raise TypeError("executor must be an authenticated connection identity")
         with self._lock:
@@ -265,7 +231,7 @@ class GuardianActionGateway:
             ]
             for key in keys:
                 del self._pending[key]
-        return self._controller.revoke_executor_connection(executor=executor)
+            return self._controller.revoke_executor_connection(executor=executor)
 
     def _authorize(
         self,
@@ -293,12 +259,13 @@ class GuardianActionGateway:
         if (
             type(timeout_ms) is not int or not 1 <= timeout_ms <= spec.max_timeout_ms
             or type(max_output_bytes) is not int
-            or not 0 <= max_output_bytes <= spec.max_output_bytes
+            or not 0 <= max_output_bytes <= min(spec.max_output_bytes, _MAX_OUTPUT_BYTES)
         ):
             raise GuardianActionGatewayRejected("ACTION_LIMIT_EXCEEDED")
         supplied = body.get("parameters")
         if not isinstance(supplied, Mapping) or len(supplied) > _MAX_PARAMETERS:
             raise GuardianActionGatewayRejected("INVALID_PARAMETERS")
+
         parameters: list[tuple[str, Any]] = []
         for name, value in supplied.items():
             if type(name) is not str or not name:
@@ -335,10 +302,15 @@ class GuardianActionGateway:
             canonical_action=action,
         )
         key = (executor.connection_id, request_id)
+
         with self._lock:
             self._prune_expired_locked()
-            if key in self._pending:
-                raise GuardianActionGatewayRejected("DUPLICATE_REQUEST")
+            if any(
+                k[0] == executor.connection_id
+                for mapping in (self._pending, self._in_flight, self._unresolved)
+                for k in mapping
+            ):
+                raise GuardianActionGatewayRejected("CONNECTION_ACTION_ALREADY_ACTIVE")
             if len(self._pending) >= self._max_pending:
                 raise GuardianActionGatewayRejected("GATEWAY_CAPACITY_EXCEEDED")
             issued = self._controller.issue_action_capability(
@@ -362,6 +334,7 @@ class GuardianActionGateway:
                 max_output_bytes=max_output_bytes,
             )
             self._pending[key] = pending
+
         return _message(
             "ACTION_AUTHORIZED",
             request_id,
@@ -385,6 +358,7 @@ class GuardianActionGateway:
         if type(token) is not str or not 32 <= len(token) <= 256:
             raise GuardianActionGatewayRejected("INVALID_CAPABILITY")
         key = (executor.connection_id, request_id)
+
         with self._lock:
             self._prune_expired_locked()
             pending = self._pending.get(key)
@@ -395,82 +369,143 @@ class GuardianActionGateway:
                 or not hmac.compare_digest(pending.opaque_token, token)
             ):
                 raise GuardianActionGatewayRejected("CAPABILITY_MISMATCH")
-            # Remove before consumption. A concurrent duplicate Execute cannot
-            # race the same token into two handler calls, even before the ledger.
             del self._pending[key]
 
-        consumed = self._controller.consume_action_capability(
-            executor=executor,
-            opaque_token=token,
-            request=pending.request,
-        )
-        if consumed.decision is not CapabilityConsumeDecision.CONSUMED:
-            raise GuardianActionGatewayRejected(consumed.decision.value)
-        if (
-            consumed.state_epoch != pending.state_epoch
-            or consumed.runtime_id != pending.runtime_id
-            or consumed.request_id != request_id
-            or consumed.operation_id != pending.request.operation_id
-        ):
-            # Capability was consumed, but its exact binding is not what we
-            # expected. Do not invoke a handler; leave reconciliation to Guardian.
-            raise GuardianActionGatewayRejected("CONSUMED_CAPABILITY_BINDING_MISMATCH")
+            try:
+                consumed = self._controller.consume_action_capability(
+                    executor=executor,
+                    opaque_token=token,
+                    request=pending.request,
+                )
+            except Exception:
+                self._unresolved[key] = pending
+                raise GuardianActionGatewayRejected("CAPABILITY_CONSUMPTION_UNRESOLVED")
 
-        started = self._controller.start_authorized_action(
-            executor=executor,
-            request=pending.request,
-            state_epoch=pending.state_epoch,
+            if consumed.decision is not CapabilityConsumeDecision.CONSUMED:
+                raise GuardianActionGatewayRejected(consumed.decision.value)
+            if (
+                consumed.state_epoch != pending.state_epoch
+                or consumed.runtime_id != pending.runtime_id
+                or consumed.request_id != request_id
+                or consumed.operation_id != pending.request.operation_id
+            ):
+                self._unresolved[key] = pending
+                raise GuardianActionGatewayRejected("CONSUMED_CAPABILITY_BINDING_MISMATCH")
+
+            try:
+                started = self._controller.start_authorized_action(
+                    executor=executor,
+                    request=pending.request,
+                    state_epoch=pending.state_epoch,
+                )
+            except Exception:
+                self._unresolved[key] = pending
+                raise GuardianActionGatewayRejected("ACTION_START_UNRESOLVED")
+
+            if not started.applied:
+                aborted = self._controller.abort_unstarted_action(
+                    executor=executor,
+                    request=pending.request,
+                    state_epoch=pending.state_epoch,
+                )
+                if not aborted.applied:
+                    self._unresolved[key] = pending
+                    raise GuardianActionGatewayRejected("ACTION_ABORT_UNVERIFIED")
+                raise GuardianActionGatewayRejected(started.reason_code)
+
+            self._in_flight[key] = pending
+
+        return _message(
+            "ACTION_STARTED",
+            request_id,
+            {
+                "operation_id": pending.request.operation_id,
+                "state_epoch": pending.state_epoch,
+                "runtime_id": pending.runtime_id,
+            },
         )
-        if not started.applied:
-            self._controller.abort_unstarted_action(
+
+    def _abort(
+        self,
+        executor: AuthenticatedExecutorConnection,
+        request_id: str,
+        body: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        if set(body.keys()) != {"capability"}:
+            raise GuardianActionGatewayRejected("ACTION_ABORT_SCHEMA_MISMATCH")
+        token = body.get("capability")
+        if type(token) is not str or not 32 <= len(token) <= 256:
+            raise GuardianActionGatewayRejected("INVALID_CAPABILITY")
+        key = (executor.connection_id, request_id)
+        with self._lock:
+            pending = self._pending.get(key)
+            if pending is None:
+                raise GuardianActionGatewayRejected("UNKNOWN_OR_ALREADY_CONSUMED_REQUEST")
+            if pending.executor != executor or not hmac.compare_digest(
+                pending.opaque_token, token
+            ):
+                raise GuardianActionGatewayRejected("CAPABILITY_MISMATCH")
+            del self._pending[key]
+            self._controller.revoke_executor_connection(executor=executor)
+        return _message("ACTION_ABORTED", request_id, {
+            "operation_id": pending.request.operation_id,
+        })
+
+    def _complete(
+        self,
+        executor: AuthenticatedExecutorConnection,
+        request_id: str,
+        body: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        expected = {
+            "operation_id", "status", "completion_proof",
+            "output_bytes", "output_sha256",
+        }
+        if set(body.keys()) != expected:
+            raise GuardianActionGatewayRejected("ACTION_COMPLETE_SCHEMA_MISMATCH")
+        key = (executor.connection_id, request_id)
+        with self._lock:
+            pending = self._in_flight.get(key)
+            if pending is None or pending.executor != executor:
+                raise GuardianActionGatewayRejected("UNKNOWN_OR_NOT_STARTED_REQUEST")
+            if body.get("operation_id") != pending.request.operation_id:
+                raise GuardianActionGatewayRejected("COMPLETION_OPERATION_MISMATCH")
+            status = body.get("status")
+            proof = body.get("completion_proof")
+            output_bytes = body.get("output_bytes")
+            output_sha256 = body.get("output_sha256")
+            if type(status) is not str or status not in _TERMINAL_STATUSES:
+                raise GuardianActionGatewayRejected("INVALID_TERMINAL_STATUS")
+            if proof != _COMPLETION_PROOF:
+                raise GuardianActionGatewayRejected("INVALID_EXECUTOR_COMPLETION_PROOF")
+            if (
+                type(output_bytes) is not int
+                or not 0 <= output_bytes <= pending.max_output_bytes
+                or type(output_sha256) is not str
+                or not _SHA256.fullmatch(output_sha256)
+            ):
+                raise GuardianActionGatewayRejected("INVALID_COMPLETION_RECEIPT")
+
+            completed = self._controller.complete_authorized_action(
                 executor=executor,
                 request=pending.request,
                 state_epoch=pending.state_epoch,
+                runtime_id=pending.runtime_id,
             )
-            raise GuardianActionGatewayRejected(started.reason_code)
+            if not completed.applied:
+                raise GuardianActionGatewayRejected("ACTION_COMPLETION_UNVERIFIED")
+            del self._in_flight[key]
 
-        handler = self._handlers[pending.request.operation_id]
-        context = GuardianActionExecutionContext(
-            deadline_monotonic=self._clock() + (pending.timeout_ms / 1000.0),
-            max_output_bytes=pending.max_output_bytes,
+        return _message(
+            "ACTION_COMPLETED",
+            request_id,
+            {
+                "operation_id": pending.request.operation_id,
+                "status": status,
+                "output_bytes": output_bytes,
+                "output_sha256": output_sha256,
+            },
         )
-        try:
-            action_parameters = MappingProxyType(
-                dict(pending.request.canonical_action.parameters)
-            )
-            result = handler(context, action_parameters)
-            if type(result) is not GuardianActionExecutionResult or not result.terminal_confirmed:
-                raise GuardianActionGatewayRejected("HANDLER_TERMINAL_STATE_UNVERIFIED")
-            result_message = _message(
-                "ACTION_RESULT",
-                request_id,
-                {
-                    "status": "SUCCEEDED",
-                    "operation_id": pending.request.operation_id,
-                    "completion_proof": result.completion_proof,
-                    "result": result.output,
-                },
-            )
-            encoded_result = json.dumps(
-                result.output, ensure_ascii=False, separators=(",", ":"), allow_nan=False
-            ).encode("utf-8", "strict")
-            if len(encoded_result) > pending.max_output_bytes:
-                raise GuardianActionGatewayRejected("ACTION_OUTPUT_LIMIT_EXCEEDED")
-        except Exception:
-            # A handler exception, timeout, unverified terminal state, or
-            # oversized output does not prove the operation has stopped. Keep
-            # the STARTED reservation in-flight for explicit reconciliation.
-            raise GuardianActionGatewayRejected("ACTION_OUTCOME_UNKNOWN")
-
-        completed = self._controller.complete_authorized_action(
-            executor=executor,
-            request=pending.request,
-            state_epoch=pending.state_epoch,
-            runtime_id=pending.runtime_id,
-        )
-        if not completed.applied:
-            raise GuardianActionGatewayRejected("ACTION_COMPLETION_UNVERIFIED")
-        return result_message
 
     def _prune_expired_locked(self) -> None:
         now = self._clock()
