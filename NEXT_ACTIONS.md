@@ -383,3 +383,16 @@ JARVIS remains **NOT READY** for production desktop automation or ERP access. Th
 7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
 
 Three sequential same-user unauthenticated pipe attempts are now rejected before HELLO in the hosted harness; sustained/concurrent flood handling and service rate limiting remain open. The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
+
+
+
+## 2026-12-12 — Session 0 launch boundary hardening
+
+- [x] Reconcile Claude's AppContainer feasibility review against the exact current `chatgpt-work` baseline and owner-approved `DECISIONS.md` §11.
+- [x] Prevent the existing AppContainer `CreateProcessW` launcher from being used by a Session 0 Guardian service as if it created an interactive desktop process.
+- [x] Bind AppContainer launch expectations to the creator's nonzero session and verify the child session before resume.
+- [x] Add seven platform-independent session-policy tests.
+- [ ] Verify hosted CI on `chatgpt/guardian-session-boundary-hardening` and fix any regressions.
+- [ ] Design and review a distinct, narrow Session 0-to-interactive-session launch mechanism; do not assume `CreateProcessW` can do this.
+- [ ] Prove real restricted Guardian service pipe creation and mutual authentication with an interactive-session peer on Windows 11.
+- [ ] Keep all protected operations disabled until the full production acceptance matrix passes.
