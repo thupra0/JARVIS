@@ -121,21 +121,32 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertEqual(findings, [], "\\n".join(findings))
 
 
-    def test_windows_identity_adapter_uses_pipe_token_not_pid_claims(self):
+    def test_windows_identity_adapter_uses_pipe_token_and_pins_exact_process_instance(self):
         source = (GUARDIAN_ROOT / "windows_identity.py").read_text(encoding="utf-8")
         self.assertIn("ImpersonateNamedPipeClient", source)
         self.assertIn("OpenThreadToken", source)
         self.assertIn("RevertToSelf", source)
         self.assertIn("TOKEN_APPCONTAINER_SID_CLASS", source)
         self.assertIn("TOKEN_INTEGRITY_LEVEL_CLASS", source)
-        self.assertNotIn("GetNamedPipeClientProcessId", source)
-        # The client may open only the server PID obtained from the pipe
-        # handle, and only with query-limited rights to inspect its token.
+        # Neither endpoint trusts a PID supplied in an IPC message. The
+        # server obtains the client PID from the connected pipe handle and
+        # compares its creation FILETIME with the supervisor's retained handle.
+        self.assertIn("GetNamedPipeClientProcessId", source)
         self.assertIn("GetNamedPipeServerProcessId", source)
-        self.assertEqual(source.count("kernel32.OpenProcess("), 1)
+        self.assertIn("GetProcessTimes", source)
+        self.assertIn("process_creation_time_100ns", source)
+        self.assertIn("UNEXPECTED_PIPE_CLIENT_PROCESS_ID", source)
+        self.assertIn("UNEXPECTED_PIPE_CLIENT_PROCESS_INSTANCE", source)
+        self.assertEqual(source.count("kernel32.OpenProcess("), 2)
+        self.assertIn(
+            "PROCESS_QUERY_LIMITED_INFORMATION, False, client_pid.value", source
+        )
         self.assertIn(
             "PROCESS_QUERY_LIMITED_INFORMATION, False, server_pid.value", source
         )
+        self.assertIn("appcontainer_peer_expectation", source if False else (
+            GUARDIAN_ROOT / "windows_job.py"
+        ).read_text(encoding="utf-8"))
         self.assertIn("SERVICE_WIN32_OWN_PROCESS", source)
         self.assertIn("GUARDIAN_MUST_USE_VIRTUAL_SERVICE_ACCOUNT", source)
         self.assertIn("UNEXPECTED_APPCONTAINER_SID", source)
