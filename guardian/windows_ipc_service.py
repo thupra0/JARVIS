@@ -28,6 +28,7 @@ from guardian.windows_ipc import (
     accept_guardian_executor_channel,
     create_guardian_executor_pipe,
 )
+from guardian.rate_limit import TokenBucket
 
 
 _PIPE_NAME = re.compile(
@@ -100,6 +101,12 @@ class GuardianExecutorPipeService:
         self._gateway = gateway
         self._input_buffer_bytes = input_buffer_bytes
         self._output_buffer_bytes = output_buffer_bytes
+        # Five immediate attempts, then at most one new session per second.
+        # Authentication failures consume tokens too; the service never sleeps
+        # or queues attacker-controlled connection attempts.
+        self._connection_limiter = TokenBucket(
+            capacity=5, refill_interval_seconds=1.0
+        )
         self._serve_lock = threading.Lock()
 
     @classmethod
@@ -166,6 +173,9 @@ class GuardianExecutorPipeService:
 
         if not self._serve_lock.acquire(blocking=False):
             return GuardianIpcServiceResult(False, 0, "SERVICE_SESSION_ALREADY_ACTIVE")
+        if not self._connection_limiter.try_acquire():
+            self._serve_lock.release()
+            return GuardianIpcServiceResult(False, 0, "CONNECTION_RATE_LIMITED")
 
         pipe_handle: int | None = None
         channel: GuardianExecutorChannel | None = None
