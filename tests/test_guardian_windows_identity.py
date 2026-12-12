@@ -152,11 +152,13 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
     def test_get_process_session_id_uses_session_of_held_process_handle(self):
         class Kernel:
             def GetProcessId(self, handle):
-                self.assertEqual(handle.value, 1234)
+                if handle.value != 1234:
+                    raise AssertionError("unexpected retained process handle")
                 return 4321
 
             def ProcessIdToSessionId(self, process_id, output):
-                self.assertEqual(process_id, 4321)
+                if process_id != 4321:
+                    raise AssertionError("unexpected process ID derived from handle")
                 ctypes.cast(
                     output, ctypes.POINTER(ctypes.c_uint32)
                 ).contents.value = 9
