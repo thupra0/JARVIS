@@ -50,3 +50,8 @@ This is hosted Windows Server 2025 evidence for the tested prototype paths. It i
 
 **Readiness remains NOT PRODUCTION-READY.** The current evidence validates a prototype path, not a complete production Guardian-to-Core/Executor trust boundary or the required zero-side-effect acceptance proof.
 
+
+
+### Repeat verification of the same-user pre-HELLO rejection
+
+A follow-up hosted Windows run [48964626110](https://github.com/thupra0/JARVIS/actions/runs/48964626110) completed **12/12 jobs successfully** with 688 full-suite tests per job. It re-ran the native same-user full-trust pipe-open attempt, pre-HELLO process-token rejection, legitimate AppContainer pipe connection and process-object DACL probes. The production Session 0 service boundary and owner-laptop acceptance remain open.
