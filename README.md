@@ -20,7 +20,7 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs the safety suite on Windows for Python 3.11, 3.12, 3.13 and 3.14. Latest verified run for the current branch head `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`: [48960599218](https://github.com/thupra0/JARVIS/actions/runs/48960599218), 12/12 jobs successful, three repetitions per Python version, with 662 full-suite tests per job plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle and Job Object/AppContainer probes. This is hosted Windows evidence, not a local Windows 11 rerun or production-integration proof. Earlier successful runs include:
+GitHub Actions runs the safety suite on Windows for Python 3.11, 3.12, 3.13 and 3.14. Latest verified code/test baseline `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`: [48960599218](https://github.com/thupra0/JARVIS/actions/runs/48960599218), 12/12 jobs successful, three repetitions per Python version, with 662 full-suite tests per job plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle and Job Object/AppContainer probes. This is hosted Windows evidence, not a local Windows 11 rerun or production-integration proof. Earlier successful runs include:
 - [Run 48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442): all three Windows/Python matrix jobs passed after the capability-race test correction.
 - [Run 48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345): all three matrix jobs passed after the standalone Windows supervisor adapter change.
 
