@@ -722,6 +722,7 @@ class WindowsJobSupervisor:
         from guardian.windows_identity import (
             WindowsPipePeerExpectation,
             get_process_creation_time_100ns,
+            get_process_session_id,
             inspect_current_process_user_sid,
             verify_process_appcontainer_identity,
         )
@@ -742,6 +743,7 @@ class WindowsJobSupervisor:
                 appcontainer_sid=expected_appcontainer_sid,
                 process_id=process.process_id,
                 process_creation_time_100ns=creation_time,
+                session_id=get_process_session_id(process._handle),
             )
 
     def resume(self, process: ManagedProcess) -> None:
