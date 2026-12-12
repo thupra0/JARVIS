@@ -382,4 +382,4 @@ JARVIS remains **NOT READY** for production desktop automation or ERP access. Th
 6. **Persistence/recovery:** authenticate security receipts and state, add anti-rollback, validate ACLs and complete crash recovery for ambiguous consumed/started actions.
 7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
 
-The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
+Three sequential same-user unauthenticated pipe attempts are now rejected before HELLO in the hosted harness; sustained/concurrent flood handling and service rate limiting remain open. The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
