@@ -672,6 +672,23 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                     ).contents.value = 1
                     return True
 
+                def GetAppContainerNamedObjectPath(
+                    self, token, sid, capacity, buffer, required
+                ):
+                    self.object_path_calls = getattr(self, "object_path_calls", 0) + 1
+                    if buffer is None:
+                        ctypes.cast(
+                            required, ctypes.POINTER(ctypes.c_uint32)
+                        ).contents.value = 32
+                        return False
+                    ctypes.cast(buffer, ctypes.c_wchar_p).value = (
+                        r"\\Sessions\\1\\AppContainerNamedObjects\\S-1-15-2-123"
+                    )
+                    ctypes.cast(
+                        required, ctypes.POINTER(ctypes.c_uint32)
+                    ).contents.value = 32
+                    return True
+
             class Advapi:
                 def ConvertStringSidToSidW(self, sid, output):
                     ctypes.cast(
