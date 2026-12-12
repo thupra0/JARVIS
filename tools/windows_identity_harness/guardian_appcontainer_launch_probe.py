@@ -6,6 +6,7 @@ not install the Guardian service or prove the production service identity.
 """
 from __future__ import annotations
 
+import ctypes
 import os
 
 if os.name != "nt":
@@ -87,93 +88,131 @@ def main() -> int:
             },
             resume_immediately=False,
         )
-        powershell = os.path.join(
-            os.environ["SystemRoot"],
-            "System32",
-            "WindowsPowerShell",
-            "v1.0",
-            "powershell.exe",
-        )
-        peer_attack = r"""
-$ErrorActionPreference = 'Stop'
-$source = @'
-using System;
-using System.Runtime.InteropServices;
-
-public static class JarvisPeerAccessProbe
-{
-    [DllImport("kernel32.dll", SetLastError=true)]
-    private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
-
-    [DllImport("kernel32.dll", SetLastError=true)]
-    private static extern IntPtr OpenThread(uint access, bool inherit, uint tid);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool CloseHandle(IntPtr handle);
-
-    public static int Run(uint pid, uint tid)
-    {
-        uint[] processRights = {
-            0x0001, 0x0002, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
-            0x0100, 0x0200, 0x0400, 0x0800, 0x00040000, 0x00080000
-        };
-        uint[] threadRights = {
-            0x0001, 0x0002, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
-            0x0100, 0x0200, 0x0400, 0x00040000, 0x00080000
-        };
-        foreach (uint access in processRights)
-        {
-            IntPtr handle = OpenProcess(access, false, pid);
-            if (handle != IntPtr.Zero)
-            {
-                CloseHandle(handle);
-                return 31;
-            }
-            if (Marshal.GetLastWin32Error() != 5)
-                return 32;
-        }
-        foreach (uint access in threadRights)
-        {
-            IntPtr handle = OpenThread(access, false, tid);
-            if (handle != IntPtr.Zero)
-            {
-                CloseHandle(handle);
-                return 41;
-            }
-            if (Marshal.GetLastWin32Error() != 5)
-                return 42;
-        }
-        return 0;
-    }
-}
-'@
-Add-Type -TypeDefinition $source -Language CSharp | Out-Null
-$targetPid = [uint32]::Parse($env:JARVIS_TARGET_PID)
-$targetTid = [uint32]::Parse($env:JARVIS_TARGET_TID)
-exit [JarvisPeerAccessProbe]::Run($targetPid, $targetTid)
-"""
         attacker = supervisor.launch_appcontainer(
-            powershell,
-            args=("-NoLogo", "-NoProfile", "-NonInteractive", "-Command", peer_attack),
+            executable,
+            args=("/user",),
             package_sid=executor_sid,
             environment={
                 "SystemRoot": os.environ["SystemRoot"],
                 "WINDIR": os.environ["SystemRoot"],
                 "PATH": os.path.join(os.environ["SystemRoot"], "System32"),
-                "JARVIS_TARGET_PID": str(target.process_id),
-                "JARVIS_TARGET_TID": str(target.thread_id),
             },
             resume_immediately=False,
         )
-        supervisor.resume(attacker)
-        attack_exit = supervisor.wait(attacker, timeout_ms=15000)
-        if attack_exit != 0:
-            raise AssertionError(
-                f"same-package AppContainer peer opened a sensitive process/thread right "
-                f"or probe was inconclusive (exit={attack_exit})"
-            )
-        print("[PASS] Same-package AppContainer peer denied all sensitive process/thread rights")
+        # Use the second worker's actual primary token as an impersonation
+        # token. Windows object-manager access checks then evaluate the
+        # same AppContainer user/package/restricted SIDs as code running in
+        # that peer, without depending on a scripting runtime inside the
+        # AppContainer (which can be unavailable under LowBox restrictions).
+        peer_identity = __import__(
+            "guardian.windows_identity",
+            fromlist=["inspect_process_appcontainer_identity"],
+        ).inspect_process_appcontainer_identity(attacker._handle)
+        if (
+            peer_identity.appcontainer_sid != executor_sid
+            or not peer_identity.is_appcontainer
+            or peer_identity.integrity_rid != 0x1000
+        ):
+            raise AssertionError("same-role attack token identity was not verified")
 
+        TOKEN_QUERY = 0x0008
+        TOKEN_DUPLICATE = 0x0002
+        TOKEN_IMPERSONATE = 0x0004
+        SecurityImpersonation = 2
+        TokenImpersonation = 2
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [
+            ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong
+        ]
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.OpenThread.argtypes = [
+            ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong
+        ]
+        kernel32.OpenThread.restype = ctypes.c_void_p
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_int
+        advapi32.OpenProcessToken.argtypes = [
+            ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_void_p)
+        ]
+        advapi32.OpenProcessToken.restype = ctypes.c_int
+        advapi32.DuplicateTokenEx.argtypes = [
+            ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)
+        ]
+        advapi32.DuplicateTokenEx.restype = ctypes.c_int
+        advapi32.ImpersonateLoggedOnUser.argtypes = [ctypes.c_void_p]
+        advapi32.ImpersonateLoggedOnUser.restype = ctypes.c_int
+        advapi32.RevertToSelf.argtypes = []
+        advapi32.RevertToSelf.restype = ctypes.c_int
+
+        primary_token = ctypes.c_void_p()
+        impersonation_token = ctypes.c_void_p()
+        impersonating = False
+        try:
+            if not advapi32.OpenProcessToken(
+                attacker._handle, TOKEN_QUERY | TOKEN_DUPLICATE,
+                ctypes.byref(primary_token),
+            ):
+                raise ctypes.WinError(ctypes.get_last_error(), "OpenProcessToken(attacker)")
+            if not advapi32.DuplicateTokenEx(
+                primary_token,
+                TOKEN_QUERY | TOKEN_IMPERSONATE,
+                None,
+                SecurityImpersonation,
+                TokenImpersonation,
+                ctypes.byref(impersonation_token),
+            ):
+                raise ctypes.WinError(ctypes.get_last_error(), "DuplicateTokenEx(attacker)")
+            if not advapi32.ImpersonateLoggedOnUser(impersonation_token):
+                raise ctypes.WinError(ctypes.get_last_error(), "ImpersonateLoggedOnUser(attacker)")
+            impersonating = True
+
+            process_rights = (
+                0x0001, 0x0002, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
+                0x0100, 0x0200, 0x0400, 0x0800, 0x00040000, 0x00080000,
+            )
+            thread_rights = (
+                0x0001, 0x0002, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
+                0x0100, 0x0200, 0x0400, 0x00040000, 0x00080000,
+            )
+            for rights in process_rights:
+                handle = kernel32.OpenProcess(rights, False, target.process_id)
+                if handle:
+                    kernel32.CloseHandle(handle)
+                    raise AssertionError(
+                        f"same-package token opened target process rights 0x{rights:08X}"
+                    )
+                error = ctypes.get_last_error()
+                if error != 5:
+                    raise AssertionError(
+                        f"same-package process OpenProcess inconclusive: "
+                        f"rights=0x{rights:08X}, winerror={error}"
+                    )
+            for rights in thread_rights:
+                handle = kernel32.OpenThread(rights, False, target.thread_id)
+                if handle:
+                    kernel32.CloseHandle(handle)
+                    raise AssertionError(
+                        f"same-package token opened target thread rights 0x{rights:08X}"
+                    )
+                error = ctypes.get_last_error()
+                if error != 5:
+                    raise AssertionError(
+                        f"same-package thread OpenThread inconclusive: "
+                        f"rights=0x{rights:08X}, winerror={error}"
+                    )
+        finally:
+            if impersonating and not advapi32.RevertToSelf():
+                # Continuing under a peer token would invalidate every later
+                # test result; fail-stop rather than run subsequent CI steps.
+                os._exit(-1073741823)
+            if impersonation_token:
+                kernel32.CloseHandle(impersonation_token)
+            if primary_token:
+                kernel32.CloseHandle(primary_token)
+
+        print("[PASS] Same-package AppContainer token denied all sensitive process/thread rights")
         supervisor.resume(target)
         target_exit = supervisor.wait(target, timeout_ms=10000)
         if target_exit != 0:
