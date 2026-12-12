@@ -1,12 +1,14 @@
 """Windows identity, named-pipe, and service-object security primitives.
 
 This module resolves and inspects Windows service SIDs, configures restricted
-service SID type for the owner-approved stopped Guardian service only, reads/applies a
-service-object DACL, refuses broad DACL mutation until a narrow maintenance principal is provisioned, creates a protected local named pipe, and inspects the
-connected peer's impersonation token. It does not install services, provision
+service SID type for the owner-approved stopped Guardian service only, reads
+service-object DACLs, deliberately disables DACL mutation until a narrow
+maintenance principal is provisioned, creates a protected local named pipe,
+and inspects connected peer tokens. It does not install services, provision
 or protect role credentials, provide cryptographic server authentication,
-implement a request dispatcher, or prove process-object isolation. These primitives are
-not a production IPC boundary until integrated and attacked on Windows.
+implement a request dispatcher, or prove process-object isolation. These
+primitives are not a production IPC boundary until integrated and attacked
+on Windows.
 
 No caller-supplied PID, SID string, role label, or Core message is accepted as
 identity evidence. Server-side client identity comes from the pipe impersonation
