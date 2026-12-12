@@ -47,6 +47,7 @@ from guardian.windows_identity import (
     read_guardian_pipe_message,
     receive_guardian_hello_and_verify,
     PIPE_HELLO,
+    PIPE_CLIENT_ACCESS,
     _TOKEN_GROUPS,
     _token_group_sid_strings,
 )
@@ -601,6 +602,12 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             self.expected.appcontainer_sid,
         )
         self.assertTrue(sddl.startswith("D:P"))
+        self.assertEqual(PIPE_CLIENT_ACCESS, 0x0012019B)
+        # FILE_APPEND_DATA (0x4) aliases FILE_CREATE_PIPE_INSTANCE. The client
+        # must not receive it, nor rights to change the pipe DACL or owner.
+        self.assertEqual(PIPE_CLIENT_ACCESS & 0x00000004, 0)
+        self.assertEqual(PIPE_CLIENT_ACCESS & 0x00040000, 0)  # WRITE_DAC
+        self.assertEqual(PIPE_CLIENT_ACCESS & 0x00080000, 0)  # WRITE_OWNER
         self.assertIn("(A;;GA;;;SY)", sddl)
         self.assertIn(f"(A;;GA;;;{service_sid})", sddl)
         self.assertIn(f"(A;;0x0012019B;;;{self.expected.user_sid})", sddl)
