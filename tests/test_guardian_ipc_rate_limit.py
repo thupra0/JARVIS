@@ -68,5 +68,20 @@ class GuardianIpcRateLimitIntegrationTests(unittest.TestCase):
         self.assertTrue(service._connection_limiter.try_acquire())
 
 
+    def test_rate_limiter_failure_releases_service_lock_and_fails_closed(self):
+        service = self._service_without_windows_initialization()
+
+        class BrokenLimiter:
+            def try_acquire(self):
+                raise RuntimeError("synthetic clock failure")
+
+        service._connection_limiter = BrokenLimiter()
+        result = service.serve_next_connection(timeout_ms=10, max_messages=1)
+        self.assertFalse(result.accepted)
+        self.assertEqual(result.reason_code, "RATE_LIMITER_UNAVAILABLE")
+        self.assertTrue(service._serve_lock.acquire(blocking=False))
+        service._serve_lock.release()
+
+
 if __name__ == "__main__":
     unittest.main()
