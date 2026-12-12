@@ -131,3 +131,13 @@
 - The owner laptop is unavailable. No actual Windows 11 test was run. No local AppContainer profile, Job Object, process, service, pipe or system security setting was created/changed. No elevation or protected operation occurred.
 - No production Session 0 service experiment was attempted. K1–K3 require a separate service test design/approval; local Job Object stages remain individually gated.
 - Next: open a draft PR to trigger the existing hosted Windows workflow, inspect its exact runner classification and test results, then preserve the distinction between hosted Windows Server evidence and future WIN11-LOCAL evidence.
+
+
+## 2026-12-12 — Hosted Windows CI evidence for Windows 11 preparation
+
+- PR #8 triggered GitHub Actions run `48982255282`. Queried all workflow jobs and confirmed **13/13 succeeded**: the read-only host inventory job plus 12 Python matrix jobs.
+- Matrix jobs: Python 3.11, 3.12, 3.13 and 3.14, three repetitions each. Every job completed the full suite with `Ran 693 tests` (8,316 full-suite test executions total). Guardian smoke reported 129 tests per job. The Windows Job Object supervisor adapter passed; Job Object failure-path suite ran 6 tests; AppContainer identity/process-object/integrated pipe probes passed.
+- Inspected the inventory job log. Exact host: Windows Server 2025 Datacenter, build 10.0.26100, UBR 33828, 24H2, runner image `windows-2025-vs2026` version `20261207.335.1`, Python 3.13.17 x64, inventory process session ID 2.
+- Representative AppContainer logs show Core/Executor distinct package identities at Low integrity, denial of tested sensitive process/thread rights, three sequential same-user standard-token pipe attempts rejected before HELLO, and legitimate AppContainer pipe connection matching PID + creation FILETIME + session.
+- This is hosted Windows Server evidence, not Windows 11 local acceptance. No owner laptop was available; no local Windows 11 test, service installation, elevation, or system-wide change occurred.
+- K1–K3 real Session 0 / interactive-session Guardian service testing remains separately gated and unperformed. No protected operation enabled.
