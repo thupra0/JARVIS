@@ -1,3 +1,10 @@
+## 2026-12-12 — AppContainer prototype CI evidence
+
+- Added `tools/windows_identity_harness/**` to the workflow push/PR path filters so changes to the AppContainer probe reliably trigger the Windows matrix.
+- Hosted Windows Actions run [48945724410](https://github.com/thupra0/JARVIS/actions/runs/48945724410) passed all 12/12 jobs: Python 3.11, 3.12, 3.13 and 3.14, each repeated three times. Each job ran the disposable AppContainer identity probe.
+- Probe evidence is deliberately narrow: distinct AppContainer package SIDs and Low integrity (RID 0x1000) were observed for harmless Core/Executor probe children. It does not prove cross-role process/handle denial, same-user malware resistance, Guardian service isolation, production IPC, key provisioning or desktop automation compatibility.
+- Production readiness remains NOT READY. Local Windows 11 adversarial testing and the remaining trust-boundary work are still required.
+
 ## 2026-12-12 — Core/Executor identity prototype selected
 
 - The owner delegated the engineering choice; selected distinct AppContainer identities for Core and Executor as the safest first prototype, retaining Guardian's separately approved restricted Windows service identity. Recorded the bounded approval in OWNER_REVIEW.md §F7 and docs/IPC_ROLE_IDENTITY_OPTIONS.md.

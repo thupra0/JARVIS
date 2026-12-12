@@ -1,3 +1,10 @@
+## 2026-12-12 — AppContainer prototype hosted validation
+
+- The AppContainer probe is now included in workflow path filtering for `tools/windows_identity_harness/**`, ensuring changes to that harness trigger CI.
+- Hosted run [48945724410](https://github.com/thupra0/JARVIS/actions/runs/48945724410) passed all 12 Windows jobs across Python 3.11–3.14, each repeated three times. Every matrix job ran the disposable identity probe successfully.
+- The probe demonstrated distinct AppContainer SIDs and Low integrity for harmless Core/Executor child processes. It does not test process DACLs, cross-role process/handle denial, same-user malware resistance, Guardian service identity, authenticated IPC or broker security.
+- This remains prototype evidence only. No production security claim or desktop automation readiness is implied.
+
 # Guardian Readiness Matrix
 
 - Branch: `chatgpt-work`

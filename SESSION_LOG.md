@@ -1,3 +1,10 @@
+## 2026-12-12 — AppContainer prototype CI path and first hosted evidence
+
+- Added the Windows identity harness directory to both push and pull-request path filters; before this, changes isolated to `tools/windows_identity_harness/**` would not reliably trigger the safety workflow.
+- Hosted Windows Actions run 48945724410 passed 12/12 jobs across Python 3.11–3.14, three repetitions each. The disposable AppContainer probe passed in the matrix and observed distinct Core/Executor package SIDs at Low integrity.
+- This is evidence only for distinct AppContainer token identities and integrity levels on hosted Windows runners. The probe explicitly does not test process DACLs, cross-role `OpenProcess` denial, IPC ACLs or broker security. It is not proof of same-user malware isolation.
+- No local machine settings, installed services, production IPC or real automation were changed. Production readiness remains NOT READY.
+
 ## 2026-12-12 — Owner-delegated Core/Executor identity prototype selection
 
 - The owner explicitly delegated selection of the safest engineering direction. Selected distinct AppContainer identities for Core and Executor as the first prototype; Guardian remains the already-approved restricted `NT SERVICE\\JARVISGuardian` service.
