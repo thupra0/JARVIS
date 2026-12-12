@@ -674,3 +674,8 @@ A client can now use `open_verified_guardian_named_pipe_client()` to open the na
 ### 11. Verify Guardian service account and own-process type before SID mutation — 2026-12-12
 
 The Guardian service SID configuration helper now reads `QUERY_SERVICE_CONFIGW` and refuses to set `SERVICE_SID_TYPE_RESTRICTED` unless the service is `SERVICE_WIN32_OWN_PROCESS` and its configured start account is `NT SERVICE\\JARVISGuardian`. This avoids accidentally applying restricted-token semantics to unrelated services in a shared process. Platform-independent tests cover shared-process, interactive, wrong-account and malformed values; a native Windows test reads the real EventLog service configuration to exercise the QUERY_SERVICE_CONFIGW buffer and pointer layout. It still does not install the service or prove the live token after SCM launch.
+
+
+### Validation note — 2026-12-12
+
+The strict NT SERVICE/AppContainer pipe-principal SDDL change passed the hosted Windows matrix (12/12 jobs across Python 3.11–3.14, three runs each). Native test-only pipes use the test process default DACL solely to exercise pipe-handle and handshake identity paths; production pipe creation still uses the strict protected SDDL builder. This remains prototype-level and does not establish trusted role provisioning or production IPC integration.

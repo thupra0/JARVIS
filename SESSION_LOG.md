@@ -101,6 +101,12 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Kept production SDDL validation strict. Native pipe identity/handshake tests now create an ephemeral test pipe using the test process default DACL; they no longer route broad test identities through the production ACL builder.
 - Relaxed the AppContainer SID syntax check to allow the valid prefix plus one or more numeric subauthorities, consistent with the broader existing expectation validator. Role authority remains enforced.
 
+## 2026-12-12 — Validate strict named-pipe ACL principal typing on Windows
+- Latest commit `98b81434d6c42d0ac7437f386ddbb218d7e9f4d721b38bed7f4af8c60f650295` passed hosted Windows CI: 12/12 jobs, Python 3.11–3.14, three repetitions per version.
+- The first strict-SID run failed because native integration tests deliberately used broad test SIDs. Those tests now use isolated ephemeral pipes with the test process default DACL; production SDDL generation remains strict.
+- CI exercises full unit suite, pipe peer identity contract, Guardian smoke/static checks, Job Object supervisor tests, AppContainer probe and IPC framing tests.
+- Hosted CI is not local laptop validation and does not prove installed service identities or same-user malware resistance.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
