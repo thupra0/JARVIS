@@ -57,7 +57,7 @@ class TokenBucket:
                 self._tokens + elapsed / self._refill_interval,
             )
             self._last_refill = effective_now
-            if self._tokens < 1.0:
+            if self._tokens + 1e-12 < 1.0:
                 return False
-            self._tokens -= 1.0
+            self._tokens = max(0.0, self._tokens - 1.0)
             return True
