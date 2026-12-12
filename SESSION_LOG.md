@@ -8,6 +8,12 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Reconciled OWNER_REVIEW.md §F2, DECISIONS.md §10–11, the Windows identity ADR, the Core/Executor identity options and project status. Existing prototype helpers and hosted CI are not service-installation or same-user isolation evidence.
 - No runtime code, installed service, DACL or local machine configuration was changed. The operational verdict remains NOT READY.
 
+## 2026-12-12 — Restrict service mutation helpers to Guardian
+- Narrowed the Windows service-SID configuration and service-control DACL mutation helpers to `JARVISGuardian` only, matching the owner-approved Guardian deployment model.
+- Explicitly reject `JARVISCore` and `JARVISExecutor` in both mutating helpers; their identity architecture remains undecided. Read-only service SID inspection remains generic.
+- Added platform-independent tests proving the rejected names fail before any Windows API call and that `JARVISGuardian` passes the allowlist gate without touching the host service manager.
+- No installed service or Windows service configuration was changed. Hosted Windows CI is required to validate this code change; local Windows 11 validation remains outstanding.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.

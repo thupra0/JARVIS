@@ -1,7 +1,7 @@
 """Windows identity, named-pipe, and service-object security primitives.
 
 This module resolves and inspects Windows service SIDs, configures restricted
-service SID type for an allowlisted stopped JARVIS service, reads/applies a
+service SID type for the owner-approved stopped Guardian service only, reads/applies a
 service-object DACL, creates a protected local named pipe, and inspects the
 connected peer's impersonation token. It does not install services, provision
 or protect role credentials, authenticate Guardian to clients, implement a
@@ -333,10 +333,10 @@ def query_service_sid_type(service_name: str) -> int:
 
 
 def configure_jarvis_service_sid_restricted(service_name: str) -> None:
-    """Set SID type 3 on a stopped JARVIS service; never starts or stops it."""
+    """Set SID type 3 on the stopped, owner-approved Guardian service only."""
     _validate_service_name(service_name)
-    if service_name not in {"JARVISGuardian", "JARVISCore", "JARVISExecutor"}:
-        raise ValueError("service_name is not an approved JARVIS service")
+    if service_name != "JARVISGuardian":
+        raise ValueError("only the owner-approved JARVISGuardian service may be modified")
     _, advapi32 = _windows_api()
     scm = advapi32.OpenSCManagerW(None, None, SC_MANAGER_CONNECT)
     if not scm:
@@ -418,8 +418,8 @@ def lock_jarvis_service_control_dacl(service_name: str) -> None:
     WRITE_DAC and WRITE_OWNER by omission from the protected DACL.
     """
     _validate_service_name(service_name)
-    if service_name not in {"JARVISGuardian", "JARVISCore", "JARVISExecutor"}:
-        raise ValueError("service_name is not an approved JARVIS service")
+    if service_name != "JARVISGuardian":
+        raise ValueError("only the owner-approved JARVISGuardian service may be modified")
     _, advapi32 = _windows_api()
     scm = advapi32.OpenSCManagerW(None, None, SC_MANAGER_CONNECT)
     if not scm:

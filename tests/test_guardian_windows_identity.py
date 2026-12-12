@@ -17,6 +17,7 @@ from guardian.windows_identity import (
     lookup_nt_service_sid,
     query_service_sid_type,
     configure_jarvis_service_sid_restricted,
+    lock_jarvis_service_control_dacl,
     verify_named_pipe_service_client,
     receive_guardian_service_hello_and_verify,
     open_guardian_named_pipe_client,
@@ -95,11 +96,31 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
 
 
-    def test_service_sid_configuration_only_targets_named_jarvis_services(self):
-        for name in ("EventLog", "JARVIS", "JARVIS Guardian", "JARVIS\\Core"):
-            with self.subTest(name=name):
-                with self.assertRaises(ValueError):
-                    configure_jarvis_service_sid_restricted(name)
+    def test_service_mutation_helpers_only_target_owner_approved_guardian(self):
+        helpers = (
+            configure_jarvis_service_sid_restricted,
+            lock_jarvis_service_control_dacl,
+        )
+        for helper in helpers:
+            for name in (
+                "EventLog", "JARVIS", "JARVIS Guardian", "JARVIS\\Core",
+                "JARVISCore", "JARVISExecutor",
+            ):
+                with self.subTest(helper=helper.__name__, name=name):
+                    with patch("guardian.windows_identity._windows_api") as windows_api:
+                        with self.assertRaises(ValueError):
+                            helper(name)
+                        windows_api.assert_not_called()
+
+            # Prove the approved name passes the allowlist gate without
+            # making any real Windows service-control call.
+            with patch(
+                "guardian.windows_identity._windows_api",
+                side_effect=RuntimeError("WINDOWS_API_REACHED"),
+            ) as windows_api:
+                with self.assertRaisesRegex(RuntimeError, "WINDOWS_API_REACHED"):
+                    helper("JARVISGuardian")
+                windows_api.assert_called_once_with()
 
     @unittest.skipUnless(os.name == "nt", "service configuration query requires Windows")
     def test_service_sid_type_query_reads_builtin_service_without_modifying_it(self):

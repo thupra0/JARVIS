@@ -95,7 +95,7 @@ The owner has approved the Guardian-specific model:
 
 This does not approve separate JARVISCore/JARVISExecutor services, AppContainer as their identity, or any interactive-broker topology. Those choices remain open and must be compared against the same-user attacker threat model.
 
-The source currently contains service-SID and named-pipe prototype helpers, including allowlisted configuration helpers for three proposed service names. Their presence does not imply that those services are approved, installed, or secure. No JARVIS service has been installed or modified. The implementation still lacks verified service/process DACL enforcement, same-user access-denial evidence, complete mutual IPC authentication, production GuardianController integration, and local Windows 11 adversarial validation.
+The source currently contains service-SID and named-pipe prototype helpers. The two mutating service-configuration helpers are now allowlisted for JARVISGuardian only; read-only SID inspection remains available for generic Windows service names. Their presence does not imply that Guardian is installed or secure. No JARVIS service has been installed or modified. The implementation still lacks verified service/process DACL enforcement, same-user access-denial evidence, complete mutual IPC authentication, production GuardianController integration, and local Windows 11 adversarial validation.
 
 The approved deployment model is a product decision, not evidence of implementation. Operational status remains **NOT READY**.
 

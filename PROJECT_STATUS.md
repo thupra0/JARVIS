@@ -20,6 +20,7 @@ Maintained on: chatgpt-work
 - A crash or machine restart must return Guardian in `FROZEN`; automation remains disabled until explicit owner authorization.
 - Updates and uninstall require owner-authorized maintenance through a separate, narrowly scoped elevated process with an audit trail; uninstall needs explicit owner approval.
 - This approval is Guardian-only. Core/Executor identity, three-service topology, AppContainer use, broker topology and full production implementation remain open. No JARVIS service is installed or validated. Same-user attacker acceptance tests remain outstanding; status remains NOT READY.
+- Code-level scope guard: the Windows service-SID configuration and service-control DACL mutation helpers accept only `JARVISGuardian`. `JARVISCore` and `JARVISExecutor` cannot be modified through these helpers until their identity architecture is separately approved.
 
 ## Executor update — 2026-12-10 (historical)
 
