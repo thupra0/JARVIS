@@ -1,3 +1,10 @@
+## 2026-12-12 — Same-user AppContainer access failure and DACL mitigation
+
+- Hosted Windows run [48946114227](https://github.com/thupra0/JARVIS/actions/runs/48946114227) exposed a real failure: a same-user standard-token process could reopen an AppContainer child with sensitive process rights. Follow-up run [48946176548](https://github.com/thupra0/JARVIS/actions/runs/48946176548) reproduced access to `PROCESS_CREATE_THREAD`.
+- AppContainer identity alone does not protect the process object when its default DACL is inherited from the creator's standard-user token.
+- The access probe now experiments with explicit process/thread DACLs, package-SID and SYSTEM access, and an OWNER RIGHTS ACE limiting the creator's owner rights. It closes the creation handles before testing each sensitive process/thread right.
+- This mitigation has not yet passed hosted CI or local Windows 11 testing. It is not wired into the production Guardian process launcher, does not include the Guardian service SID in the DACL, and does not test handle theft from the real Guardian service. The bypass-proof checkbox remains OPEN.
+
 ## 2026-12-12 — Same-user process-object attack probe added
 
 - Added a Windows-only negative test that launches suspended Core/Executor AppContainer children and attempts a fresh `OpenProcess` from the separate standard-user harness process using sensitive process rights. The test requires explicit `ERROR_ACCESS_DENIED`; other errors are inconclusive and fail.

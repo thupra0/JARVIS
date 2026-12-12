@@ -1,3 +1,10 @@
+## 2026-12-12 — Red-team discovery: AppContainer process DACL is not isolated by default
+
+- Hosted Windows run 48946114227 failed because the standard-user harness reopened an AppContainer child with sensitive process access. Follow-up run 48946176548 specifically reproduced `PROCESS_CREATE_THREAD`.
+- The default process/thread DACL follows the creator's primary token. A distinct AppContainer token does not, by itself, prove that a same-user process cannot open the child process object.
+- Updated the prototype probe to experiment with explicit process and thread DACLs, AppContainer package-SID/SYSTEM access, and an OWNER RIGHTS ACE that limits the creator/owner. Creation handles are closed before the attacker attempts each sensitive process/thread right.
+- This mitigation is experimental. It has not yet passed hosted/local Windows tests, is not integrated into the production Guardian launcher, omits Guardian service-SID process access, and does not test handle theft from the real Guardian service. No security checkbox is marked complete.
+
 ## 2026-12-12 — Add same-user AppContainer process-object access probe
 
 - Added a Windows-only probe that launches suspended harmless whoami children in distinct Core/Executor AppContainers, checks package SID and Low integrity, then attempts fresh same-user `OpenProcess` with combined memory/thread/handle/terminate/suspend/set-information rights.

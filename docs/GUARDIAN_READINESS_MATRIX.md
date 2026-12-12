@@ -1,3 +1,10 @@
+## 2026-12-12 — AppContainer same-user access test found a real bypass
+
+- Hosted run [48946114227](https://github.com/thupra0/JARVIS/actions/runs/48946114227) failed: a standard-user process could reopen a Core AppContainer child with sensitive process rights. The follow-up run [48946176548](https://github.com/thupra0/JARVIS/actions/runs/48946176548) independently reproduced this for `PROCESS_CREATE_THREAD`.
+- Root cause: the probe used the default process/thread security descriptors. Microsoft documents that default process DACLs are derived from the creator's primary token; same-user processes therefore cannot be assumed to be excluded merely because the child has an AppContainer token.
+- Reworked the probe to supply explicit process and thread security descriptors: the AppContainer package SID and SYSTEM receive full access; an OWNER RIGHTS ACE limits the creator/owner to query/synchronize/read-control rights. The probe closes the full-access creation handles before attempting individual process and thread rights, and assigns the suspended children to a kill-on-job-close cleanup job.
+- The hardened DACL probe is an experiment, not production approval. It does not yet include Guardian's service SID in the process DACL and does not test whether a hostile same-user process can steal handles from the real Guardian service. Hosted and local Windows 11 evidence are still required.
+
 ## 2026-12-12 — Same-user process-object access probe added
 
 - Added `tools/windows_identity_harness/appcontainer_access_probe.py`. It launches suspended harmless Core/Executor AppContainer children, confirms package SIDs and Low integrity, then has the separate standard-user harness attempt a fresh `OpenProcess` with memory, thread-creation, handle-duplication, termination, suspend/resume and set-information rights.
