@@ -265,10 +265,12 @@ def main() -> int:
                     pipe_peer,
                     expected_appcontainer_sid=executor_sid,
                 )
-                _probe_same_user_standard_token_pipe_access(
-                    package_sid=executor_sid,
-                    expected_peer=expected_peer,
-                )
+                for attempt in range(3):
+                    _probe_same_user_standard_token_pipe_access(
+                        package_sid=executor_sid,
+                        expected_peer=expected_peer,
+                    )
+                    print(f"[PASS] Same-user unauthenticated pipe attempt {attempt + 1}/3 rejected.")
                 supervisor.resume(pipe_peer)
                 try:
                     connect_guardian_named_pipe(pipe_handle, timeout_ms=5000)
