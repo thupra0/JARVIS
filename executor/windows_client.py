@@ -114,6 +114,7 @@ class ExecutorGuardianClient:
         self._timeout_ms = timeout_ms
         self._channel: GuardianExecutorChannel | None = None
         self._used_request_ids: set[str] = set()
+        self._issued_grants: dict[str, ExecutorGuardianGrant] = {}
         self._lock = threading.RLock()
         self._closed = False
 
@@ -209,9 +210,12 @@ class ExecutorGuardianClient:
             except Exception as exc:
                 self._close_after_transport_failure()
                 raise ExecutorGuardianClientError("GUARDIAN_TRANSPORT_FAILED") from exc
-            return self._parse_authorization_response(
+            parsed = self._parse_authorization_response(
                 response, request_id=request_id, operation_id=operation_id
             )
+            if type(parsed) is ExecutorGuardianGrant:
+                self._issued_grants[request_id] = parsed
+            return parsed
 
     def execute_authorized(
         self,
@@ -222,8 +226,14 @@ class ExecutorGuardianClient:
             raise TypeError("grant must be an exact ExecutorGuardianGrant")
         with self._lock:
             channel = self._require_channel()
-            if grant.request_id not in self._used_request_ids:
+            issued = self._issued_grants.get(grant.request_id)
+            if issued is None:
                 raise ExecutorGuardianClientError("GRANT_NOT_ISSUED_BY_THIS_CLIENT")
+            if issued != grant:
+                raise ExecutorGuardianClientError("GRANT_BINDING_MISMATCH")
+            # Consume the client-side copy before writing. A lost response is
+            # ambiguous, so this client will never retry the same one-use grant.
+            del self._issued_grants[grant.request_id]
             try:
                 channel.send_message(
                     {

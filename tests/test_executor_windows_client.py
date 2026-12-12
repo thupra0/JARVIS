@@ -158,6 +158,52 @@ class ExecutorGuardianClientTests(unittest.TestCase):
         self.assertEqual(result.status, "SUCCEEDED")
         self.assertEqual(result.result["bytes"], 12)
 
+    def test_client_rejects_modified_capability_for_known_request(self):
+        grant_response = envelope("ACTION_AUTHORIZED", "req-bound", {
+            "operation_id":"files.read","capability":"G"*48,
+            "state_epoch":2,"runtime_id":"runtime-1",
+        })
+        channel = make_channel([grant_response])
+        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
+            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
+            client.connect()
+            grant = client.authorize_read_only(
+                request_id="req-bound",operation_id="files.read",
+                schema_version=1,timeout_ms=300,max_output_bytes=512,
+                parameters={},
+            )
+            forged = ExecutorGuardianGrant(
+                grant.request_id,grant.operation_id,"H"*48,
+                grant.state_epoch,grant.runtime_id,
+            )
+            with self.assertRaisesRegex(
+                ExecutorGuardianClientError,"GRANT_BINDING_MISMATCH"
+            ):
+                client.execute_authorized(forged)
+        channel.send_message.assert_called_once()
+
+    def test_client_never_retries_a_one_use_grant_after_a_response(self):
+        grant_response = envelope("ACTION_AUTHORIZED", "req-once", {
+            "operation_id":"files.read","capability":"I"*48,
+            "state_epoch":3,"runtime_id":"runtime-1",
+        })
+        denied = envelope("ACTION_DENIED","req-once",{"reason_code":"ACTION_GATE_CLOSED"})
+        channel = make_channel([grant_response,denied])
+        with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
+            client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
+            client.connect()
+            grant = client.authorize_read_only(
+                request_id="req-once",operation_id="files.read",
+                schema_version=1,timeout_ms=300,max_output_bytes=512,
+                parameters={},
+            )
+            client.execute_authorized(grant)
+            with self.assertRaisesRegex(
+                ExecutorGuardianClientError,"GRANT_NOT_ISSUED_BY_THIS_CLIENT"
+            ):
+                client.execute_authorized(grant)
+        self.assertEqual(channel.send_message.call_count,2)
+
     def test_client_rejects_capability_from_another_connection(self):
         channel = make_channel([])
         with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
