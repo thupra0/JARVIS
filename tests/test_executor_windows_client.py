@@ -11,7 +11,11 @@ from executor.windows_client import (
     ExecutorGuardianGrant,
     ExecutorGuardianResult,
 )
-from guardian.windows_identity import WindowsServicePeerExpectation
+from guardian.windows_identity import (
+    WindowsPipeServerIdentity,
+    WindowsServicePeerExpectation,
+    WindowsServicePeerIdentity,
+)
 from guardian.windows_ipc import GuardianExecutorChannel
 from ipc.authenticated_protocol import AuthenticatedSession
 
@@ -32,14 +36,25 @@ def envelope(kind, request_id, body):
 
 
 def make_channel(responses):
-    channel = Mock(spec=GuardianExecutorChannel)
-    channel.session = AuthenticatedSession(
-        key=b"K" * 32, session_id=b"S" * 16,
-        local_id="executor", peer_id="guardian",
+    server_identity = WindowsPipeServerIdentity(
+        process_id=321,
+        service_identity=WindowsServicePeerIdentity(
+            user_sid=EXPECTED.service_sid,
+            group_sids=frozenset({EXPECTED.service_sid}),
+            restricted_sids=frozenset({EXPECTED.service_sid}),
+        ),
     )
-    channel.executor_connection = None
-    channel.send_message.side_effect = lambda *args, **kwargs: None
-    channel.receive_message.side_effect = list(responses)
+    channel = GuardianExecutorChannel(
+        pipe_handle=123,
+        session=AuthenticatedSession(
+            key=b"K" * 32, session_id=b"S" * 16,
+            local_id="executor", peer_id="guardian",
+        ),
+        peer_identity=server_identity,
+    )
+    channel.send_message = Mock()
+    channel.receive_message = Mock(side_effect=list(responses))
+    channel.close = Mock()
     return channel
 
 
