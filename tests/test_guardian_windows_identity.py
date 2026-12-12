@@ -437,6 +437,29 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
 
 
+    @unittest.skipUnless(os.name == "nt", "native pipe server identity inspection requires Windows")
+    def test_native_pipe_server_identity_comes_from_connected_pipe_handle(self):
+        pipe_name = rf"\\.\pipe\JARVIS.Guardian.server-token-{uuid.uuid4().hex}"
+        server_handle = create_guardian_named_pipe(
+            pipe_name,
+            service_sid="S-1-5-11",  # Test-only creator access: Authenticated Users.
+            client_role_sid="S-1-1-0",  # Test-only client access: Everyone.
+        )
+        client_handle = None
+        try:
+            client_handle = open_guardian_named_pipe_client(
+                pipe_name, timeout_ms=1000
+            )
+            connect_guardian_named_pipe(server_handle, timeout_ms=1000)
+            server = inspect_named_pipe_service_server(client_handle)
+            self.assertEqual(server.process_id, os.getpid())
+            self.assertRegex(server.service_identity.user_sid, r"^S-1-(?:[0-9]+-)*[0-9]+$")
+        finally:
+            if client_handle is not None:
+                close_guardian_named_pipe(client_handle)
+            close_guardian_named_pipe(server_handle)
+
+
     @unittest.skipUnless(os.name == "nt", "native pipe handshake requires Windows")
     def test_native_pipe_hello_reads_and_rejects_wrong_service_identity(self):
         pipe_name = rf"\\.\pipe\JARVIS.Guardian.handshake-{uuid.uuid4().hex}"

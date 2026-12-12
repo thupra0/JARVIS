@@ -47,6 +47,11 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Narrowed the assertion: the adapter must obtain the server PID from the connected pipe handle, make exactly one `OpenProcess` call, and request only `PROCESS_QUERY_LIMITED_INFORMATION` for that pipe-derived PID. Client PID claims remain forbidden.
 - This updates the security test to match the new OS-token verification primitive without allowing VM, thread, duplication or termination rights.
 
+## 2026-12-12 — Add native Windows named-pipe server-token test
+- Added a Windows-only integration test that creates a local message pipe, connects a real client handle, and calls `inspect_named_pipe_service_server()`.
+- The test asserts that the server PID comes from the connected pipe handle and matches the creating process, and that the server process token yields a syntactically valid user SID.
+- The test uses test-only Authenticated Users / Everyone DACL entries; it does not install a JARVIS service or claim the real Guardian service DACL is correct.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
