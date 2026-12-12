@@ -152,6 +152,10 @@ class WindowsPipePeerIdentity:
             or not 1 <= self.process_creation_time_100ns <= 0xFFFFFFFFFFFFFFFF
         ):
             raise ValueError("process_creation_time_100ns must be a positive unsigned 64-bit integer")
+        if self.session_id is not None and (
+            type(self.session_id) is not int or not 0 <= self.session_id <= 0xFFFFFFFF
+        ):
+            raise ValueError("session_id must be an unsigned 32-bit integer")
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +202,7 @@ class WindowsPipePeerExpectation:
     appcontainer_sid: str
     process_id: int | None = None
     process_creation_time_100ns: int | None = None
+    session_id: int | None = None
 
     def __post_init__(self) -> None:
         for value, name in (
@@ -763,6 +768,22 @@ def get_process_creation_time_100ns(process_handle: int) -> int:
     return value
 
 
+def get_process_session_id(process_handle: int) -> int:
+    """Return the Windows session for the exact process held by this handle."""
+    if type(process_handle) is not int or process_handle <= 0:
+        raise ValueError("process_handle must be a positive native handle")
+    kernel32, _ = _windows_api()
+    process_id = kernel32.GetProcessId(wintypes.HANDLE(process_handle))
+    if not process_id:
+        raise _last_error("PROCESS_ID_FROM_HANDLE_FAILED")
+    session_id = wintypes.DWORD()
+    if not kernel32.ProcessIdToSessionId(
+        process_id, ctypes.byref(session_id)
+    ):
+        raise _last_error("PROCESS_SESSION_ID_QUERY_FAILED")
+    return int(session_id.value)
+
+
 def _inspect_named_pipe_client_process(
     pipe_handle: int,
 ) -> tuple[int, int]:
@@ -955,6 +976,32 @@ def _current_windows_session_id() -> int:
     return int(session_id.value)
 
 
+def _bind_appcontainer_object_path_to_session(
+    object_path: str,
+    session_id: int,
+) -> str:
+    """Bind the AppContainer namespace path to the target worker's session."""
+    if type(object_path) is not str or not object_path.strip("\\\\"):
+        raise ValueError("object_path must be a non-empty Windows object path")
+    if type(session_id) is not int or not 0 <= session_id <= 0xFFFFFFFF:
+        raise ValueError("session_id must be an unsigned 32-bit integer")
+    path = object_path.strip("\\\\")
+    parts = path.split("\\\\")
+    if parts[0].casefold() == "sessions":
+        if (
+            len(parts) < 3
+            or not parts[1].isdigit()
+            or parts[2].casefold() != "appcontainernamedobjects"
+        ):
+            raise WindowsPeerIdentityError("APPCONTAINER_OBJECT_PATH_INVALID")
+        suffix = "\\\\".join(parts[2:])
+    else:
+        if parts[0].casefold() != "appcontainernamedobjects":
+            raise WindowsPeerIdentityError("APPCONTAINER_OBJECT_PATH_INVALID")
+        suffix = path
+    return f"Sessions\\\\{session_id}\\\\{suffix}"
+
+
 def _qualify_appcontainer_local_pipe_name(
     pipe_name: str,
     package_sid: str,
@@ -1045,6 +1092,7 @@ def create_guardian_named_pipe(
     service_sid: str,
     client_user_sid: str,
     client_role_sid: str,
+    client_session_id: int | None = None,
     input_buffer_bytes: int = 65536,
     output_buffer_bytes: int = 65536,
 ) -> int:
@@ -1067,10 +1115,14 @@ def create_guardian_named_pipe(
     sddl = build_guardian_pipe_sddl(
         service_sid, client_user_sid, client_role_sid
     )
+    if client_session_id is None:
+        client_session_id = _current_windows_session_id()
+    if type(client_session_id) is not int or not 0 <= client_session_id <= 0xFFFFFFFF:
+        raise ValueError("client_session_id must be an unsigned 32-bit integer")
     native_pipe_name = _qualify_appcontainer_local_pipe_name(
         pipe_name,
         client_role_sid,
-        session_id=_current_windows_session_id(),
+        session_id=client_session_id,
     )
     kernel32, advapi32 = _windows_api()
     security_descriptor = ctypes.c_void_p()
