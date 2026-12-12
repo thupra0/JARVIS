@@ -185,11 +185,11 @@ These questions must be resolved before a production GuardianController or IPC i
 
 **Status: OWNER DECISION ACCEPTED — 2026-12-11.** The owner explicitly requires JARVIS to defend against malicious software already running as the same standard Windows user. Same-user malware is in scope. This does not silently expand the threat model to local administrators, kernel compromise, or arbitrary code execution inside Guardian itself. Three processes under one Windows account are not automatically isolated. Do not claim protection until the selected OS-enforced boundary is demonstrated by adversarial tests.
 
-### F2. Guardian privilege model
+### F2. Guardian privilege and service-installation model
 
-**Recommendation:** start with the least-privileged ordinary user process; do not elevate Guardian by default. Any operation requiring elevation should be separately designed and explicitly authorized rather than silently granting Guardian broad administrative rights.
+**Current engineering direction (DECISIONS.md §10, 2026-12-11; not owner-approved):** prototype Guardian as a Windows service under the virtual service identity `NT SERVICE\\JARVISGuardian` with a restricted service SID. Guardian must not run as LocalSystem or hold a broad administrator token at runtime. One-time administrator consent may be required to install/configure the service and its ACLs. Core and Executor are separately proposed to use distinct AppContainer identities, with a narrow untrusted per-user interactive broker.
 
-**Status: OPEN.** Confirm whether any required JARVIS capability truly needs elevation and what separate boundary would be used.
+**Status: OPEN — OWNER APPROVAL REQUIRED.** Approve or reject the service installation/runtime model, including the one-time administrator-consent requirement and the restricted service identity. This is not permission to install a service or run local experiments. The same-user-malware security objective cannot be claimed if Guardian remains an ordinary same-user desktop process without a demonstrated stronger boundary.
 
 ### F3. IPC transport and server identity
 
@@ -213,7 +213,7 @@ These questions must be resolved before a production GuardianController or IPC i
 **Safe interim constraint:** issue FREEZE immediately; do not wait for an Executor acknowledgement before closing the authorization gate. Revoke outstanding unused authorizations and classify already-started work separately. Do not claim rollback or successful cancellation without evidence. Do not enable an operation with unbounded or undefined in-flight cancellation behaviour. Record the operation-specific policy and verification evidence before enabling that operation.
 
 
-## F. Status reconciliation — 2026-12-09 (no new owner decisions)
+## G. Status reconciliation — 2026-12-09 (no new owner decisions)
 
 Some earlier status text in this brief predates the current source tree. This reconciliation records implementation facts only; it does not change or expand any owner approval.
 
