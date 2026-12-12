@@ -173,7 +173,12 @@ class GuardianExecutorPipeService:
 
         if not self._serve_lock.acquire(blocking=False):
             return GuardianIpcServiceResult(False, 0, "SERVICE_SESSION_ALREADY_ACTIVE")
-        if not self._connection_limiter.try_acquire():
+        try:
+            rate_limit_allowed = self._connection_limiter.try_acquire()
+        except Exception:
+            self._serve_lock.release()
+            return GuardianIpcServiceResult(False, 0, "RATE_LIMITER_UNAVAILABLE")
+        if not rate_limit_allowed:
             self._serve_lock.release()
             return GuardianIpcServiceResult(False, 0, "CONNECTION_RATE_LIMITED")
 
