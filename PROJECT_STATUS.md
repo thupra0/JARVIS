@@ -1,3 +1,9 @@
+## 2026-12-12 — Same-user process-object attack probe added
+
+- Added a Windows-only negative test that launches suspended Core/Executor AppContainer children and attempts a fresh `OpenProcess` from the separate standard-user harness process using sensitive process rights. The test requires explicit `ERROR_ACCESS_DENIED`; other errors are inconclusive and fail.
+- Added the probe to the hosted Windows CI matrix. This tests process-object DACL enforcement against a same-user standard-token process; it is not full same-user malware resistance and does not cover cross-role attacker code, inherited/duplicated handles, Guardian IPC or production launch.
+- The broader Guardian bypass-proof checkbox remains OPEN until this probe passes on the owner's Windows 11 machine and a real authenticated Guardian-to-Executor IPC/authorization boundary exists with adversarial zero-side-effect tests.
+
 ## 2026-12-12 — AppContainer prototype CI evidence
 
 - Added `tools/windows_identity_harness/**` to the workflow push/PR path filters so changes to the AppContainer probe reliably trigger the Windows matrix.

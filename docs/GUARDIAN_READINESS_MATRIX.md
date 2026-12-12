@@ -1,3 +1,9 @@
+## 2026-12-12 — Same-user process-object access probe added
+
+- Added `tools/windows_identity_harness/appcontainer_access_probe.py`. It launches suspended harmless Core/Executor AppContainer children, confirms package SIDs and Low integrity, then has the separate standard-user harness attempt a fresh `OpenProcess` with memory, thread-creation, handle-duplication, termination, suspend/resume and set-information rights.
+- Only Windows `ERROR_ACCESS_DENIED` counts as a denial. Unexpected errors are inconclusive and fail the probe. The original creation handles are retained only to resume/terminate and clean up the suspended children.
+- This is a focused process-object DACL test, not complete same-user malware isolation. It does not test cross-role attacker code, inherited/duplicated handles, pre-existing handles, Guardian IPC, injection chains or a production launcher. Local Windows 11 evidence remains required.
+
 ## 2026-12-12 — AppContainer prototype hosted validation
 
 - The AppContainer probe is now included in workflow path filtering for `tools/windows_identity_harness/**`, ensuring changes to that harness trigger CI.

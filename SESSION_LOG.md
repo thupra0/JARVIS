@@ -1,3 +1,9 @@
+## 2026-12-12 — Add same-user AppContainer process-object access probe
+
+- Added a Windows-only probe that launches suspended harmless whoami children in distinct Core/Executor AppContainers, checks package SID and Low integrity, then attempts fresh same-user `OpenProcess` with combined memory/thread/handle/terminate/suspend/set-information rights.
+- The probe requires Windows `ERROR_ACCESS_DENIED`; unexpected errors are inconclusive failures. Original creation handles are used only for cleanup.
+- Added the probe to the hosted Windows Python 3.11–3.14 CI matrix. It does not prove cross-role attacker resistance, inherited/duplicated handle safety, every injection path, Guardian IPC or real action authorization. The full Guardian bypass-proof item remains open.
+
 ## 2026-12-12 — AppContainer prototype CI path and first hosted evidence
 
 - Added the Windows identity harness directory to both push and pull-request path filters; before this, changes isolated to `tools/windows_identity_harness/**` would not reliably trigger the safety workflow.

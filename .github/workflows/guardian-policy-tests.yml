@@ -86,3 +86,6 @@ jobs:
 
       - name: Run disposable AppContainer identity probe
         run: python -m tools.windows_identity_harness.appcontainer_probe
+
+      - name: Run same-user AppContainer process-object access probe
+        run: python -m tools.windows_identity_harness.appcontainer_access_probe
