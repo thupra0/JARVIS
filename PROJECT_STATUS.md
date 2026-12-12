@@ -1,3 +1,18 @@
+## 2026-12-12 — Current Guardian enforcement prototype snapshot
+
+- Latest code commit at the time of this record: `0df04f87ddc7385dc3a5769de27e1f5b6b65f696c91a03c3f30c635dcfb01c9a` on `chatgpt-work`.
+- Hosted Windows run [48952171382](https://github.com/thupra0/JARVIS/actions/runs/48952171382) passed 12/12 jobs across Python 3.11–3.14, three repetitions each; full suite: 596 tests per job.
+- Added an AppContainer worker launch path with explicit least-privilege process/thread DACLs, creation-time Job Object membership, suspended creation, token verification, and resume only after verification. The package SID is not granted termination, thread creation, VM access, handle duplication or DACL/owner modification rights.
+- Attack harness now checks standard-user opens and same-package AppContainer token opens for sensitive process/thread rights. The same-package probe launches a peer worker, duplicates its actual token, impersonates it for object-manager access checks, and requires ACCESS_DENIED. This does not test every process-injection route or inherited/duplicated handle theft.
+- Added protected LOCAL named-pipe transport, fixed HELLO, mutual Windows service/AppContainer identity checks, exact client PID + process-creation-time binding, fresh per-connection HMAC session keys, ordered sequences and replay/tamper rejection.
+- Added Guardian-side action gateway: Guardian reconstructs the canonical action from its own allowlist, issues/consumes the one-use capability, crosses the Guardian STARTED boundary, and revokes unused grants on connection loss. Only READ_ONLY/IDEMPOTENT actions are admitted; the default allowlist is empty.
+- Added bounded IPC service host that verifies its own restricted Guardian service identity and derives the exact Executor process expectation from the supervisor's retained handle.
+- Still not production: the service is not installed/launched through SCM; no approved maintenance installer or service-control DACL exists; no actual Core/Executor runtime is connected; the current gateway runs its initial read-only handlers within Guardian rather than dispatching side effects to Executor; key custody/rotation, cross-process FREEZE/RESUME, operation completion proof, crash/creator-death reconciliation and local Windows 11 verification remain open.
+- Neither primary Guardian checkbox is complete. A green hosted matrix proves only the tested code paths; it does not establish complete mediation for every possible side effect or prove zero side effects from every unauthorized path.
+- Operational verdict remains **NOT READY** for desktop automation or ERP access.
+
+---
+
 ## 2026-12-12 — Explicit AppContainer process/thread DACL probe passed hosted CI
 
 - Hosted Windows Actions run [48946467523](https://github.com/thupra0/JARVIS/actions/runs/48946467523) passed 12/12 jobs across Python 3.11–3.14, three repetitions each.

@@ -1,3 +1,18 @@
+## 2026-12-12 — AppContainer, IPC and Guardian gateway implementation continuation
+
+- Added a Guardian-controlled AppContainer launch method to `WindowsJobSupervisor`. It uses an explicit process/thread DACL, `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`, `PROC_THREAD_ATTRIBUTE_JOB_LIST`, suspended creation and token/job verification before the initial thread is resumed. The child environment obtains `LOCALAPPDATA` from the AppContainer profile API and uses profile-local TEMP/TMP rather than the interactive user's temp directory.
+- Corrected an initial same-user DACL finding: AppContainer identity alone did not prevent a normal process under the same user from reopening sensitive process rights. The explicit DACL probe now individually checks process and thread rights with SeDebug disabled.
+- Narrowed the package SID ACE after recognizing that a same-role process would otherwise have GENERIC_ALL access to its peer. The package SID and OWNER RIGHTS now receive query/synchronize/read-control only; SYSTEM retains recovery access. A second same-role AppContainer worker supplies its token for an impersonated access-check probe. Sensitive opens must fail with ACCESS_DENIED.
+- Added shared `ipc/` frame/HMAC modules and retained Executor import compatibility shims. Added a LOCAL named-pipe handshake that checks the client HELLO before token inspection, verifies the restricted Guardian service token at the client, verifies the exact AppContainer token at the server, then establishes a fresh connection-bound HMAC session with sequence/replay protection.
+- Bound the Executor pipe peer to PID and process-creation FILETIME queried from the connected pipe handle after reverting client impersonation. The production acceptor refuses PID-less expectations. `WindowsJobSupervisor.appcontainer_peer_expectation()` obtains the identity from its retained process handle and the provisioned AppContainer role SID.
+- Added `GuardianActionGateway` and per-connection capability revocation. It admits only the Guardian-owned READ_ONLY/IDEMPOTENT allowlist, issues and consumes one-use exact-action grants, crosses GuardianController's STARTED boundary, and leaves an action in-flight where terminal completion cannot be independently established. The default registry remains empty.
+- Added `GuardianExecutorPipeService`, with bounded sessions, grant revocation on disconnect, current-process restricted Guardian service-token verification, and a factory that binds to a supervisor-owned Executor process instance.
+- CI run [48952171382](https://github.com/thupra0/JARVIS/actions/runs/48952171382) passed 12/12 hosted Windows jobs across Python 3.11–3.14, three repetitions each, with the complete 596-test suite in every job. This is hosted prototype evidence only.
+- Important limitation: the initial gateway's handler map is Guardian-owned and executes only its read-only handlers inside Guardian. It is not yet an Executor-side production action dispatcher. There is no SCM service installation/startup, protected role provisioning or long-term key custody, real Core/Executor client/worker runtime, cross-process FREEZE/RESUME, independent completion proof, or local Windows 11 rerun.
+- The primary acceptance items stay open: real production component validation and proof that unauthorized actions cannot bypass Guardian. No production operation is enabled; no branch other than `chatgpt-work` was changed.
+
+---
+
 ## 2026-12-12 — Explicit AppContainer process/thread DACL probe passes hosted Windows CI
 
 - Hosted run 48946467523 passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each.
