@@ -117,3 +117,17 @@
 - The main branch head remains af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b.
 - No merge, rebase, cherry-pick, force-push or main-branch change was made. All implementation and documentation work remains on chatgpt-work.
 - The latest Guardian worklist and project status explicitly retain NOT PRODUCTION-READY status and the owner-laptop/owner-decision gates.
+
+
+## 2026-12-12 — Windows 11 acceptance preparation
+
+- Created branch `chatgpt/windows11-acceptance-prep` from current `chatgpt-work`.
+- Re-read the uploaded project rules, architecture, decisions and owner-review documents. Confirmed the distinction between F7's AppContainer prototype approval and the separate local Job Object stage approvals in DECISIONS §8 / OWNER_REVIEW §A.
+- Inspected current `guardian-policy-tests.yml`, the AppContainer probe scripts, the integrated AppContainer launch/pipe probe, the Job Object adapter harness, IPC threat model and process-supervision contract.
+- Added `docs/WINDOWS11_ACCEPTANCE_TEST_PLAN.md` with exact evidence classes, safe preflight commands, AC-01–AC-06, K1–K3 blockers, synthetic persistence tests, UI candidate gates and result template.
+- Added `tools/windows_identity_harness/windows_environment_report.py` to report Windows ProductName/edition/build/UBR, Python version/bitness, process session ID and GitHub runner metadata. It is read-only and classifies Windows 11 from explicit ProductName rather than guessing from build numbers.
+- Added `tests/test_windows_environment_report.py` with five pure classification cases and a separate hosted Windows inventory job to `.github/workflows/guardian-policy-tests.yml`.
+- Scratch validation: a local temporary copy of the classifier passed 5/5 pure cases and passed Python syntax compilation. This is not execution of the repository test file and is not Windows execution.
+- The owner laptop is unavailable. No actual Windows 11 test was run. No local AppContainer profile, Job Object, process, service, pipe or system security setting was created/changed. No elevation or protected operation occurred.
+- No production Session 0 service experiment was attempted. K1–K3 require a separate service test design/approval; local Job Object stages remain individually gated.
+- Next: open a draft PR to trigger the existing hosted Windows workflow, inspect its exact runner classification and test results, then preserve the distinction between hosted Windows Server evidence and future WIN11-LOCAL evidence.
