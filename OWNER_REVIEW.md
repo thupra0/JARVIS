@@ -4,7 +4,7 @@
 - Prepared: 2026-12-08
 - Status: **Partially approved; remaining owner decisions and execution gates remain open**
 - This file contains choices for the human owner. Explicitly approved choices are marked below; all other choices remain open. No unapproved choice is inferred.
-- Engineering documentation and static review may continue without these decisions. Harness implementation, process experiments and GuardianController implementation remain gated as described below.
+- Engineering documentation and static review may continue without these decisions. The in-process Guardian reference/controller code and Windows Job Object harnesses now exist; production IPC, OS identity isolation, production process-supervision integration and any separately gated local experiments remain subject to the approvals and evidence described below.
 
 ## A. Windows Job Object harness choices
 
@@ -129,9 +129,10 @@ Even after harness experiments, the production supervisor must meet the acceptan
 
 ## D. Current status
 
-- Guardian transition-policy foundation exists; the owner reports all 17 transition tests passed on Windows. This is not Windows process-supervision evidence.
-- Windows Job Object research and test plans are documentation only; no harness code or Job Object experiment has run.
-- The process-supervision contract is a design draft, not owner-approved or implemented.
+- Guardian transition-policy and in-process controller/reference components exist; the owner has reported successful local test runs. These results do not establish production IPC, OS identity isolation or complete process-supervision evidence.
+- Windows Job Object reference adapter and harness code now exist under `guardian/windows_job.py` and `tools/windows_job_harness/`. The owner has reported successful local runs of the adapter/failure-path harnesses. This is owner-reported evidence, not independent review or proof of exhaustive process containment.
+- The production process-supervision contract remains a design draft; production integration, creator-death coverage, complete descendant accounting, authenticated process identity and trusted shutdown evidence remain unresolved.
+- The original harness-folder preference in §A1 was `spikes/windows_job_object/`; the current harness files are under `tools/windows_job_harness/`. This is a documented implementation deviation, not an inferred owner approval to relocate or reorganize them.
 - `main` remains untouched. No merge is requested by this brief.
 
 
