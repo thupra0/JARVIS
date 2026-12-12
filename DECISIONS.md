@@ -137,9 +137,9 @@ The owner has not appointed an ongoing independent reviewer. A prior one-off Gem
 - This decision raises the security bar; it does not mean the current implementation already meets it.
 
 
-## 10. Guardian OS identity architecture — engineering direction, 2026-12-11
+## 10. Guardian OS identity architecture — owner-approved direction, 2026-12-12
 
-**Selected engineering direction for the next prototype (not production approval):**
+**Owner-approved architecture direction (implementation and production verification still pending):**
 
 1. Guardian should run as a Windows service under its own virtual service identity (NT SERVICE\\JARVISGuardian) with a restricted service SID. It must not run as LocalSystem or receive broad administrator rights at runtime.
 2. Core and Executor must not share a Windows security principal. Prototype distinct AppContainer identities with minimal, separately reviewed capability sets. AppContainer is a candidate boundary for those untrusted roles, not a substitute for protecting Guardian's service identity.
@@ -153,4 +153,16 @@ The owner has not appointed an ongoing independent reviewer. A prior one-off Gem
 
 **Hard implementation gates:** native Windows prototype; verify actual token SIDs and integrity levels; negative tests for same-user process open/read/write/thread creation/handle duplication; pipe squatting and remote access; Core-to-Executor capability theft; restart/stale-handle races; service stop/config tampering; and interactive broker abuse. All tests must run on supported Windows versions. No protected automation is enabled by this ADR.
 
-This is an engineering direction for a prototype, not an owner-approved change to the product's privilege/deployment policy. OWNER_REVIEW.md §F2 remains open until the owner approves the service installation/runtime model.
+The owner approved the four F2 choices on 2026-12-12: dedicated restricted Guardian service identity; one-time administrator approval for installation/maintenance only; restart into FROZEN/fail-closed; and owner-authorized, auditable updates/uninstall. This approval selects the privilege/deployment direction only. It does not authorize local installation or experiments, and it does not establish that the service, ACLs, IPC boundary, AppContainer roles, update mechanism or crash recovery have been implemented or verified. OWNER_REVIEW.md §F2 records the approval boundary.
+
+
+## 11. Deferred Guardian HUD health and security scan — owner-requested, 2026-12-12
+
+- The future HUD should provide an explicit **Ask Guardian to scan** control for an owner-triggered health, integrity and security assessment of Core and Executor.
+- This feature is deliberately deferred until the Core and Executor foundations exist. It is a planned architecture requirement, not a current capability or implementation task.
+- The scan should cover, as appropriate to implemented components: source/static checks; dependency and configuration review; expected process identity and containment; approved build/file integrity; runtime health; unexpected changes or policy violations; and suspicious code or behaviour indicators.
+- Guardian owns whether a scan request is accepted and the scan's scope. Scanning work must run in a separately constrained, read-only analysis worker; do not parse or execute untrusted Core/Executor content inside the privileged Guardian service.
+- Scan results must include timestamp, exact component/build or snapshot identity, scan coverage, findings, severity, evidence, limitations and an explicit INCONCLUSIVE state when coverage is incomplete. Preserve a local audit record without secrets.
+- A clean scan is not proof that code is benign or vulnerability-free. The UI and reports must distinguish "no findings in checked areas" from "safe" or "certified clean".
+- The scan control must not itself grant permission to modify, delete, quarantine, terminate or execute files. Any remediation is a separate owner-authorized workflow with its own Guardian authorization and audit trail.
+- The scan must not weaken FREEZE/DISENGAGE, bypass the action gate, or give Core/Executor authority to self-certify their own integrity.
