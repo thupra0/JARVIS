@@ -137,20 +137,20 @@ The owner has not appointed an ongoing independent reviewer. A prior one-off Gem
 - This decision raises the security bar; it does not mean the current implementation already meets it.
 
 
-## 10. Guardian OS identity architecture — engineering direction, 2026-12-11
+## 10. Windows role identity architecture — superseded engineering proposal
 
-**Selected engineering direction for the next prototype (not production approval):**
+The 2026-12-11 AppContainer / multi-service direction was an engineering proposal, not an owner decision. It is superseded by the narrower owner decision in §11:
 
-1. Guardian should run as a Windows service under its own virtual service identity (NT SERVICE\\JARVISGuardian) with a restricted service SID. It must not run as LocalSystem or receive broad administrator rights at runtime.
-2. Core and Executor must not share a Windows security principal. Prototype distinct AppContainer identities with minimal, separately reviewed capability sets. AppContainer is a candidate boundary for those untrusted roles, not a substitute for protecting Guardian's service identity.
-3. A per-user interactive broker is a separate, untrusted component. It may relay narrowly typed user interaction requests, but must never accept arbitrary commands, paths, scripts, process handles, or caller-selected service operations.
-4. Guardian's service endpoint must use an explicit DACL granting only the required broker/service principals, reject remote clients, authenticate the peer token, and bind every request to a role-specific OS identity. Default named-pipe ACLs are forbidden.
-5. Any UI automation or user-file operation that cannot run inside the AppContainer must be mediated by a narrow broker API with exact-action authorization. Broad filesystem or desktop access is not granted to Executor merely for convenience.
+- Guardian's dedicated restricted service identity and deployment model are approved.
+- The Core/Executor identity mechanism is **not selected**. AppContainer identities, separate virtual service accounts, and role-specific inherited handles remain candidates, not approved architecture.
+- A three-service topology for Guardian, Core and Executor is **not approved**.
+- No proposed mechanism may be described as implemented or as satisfying the same-user attacker requirement until the required Windows negative tests pass.
 
-**Why this direction:** a separate service identity is the primary protection for Guardian against ordinary same-user processes. Distinct AppContainer identities are the proposed Core/Executor separation. Inherited handles and authenticated framing remain defense-in-depth only. AppContainer feasibility for desktop automation, browser control, file dialogs, child processes and networking must be proven before accepting it.
+## 11. Guardian service privilege and deployment model — owner-approved 2026-12-12
 
-**Deployment consequence:** installing/configuring the service and its ACLs may require one-time administrator consent. Runtime Guardian must not be an administrator. If the owner declines the installation requirement, the same-user-malware security objective cannot be claimed with a same-user desktop process.
-
-**Hard implementation gates:** native Windows prototype; verify actual token SIDs and integrity levels; negative tests for same-user process open/read/write/thread creation/handle duplication; pipe squatting and remote access; Core-to-Executor capability theft; restart/stale-handle races; service stop/config tampering; and interactive broker abuse. All tests must run on supported Windows versions. No protected automation is enabled by this ADR.
-
-This is an engineering direction for a prototype, not an owner-approved change to the product's privilege/deployment policy. OWNER_REVIEW.md §F2 remains open until the owner approves the service installation/runtime model.
+1. **Runtime identity:** Guardian runs as a Windows service under `NT SERVICE\\JARVISGuardian` with `SERVICE_SID_TYPE_RESTRICTED`. Normal runtime must not use LocalSystem or a broad administrator token.
+2. **Installation:** one-time administrator approval is permitted for installing and initially configuring the Guardian service and its required security descriptors. This does not authorize continuous elevation.
+3. **Crash recovery:** after a Guardian crash or machine restart, the new runtime starts in `FROZEN`. No automation or protected action is permitted until the owner explicitly authorizes recovery through Guardian.
+4. **Updates and uninstall:** changes and removal require owner-authorized maintenance. Elevated work must run in a separate, narrowly scoped maintenance process, produce an audit trail, and require explicit owner approval for uninstall.
+5. **Separation of decisions:** this approval applies to Guardian only. Core/Executor OS identities, their process topology, interactive broker design, IPC authorization bootstrap, and production installation details beyond the Guardian model remain unresolved.
+6. **Security acceptance:** approval of the deployment model is not evidence that it is implemented or secure. Service/process DACLs, service token restrictions, same-user access denial, pipe authentication, recovery behaviour and maintenance boundaries must be tested before protected actions are enabled.

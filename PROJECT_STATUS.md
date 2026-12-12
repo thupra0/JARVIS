@@ -14,6 +14,13 @@
 Last updated: 2026-12-12
 Maintained on: chatgpt-work
 
+## Owner-approved Guardian deployment decision — 2026-12-12
+
+- The owner approved Guardian running as `NT SERVICE\\JARVISGuardian` with a restricted service SID; one-time administrator approval is permitted for initial installation/configuration, while normal runtime remains non-elevated/restricted.
+- A crash or machine restart must return Guardian in `FROZEN`; automation remains disabled until explicit owner authorization.
+- Updates and uninstall require owner-authorized maintenance through a separate, narrowly scoped elevated process with an audit trail; uninstall needs explicit owner approval.
+- This approval is Guardian-only. Core/Executor identity, three-service topology, AppContainer use, broker topology and full production implementation remain open. No JARVIS service is installed or validated. Same-user attacker acceptance tests remain outstanding; status remains NOT READY.
+
 ## Executor update — 2026-12-10 (historical)
 
 - Core task-graph validation, Executor operation metadata, bounded output capture, and a cooperative in-process reference dispatcher are implemented on `chatgpt-work`.

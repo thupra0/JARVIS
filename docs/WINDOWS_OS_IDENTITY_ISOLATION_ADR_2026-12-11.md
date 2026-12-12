@@ -8,19 +8,19 @@
 
 ## Decision direction
 
-**Architecture status correction:** the initial Core/Executor AppContainer proposal below is superseded as the primary role identity by the later restricted virtual-service-account direction recorded near the end of this ADR. AppContainer is optional defense-in-depth only. The current code contains pipe creation, DACL, bounded transport, HELLO and peer-token primitives plus service-SID query/configuration helpers. It does not install or launch JARVIS services, set process DACLs, integrate transport with GuardianController, or prove same-user access denial. F2 owner approval remains OPEN.
+**Architecture status correction:** the initial Core/Executor AppContainer proposal below is superseded as the primary role identity by the later restricted virtual-service-account direction recorded near the end of this ADR. AppContainer is optional defense-in-depth only. The current code contains pipe creation, DACL, bounded transport, HELLO and peer-token primitives plus service-SID query/configuration helpers. It does not install or launch JARVIS services, set process DACLs, integrate transport with GuardianController, or prove same-user access denial. The Guardian-specific F2 deployment model was approved on 2026-12-12; Core/Executor identity and production security acceptance remain open.
 
 ### Guardian: separate service identity
 
 Prototype Guardian as a Windows service running under its dedicated virtual service account NT SERVICE\\JARVISGuardian, configured with a restricted service SID. Do not run the runtime as LocalSystem or an administrator. The service must own its process, state, authorization gate, audit store and IPC endpoint. The service's process and service-object DACLs must deny the interactive user's ordinary processes access to memory, thread creation, handle duplication, termination, service stop and service reconfiguration.
 
-Service installation/configuration may require one-time administrator consent. This is a deployment requirement, not permission to run Guardian elevated continuously. The owner has not yet approved this operational model; see OWNER_REVIEW.md §F2.
+Service installation/configuration may require one-time administrator consent. This is a deployment requirement, not permission to run Guardian elevated continuously. The owner approved this Guardian-specific operational model on 2026-12-12; see OWNER_REVIEW.md §F2. The approval is not implementation or security-test evidence.
 
-### Core and Executor: distinct AppContainer principals
+### Core and Executor: identity mechanism not selected
 
-Prototype separate AppContainer profiles/SIDs for Core and Executor. Each receives only capabilities required for its role. Core must not receive Executor capabilities or secrets. AppContainer launch must use Windows' security-capabilities process attribute, not a role string or environment variable.
+Distinct AppContainer profiles, separate restricted service identities, and other OS-enforced mechanisms remain candidates for Core and Executor. None is owner-approved. Do not treat the existing AppContainer or service-SID prototype helpers as a selected topology.
 
-AppContainer is not automatically sufficient: inspect child process object DACLs, integrity levels and effective token groups. Test cross-container access and handle acquisition. Executor's desktop automation, browser, file dialogs, network and child-process requirements may not fit the sandbox. Do not grant broad capabilities as a shortcut.
+The same-user attacker requirement still applies. Any candidate must demonstrate that Core cannot impersonate Executor, obtain Executor capabilities, or bypass Guardian. Desktop automation, browser control, file dialogs, network and child-process requirements must be tested against the proposed boundary before selection. Do not grant broad capabilities as a shortcut.
 
 ### Interactive broker: untrusted and narrow
 
@@ -83,25 +83,21 @@ Two Windows API details changed the prototype:
 
 Both are covered by regression checks. Effective DACL access denial and end-to-end AppContainer-to-service IPC remain unverified.
 
-## Architecture correction: service identities are primary — 2026-12-11
+## Architecture correction: Guardian identity approved; Core/Executor remain open — 2026-12-12
 
-The earlier proposal to use distinct AppContainer package SIDs as the primary Core/Executor role identities is superseded. An AppContainer SID is an identity label, not a secret credential inaccessible to same-user software. A same-user attacker may be able to create or launch a process under the same AppContainer profile. Do not treat package SID equality as proof of an exclusive trusted role.
+The earlier proposal for three separate Windows services and the earlier distinct-AppContainer proposal are **not approved Core/Executor architecture**. They were prototype directions and are superseded by this status clarification.
 
-The revised prototype direction is three separate Windows services under distinct virtual service accounts:
-- Guardian: NT SERVICE\JARVISGuardian
-- Core: NT SERVICE\JARVISCore
-- Executor: NT SERVICE\JARVISExecutor
+The owner has approved the Guardian-specific model:
+- Guardian runs under `NT SERVICE\\JARVISGuardian` with a restricted service SID.
+- Initial installation/configuration may receive one-time administrator approval; Guardian does not run elevated during normal operation.
+- Crash/restart recovery starts in `FROZEN`, with no automation until explicit owner authorization.
+- Updates and uninstall require owner-authorized maintenance through a separate, narrowly scoped elevated process with an audit trail; uninstall requires explicit owner approval.
 
-Each service must be configured with SERVICE_SID_TYPE_RESTRICTED (value 3), run without broad administrator/LocalSystem rights, and receive only its own service/object/IPC permissions. AppContainer may additionally sandbox child workers, but it is not the primary role identity. Desktop/UI operations remain behind a narrow untrusted per-user broker; the broker does not become an authorization authority.
+This does not approve separate JARVISCore/JARVISExecutor services, AppContainer as their identity, or any interactive-broker topology. Those choices remain open and must be compared against the same-user attacker threat model.
 
-The named-pipe service-peer verifier now checks the connected client's impersonation token: TokenUser must equal the provisioned service SID, the SID must appear in TokenGroups, and it must appear in TokenRestrictedSids. This is a contract-level implementation only; native service installation, real service-token inspection, service/process DACL tests and same-user attack denial remain unimplemented.
+The source currently contains service-SID and named-pipe prototype helpers, including allowlisted configuration helpers for three proposed service names. Their presence does not imply that those services are approved, installed, or secure. No JARVIS service has been installed or modified. The implementation still lacks verified service/process DACL enforcement, same-user access-denial evidence, complete mutual IPC authentication, production GuardianController integration, and local Windows 11 adversarial validation.
 
-This direction requires one-time administrator installation/configuration. OWNER_REVIEW.md §F2 is still OPEN; no service is installed and no privilege/deployment policy is approved by implication.
-
-The identity adapter now resolves service SIDs using LookupAccountNameW for NT SERVICE\\<name>, validates the NT SERVICE domain and S-1-5-80 SID structure, and includes a Windows test against the built-in EventLog service. It does not install JARVIS services or prove their tokens are restricted.
-
-A Windows service configuration helper now queries SERVICE_SID_INFO and can set SERVICE_SID_TYPE_RESTRICTED (3) only for the allowlisted JARVISGuardian, JARVISCore and JARVISExecutor services. It refuses to modify a running service and verifies the persisted setting. It does not install services, set their accounts or DACLs, launch service binaries, or start them.
-
+The approved deployment model is a product decision, not evidence of implementation. Operational status remains **NOT READY**.
 
 ## Current implementation and verification reconciliation — 2026-12-11
 
@@ -118,4 +114,4 @@ Hosted Windows workflow [48787243421](https://github.com/thupra0/JARVIS/actions/
 
 This verifies the tested prototype code on hosted Windows. It does not verify installed JARVIS service accounts, service/process DACLs on those services, same-user OpenProcess/handle-duplication denial, effective pipe ACL access denials for production principals, trusted SID/key provisioning, Guardian-to-client server authentication, authenticated framing over the pipe, GuardianController dispatch, local Windows 11 compatibility, or desktop/ERP compatibility.
 
-The service identity/deployment choice remains gated by OWNER_REVIEW.md §F2. No JARVIS service was installed or modified. The same-user attacker requirement remains unsatisfied until the negative access-denial tests pass. Operational status remains NOT READY.
+Guardian's deployment model is owner-approved in OWNER_REVIEW.md §F2, but no JARVIS service was installed or modified. Core/Executor identity remains unselected. The same-user attacker requirement remains unsatisfied until the negative access-denial tests pass. Operational status remains NOT READY.

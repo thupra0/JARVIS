@@ -2,6 +2,12 @@
 
 A concise chronology of major changes and handoffs. This is not a transcript; detailed requirements remain in source documents.
 
+## 2026-12-12 — Guardian deployment decision reconciliation
+- Recorded the owner's approved Guardian-only runtime/deployment model: restricted `NT SERVICE\\JARVISGuardian` identity; one-time administrator approval for initial installation/configuration; FROZEN restart recovery; owner-authorized maintenance through a separate narrowly scoped elevated process with audit trail; explicit owner approval for uninstall.
+- Clarified that the approval does not select a Core/Executor identity mechanism, authorize three Windows services, or approve AppContainer as a role identity.
+- Reconciled OWNER_REVIEW.md §F2, DECISIONS.md §10–11, the Windows identity ADR, the Core/Executor identity options and project status. Existing prototype helpers and hosted CI are not service-installation or same-user isolation evidence.
+- No runtime code, installed service, DACL or local machine configuration was changed. The operational verdict remains NOT READY.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.

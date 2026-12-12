@@ -185,11 +185,16 @@ These questions must be resolved before a production GuardianController or IPC i
 
 **Status: OWNER DECISION ACCEPTED — 2026-12-11.** The owner explicitly requires JARVIS to defend against malicious software already running as the same standard Windows user. Same-user malware is in scope. This does not silently expand the threat model to local administrators, kernel compromise, or arbitrary code execution inside Guardian itself. Three processes under one Windows account are not automatically isolated. Do not claim protection until the selected OS-enforced boundary is demonstrated by adversarial tests.
 
-### F2. Guardian privilege model
+### F2. Guardian privilege and deployment model
 
-**Recommendation:** start with the least-privileged ordinary user process; do not elevate Guardian by default. Any operation requiring elevation should be separately designed and explicitly authorized rather than silently granting Guardian broad administrative rights.
+**Owner decision (2026-12-12): APPROVED.**
 
-**Status: OPEN.** Confirm whether any required JARVIS capability truly needs elevation and what separate boundary would be used.
+- Guardian runs as a Windows service under the dedicated virtual service identity `NT SERVICE\\JARVISGuardian` with a restricted service SID.
+- The one-time installation and initial configuration may request administrator approval. This is installation consent only; Guardian must not run with a broad administrator or LocalSystem token during normal operation.
+- After a crash or machine restart, Guardian starts in `FROZEN`. No automation or protected action is enabled until the owner explicitly authorizes recovery through Guardian.
+- Updates and uninstall are owner-authorized maintenance operations. They use a separate, narrowly scoped elevated maintenance process with an audit trail. Uninstall requires explicit owner approval.
+
+**Approval boundary:** this decision approves Guardian's identity and deployment model only. It does not select or approve the Core/Executor identity mechanism, three Windows services, AppContainer, a broker design, a production installer, process DACL implementation, or any protected desktop/ERP operation. These require their own engineering evidence and, where applicable, owner review.
 
 ### F3. IPC transport and server identity
 

@@ -1,6 +1,6 @@
 # JARVIS — Core/Executor Role Identity Options
 
-- Status: design options only; same-user attacker scope owner-approved 2026-12-11; no mechanism selected or implemented
+- Status: Guardian service identity approved 2026-12-12; Core/Executor role identity options only; no Core/Executor mechanism selected or implemented
 - Branch: `chatgpt-work`
 - Date: 2026-12-08
 - Authority: `PROJECT_RULES.md`, `DECISIONS.md` and `OWNER_REVIEW.md`
@@ -112,3 +112,8 @@ Microsoft documents AppContainer process creation through SECURITY_CAPABILITIES 
 - AppContainer may be incompatible with unrestricted desktop automation. This is a feasibility question, not permission to silently weaken isolation.
 
 The earlier statement that no candidate was selected is superseded only as to the engineering prototype direction above. Production role identity remains unimplemented and unverified.
+
+
+## 2026-12-12 owner-decision clarification
+
+The owner has separately approved Guardian's dedicated restricted service identity and deployment model, recorded in `OWNER_REVIEW.md` §F2 and `DECISIONS.md` §11. This does **not** select the identity mechanism for Core or Executor. Options A–D above remain design alternatives for the Core/Executor role-separation problem. In particular, neither a three-service topology nor AppContainer-based Core/Executor identities are owner-approved. The same-user attacker requirement remains unsatisfied until an OS-enforced design passes negative access and impersonation tests.
