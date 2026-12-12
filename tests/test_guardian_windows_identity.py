@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 import uuid
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from guardian.windows_identity import (
     WindowsPeerIdentityError,
