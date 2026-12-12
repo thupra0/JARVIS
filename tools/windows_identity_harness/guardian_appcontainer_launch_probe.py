@@ -9,6 +9,7 @@ from __future__ import annotations
 import ctypes
 import os
 import shutil
+import threading
 import uuid
 
 if os.name != "nt":
@@ -19,12 +20,22 @@ from guardian.windows_job import (
     get_appcontainer_local_data_path,
 )
 from guardian.windows_identity import (
+    WindowsPeerIdentityError,
+    WindowsPipePeerExpectation,
+    PIPE_CLIENT_ACCESS,
+    FILE_FLAG_OVERLAPPED,
+    SECURITY_SQOS_PRESENT,
+    SECURITY_IDENTIFICATION,
+    OPEN_EXISTING,
+    INVALID_HANDLE_VALUE,
+    _qualify_appcontainer_local_pipe_name,
     close_guardian_named_pipe,
     connect_guardian_named_pipe,
     create_guardian_named_pipe,
     inspect_current_process_user_sid,
     receive_guardian_hello_and_verify,
     write_guardian_pipe_message,
+    PIPE_HELLO,
 )
 from tools.windows_identity_harness import appcontainer_probe as base
 from tools.windows_identity_harness.appcontainer_access_probe import (
@@ -50,6 +61,110 @@ def _describe_native_pipe_exit(exit_code: int | None) -> str:
         win_error = exit_code & 0xFFFF
         return f"{stages.get(stage, 'UNKNOWN_NATIVE_STAGE')}:WIN32_{win_error}"
     return f"NATIVE_EXIT_{exit_code}"
+
+
+def _probe_same_user_standard_token_pipe_access(
+    *,
+    package_sid: str,
+    expected_peer: WindowsPipePeerExpectation,
+) -> None:
+    """Check whether an ordinary same-user process can reach the AppContainer pipe.
+
+    If it can connect, Guardian must still reject it before establishing an
+    authenticated session or releasing the ephemeral HMAC key. A connection
+    here is an availability/DoS surface, not authorization evidence.
+    """
+    import ctypes
+    import threading
+    import uuid
+
+    pipe_name = rf"\\.\pipe\LOCAL\JARVIS.Guardian.StandardTokenProbe-{uuid.uuid4().hex}"
+    pipe_handle = create_guardian_named_pipe(
+        pipe_name,
+        service_sid="S-1-5-80-1-2-3-4-5",
+        client_user_sid=expected_peer.user_sid,
+        client_role_sid=package_sid,
+        client_session_id=expected_peer.session_id,
+    )
+    native_name = _qualify_appcontainer_local_pipe_name(
+        pipe_name,
+        package_sid,
+        session_id=expected_peer.session_id,
+    )
+    result: dict[str, object] = {}
+
+    def accept_and_authenticate() -> None:
+        try:
+            connect_guardian_named_pipe(pipe_handle, timeout_ms=3000)
+            receive_guardian_hello_and_verify(
+                pipe_handle, expected_peer, timeout_ms=3000
+            )
+            result["accepted"] = True
+        except WindowsPeerIdentityError as exc:
+            result["rejected"] = exc.code
+        except Exception as exc:
+            result["error"] = repr(exc)
+
+    worker = threading.Thread(target=accept_and_authenticate, daemon=True)
+    worker.start()
+    client_handle = None
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.WaitNamedPipeW.argtypes = [ctypes.c_wchar_p, ctypes.c_ulong]
+    kernel32.WaitNamedPipeW.restype = ctypes.c_int
+    kernel32.CreateFileW.argtypes = [
+        ctypes.c_wchar_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p,
+        ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p,
+    ]
+    kernel32.CreateFileW.restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    kernel32.CloseHandle.restype = ctypes.c_int
+    try:
+        if not kernel32.WaitNamedPipeW(native_name, 2500):
+            error = ctypes.get_last_error()
+            if error not in (2, 5, 121):
+                raise ctypes.WinError(error, "WaitNamedPipeW(standard-token probe)")
+            print(
+                "[PASS] Same-user standard-token process could not resolve/open "
+                f"the AppContainer Guardian pipe (Win32 {error})."
+            )
+        else:
+            client_handle = kernel32.CreateFileW(
+                native_name,
+                PIPE_CLIENT_ACCESS,
+                0,
+                None,
+                OPEN_EXISTING,
+                FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
+                None,
+            )
+            if not client_handle or client_handle == INVALID_HANDLE_VALUE:
+                error = ctypes.get_last_error()
+                if error not in (2, 5, 121):
+                    raise ctypes.WinError(error, "CreateFileW(standard-token probe)")
+                print(
+                    "[PASS] Same-user standard-token process was denied pipe open "
+                    f"(Win32 {error})."
+                )
+            else:
+                write_guardian_pipe_message(client_handle, PIPE_HELLO, timeout_ms=1500)
+                worker.join(timeout=4)
+                if worker.is_alive():
+                    raise AssertionError("Guardian did not reject standard-token pipe peer")
+                if "accepted" in result or "error" in result:
+                    raise AssertionError(f"unexpected standard-token pipe result: {result}")
+                if "rejected" not in result:
+                    raise AssertionError(f"no authentication rejection recorded: {result}")
+                print(
+                    "[PASS] Same-user standard-token pipe connection was rejected "
+                    f"before session establishment ({result['rejected']})."
+                )
+    finally:
+        if client_handle and client_handle != INVALID_HANDLE_VALUE:
+            kernel32.CloseHandle(client_handle)
+        close_guardian_named_pipe(pipe_handle)
+        worker.join(timeout=4)
+        if worker.is_alive():
+            raise AssertionError("standard-token pipe probe left Guardian accept thread alive")
 
 
 def main() -> int:
@@ -145,6 +260,10 @@ def main() -> int:
                 expected_peer = supervisor.appcontainer_peer_expectation(
                     pipe_peer,
                     expected_appcontainer_sid=executor_sid,
+                )
+                _probe_same_user_standard_token_pipe_access(
+                    package_sid=executor_sid,
+                    expected_peer=expected_peer,
                 )
                 supervisor.resume(pipe_peer)
                 try:
