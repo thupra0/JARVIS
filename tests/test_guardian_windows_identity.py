@@ -190,6 +190,19 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             )
 
     @patch("guardian.windows_identity.inspect_named_pipe_client")
+    def test_verify_named_pipe_client_rejects_wrong_windows_session(self, inspect):
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            session_id=7,
+        )
+        inspect.return_value = replace(self.identity, session_id=8)
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "UNEXPECTED_PIPE_CLIENT_SESSION"
+        ):
+            verify_named_pipe_client(456, expected)
+
+    @patch("guardian.windows_identity.inspect_named_pipe_client")
     def test_verify_named_pipe_client_rejects_same_role_different_pid(self, inspect):
         inspect.return_value = replace(
             self.identity,
