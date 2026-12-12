@@ -130,3 +130,9 @@
 - Created `docs/CLAUDE_ARCHITECTURE_REVIEW_RECONCILIATION_2026-12-12.md` and updated continuity queue/status on this branch.
 - No application code or owner decisions changed. No local Python tests, stress tests, service installation, elevation, process experiments or Windows 11 acceptance were performed. No protected operation was enabled. No merge/rebase/cherry-pick/force-push/main change occurred.
 - Remaining work: locate/review exact current AppContainer launcher and caller; design the per-stage-approved disposable Session 0 and token-access tests; evaluate any T1 UI candidate without implementing it; preserve fail-closed operation gates.
+
+
+### Baseline correction
+- GitHub compare of `chatgpt-work` to this branch reports base commit `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`; this confirms Claude's stated `c25fa6b` [CODE] baseline is the live `chatgpt-work` HEAD.
+- Corrected the initial reconciliation draft, which had incorrectly treated the tracked `56f740a...` snapshot as a later current code revision. That snapshot reference is stale relative to the live branch ref.
+- Claude's K1–K3 findings are therefore current-branch findings, pending independent source-level verification of exact call paths. No code fix is claimed.
