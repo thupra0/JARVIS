@@ -133,6 +133,7 @@ class WindowsPipePeerIdentity:
     is_appcontainer: bool
     process_id: int | None = None
     process_creation_time_100ns: int | None = None
+    session_id: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.user_sid) is not str or type(self.appcontainer_sid) is not str:
@@ -152,6 +153,10 @@ class WindowsPipePeerIdentity:
             or not 1 <= self.process_creation_time_100ns <= 0xFFFFFFFFFFFFFFFF
         ):
             raise ValueError("process_creation_time_100ns must be a positive unsigned 64-bit integer")
+        if self.session_id is not None and (
+            type(self.session_id) is not int or not 0 <= self.session_id <= 0xFFFFFFFF
+        ):
+            raise ValueError("session_id must be an unsigned 32-bit integer")
 
 
 
@@ -289,6 +294,10 @@ def _windows_api():
         wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD),
     ]
     kernel32.GetNamedPipeClientProcessId.restype = wintypes.BOOL
+    kernel32.GetNamedPipeClientSessionId.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.GetNamedPipeClientSessionId.restype = wintypes.BOOL
     kernel32.GetProcessTimes.argtypes = [
         wintypes.HANDLE,
         ctypes.POINTER(_FILETIME),
@@ -793,7 +802,7 @@ def get_process_session_id(process_handle: int) -> int:
 
 def _inspect_named_pipe_client_process(
     pipe_handle: int,
-) -> tuple[int, int]:
+) -> tuple[int, int, int]:
     """Query client PID from the pipe and bind it to the current process instance."""
     kernel32, _ = _windows_api()
     client_pid = wintypes.DWORD()
@@ -810,7 +819,12 @@ def _inspect_named_pipe_client_process(
         raise _last_error("PIPE_CLIENT_PROCESS_OPEN_FAILED")
     try:
         creation_time = get_process_creation_time_100ns(int(process))
-        return int(client_pid.value), creation_time
+        session_id = wintypes.DWORD()
+        if not kernel32.GetNamedPipeClientSessionId(
+            wintypes.HANDLE(pipe_handle), ctypes.byref(session_id)
+        ):
+            raise _last_error("PIPE_CLIENT_SESSION_ID_QUERY_FAILED")
+        return int(client_pid.value), creation_time, int(session_id.value)
     finally:
         kernel32.CloseHandle(process)
 
@@ -1557,11 +1571,12 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
 
     # Query the process only after RevertToSelf, under the Guardian service
     # identity. The creation FILETIME closes the PID-reuse ambiguity.
-    process_id, creation_time = _inspect_named_pipe_client_process(pipe_handle)
+    process_id, creation_time, session_id = _inspect_named_pipe_client_process(pipe_handle)
     return replace(
         identity,
         process_id=process_id,
         process_creation_time_100ns=creation_time,
+        session_id=session_id,
     )
 
 
@@ -1786,6 +1801,8 @@ def verify_named_pipe_client(
     # higher-integrity peer because it may have a broader write surface.
     if identity.integrity_rid != 0x1000:
         raise WindowsPeerIdentityError("UNEXPECTED_INTEGRITY_LEVEL")
+    if expected.session_id is not None and identity.session_id != expected.session_id:
+        raise WindowsPeerIdentityError("UNEXPECTED_PIPE_CLIENT_SESSION")
     if expected.process_id is not None:
         if identity.process_id != expected.process_id:
             raise WindowsPeerIdentityError("UNEXPECTED_PIPE_CLIENT_PROCESS_ID")
