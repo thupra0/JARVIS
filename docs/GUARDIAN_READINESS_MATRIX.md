@@ -15,3 +15,38 @@
 - Operational verdict: **NOT READY** for desktop automation or ERP access. No production service or mutating operation is enabled.
 
 ---
+
+
+## 2026-12-12 — IPC preflight and same-user connection test update
+
+This update supersedes earlier statements that the named-pipe implementation had no cross-session-aware path or no same-user connection test. It does **not** close production readiness.
+
+### New implementation evidence
+
+- The Guardian service adapter now requires an expected Executor session ID derived from the supervisor's retained process handle.
+- AppContainer pipe namespace construction is rebound to the target Executor session instead of assuming the Guardian process's current session.
+- The server obtains the actual connected pipe client's session ID and checks it against the expected Executor session.
+- Before waiting for HELLO, Guardian obtains the client PID from the connected pipe handle, opens a query-limited process handle, inspects the process token and creation FILETIME, checks the pipe-reported session, and rechecks the pipe PID. It then reads HELLO and performs message-bound token impersonation as a second check.
+- A native same-user full-trust process can open the pipe path because the DACL includes the user's SID. The server rejects it as non-AppContainer (TOKEN_SID_MISSING) **before HELLO and before issuing the HMAC session bootstrap**. This is not a pipe-open ACL boundary; repeated connection flood and availability/rate-limit behaviour remain open.
+- The legitimate disposable AppContainer worker still connects, sends HELLO, and matches the expected PID, process creation FILETIME and session.
+- A FREEZE racing the consumed-capability/STARTED boundary now has an end-to-end regression test proving Guardian denies the start and the synthetic Executor handler is not called.
+
+### Hosted verification
+
+GitHub Actions run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504) completed **12/12 jobs successfully** across Python 3.11, 3.12, 3.13 and 3.14, three repetitions per version. Each job passed the **688-test full suite**, plus focused Windows identity, named-pipe, authenticated IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes.
+
+This is hosted Windows Server 2025 evidence for the tested prototype paths. It is not owner-laptop Windows 11 acceptance and does not prove a real Session 0 Guardian service can create, reach and authenticate an interactive-session Executor.
+
+### Still open
+
+- Install and run the actual Guardian Windows service under the restricted virtual service identity.
+- Prove Session 0 service-to-interactive-session AppContainer pipe creation and client binding on the owner's Windows 11 laptop.
+- Verify service-object DACLs, SCM configuration restrictions, maintenance principal and update/uninstall procedures.
+- Provision production service/role identities and protected key material; the current HMAC key is ephemeral per connection.
+- Add bounded connection-flood/rate-limit and service availability tests; the user-SID ACE permits same-user full-trust connection attempts.
+- Implement authenticated cross-process FREEZE/RESUME and complete disconnect/restart recovery.
+- Complete authenticated/anti-rollback storage, process creator-death and descendant accounting, handle theft/inheritance review, independent red-team review and local Windows acceptance.
+- Keep both default operation registries empty and all real desktop/ERP actions disabled.
+
+**Readiness remains NOT PRODUCTION-READY.** The current evidence validates a prototype path, not a complete production Guardian-to-Core/Executor trust boundary or the required zero-side-effect acceptance proof.
+
