@@ -299,9 +299,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     def test_token_buffer_rejects_os_reported_oversized_allocation(self):
         def report_oversized_size(token, info_class, buffer, size, needed):
-            ctypes.cast(
-                needed, ctypes.POINTER(ctypes.c_uint32)
-            ).contents.value = 1024 * 1024 + 1
+            needed._obj.value = 1024 * 1024 + 1
             return False
 
         get_token_information = Mock(side_effect=report_oversized_size)

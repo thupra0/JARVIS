@@ -58,6 +58,10 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - AppContainer peer expectations now require the `S-1-15-2-` AppContainer SID authority, not merely any syntactically valid Windows SID.
 - Added regression tests for oversized service SIDs, wrong AppContainer SID authority and oversized token metadata.
 
+## 2026-12-12 — Correct oversized token-buffer test fixture
+- Hosted CI showed the oversized-size test fixture did not update the ctypes DWORD passed by reference, so the test failed at the earlier zero-size guard rather than exercising the 1 MiB cap.
+- Corrected the test to set the actual ctypes object referenced by the pointer. Production code was not changed for this test-fixture failure.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
