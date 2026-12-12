@@ -94,7 +94,7 @@ Separate processes reduce accidental coupling but are not automatically a securi
 
 #### Role identity decision gate
 
-The role-binding mechanism is unresolved and must be selected before IPC implementation. Candidate patterns and their limitations are recorded in `docs/IPC_ROLE_IDENTITY_OPTIONS.md`. Token-SID equality must never be described as proof that a connection is specifically Core or Executor. The owner has included malicious same-user code in the threat model. A protocol-only role label or inherited channel is not sufficient unless an OS-enforced boundary prevents that code from opening, injecting into, or impersonating the target process.
+The production role-binding mechanism remains unimplemented and unverified. The owner-approved threat model includes malicious software running as the same standard Windows user. `DECISIONS.md` §10 records the current engineering direction: a restricted virtual-service identity for Guardian, distinct AppContainer identities for Core and Executor, and a narrow untrusted interactive broker. This is a prototype direction, not production approval or proof of isolation. Candidate mechanisms and limitations are recorded in `docs/IPC_ROLE_IDENTITY_OPTIONS.md`. Token-SID equality, PID, image path, a protocol role label, or inherited channel alone must never be described as proof of Core/Executor identity. Production IPC implementation remains gated on owner approval of the Guardian service installation/runtime model and demonstrated OS-enforced isolation.
 
 ### 6.3 Message framing and parsing
 
@@ -199,7 +199,7 @@ A named pipe may be a candidate, but choosing it does not by itself solve same-u
 
 ## 9. Required verification before implementation approval
 
-- [ ] Select and document the attacker model, including whether hostile same-user processes are in scope.
+- [x] Document the owner-approved attacker model: malicious software running as the same standard Windows user is in scope; local administrator compromise, kernel compromise and arbitrary code execution inside Guardian remain out of scope for the initial user-mode design. This is a policy decision, not evidence that implementation meets it.
 - [ ] Compare at least two plausible Windows IPC transports against the same requirements.
 - [ ] Define endpoint ACLs, client identity checks and role separation.
 - [ ] Define the canonical action schema and parameter normalization rules.
@@ -214,18 +214,18 @@ A named pipe may be a candidate, but choosing it does not by itself solve same-u
 
 ## 10. Open decisions
 
-These are technical design choices, not owner-approved facts:
+These choices remain unresolved or gated; do not conflate an engineering prototype direction with owner approval or verified implementation:
 1. IPC transport and endpoint type.
-2. Whether Guardian runs as an ordinary user process, elevated process, or another supported Windows model.
-3. The exact attacker scope for malicious software running under the same user account.
-4. Client identity and role-binding method.
-5. Authorization capability format and key custody.
-6. Canonical action schema, parameter digest and expiry bounds.
-7. Request-rate, message-size and queue limits.
-8. Guardian restart and duplicate-instance policy.
-9. How a human authenticates to resume from FROZEN and confirms DISENGAGE.
+2. Guardian service installation, virtual service identity, restricted service SID and runtime privilege model. `DECISIONS.md` §10 records a prototype direction; `OWNER_REVIEW.md` §F2 remains OPEN pending owner approval of the installation/runtime model.
+3. Production Core/Executor identity and role-binding mechanism. Distinct AppContainer identities are the current prototype direction, not an accepted production boundary.
+4. Authorization capability wire format, cryptographic construction and key custody.
+5. Canonical action schema, parameter digest and expiry bounds.
+6. Request-rate, message-size and queue limits.
+7. Guardian restart, duplicate-instance and endpoint recovery policy.
+8. Human authentication for FROZEN resume and Guardian-controlled DISENGAGE confirmation.
+9. Compatibility of AppContainer restrictions with browser, desktop UI, file selection, network and child-process requirements.
 
-Do not silently choose any of these in implementation. Record owner policy decisions in `DECISIONS.md`; record technical alternatives and evidence in this document.
+The same-user attacker scope is owner-approved in `DECISIONS.md` §9; it is not an open policy question. Do not silently choose the remaining owner decisions in implementation. Record owner policy decisions in `DECISIONS.md` and technical alternatives/evidence here.
 
 ## 11. Relationship to project contracts
 
@@ -305,3 +305,15 @@ The repository now contains an in-process reference implementation of the contro
 The controller also implements typed FREEZE and resume peer-coordinator ports. The resume port uses a two-phase handoff: peer gate closure must be acknowledged before human resume verification, and peer resume acknowledgement after the persisted RUNNING transition is required before Guardian's local action gate opens.
 
 These components are in-process reference logic and unit tests. They do **not** implement an authenticated IPC transport, Windows token/role verification, a production canonicalizer, an action dispatcher, durable capability replay storage, or process termination. The default assembly remains disabled. The transport and role-binding options in `docs/IPC_ROLE_IDENTITY_OPTIONS.md` and owner gates in `OWNER_REVIEW.md` remain authoritative.
+
+
+## 14. Status reconciliation — 2026-12-12
+
+The owner-approved same-user attacker scope and the subsequent engineering direction are recorded in `DECISIONS.md` §§9–10. This section supersedes stale wording above that described the attacker scope itself as unresolved.
+
+- Same-user standard-user malware is in scope. This is an approved requirement, not a claim of achieved protection.
+- The current prototype direction is Guardian under a restricted virtual service identity, distinct AppContainer identities for Core and Executor, and a narrow untrusted interactive broker.
+- `OWNER_REVIEW.md` §F2 remains OPEN. The service installation/runtime privilege model has not been owner-approved.
+- No production IPC transport, service identity boundary, AppContainer role boundary, or broker has been implemented or adversarially verified.
+- No protected desktop action, credential access, or ERP operation is authorized by this documentation update.
+- Microsoft documents AppContainer process creation using `SECURITY_CAPABILITIES` and `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`; API availability is not evidence that JARVIS's required desktop/browser workflows are compatible or safely brokered.
