@@ -71,13 +71,14 @@ class WindowsAppContainerLaunchContractTests(unittest.TestCase):
         )
         self.assertEqual(env["SystemRoot"], r"C:\\Windows")
         self.assertEqual(env["WINDIR"], r"C:\\Windows")
-        self.assertEqual(env["PATH"], r"C:\\Windows\\System32")
+        self.assertEqual(env["PATH"], os.path.join(r"C:\\Windows", "System32"))
         self.assertEqual(
             env["LOCALAPPDATA"],
             r"C:\\Users\\svc\\AppData\\Local\\Packages\\JARVIS.Core\\AC",
         )
-        expected_temp = (
-            r"C:\\Users\\svc\\AppData\\Local\\Packages\\JARVIS.Core\\AC\\Temp"
+        expected_temp = os.path.join(
+            r"C:\\Users\\svc\\AppData\\Local\\Packages\\JARVIS.Core\\AC",
+            "Temp",
         )
         self.assertEqual(env["TEMP"], expected_temp)
         self.assertEqual(env["TMP"], expected_temp)
