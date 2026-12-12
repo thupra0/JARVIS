@@ -32,6 +32,7 @@ class DispatchStatus(Enum):
     TIMED_OUT = "TIMED_OUT"
     OUTPUT_LIMIT_EXCEEDED = "OUTPUT_LIMIT_EXCEEDED"
     HANDLER_FAILED = "HANDLER_FAILED"
+    AUTHORITY_UNRESOLVED = "AUTHORITY_UNRESOLVED"
 
 
 class ExecutionCancelled(Exception):
