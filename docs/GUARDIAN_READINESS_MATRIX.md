@@ -633,3 +633,24 @@ The older status entries above are historical snapshots. The following later imp
 - Regression tests cover snapshot independence, exact size accounting for escaped/control/Unicode strings, and rejection before json.dumps. Seeded fuzz tests remain green.
 - Workflow [48860578274](https://github.com/thupra0/JARVIS/actions/runs/48860578274) passed 12/12 hosted Windows jobs; each job passed 529 full-suite tests and 49 focused Windows identity/pipe tests.
 - This codec is still not an authentication, Guardian authorization or OS isolation boundary. Production authenticated IPC and Guardian/Executor service integration remain OPEN. Operational readiness remains **NOT READY**.
+
+
+## 8. Owner decision and implementation reconciliation — 2026-12-12
+
+The 2026-12-11 status snapshots in earlier sections are historical. The current owner decision is:
+
+- **Guardian:** approved to run as `NT SERVICE\\JARVISGuardian` with `SERVICE_SID_TYPE_RESTRICTED`. One-time administrator approval is permitted for installation and initial configuration; normal runtime must remain restricted and non-elevated.
+- **Recovery:** a Guardian crash or machine restart must return to `FROZEN`. Automation remains disabled until the owner explicitly authorizes recovery.
+- **Maintenance:** updates and uninstall require owner-authorized maintenance through a separate, narrowly scoped elevated process with an audit trail. Uninstall requires explicit owner approval.
+- **Core/Executor:** no OS identity mechanism or three-service topology is owner-approved. AppContainer, separate service identities and broker variants remain design candidates.
+
+### Current code boundary
+
+- The service-SID configuration and service-control DACL mutation helpers accept only `JARVISGuardian`; attempts to modify `JARVISCore` or `JARVISExecutor` are rejected before any Windows API call.
+- Guardian SID configuration requests `SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS | SERVICE_CHANGE_CONFIG`; the regression test asserts the exact requested access mask without changing a service.
+- The existing service-object DACL helper still applies `D:P(A;;GA;;;SY)(A;;GA;;;BA)`, granting full service-object access to the broad local Administrators group. This does not yet satisfy the owner's narrower maintenance-process boundary and must not be represented as production-ready.
+- No JARVIS service is installed or modified. Service/process DACL enforcement, same-user access-denial tests, actual service-token inspection, production IPC integration and local Windows 11 validation remain open.
+
+**Latest hosted verification:** workflow [48941770474](https://github.com/thupra0/JARVIS/actions/runs/48941770474) passed 12/12 Windows jobs on commit `a1d0cc9df341d63fcd1c21809d8d3eb23f3dee92c1f91c4c0caf04ddcde831ec` (Python 3.11–3.14, three repetitions each). This is hosted CI evidence, not local laptop or installed-service security proof.
+
+**Operational verdict remains NOT READY** for desktop automation, process launch or ERP access.
