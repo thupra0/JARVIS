@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ipc.authenticated_protocol import AuthenticatedFrameRejected, AuthenticatedSession
-from ipc.protocol import FrameRejected, decode_frame, encode_frame
+from ipc.protocol import decode_frame, encode_frame
 from guardian.contracts import AuthenticatedExecutorConnection
 from guardian.windows_identity import (
     PIPE_HELLO,
@@ -77,6 +77,7 @@ def _require_message(
         raise GuardianIpcHandshakeRejected("HANDSHAKE_MESSAGE_NOT_OBJECT")
     if (
         set(message.keys()) != {"schema_version", "message_type", "request_id", "body"}
+        or type(message.get("schema_version")) is not int
         or message.get("schema_version") != 1
         or message.get("message_type") != message_type
         or message.get("request_id") != request_id
@@ -88,7 +89,7 @@ def _require_message(
     return body
 
 
-@dataclass(slots=True)
+@dataclass
 class GuardianExecutorChannel:
     """Authenticated, bounded, full-duplex message channel.
 
@@ -128,7 +129,10 @@ class GuardianExecutorChannel:
                 frame = self.session.encode(message)
                 write_guardian_pipe_message(handle, frame, timeout_ms=timeout_ms)
             except BaseException:
-                self.close()
+                try:
+                    self.close()
+                except BaseException:
+                    pass
                 raise
 
     def receive_message(self, *, timeout_ms: int = 5000) -> Mapping[str, Any]:
@@ -232,7 +236,8 @@ def accept_guardian_executor_channel(
             body_fields=frozenset({"protocol_version", "connection_id"}),
         )
         if (
-            ready_body.get("protocol_version") != 1
+            type(ready_body.get("protocol_version")) is not int
+            or ready_body.get("protocol_version") != 1
             or ready_body.get("connection_id") != connection_id
         ):
             raise GuardianIpcHandshakeRejected("SESSION_READY_MISMATCH")
@@ -331,7 +336,8 @@ def connect_executor_to_guardian(
             body_fields=frozenset({"protocol_version", "connection_id"}),
         )
         if (
-            accepted_body.get("protocol_version") != 1
+            type(accepted_body.get("protocol_version")) is not int
+            or accepted_body.get("protocol_version") != 1
             or accepted_body.get("connection_id") != connection_id
         ):
             raise GuardianIpcHandshakeRejected("SESSION_ACCEPTED_MISMATCH")

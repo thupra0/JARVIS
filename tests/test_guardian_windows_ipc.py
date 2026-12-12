@@ -17,7 +17,7 @@ from guardian.windows_ipc import (
     accept_guardian_executor_channel,
     connect_executor_to_guardian,
 )
-from ipc.authenticated_protocol import AuthenticatedSession
+from ipc.authenticated_protocol import AuthenticatedFrameRejected, AuthenticatedSession
 from ipc.protocol import decode_frame
 
 
@@ -104,7 +104,9 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         accepted = client_session.decode(writes[1])
         self.assertEqual(accepted["message_type"], "SESSION_ACCEPTED")
         close.assert_not_called()
-        channel.close()
+        with patch("guardian.windows_ipc.close_guardian_named_pipe") as close:
+            channel.close()
+            close.assert_called_once_with(123)
 
     def test_server_does_not_bootstrap_or_construct_identity_when_os_auth_fails(self):
         with (
@@ -161,7 +163,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "server identity mismatch"):
                 connect_executor_to_guardian(
-                    r"\\.\pipe\JARVIS.Guardian.Executor",
+                    r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
                     expected_guardian=GUARDIAN_EXPECTATION,
                 )
         open_client.assert_called_once()
@@ -201,7 +203,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             patch("guardian.windows_ipc.close_guardian_named_pipe") as close,
         ):
             channel = connect_executor_to_guardian(
-                r"\\.\pipe\JARVIS.Guardian.Executor",
+                r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
                 expected_guardian=GUARDIAN_EXPECTATION,
             )
 
@@ -213,7 +215,9 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         self.assertIsNone(channel.executor_connection)
         self.assertEqual(channel.peer_identity, GUARDIAN_IDENTITY)
         close.assert_not_called()
-        channel.close()
+        with patch("guardian.windows_ipc.close_guardian_named_pipe") as close:
+            channel.close()
+            close.assert_called_once_with(456)
 
 
 if __name__ == "__main__":

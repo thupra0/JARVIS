@@ -805,7 +805,7 @@ def create_guardian_named_pipe(
     connect, authenticate the peer token, then close it on every path.
     """
     if type(pipe_name) is not str or re.fullmatch(
-        r"\\\\\.\\pipe\\JARVIS\.Guardian\.[A-Za-z0-9._-]{1,64}", pipe_name
+        r"\\\\\.\\pipe\\LOCAL\\JARVIS\.Guardian\.[A-Za-z0-9._-]{1,64}", pipe_name
     ) is None:
         raise ValueError("pipe_name must use the reserved local JARVIS Guardian namespace")
     for value, name in (
@@ -856,7 +856,7 @@ def open_guardian_named_pipe_client(
     resource access. The server uses OpenThreadToken(OpenAsSelf=True).
     """
     if type(pipe_name) is not str or re.fullmatch(
-        r"\\\\\.\\pipe\\JARVIS\.Guardian\.[A-Za-z0-9._-]{1,64}", pipe_name
+        r"\\\\\.\\pipe\\LOCAL\\JARVIS\.Guardian\.[A-Za-z0-9._-]{1,64}", pipe_name
     ) is None:
         raise ValueError("pipe_name must use the reserved local JARVIS Guardian namespace")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:

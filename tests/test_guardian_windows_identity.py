@@ -348,13 +348,13 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             return_value=server,
         ) as verify_server:
             handle, verified = open_verified_guardian_named_pipe_client(
-                r"\\.\pipe\JARVIS.Guardian.test",
+                r"\\.\pipe\LOCAL\JARVIS.Guardian.test",
                 expected_server=expected,
                 timeout_ms=1234,
             )
         self.assertEqual((handle, verified), (77, server))
         open_pipe.assert_called_once_with(
-            r"\\.\pipe\JARVIS.Guardian.test", timeout_ms=1234
+            r"\\.\pipe\LOCAL\JARVIS.Guardian.test", timeout_ms=1234
         )
         verify_server.assert_called_once_with(77, expected)
 
@@ -375,7 +375,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 WindowsPeerIdentityError, "UNEXPECTED_SERVICE_USER_SID"
             ):
                 open_verified_guardian_named_pipe_client(
-                    r"\\.\pipe\JARVIS.Guardian.test",
+                    r"\\.\pipe\LOCAL\JARVIS.Guardian.test",
                     expected_server=expected,
                 )
         close_pipe.assert_called_once_with(77)
@@ -562,7 +562,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
     def test_pipe_creation_rejects_unbounded_buffers(self):
         with self.assertRaises(ValueError):
             create_guardian_named_pipe(
-                r"\\.\pipe\JARVIS.Guardian.v1",
+                r"\\.\pipe\LOCAL\JARVIS.Guardian.v1",
                 service_sid="S-1-5-80-111-222-333-444-555",
                 client_role_sid=self.expected.appcontainer_sid,
                 input_buffer_bytes=2 * 1024 * 1024,
@@ -571,7 +571,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "native named-pipe creation requires Windows")
     def test_windows_creates_explicit_local_pipe_and_rejects_second_instance(self):
-        pipe_name = rf"\\.\pipe\JARVIS.Guardian.test-{uuid.uuid4().hex}"
+        pipe_name = rf"\\.\pipe\LOCAL\JARVIS.Guardian.test-{uuid.uuid4().hex}"
         service_sid = "S-1-5-80-111-222-333-444-555"
         handle = create_guardian_named_pipe(
             pipe_name,
@@ -595,7 +595,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "native pipe server identity inspection requires Windows")
     def test_native_pipe_server_identity_comes_from_connected_pipe_handle(self):
-        pipe_name = rf"\\.\pipe\JARVIS.Guardian.server-token-{uuid.uuid4().hex}"
+        pipe_name = rf"\\.\pipe\LOCAL\JARVIS.Guardian.server-token-{uuid.uuid4().hex}"
         server_handle = _create_native_test_pipe(pipe_name)
         client_handle = None
         try:
@@ -614,7 +614,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "native pipe handshake requires Windows")
     def test_native_pipe_hello_reads_and_rejects_wrong_service_identity(self):
-        pipe_name = rf"\\.\pipe\JARVIS.Guardian.handshake-{uuid.uuid4().hex}"
+        pipe_name = rf"\\.\pipe\LOCAL\JARVIS.Guardian.handshake-{uuid.uuid4().hex}"
         server_handle = _create_native_test_pipe(pipe_name)
         client_handle = None
         try:
