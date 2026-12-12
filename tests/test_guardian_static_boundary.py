@@ -208,7 +208,8 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
             if isinstance(node, ast.FunctionDef) and node.name == "__init__"
         )
         constructor_parameters = {
-            argument.arg for argument in constructor.args.args
+            argument.arg
+            for argument in (*constructor.args.args, *constructor.args.kwonlyargs)
         }
         self.assertNotIn("handlers", constructor_parameters)
         self.assertEqual(
