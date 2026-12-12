@@ -126,7 +126,16 @@ def main() -> int:
                     expected_appcontainer_sid=executor_sid,
                 )
                 supervisor.resume(pipe_peer)
-                connect_guardian_named_pipe(pipe_handle, timeout_ms=10000)
+                try:
+                    connect_guardian_named_pipe(pipe_handle, timeout_ms=5000)
+                except Exception as pipe_error:
+                    # The native client exits early with a distinct code for
+                    # WaitNamedPipe, CreateFile, WriteFile or ReadFile failure.
+                    peer_exit = supervisor.wait(pipe_peer, timeout_ms=3000)
+                    raise AssertionError(
+                        f"native AppContainer pipe client did not connect: "
+                        f"server_error={pipe_error}, peer_exit={peer_exit}"
+                    ) from pipe_error
                 peer_identity = receive_guardian_hello_and_verify(
                     pipe_handle, expected_peer, timeout_ms=10000
                 )

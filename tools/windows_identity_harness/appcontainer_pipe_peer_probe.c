@@ -8,8 +8,8 @@ int wmain(int argc, wchar_t **argv) {
     }
 
     const wchar_t *pipe_name = argv[1];
-    if (!WaitNamedPipeW(pipe_name, 10000)) {
-        return 10;
+    if (!WaitNamedPipeW(pipe_name, 2000)) {
+        return 100 + (int)(GetLastError() % 100);
     }
 
     HANDLE pipe = CreateFileW(
@@ -22,7 +22,7 @@ int wmain(int argc, wchar_t **argv) {
         NULL
     );
     if (pipe == INVALID_HANDLE_VALUE) {
-        return 20;
+        return 120 + (int)(GetLastError() % 100);
     }
 
     static const char hello[] = "JARVIS-GUARDIAN-HELLO/1";
@@ -30,8 +30,9 @@ int wmain(int argc, wchar_t **argv) {
     if (!WriteFile(
         pipe, hello, (DWORD)(sizeof(hello) - 1), &written, NULL
     )) {
+        DWORD error = GetLastError();
         CloseHandle(pipe);
-        return 30;
+        return 140 + (int)(error % 100);
     }
     if (written != (DWORD)(sizeof(hello) - 1)) {
         CloseHandle(pipe);
@@ -41,8 +42,9 @@ int wmain(int argc, wchar_t **argv) {
     char acknowledgement[2] = {0, 0};
     DWORD received = 0;
     if (!ReadFile(pipe, acknowledgement, sizeof(acknowledgement), &received, NULL)) {
+        DWORD error = GetLastError();
         CloseHandle(pipe);
-        return 40;
+        return 160 + (int)(error % 100);
     }
     CloseHandle(pipe);
     if (received != 2 || acknowledgement[0] != 'O' || acknowledgement[1] != 'K') {
