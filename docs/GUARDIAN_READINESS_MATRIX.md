@@ -669,3 +669,8 @@ A client can now use `open_verified_guardian_named_pipe_client()` to open the na
 - AppContainer peer expectations require the AppContainer SID authority prefix `S-1-15-2-`, rather than accepting any syntactically valid Windows SID as a package SID.
 - Token-information allocations are capped at 1 MiB before allocating Python buffers, and token SID strings are checked for bounded length and SID syntax after conversion.
 - Regression tests cover oversized service SID, wrong AppContainer SID authority and oversized OS-reported token metadata. These checks harden parsing/configuration inputs; they do not replace OS token verification or production provisioning.
+
+
+### 11. Verify Guardian service account and own-process type before SID mutation — 2026-12-12
+
+The Guardian service SID configuration helper now reads `QUERY_SERVICE_CONFIGW` and refuses to set `SERVICE_SID_TYPE_RESTRICTED` unless the service is `SERVICE_WIN32_OWN_PROCESS` and its configured start account is `NT SERVICE\\JARVISGuardian`. This avoids accidentally applying restricted-token semantics to unrelated services in a shared process. Platform-independent tests cover shared-process, interactive, wrong-account and malformed values. It still does not install the service or prove the live token after SCM launch.

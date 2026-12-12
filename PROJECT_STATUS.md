@@ -21,6 +21,7 @@ Maintained on: chatgpt-work
 - Updates and uninstall require owner-authorized maintenance through a separate, narrowly scoped elevated process with an audit trail; uninstall needs explicit owner approval.
 - This approval is Guardian-only. Core/Executor identity, three-service topology, AppContainer use, broker topology and full production implementation remain open. No JARVIS service is installed or validated. Same-user attacker acceptance tests remain outstanding; status remains NOT READY.
 - Code-level scope guard: the Windows service-SID configuration helper accepts only `JARVISGuardian`; `JARVISCore` and `JARVISExecutor` are rejected. The service-control DACL mutation helper is deliberately disabled with `MAINTENANCE_PRINCIPAL_NOT_CONFIGURED` until a narrow maintenance-process identity and rights are selected.
+- Before setting Guardian's restricted service SID, the helper now requires `SERVICE_WIN32_OWN_PROCESS` and start account `NT SERVICE\JARVISGuardian`; shared-process, interactive and other-account configurations fail closed.
 - Fixed a service-handle access-mask defect: Guardian SID configuration now requests `SERVICE_QUERY_STATUS` as well as query-config/change-config rights before querying service state. A non-Windows regression test asserts the exact requested mask without touching the host SCM.
 
 ## Executor update — 2026-12-10 (historical)

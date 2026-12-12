@@ -59,6 +59,8 @@ SERVICE_READ_CONTROL = 0x00020000
 SERVICE_WRITE_DAC = 0x00040000
 DACL_SECURITY_INFORMATION = 0x00000004
 SERVICE_CHANGE_CONFIG = 0x0002
+SERVICE_WIN32_OWN_PROCESS = 0x00000010
+MAX_SERVICE_CONFIG_BYTES = 8192
 SERVICE_CONFIG_SERVICE_SID_INFO = 5
 SERVICE_SID_TYPE_RESTRICTED = 0x00000003
 SERVICE_STOPPED = 0x00000001
@@ -79,6 +81,20 @@ class _SECURITY_ATTRIBUTES(ctypes.Structure):
 
 class _SERVICE_SID_INFO(ctypes.Structure):
     _fields_ = [("dwServiceSidType", wintypes.DWORD)]
+
+
+class _QUERY_SERVICE_CONFIG(ctypes.Structure):
+    _fields_ = [
+        ("dwServiceType", wintypes.DWORD),
+        ("dwStartType", wintypes.DWORD),
+        ("dwErrorControl", wintypes.DWORD),
+        ("lpBinaryPathName", wintypes.LPWSTR),
+        ("lpLoadOrderGroup", wintypes.LPWSTR),
+        ("dwTagId", wintypes.DWORD),
+        ("lpDependencies", wintypes.LPWSTR),
+        ("lpServiceStartName", wintypes.LPWSTR),
+        ("lpDisplayName", wintypes.LPWSTR),
+    ]
 
 
 class _SERVICE_STATUS(ctypes.Structure):
@@ -283,6 +299,11 @@ def _windows_api():
     advapi32.OpenSCManagerW.restype = wintypes.HANDLE
     advapi32.OpenServiceW.argtypes = [wintypes.HANDLE, wintypes.LPCWSTR, wintypes.DWORD]
     advapi32.OpenServiceW.restype = wintypes.HANDLE
+    advapi32.QueryServiceConfigW.argtypes = [
+        wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.QueryServiceConfigW.restype = wintypes.BOOL
     advapi32.QueryServiceConfig2W.argtypes = [
         wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p,
         wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
@@ -370,6 +391,45 @@ def query_service_sid_type(service_name: str) -> int:
         advapi32.CloseServiceHandle(scm)
 
 
+def _validate_guardian_service_configuration(
+    service_type: int,
+    service_start_name: str,
+) -> None:
+    """Require a dedicated own-process service under the approved virtual account."""
+    if type(service_type) is not int or service_type != SERVICE_WIN32_OWN_PROCESS:
+        raise WindowsPeerIdentityError("GUARDIAN_MUST_RUN_AS_OWN_PROCESS")
+    if (
+        type(service_start_name) is not str
+        or service_start_name.casefold() != r"NT SERVICE\JARVISGuardian".casefold()
+    ):
+        raise WindowsPeerIdentityError("GUARDIAN_MUST_USE_VIRTUAL_SERVICE_ACCOUNT")
+
+
+def _query_service_configuration(advapi32, service) -> tuple[int, str]:
+    needed = wintypes.DWORD()
+    advapi32.QueryServiceConfigW(
+        service, None, 0, ctypes.byref(needed)
+    )
+    error = ctypes.get_last_error()
+    if (
+        error != ERROR_INSUFFICIENT_BUFFER
+        or needed.value < ctypes.sizeof(_QUERY_SERVICE_CONFIG)
+        or needed.value > MAX_SERVICE_CONFIG_BYTES
+    ):
+        raise WindowsPeerIdentityError(
+            f"SERVICE_CONFIG_QUERY_SIZE_FAILED:WIN32_{error}"
+        )
+    buffer = ctypes.create_string_buffer(needed.value)
+    if not advapi32.QueryServiceConfigW(
+        service, buffer, needed, ctypes.byref(needed)
+    ):
+        raise _last_error("SERVICE_CONFIG_QUERY_FAILED")
+    config = ctypes.cast(
+        buffer, ctypes.POINTER(_QUERY_SERVICE_CONFIG)
+    ).contents
+    return int(config.dwServiceType), config.lpServiceStartName or ""
+
+
 def configure_jarvis_service_sid_restricted(service_name: str) -> None:
     """Set SID type 3 on the stopped, owner-approved Guardian service only."""
     _validate_service_name(service_name)
@@ -387,6 +447,12 @@ def configure_jarvis_service_sid_restricted(service_name: str) -> None:
         )
         if not service:
             raise _last_error("SERVICE_OPEN_FAILED")
+        service_type, service_start_name = _query_service_configuration(
+            advapi32, service
+        )
+        _validate_guardian_service_configuration(
+            service_type, service_start_name
+        )
         status = _SERVICE_STATUS()
         if not advapi32.QueryServiceStatus(service, ctypes.byref(status)):
             raise _last_error("SERVICE_STATUS_QUERY_FAILED")

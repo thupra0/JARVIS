@@ -27,6 +27,8 @@ from guardian.windows_identity import (
     SERVICE_QUERY_CONFIG,
     SERVICE_QUERY_STATUS,
     SERVICE_CHANGE_CONFIG,
+    SERVICE_WIN32_OWN_PROCESS,
+    _validate_guardian_service_configuration,
     lock_jarvis_service_control_dacl,
     verify_named_pipe_service_client,
     receive_guardian_service_hello_and_verify,
@@ -146,8 +148,35 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 lock_jarvis_service_control_dacl("JARVISGuardian")
             windows_api.assert_not_called()
 
+    def test_guardian_service_must_be_own_process_under_virtual_account(self):
+        _validate_guardian_service_configuration(
+            SERVICE_WIN32_OWN_PROCESS, r"NT SERVICE\JARVISGuardian"
+        )
+        for service_type in (0, 0x20, 0x110, True, "16"):
+            with self.subTest(service_type=service_type):
+                with self.assertRaisesRegex(
+                    WindowsPeerIdentityError, "GUARDIAN_MUST_RUN_AS_OWN_PROCESS"
+                ):
+                    _validate_guardian_service_configuration(
+                        service_type, r"NT SERVICE\JARVISGuardian"
+                    )
+        for account in (
+            "LocalSystem", r"NT AUTHORITY\LocalService",
+            r"NT SERVICE\JARVISCore", "", None,
+        ):
+            with self.subTest(account=account):
+                with self.assertRaisesRegex(
+                    WindowsPeerIdentityError, "GUARDIAN_MUST_USE_VIRTUAL_SERVICE_ACCOUNT"
+                ):
+                    _validate_guardian_service_configuration(
+                        SERVICE_WIN32_OWN_PROCESS, account
+                    )
+
     def test_guardian_sid_configuration_requests_status_query_access(self):
-        with patch("guardian.windows_identity._windows_api") as windows_api:
+        with patch("guardian.windows_identity._windows_api") as windows_api, patch(
+            "guardian.windows_identity._query_service_configuration",
+            return_value=(SERVICE_WIN32_OWN_PROCESS, r"NT SERVICE\JARVISGuardian"),
+        ):
             kernel32 = Mock()
             advapi32 = Mock()
             windows_api.return_value = (kernel32, advapi32)

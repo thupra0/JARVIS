@@ -136,6 +136,8 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
         self.assertIn(
             "PROCESS_QUERY_LIMITED_INFORMATION, False, server_pid.value", source
         )
+        self.assertIn("SERVICE_WIN32_OWN_PROCESS", source)
+        self.assertIn("GUARDIAN_MUST_USE_VIRTUAL_SERVICE_ACCOUNT", source)
         self.assertIn("UNEXPECTED_APPCONTAINER_SID", source)
         self.assertIn("UNEXPECTED_USER_SID", source)
         self.assertIn("UNEXPECTED_INTEGRITY_LEVEL", source)

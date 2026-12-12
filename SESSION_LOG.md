@@ -72,6 +72,12 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Replaced the brittle mocked ctypes-by-reference test with a pure bounded-size validator used by the actual token-buffer allocation path.
 - The regression now directly covers zero, negative, non-integer, maximum accepted and over-limit sizes without relying on ctypes mock pointer semantics.
 
+## 2026-12-12 — Verify Guardian service account and own-process type before SID restriction
+- Added bounded `QueryServiceConfigW` inspection before applying `SERVICE_SID_TYPE_RESTRICTED`.
+- Guardian SID configuration now requires exact `SERVICE_WIN32_OWN_PROCESS` and `NT SERVICE\\JARVISGuardian` start account. Shared-process, interactive, LocalSystem/other account and malformed configurations fail closed before `ChangeServiceConfig2W`.
+- Added pure regression tests for valid and rejected service configurations and a static boundary assertion.
+- This follows Windows service-SID semantics: restricted service SIDs are added to the process token's restricted SID list, and every service sharing that process must also be restricted. Guardian therefore must own its process. No service was installed or modified.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.

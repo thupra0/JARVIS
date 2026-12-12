@@ -115,3 +115,15 @@ Hosted Windows workflow [48787243421](https://github.com/thupra0/JARVIS/actions/
 This verifies the tested prototype code on hosted Windows. It does not verify installed JARVIS service accounts, service/process DACLs on those services, same-user OpenProcess/handle-duplication denial, effective pipe ACL access denials for production principals, trusted SID/key provisioning, Guardian-to-client server authentication, authenticated framing over the pipe, GuardianController dispatch, local Windows 11 compatibility, or desktop/ERP compatibility.
 
 Guardian's deployment model is owner-approved in OWNER_REVIEW.md §F2, but no JARVIS service was installed or modified. Core/Executor identity remains unselected. The same-user attacker requirement remains unsatisfied until the negative access-denial tests pass. Operational status remains NOT READY.
+
+
+## Guardian service configuration acceptance constraint — 2026-12-12
+
+The Guardian SID configuration helper now checks the installed service configuration before changing the SID type. It requires:
+
+- `SERVICE_WIN32_OWN_PROCESS`, not `SERVICE_WIN32_SHARE_PROCESS` or an interactive service type.
+- `lpServiceStartName == NT SERVICE\\JARVISGuardian` (case-insensitive).
+
+This is required because Windows documents that `SERVICE_SID_TYPE_RESTRICTED` adds the service SID to the process token's restricted SID list and, if multiple services share a process and one is restricted, all services in that process must be restricted. A dedicated own-process service avoids applying Guardian's restricted-token policy to unrelated services. The check does not install the service or prove the resulting token; native service verification remains open.
+
+References: [Microsoft SERVICE_SID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-service_sid_info), [Microsoft QUERY_SERVICE_CONFIGW](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-query_service_configw), [Microsoft QueryServiceConfigW](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/nf-winsvc-queryserviceconfigw).
