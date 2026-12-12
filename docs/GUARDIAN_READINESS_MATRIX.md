@@ -55,3 +55,8 @@ This is hosted Windows Server 2025 evidence for the tested prototype paths. It i
 ### Repeat verification of the same-user pre-HELLO rejection
 
 A follow-up hosted Windows run [48964626110](https://github.com/thupra0/JARVIS/actions/runs/48964626110) completed **12/12 jobs successfully** with 688 full-suite tests per job. It re-ran the native same-user full-trust pipe-open attempt, pre-HELLO process-token rejection, legitimate AppContainer pipe connection and process-object DACL probes. The production Session 0 service boundary and owner-laptop acceptance remain open.
+
+
+### Repeated same-user connection attempts
+
+Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906) repeated the same-user full-trust pipe-open probe three times sequentially. All three connections were rejected before HELLO/session establishment; the legitimate AppContainer client then connected successfully. This does not constitute a sustained/concurrent flood test or a rate-limit/availability proof. Those remain open.
