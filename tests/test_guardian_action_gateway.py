@@ -259,6 +259,65 @@ class GuardianActionGatewayTests(unittest.TestCase):
             )
         self.assertEqual(self.calls, [])
 
+    def test_read_only_operation_requiring_human_approval_is_denied_without_verifier(self):
+        approval_registry = GuardianOperationRegistry((
+            GuardianOperationSpec(
+                operation_id="files.read",
+                schema_version=1,
+                risk="READ_ONLY",
+                retry_policy="IDEMPOTENT",
+                requires_human_approval=True,
+                max_timeout_ms=1000,
+                max_output_bytes=1024,
+                parameters=(
+                    GuardianParameterRule(
+                        "path",
+                        GuardianParameterKind.STRING,
+                        min_length=1,
+                        max_length=128,
+                    ),
+                ),
+            ),
+        ))
+        approval_policy = GuardianActionPolicy(
+            approval_registry,
+            allowed_executor_principals=frozenset({"executor"}),
+            approval_verifier=None,
+        )
+        approval_controller = GuardianController(
+            repository=MemoryRepository(),
+            authorization=AllowHumanAuth(),
+            action_registry=InMemoryActionRuntimeRegistry(),
+            shutdown_evidence=CompleteEvidence(),
+            shutdown_coordinator=AcceptedShutdown(),
+            freeze_coordinator=DeliveredFreeze(),
+            resume_coordinator=DeliveredResume(),
+            max_queued_actions=4,
+            action_authorization_policy=approval_policy,
+        )
+        self.assertTrue(approval_controller.resume().applied)
+        gateway = GuardianActionGateway(
+            controller=approval_controller,
+            operation_registry=approval_registry,
+            handlers={"files.read": self.handler},
+        )
+        denied = gateway.handle_message(
+            self.channel,
+            request_message(
+                "approval-required",
+                "ACTION_AUTHORIZE",
+                {
+                    "operation_id": "files.read",
+                    "schema_version": 1,
+                    "timeout_ms": 500,
+                    "max_output_bytes": 512,
+                    "parameters": {"path": r"C:\\safe\\readme.txt"},
+                },
+            ),
+        )
+        self.assertEqual(denied["message_type"], "ACTION_DENIED")
+        self.assertEqual(self.calls, [])
+
     def test_mutating_operation_cannot_enter_initial_broker(self):
         mutating = GuardianOperationRegistry((
             GuardianOperationSpec(
