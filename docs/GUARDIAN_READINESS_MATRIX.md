@@ -654,3 +654,10 @@ The 2026-12-11 status snapshots in earlier sections are historical. The current 
 **Latest hosted verification:** workflow [48941770474](https://github.com/thupra0/JARVIS/actions/runs/48941770474) passed 12/12 Windows jobs on commit `a1d0cc9df341d63fcd1c21809d8d3eb23f3dee92c1f91c4c0caf04ddcde831ec` (Python 3.11–3.14, three repetitions each). This is hosted CI evidence, not local laptop or installed-service security proof.
 
 **Operational verdict remains NOT READY** for desktop automation, process launch or ERP access.
+
+
+### 9. Client-side Guardian pipe-server identity primitive — 2026-12-12
+
+A client can now query the server PID directly from its connected named-pipe handle, open that process with `PROCESS_QUERY_LIMITED_INFORMATION`, open its token with `TOKEN_QUERY`, and verify the expected Guardian virtual service SID as TokenUser, enabled TokenGroups and TokenRestrictedSids. The PID is diagnostic only; authorization uses the token identity. Platform-independent mocked tests cover the expected identity, wrong service identity and invalid handles.
+
+**Still open:** this primitive is not wired into a production Core/client connection lifecycle; actual Guardian service token and process DACL access must be verified on Windows. It does not provide cryptographic server authentication, session-key provisioning, authenticated message dispatch, or same-user process-object isolation. Operational verdict remains **NOT READY**.

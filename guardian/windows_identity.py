@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 
 TOKEN_QUERY = 0x0008
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 TOKEN_USER_CLASS = 1
 SE_GROUP_ENABLED = 0x00000004
 TOKEN_GROUPS_CLASS = 2
@@ -115,6 +116,18 @@ class WindowsServicePeerIdentity:
 
 
 @dataclass(frozen=True, slots=True)
+class WindowsPipeServerIdentity:
+    """OS-token identity of the process owning the connected pipe server end.
+
+    process_id is diagnostic only; service_identity is the authorization
+    evidence and is derived from the process token opened by this helper.
+    """
+
+    process_id: int
+    service_identity: WindowsServicePeerIdentity
+
+
+@dataclass(frozen=True, slots=True)
 class WindowsServicePeerExpectation:
     """Provisioned virtual service-account SID for a role."""
 
@@ -193,6 +206,14 @@ def _windows_api():
         wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
     ]
     kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.GetNamedPipeServerProcessId.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.GetNamedPipeServerProcessId.restype = wintypes.BOOL
+    kernel32.OpenProcess.argtypes = [
+        wintypes.DWORD, wintypes.BOOL, wintypes.DWORD,
+    ]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
     kernel32.DisconnectNamedPipe.argtypes = [wintypes.HANDLE]
     kernel32.DisconnectNamedPipe.restype = wintypes.BOOL
 
@@ -234,6 +255,10 @@ def _windows_api():
         ctypes.POINTER(wintypes.HANDLE),
     ]
     advapi32.OpenThreadToken.restype = wintypes.BOOL
+    advapi32.OpenProcessToken.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE),
+    ]
+    advapi32.OpenProcessToken.restype = wintypes.BOOL
     advapi32.RevertToSelf.argtypes = []
     advapi32.RevertToSelf.restype = wintypes.BOOL
     advapi32.GetTokenInformation.argtypes = [
@@ -1160,6 +1185,19 @@ def inspect_named_pipe_service_client(pipe_handle: int) -> WindowsServicePeerIde
             _fail_stop_after_revert_failure()
 
 
+def _verify_expected_service_identity(
+    identity: WindowsServicePeerIdentity,
+    expected: WindowsServicePeerExpectation,
+) -> WindowsServicePeerIdentity:
+    if identity.user_sid != expected.service_sid:
+        raise WindowsPeerIdentityError("UNEXPECTED_SERVICE_USER_SID")
+    if expected.service_sid not in identity.group_sids:
+        raise WindowsPeerIdentityError("SERVICE_SID_NOT_ENABLED")
+    if expected.service_sid not in identity.restricted_sids:
+        raise WindowsPeerIdentityError("SERVICE_SID_NOT_RESTRICTED")
+    return identity
+
+
 def verify_named_pipe_service_client(
     pipe_handle: int,
     expected: WindowsServicePeerExpectation,
@@ -1168,13 +1206,62 @@ def verify_named_pipe_service_client(
     if type(expected) is not WindowsServicePeerExpectation:
         raise TypeError("expected must be a WindowsServicePeerExpectation")
     identity = inspect_named_pipe_service_client(pipe_handle)
-    if identity.user_sid != expected.service_sid:
-        raise WindowsPeerIdentityError("UNEXPECTED_SERVICE_USER_SID")
-    if expected.service_sid not in identity.group_sids:
-        raise WindowsPeerIdentityError("SERVICE_SID_NOT_ENABLED")
-    if expected.service_sid not in identity.restricted_sids:
-        raise WindowsPeerIdentityError("SERVICE_SID_NOT_RESTRICTED")
-    return identity
+    return _verify_expected_service_identity(identity, expected)
+
+
+def inspect_named_pipe_service_server(
+    pipe_handle: int,
+) -> WindowsPipeServerIdentity:
+    """Inspect the process token owning the server end of a connected pipe.
+
+    This is the client-side server-authentication primitive. It does not trust
+    a PID supplied by the server or protocol: the PID is queried from the pipe
+    handle, then the process token is opened with query-only rights. The
+    returned process_id is diagnostic; authorization must use service_identity.
+    """
+    if type(pipe_handle) is not int or pipe_handle <= 0:
+        raise ValueError("pipe_handle must be a positive native handle")
+    kernel32, advapi32 = _windows_api()
+    server_pid = wintypes.DWORD()
+    if not kernel32.GetNamedPipeServerProcessId(
+        wintypes.HANDLE(pipe_handle), ctypes.byref(server_pid)
+    ):
+        raise _last_error("PIPE_SERVER_PID_QUERY_FAILED")
+    if server_pid.value <= 0:
+        raise WindowsPeerIdentityError("PIPE_SERVER_PID_INVALID")
+
+    process = kernel32.OpenProcess(
+        PROCESS_QUERY_LIMITED_INFORMATION, False, server_pid.value
+    )
+    if not process:
+        raise _last_error("PIPE_SERVER_PROCESS_OPEN_FAILED")
+    token = wintypes.HANDLE()
+    try:
+        if not advapi32.OpenProcessToken(
+            process, TOKEN_QUERY, ctypes.byref(token)
+        ):
+            raise _last_error("PIPE_SERVER_TOKEN_OPEN_FAILED")
+        identity = _inspect_service_token(advapi32, token)
+        return WindowsPipeServerIdentity(
+            process_id=int(server_pid.value),
+            service_identity=identity,
+        )
+    finally:
+        if token:
+            kernel32.CloseHandle(token)
+        kernel32.CloseHandle(process)
+
+
+def verify_named_pipe_service_server(
+    pipe_handle: int,
+    expected: WindowsServicePeerExpectation,
+) -> WindowsPipeServerIdentity:
+    """Require the connected pipe server to run as the expected restricted service."""
+    if type(expected) is not WindowsServicePeerExpectation:
+        raise TypeError("expected must be a WindowsServicePeerExpectation")
+    server = inspect_named_pipe_service_server(pipe_handle)
+    _verify_expected_service_identity(server.service_identity, expected)
+    return server
 
 
 def verify_named_pipe_client(

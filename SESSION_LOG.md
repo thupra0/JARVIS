@@ -30,6 +30,12 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Added a current readiness-matrix section superseding stale 2026-12-11 snapshots, recording the owner-approved FROZEN crash recovery and owner-authorized maintenance rules.
 - Reconfirmed that no JARVIS service is installed or modified and production remains NOT READY pending service/process DACL, same-user attack-denial, IPC integration and local Windows 11 evidence.
 
+## 2026-12-12 — Add client-side named-pipe server identity verification primitive
+- Added `inspect_named_pipe_service_server()` and `verify_named_pipe_service_server()`: query the server PID from the connected pipe handle, open the process with `PROCESS_QUERY_LIMITED_INFORMATION`, open its token with `TOKEN_QUERY`, and verify the expected restricted virtual service SID in TokenUser, enabled TokenGroups and TokenRestrictedSids.
+- Authorization is based on the opened OS token, not a caller-supplied PID or a protocol role string. The returned PID is diagnostic only. Process and token handles are closed on every path.
+- Added tests for valid Guardian service identity, wrong service identity and invalid pipe handles. Updated RT-31/readiness docs to distinguish the new primitive from production connection integration and cryptographic authentication.
+- The verifier is not wired into a client lifecycle yet. Real service token/process DACL access, protected key provisioning, authenticated dispatch and local Windows 11 verification remain open.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.

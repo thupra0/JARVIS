@@ -14,6 +14,10 @@ from guardian.windows_identity import (
     WindowsPipePeerIdentity,
     WindowsServicePeerExpectation,
     WindowsServicePeerIdentity,
+    WindowsPipeServerIdentity,
+    PROCESS_QUERY_LIMITED_INFORMATION,
+    verify_named_pipe_service_server,
+    inspect_named_pipe_service_server,
     lookup_nt_service_sid,
     query_service_sid_type,
     configure_jarvis_service_sid_restricted,
@@ -160,6 +164,72 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
     def test_service_sid_lookup_resolves_builtin_windows_service(self):
         sid = lookup_nt_service_sid("EventLog")
         self.assertRegex(sid, r"^S-1-5-80-(?:[0-9]+-){4}[0-9]+$")
+
+    def test_client_verifies_pipe_server_process_token_as_guardian_service(self):
+        service_sid = "S-1-5-80-111-222-333-444-555"
+        expected = WindowsServicePeerExpectation(service_sid)
+        service_identity = WindowsServicePeerIdentity(
+            user_sid=service_sid,
+            group_sids=frozenset({service_sid}),
+            restricted_sids=frozenset({service_sid}),
+        )
+
+        with patch("guardian.windows_identity._windows_api") as windows_api, patch(
+            "guardian.windows_identity._inspect_service_token",
+            return_value=service_identity,
+        ) as inspect_token:
+            kernel32 = Mock()
+            advapi32 = Mock()
+            windows_api.return_value = (kernel32, advapi32)
+
+            def set_server_pid(pipe, pid_out):
+                ctypes.cast(
+                    pid_out, ctypes.POINTER(ctypes.c_uint32)
+                ).contents.value = 4321
+                return True
+
+            def open_process_token(process, access, token_out):
+                ctypes.cast(
+                    token_out, ctypes.POINTER(ctypes.c_void_p)
+                ).contents.value = 0x5678
+                return True
+
+            kernel32.GetNamedPipeServerProcessId.side_effect = set_server_pid
+            kernel32.OpenProcess.return_value = 0x1234
+            advapi32.OpenProcessToken.side_effect = open_process_token
+
+            result = verify_named_pipe_service_server(99, expected)
+
+            self.assertEqual(result, WindowsPipeServerIdentity(4321, service_identity))
+            kernel32.OpenProcess.assert_called_once_with(
+                PROCESS_QUERY_LIMITED_INFORMATION, False, 4321
+            )
+            advapi32.OpenProcessToken.assert_called_once()
+            inspect_token.assert_called_once_with(advapi32, unittest.mock.ANY)
+            self.assertEqual(kernel32.CloseHandle.call_count, 2)
+
+    def test_client_rejects_pipe_server_with_wrong_service_identity(self):
+        expected = WindowsServicePeerExpectation(
+            "S-1-5-80-111-222-333-444-555"
+        )
+        wrong_identity = WindowsServicePeerIdentity(
+            user_sid="S-1-5-80-999-888-777-666-555",
+            group_sids=frozenset(),
+            restricted_sids=frozenset(),
+        )
+        with patch(
+            "guardian.windows_identity.inspect_named_pipe_service_server",
+            return_value=WindowsPipeServerIdentity(1234, wrong_identity),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "UNEXPECTED_SERVICE_USER_SID"
+            ):
+                verify_named_pipe_service_server(99, expected)
+
+    def test_server_identity_inspection_rejects_invalid_pipe_handle(self):
+        for handle in (0, -1, True, "99", None):
+            with self.subTest(handle=handle), self.assertRaises(ValueError):
+                inspect_named_pipe_service_server(handle)
 
     def test_service_peer_expectation_requires_virtual_service_sid(self):
         for sid in ("S-1-5-21-1-2-3-1001", "S-1-5-80-1-2", "S-1-5-80-1-2-3-4-5-extra"):
