@@ -27,7 +27,7 @@ Claude explicitly says its review branch did not contain the `chatgpt-work` impl
 
 ### 2.2 Current implementation baseline
 
-The current `chatgpt-work` documentation records implementation snapshot `56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2`, with Guardian implementation baseline `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511`. Later commits are described as documentation-only. The current branch was re-fetched for this reconciliation.
+**GitHub branch comparison verified that the actual `chatgpt-work` HEAD is `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`.** Claude's stated `c25fa6b` [CODE] baseline therefore matches the current `chatgpt-work` HEAD exactly; it is not stale. The `56f740a...` implementation snapshot recorded in some current tracking documents is inconsistent with the live branch ref and must be treated as historical/stale until reconciled. This means Claude's code findings apply to the current branch snapshot, subject to the specific files and functions it actually inspected. The current branch was re-fetched for this reconciliation.
 
 Inspected current files:
 - `PROJECT_RULES.md`
@@ -68,7 +68,7 @@ The Claude branch's `DECISIONS.md` §10 still contains the older engineering dir
 
 **Claude claim:** the reviewed `launch_appcontainer` uses `CreateProcessW`; if called by the installed Guardian service, the child inherits the service's context and Session 0, so it is not the interactive desktop Executor.
 
-**Disposition: credible and production-blocking; not fully reverified from the supplied excerpt.** The current `guardian/windows_identity.py` was inspected, but the exact launcher implementation named in Claude's report was not located among the inspected current files. The current architecture already states that the real Session 0-to-interactive-session service boundary is unvalidated. Therefore do not claim this is fixed by the target-session pipe work.
+**Disposition: credible and production-blocking; Claude's [CODE] baseline is the current branch HEAD.** I independently verified the service/session risk against the current architecture and verified that the current identity/IPC sources do not constitute proof of a desktop launch path. I did not independently locate the exact `launch_appcontainer` definition during this pass, so its specific implementation details remain attributed to Claude's source inspection rather than claimed as independently re-read. The current architecture already states that the real Session 0-to-interactive-session service boundary is unvalidated. Do not claim this is fixed by target-session pipe work.
 
 **Required correction:** Guardian's service launch path must not be treated as the desktop Executor launch path. Keep the desktop Executor launch disabled until a separately designed, least-privilege interactive-session launch/broker arrangement is proven. Do not solve this by silently switching Guardian to LocalSystem, adding a broad elevated launcher, or making the broker a general command proxy.
 
@@ -152,3 +152,8 @@ A broker, if later proposed, must expose only specific typed operations, authent
 - No merge to `main`, rebase, cherry-pick, force-push, or history rewrite was performed.
 
 **Operational verdict remains: NOT PRODUCTION-READY.** The current branch's hosted test evidence does not close the actual Session 0 service, cross-session IPC, process/token access, protected key custody, persistence integrity, complete process containment, or owner-laptop acceptance gates.
+
+
+## 8. Correction: live branch baseline verification
+
+A GitHub compare of `chatgpt-work` against `chatgpt/claude-architecture-reconciliation` returned the base commit `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`, with the reconciliation branch four commits ahead and zero behind. This establishes that the live `chatgpt-work` HEAD is exactly Claude's stated `c25fa6b` code baseline. An earlier draft of this report incorrectly treated `56f740a...` as a later current implementation snapshot. That was corrected: the older status/worklist snapshot is stale relative to the live branch ref. The Claude code review must be evaluated against the current branch, not dismissed as stale.
