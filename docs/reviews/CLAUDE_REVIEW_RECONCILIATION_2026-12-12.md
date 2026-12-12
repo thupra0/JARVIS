@@ -58,7 +58,7 @@ The inspected `DECISIONS.md` §10 says the earlier three-service proposal is sup
 
 ## 4. Validation status
 
-The new session-policy helper is platform-independent and has seven unit cases. Hosted CI has not yet run for this branch at the time this report was written. The Windows-specific launcher path has not been executed in this session. No local Windows 11 experiment, service installation, elevation, process experiment, or production action was performed.
+The session-policy helper has seven unit cases. Hosted run [48983106463](https://github.com/thupra0/JARVIS/actions/runs/48983106463) passed 12/12 Windows matrix jobs; the full suite reported 695 tests per job, including the session-policy tests. The dedicated standard-user AppContainer/process-object/pipe job passed in run [48983440385](https://github.com/thupra0/JARVIS/actions/runs/48983440385), and the final integrated run [48984011146](https://github.com/thupra0/JARVIS/actions/runs/48984011146) passed 13/13 jobs: 12 Python matrix jobs with 707 full-suite tests each plus the standard-user job. The explicit IPC rate-limit step passed 10 tests. The Windows-specific AppContainer launcher path was exercised on hosted Windows Server 2025, including standard-user process-object and pipe probes. It was not exercised from Session 0 because no real Guardian service was installed. No local Windows 11 experiment, service installation, elevation, owner-laptop process experiment, or production action was performed.
 
 ## 5. Readiness conclusion
 
