@@ -4,9 +4,9 @@ Personal AI desktop assistant — human-led collaborative development project.
 
 ## Current development status
 
-JARVIS is in its safety-foundation stage. The repository contains a pure Guardian state policy, serialized in-process controller, bounded one-use capability and in-flight action reference components, typed FREEZE/RESUME/DISENGAGE handoff contracts, a transactional SQLite candidate repository, a fail-closed disabled assembly, a standalone Windows Job Object supervisor reference adapter, a pure Core task-graph validator, an empty-by-default Executor registry, bounded output capture, a cooperative in-process reference dispatcher, a deterministic Executor action digest builder with an independent Guardian-side recomputation helper, a bounded transport-neutral IPC frame codec, an HMAC-authenticated replay-resistant session-frame wrapper (without transport or key provisioning), a per-dispatcher rate limiter, redacted execution receipts for status reporting, and an empty-by-default Guardian-owned operation policy.
+JARVIS is in its safety-foundation and security-prototype stage. The repository contains the Guardian state policy and serialized controller; bounded one-use capabilities and in-flight action tracking; typed FREEZE/RESUME/DISENGAGE handoffs; a transactional SQLite candidate repository and backup helpers; a fail-closed disabled assembly; a standalone Windows Job Object supervisor reference adapter; a pure Core task-graph validator; an empty-by-default Executor operation registry; bounded output capture and a constrained Executor reference dispatcher; deterministic action canonicalization; bounded IPC framing and HMAC-authenticated replay-resistant sessions; Windows named-pipe creation, peer-token inspection, a Guardian IPC service/client prototype, an authenticated Guardian action gateway, and a phased Executor-to-Guardian read-only lifecycle prototype; plus disposable AppContainer launch, process-object and pipe probes.
 
-These components are **not a production security boundary**. The Windows supervisor is not integrated into GuardianController and does not establish complete descendant accounting or creator-death recovery. A real IPC transport, trusted session-key provisioning, OS-authenticated Core/Executor role separation, human authentication/confirmation UI, authenticated anti-rollback storage, Windows handle-based target canonicalization, wiring Guardian policy into authenticated IPC, a real human-approval adapter, and an isolated Executor worker remain unimplemented. The in-process dispatcher is only for explicitly trusted test handlers: its authorizer is a same-process callback, its timeouts/cancellation are cooperative, and handlers can ignore them. The default registry is empty; no real-world action adapter is registered.
+These components are **not a production security boundary**. The Guardian service is not installed or started through the Windows Service Control Manager; production service/process DACLs, a narrowly scoped maintenance principal, protected SID/key provisioning and rotation, Session 0 to interactive-session IPC, and cross-process FREEZE/RESUME are unresolved. The Windows supervisor is not integrated into a production Guardian service and does not establish complete descendant accounting or creator-death recovery. SQLite is not authenticated or anti-rollback protected. Human authentication/confirmation and complete crash/recovery providers are not deployable. The default Guardian and Executor operation registries remain empty, and only synthetic read-only operations are used in reference tests. Executor completion receipts are attestations, not independent proof that arbitrary work stopped. No real desktop, browser or ERP action is enabled.
 
 See [Guardian Readiness Matrix](docs/GUARDIAN_READINESS_MATRIX.md) for the current implemented/not-implemented inventory, verification evidence and remaining gates. The [Core/Executor Architecture and Build Plan](docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md) defines the target process boundaries, action flow, adapter contract, test strategy and staged implementation plan. The [Executor red-team review](docs/EXECUTOR_RED_TEAM_2026-12-10.md) records current research mappings and attack cases.
 
@@ -20,7 +20,7 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs this suite on Windows for Python 3.11, 3.12 and 3.13. Latest full Executor/Guardian red-team matrix: [48559492069](https://github.com/thupra0/JARVIS/actions/runs/48559492069), with 339 tests per job across nine jobs (three repetitions on each Python version), 3,051 successful test executions total. This includes protocol parser, canonicalization, Guardian digest and admission-control tests. This is hosted Windows CI, not a local Windows 11 or production-integration test. Earlier successful runs include:
+GitHub Actions runs the safety suite on Windows for Python 3.11, 3.12, 3.13 and 3.14. Latest verified run for the current branch head `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`: [48960599218](https://github.com/thupra0/JARVIS/actions/runs/48960599218), 12/12 jobs successful, three repetitions per Python version, with 662 full-suite tests per job plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle and Job Object/AppContainer probes. This is hosted Windows evidence, not a local Windows 11 rerun or production-integration proof. Earlier successful runs include:
 - [Run 48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442): all three Windows/Python matrix jobs passed after the capability-race test correction.
 - [Run 48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345): all three matrix jobs passed after the standalone Windows supervisor adapter change.
 
@@ -32,9 +32,9 @@ The standalone Windows supervisor harnesses are intentionally outside ordinary u
 - Do not merge to `main`, rewrite history, or change repository governance without explicit owner approval.
 - Never treat transition-policy booleans, typed identity records, fake adapters or caller-provided process metadata as authentication or proof.
 - The default Guardian assembly is deliberately disabled and cannot authorize protected actions.
-- The capability ledger and in-flight registry are in-memory reference primitives, not an authenticated IPC protocol or durable replay/recovery system.
+- The capability ledger and in-flight registry are reference primitives; the current named-pipe/HMAC path is a prototype, not production key provisioning or a fully deployed service boundary.
 - The SQLite repository is a candidate adapter, not approved production storage.
-- The Windows Job Object supervisor is a standalone reference adapter, not a complete process-containment guarantee.
+- The Windows Job Object supervisor is a standalone reference adapter, not a complete process-containment guarantee; creator-death and complete descendant accounting remain open.
 - FREEZE closes the authorization gate but does not prove that already-started side effects were cancelled or rolled back.
 - Real school ERP access, credentials and school-data processing are not authorized.
 - Distinguish implemented code, documented design, owner-reported test results, hosted CI results and independently verified evidence.
@@ -65,8 +65,8 @@ The standalone Windows supervisor harnesses are intentionally outside ordinary u
 
 - Reference dispatcher, output buffer, typed proposal registry, deterministic action digest builder, independent Guardian digest helper, bounded transport-neutral frame codec, authenticated replay-resistant session framing, per-dispatcher rate limiter, redacted receipt contract and empty-by-default Guardian operation policy are present.
 - Red-team regression tests cover canonical binding, Unicode spoofing, cancellation/authorization ordering, request deadlines and static API boundaries.
-- Default registry remains empty. No production action adapters or authenticated Guardian IPC are enabled.
-- Read [Executor reference implementation](docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md), [red-team review](docs/EXECUTOR_RED_TEAM_2026-12-10.md),.
+- Default registry remains empty. Authenticated Guardian IPC and the phased read-only Executor lifecycle exist as prototypes only; no production action adapters or real desktop operations are enabled.
+- Read [Executor reference implementation](docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md) and [red-team review](docs/EXECUTOR_RED_TEAM_2026-12-10.md).
 
 
 ## Latest Executor hardening update
