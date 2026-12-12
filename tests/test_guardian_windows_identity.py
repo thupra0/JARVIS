@@ -44,6 +44,8 @@ from guardian.windows_identity import (
     create_guardian_named_pipe,
     close_guardian_named_pipe,
     connect_guardian_named_pipe,
+    get_process_session_id,
+    _bind_appcontainer_object_path_to_session,
     read_guardian_pipe_message,
     receive_guardian_hello_and_verify,
     PIPE_HELLO,
@@ -118,6 +120,53 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(WindowsPeerIdentityError, "SERVICE_SID_NOT_RESTRICTED"):
             verify_current_process_service_identity(expected)
+
+    def test_pipe_expectation_rejects_invalid_session_ids(self):
+        for value in (-1, 0x1_0000_0000, True, "1"):
+            with self.subTest(session_id=value):
+                with self.assertRaises(ValueError):
+                    WindowsPipePeerExpectation(
+                        self.expected.user_sid,
+                        self.expected.appcontainer_sid,
+                        session_id=value,
+                    )
+
+    def test_appcontainer_object_path_is_rebound_to_target_session(self):
+        self.assertEqual(
+            _bind_appcontainer_object_path_to_session(
+                r"\\Sessions\\0\\AppContainerNamedObjects\\S-1-15-2-123",
+                7,
+            ),
+            r"Sessions\\7\\AppContainerNamedObjects\\S-1-15-2-123",
+        )
+        self.assertEqual(
+            _bind_appcontainer_object_path_to_session(
+                r"AppContainerNamedObjects\\S-1-15-2-123",
+                0,
+            ),
+            r"Sessions\\0\\AppContainerNamedObjects\\S-1-15-2-123",
+        )
+        with self.assertRaises(WindowsPeerIdentityError):
+            _bind_appcontainer_object_path_to_session(r"Sessions\\0\\Other\\Name", 1)
+
+    def test_get_process_session_id_uses_session_of_held_process_handle(self):
+        class Kernel:
+            def GetProcessId(self, handle):
+                self.assertEqual(handle.value, 1234)
+                return 4321
+
+            def ProcessIdToSessionId(self, process_id, output):
+                self.assertEqual(process_id, 4321)
+                ctypes.cast(
+                    output, ctypes.POINTER(ctypes.c_uint32)
+                ).contents.value = 9
+                return True
+
+        with patch(
+            "guardian.windows_identity._windows_api",
+            return_value=(Kernel(), None),
+        ):
+            self.assertEqual(get_process_session_id(1234), 9)
 
     def test_pipe_expectation_requires_process_id_and_creation_time_together(self):
         with self.assertRaises(ValueError):
