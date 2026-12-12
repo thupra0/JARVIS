@@ -15,8 +15,10 @@ Windows also supports AF_UNIX sockets, and TCP loopback can be used for IPC, but
 
 | Transport | Useful properties | Security/engineering costs | Current disposition |
 |---|---|---|---|
-| Windows named pipes | Native local IPC; kernel-enforced DACL; peer-token inspection/impersonation; message mode; remote-client rejection option; no TCP port | Correct ACLs, server authentication, role identity, impersonation cleanup, overlapped I/O lifetime and cancellation need hostile tests | **Prototype in use; continue** |
-| Windows AF_UNIX | Local IPC; familiar stream-socket API; useful if cross-platform transport abstraction is later required | Filesystem endpoint ownership/ACLs and server authentication still need design; Windows support does not automatically give role identity | Research only |
+| Windows named pipes | Native local IPC; kernel-enforced DACL; peer-token inspection/impersonation; message mode; remote-client rejection option; no TCP port | Correct ACLs, server authentication, role identity, impersonation cleanup, overlapped I/O lifetime and cancellation need hostile tests. Same-user attempts can still reach the current pipe because its DACL includes the user's SID. | **Prototype in use; continue** |
+| Windows AF_UNIX | Local stream-socket API; familiar portability model | Windows endpoint access-control and peer-identity behavior must be verified independently; a path or loopback-style address is not a role identity. No implementation or parity tests exist here. | Research only |
+| Windows RPC `ncalrpc` | Supported local procedure-call transport; explicit endpoint security descriptor and per-interface security callback; RPC supplies interface dispatch and request marshalling | Authentication is optional unless the interface enforces it; registering server auth information alone does not reject unauthenticated clients. Local RPC does not automatically authenticate the server to the client. IDL/stubs and Windows-specific integration add implementation cost. | Evaluate as a candidate; no prototype |
+| Windows RPC `ncacn_np` | RPC interface and stub model over named pipes | Uses the named-pipe transport, so it does not remove pipe ACL, endpoint, same-user or server-authentication requirements; it adds a second security-policy layer. | Not a distinct transport candidate |
 | TCP loopback | Portable network protocol testing; easy client/server tooling | Port binding/hijack and address-reuse risks; network stack and firewall surface; localhost is not peer authentication; packaged-app loopback has capability restrictions | Do not add as production transport now |
 
 ### Source-backed notes
@@ -25,7 +27,15 @@ Windows also supports AF_UNIX sockets, and TCP loopback can be used for IPC, but
 - `PIPE_REJECT_REMOTE_CLIENTS` is available on `CreateNamedPipeW`; JARVIS already requests it. Keep a negative test proving remote clients are rejected on supported Windows versions.
 - Microsoft documents AF_UNIX support for Win32 processes beginning with Windows Insider Build 17063. This is an option for a future cross-platform transport layer, not a replacement for OS role authentication.
 - Microsoft warns that `SO_REUSEADDR` can permit another process to bind an already-used port and hijack traffic; `SO_EXCLUSIVEADDRUSE` exists to address server-side port sharing. If a future TCP transport is approved, bind only to loopback, use exclusive address ownership, authenticate both peers, and never treat the loopback address as identity.
+- Microsoft RPC supports `ncalrpc` for local calls. The server can supply an endpoint security descriptor and register a per-interface security callback. The callback must enforce client authentication and role policy; `RpcServerRegisterAuthInfo` alone only makes an authentication option available. The documented default local-RPC transport security does not authenticate the server to the client, so the client still needs an independently verified Guardian identity.
+- RPC over `ncacn_np` is RPC carried over named pipes, not an independent kernel transport. It would preserve the pipe's DACL and local/remote endpoint concerns while adding RPC interface registration and authorization configuration.
 - Microsoft describes Job Objects as process-group containment: child processes normally inherit job membership unless breakaway settings allow escape. JARVIS must keep breakaway disabled, assign suspended children before resuming, and prove descendant membership and kill-on-close behavior on Windows.
+
+### Comparative conclusion
+
+The existing named-pipe prototype remains the most evidence-backed option for the current Windows-only branch because it already has explicit endpoint ACL construction, first-instance protection, local-only configuration, peer-token checks and bounded overlapped I/O helpers. That is a prototype choice, not a production transport approval. In particular, three sequential same-user standard-token attempts were rejected before HELLO, but the user-SID ACE still permits connection attempts and no sustained flood or emergency-responsiveness test has passed.
+
+`ncalrpc` is the strongest unimplemented alternative to evaluate if RPC's typed interface model is valuable. It still needs an explicit endpoint descriptor, mandatory per-interface authentication and authorization, client-side Guardian identity verification, AppContainer/session-0 compatibility tests, and a Python integration approach. `ncacn_np` would retain the named-pipe transport's attack surface. AF_UNIX and TCP loopback currently provide no demonstrated same-user role identity in this repository. No transport change should be made until these trade-offs have a reviewed, testable design.
 
 ## Required IPC test matrix
 
@@ -38,7 +48,9 @@ Windows also supports AF_UNIX sockets, and TCP loopback can be used for IPC, but
 - HELLO ordering before token inspection; malformed HELLO; duplicate/late HELLO; protocol downgrade.
 - Message size boundary, oversized message tail, empty message, truncated message, malformed framing, and disconnect after ambiguous partial I/O.
 - Concurrent read/write isolation with one distinct OVERLAPPED and event per operation.
+- Call `GuardianExecutorChannel.close()` during simultaneous active read and write; verify it rejects new I/O immediately and waits for both overlapped operations to return before closing the shared native handle.
 - Cancellation races: CancelIoEx success, ERROR_NOT_FOUND, ERROR_OPERATION_ABORTED, operation completing during cancellation, WAIT_FAILED, delayed completion, and completion that never arrives.
+- Repeated wrong-token clients, simultaneous opens, slow pre-HELLO clients, endpoint-squatting attempts and a bounded flood; verify the separate emergency FREEZE authority remains responsive. Do not claim the current single-session adapter passes these tests.
 - RevertToSelf failure must be process-fatal; no request thread may be reused under an impersonated client token.
 
 ### Authenticated protocol
@@ -79,3 +91,8 @@ Do not add TCP/AF_UNIX production transport merely to increase the number of tes
 - Microsoft, Job Objects: https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
 - Microsoft, CancelIoEx: https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex
 - Microsoft, GetOverlappedResultEx: https://learn.microsoft.com/en-us/windows/desktop/api/ioapiset/nf-ioapiset-getoverlappedresultex
+- Microsoft RPC, [Specifying Protocol Sequences](https://learn.microsoft.com/en-us/windows/win32/rpc/specifying-protocol-sequences)
+- Microsoft RPC, [Transport-level Security on the Server](https://learn.microsoft.com/en-us/windows/win32/rpc/using-transport-level-security-on-the-server)
+- Microsoft RPC, [Controlling Client Authentication](https://learn.microsoft.com/en-us/windows/win32/rpc/controlling-client-authentication)
+- Microsoft RPC, [RpcServerRegisterAuthInfo does not deny unauthorized users](https://learn.microsoft.com/en-us/windows/win32/rpc/common-mistake-assuming-rpcserverregisterauthinfo-prevents-unauthorized-users-from-calling-your-server)
+- Microsoft RPC, [RPC binding security defaults](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/ns-rpcdce-rpc_binding_handle_security_v1_a)

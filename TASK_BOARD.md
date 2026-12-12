@@ -2,6 +2,10 @@
 
 ## Project Status
 
+Latest security-hardening sprint (2026-12-12): base `chatgpt-work` at `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`; dedicated branch `codex/guardian-hardening-2026-12-12`. Static review corrected AppContainer target-session path rebinding and native named-pipe handle-close ordering, with regressions added. A bounded common-credential sweep found no selected-format matches. Open draft PR #8 adds the detailed gated Windows 11 acceptance plan and runner inventory; this branch does not duplicate it. Hosted Windows CI [48984620327](https://github.com/thupra0/JARVIS/actions/runs/48984620327) passed 12/12 jobs across Python 3.11–3.14, with 689 full-suite tests per job; both new regressions passed in every job. Guardian remains **NOT PRODUCTION-READY**; real SCM service/session validation, production identities/keys, authenticated persistence, crash recovery, flood testing, independent review and owner Windows 11 acceptance remain open.
+
+The older status below records a prior Executor milestone and is superseded by the current sprint checkpoint above.
+
 Phase: Executor reference hardening, canonical action binding, bounded frame parsing and admission control implemented; production worker/IPC/adapters remain gated  
 Budget: ₹0  
 Main branch: main  

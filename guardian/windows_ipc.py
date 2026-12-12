@@ -117,51 +117,112 @@ class GuardianExecutorChannel:
             raise TypeError("executor_connection must be an exact authenticated connection")
         self._send_lock = threading.Lock()
         self._receive_lock = threading.Lock()
-        self._state_lock = threading.Lock()
+        self._state_condition = threading.Condition()
         self._closed = False
+        self._closing = False
+        self._native_handle_closed = False
+        self._close_error: BaseException | None = None
+        self._active_io = 0
 
     def send_message(self, message: dict, *, timeout_ms: int = 5000) -> None:
         if type(timeout_ms) is not int or not 1 <= timeout_ms <= _MAX_HANDSHAKE_TIMEOUT_MS:
             raise ValueError("timeout_ms is out of range")
         with self._send_lock:
-            handle = self._get_open_handle()
+            handle = self._begin_io()
+            failed = False
             try:
                 frame = self.session.encode(message)
                 write_guardian_pipe_message(handle, frame, timeout_ms=timeout_ms)
             except BaseException:
-                try:
-                    self.close()
-                except BaseException:
-                    pass
+                failed = True
                 raise
+            finally:
+                self._end_io()
+                if failed:
+                    self._close_after_io_failure()
 
     def receive_message(self, *, timeout_ms: int = 5000) -> Mapping[str, Any]:
         if type(timeout_ms) is not int or not 1 <= timeout_ms <= _MAX_HANDSHAKE_TIMEOUT_MS:
             raise ValueError("timeout_ms is out of range")
         with self._receive_lock:
-            handle = self._get_open_handle()
+            handle = self._begin_io()
+            failed = False
             try:
                 frame = read_guardian_pipe_message(
                     handle, timeout_ms=timeout_ms
                 )
                 return self.session.decode(frame)
             except BaseException:
-                self.close()
+                failed = True
                 raise
+            finally:
+                self._end_io()
+                if failed:
+                    self._close_after_io_failure()
 
-    def _get_open_handle(self) -> int:
-        with self._state_lock:
+    def _begin_io(self) -> int:
+        """Pin the owned handle until one bounded overlapped I/O call finishes."""
+        with self._state_condition:
             if self._closed:
                 raise GuardianIpcHandshakeRejected("CHANNEL_CLOSED")
+            self._active_io += 1
             return self.pipe_handle
 
+    def _end_io(self) -> None:
+        with self._state_condition:
+            if self._active_io <= 0:
+                raise RuntimeError("channel I/O reference count underflow")
+            self._active_io -= 1
+            if self._active_io == 0:
+                self._state_condition.notify_all()
+
+    def _close_after_io_failure(self) -> None:
+        # Preserve the transport/protocol exception that caused cleanup. A
+        # close failure must not make the failed request look successful.
+        try:
+            self.close()
+        except BaseException:
+            pass
+
     def close(self) -> None:
-        with self._state_lock:
-            if self._closed:
-                return
-            self._closed = True
-            handle = self.pipe_handle
-        close_guardian_named_pipe(handle)
+        owns_close = False
+        try:
+            with self._state_condition:
+                while self._closing:
+                    self._state_condition.wait()
+                if self._native_handle_closed:
+                    return
+                if self._close_error is not None:
+                    raise self._close_error
+                self._closed = True
+                self._closing = True
+                owns_close = True
+                handle = self.pipe_handle
+                # read_guardian_pipe_message and write_guardian_pipe_message
+                # own OVERLAPPED/event state until they return. Never close the
+                # native handle underneath either helper. They apply an I/O
+                # deadline and fail-stop if cancellation cannot be drained.
+                self._state_condition.notify_all()
+                while self._active_io:
+                    self._state_condition.wait()
+        except BaseException:
+            if owns_close:
+                with self._state_condition:
+                    self._closing = False
+                    self._state_condition.notify_all()
+            raise
+        try:
+            close_guardian_named_pipe(handle)
+        except BaseException as error:
+            with self._state_condition:
+                self._close_error = error
+                self._closing = False
+                self._state_condition.notify_all()
+            raise
+        with self._state_condition:
+            self._native_handle_closed = True
+            self._closing = False
+            self._state_condition.notify_all()
 
 
 def create_guardian_executor_pipe(
