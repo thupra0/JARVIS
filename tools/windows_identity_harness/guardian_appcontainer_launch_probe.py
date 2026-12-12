@@ -161,10 +161,14 @@ def _probe_same_user_standard_token_pipe_access(
     finally:
         if client_handle and client_handle != INVALID_HANDLE_VALUE:
             kernel32.CloseHandle(client_handle)
-        close_guardian_named_pipe(pipe_handle)
         worker.join(timeout=4)
         if worker.is_alive():
-            raise AssertionError("standard-token pipe probe left Guardian accept thread alive")
+            close_guardian_named_pipe(pipe_handle)
+            worker.join(timeout=4)
+            if worker.is_alive():
+                raise AssertionError("standard-token pipe probe left Guardian accept thread alive")
+        else:
+            close_guardian_named_pipe(pipe_handle)
 
 
 def main() -> int:
