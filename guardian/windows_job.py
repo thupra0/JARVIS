@@ -1,14 +1,16 @@
 """Windows Job Object process supervisor reference adapter.
 
-This adapter is deliberately standalone. It is not wired into GuardianController,
-does not authenticate Core/Executor identities, and does not provide IPC or
-crash-recovery reconciliation. It launches only an explicit executable with
-an argument vector, assigns the process while suspended, then resumes it.
+This is a Windows process-supervision adapter, not a complete Guardian runtime.
+It includes a bounded AppContainer launch path with explicit process/thread
+DACLs and creation-time Job Object assignment. It is not yet wired into
+GuardianController or a production service loop and does not provide IPC,
+key provisioning or crash-recovery reconciliation.
 """
 from __future__ import annotations
 
 import ctypes
 import os
+import re
 import subprocess
 import threading
 import time
@@ -37,6 +39,9 @@ ULONG_PTR = ctypes.c_size_t
 CREATE_SUSPENDED = 0x00000004
 CREATE_NO_WINDOW = 0x08000000
 CREATE_UNICODE_ENVIRONMENT = 0x00000400
+EXTENDED_STARTUPINFO_PRESENT = 0x00080000
+PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x00020009
+PROC_THREAD_ATTRIBUTE_JOB_LIST = 0x0002000D
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
 JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x00000400
@@ -100,6 +105,31 @@ class STARTUPINFO(ctypes.Structure):
     ]
 
 
+class STARTUPINFOEX(ctypes.Structure):
+    _fields_ = [("StartupInfo", STARTUPINFO), ("lpAttributeList", ctypes.c_void_p)]
+
+
+class SECURITY_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [
+        ("nLength", DWORD),
+        ("lpSecurityDescriptor", ctypes.c_void_p),
+        ("bInheritHandle", BOOL),
+    ]
+
+
+class SID_AND_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", DWORD)]
+
+
+class SECURITY_CAPABILITIES(ctypes.Structure):
+    _fields_ = [
+        ("AppContainerSid", ctypes.c_void_p),
+        ("Capabilities", ctypes.POINTER(SID_AND_ATTRIBUTES)),
+        ("CapabilityCount", DWORD),
+        ("Reserved", DWORD),
+    ]
+
+
 class PROCESS_INFORMATION(ctypes.Structure):
     _fields_ = [
         ("hProcess", HANDLE), ("hThread", HANDLE),
@@ -110,8 +140,10 @@ class PROCESS_INFORMATION(ctypes.Structure):
 @dataclass(frozen=True, slots=True)
 class ManagedProcess:
     """Opaque supervisor-owned process handle token."""
+
     process_id: int
     _handle: int
+    thread_id: int = 0
 
 
 def _build_environment_block(environment: dict[str, str] | None) -> str:
@@ -183,6 +215,18 @@ def _configure_api() -> None:
     kernel32.GetExitCodeProcess.restype = BOOL
     kernel32.GetExitCodeProcess.argtypes = [HANDLE, ctypes.POINTER(DWORD)]
     kernel32.CloseHandle.restype = BOOL
+    kernel32.InitializeProcThreadAttributeList.argtypes = [
+        ctypes.c_void_p, DWORD, DWORD, ctypes.POINTER(SIZE_T)
+    ]
+    kernel32.InitializeProcThreadAttributeList.restype = BOOL
+    kernel32.UpdateProcThreadAttribute.argtypes = [
+        ctypes.c_void_p, DWORD, SIZE_T, ctypes.c_void_p, SIZE_T,
+        ctypes.c_void_p, ctypes.c_void_p,
+    ]
+    kernel32.UpdateProcThreadAttribute.restype = BOOL
+    kernel32.DeleteProcThreadAttributeList.argtypes = [ctypes.c_void_p]
+    kernel32.DeleteProcThreadAttributeList.restype = None
+
     kernel32.CloseHandle.argtypes = [HANDLE]
 
 
@@ -214,6 +258,7 @@ class WindowsJobSupervisor:
         self._processes: dict[int, ManagedProcess] = {}  # keyed by retained HANDLE, not reusable PID
         self._pending_cleanup: dict[int, ManagedProcess] = {}
         self._pending_thread_handles: set[int] = set()
+        self._suspended_thread_handles: dict[int, int] = {}
         self._max_processes = max_processes
         self._closed = False
         self._job = _check_handle(
@@ -299,7 +344,8 @@ class WindowsJobSupervisor:
                 kernel32.CreateProcessW(
                     str(exe), command_buffer, None, None, False, flags,
                     ctypes.cast(environment_buffer, ctypes.c_void_p), cwd,
-                    ctypes.byref(startup), ctypes.byref(info)
+                    ctypes.cast(ctypes.byref(startup), ctypes.POINTER(STARTUPINFO)),
+                    ctypes.byref(info)
                 ),
                 "CreateProcessW",
             )
@@ -355,6 +401,323 @@ class WindowsJobSupervisor:
                 if thread_handle and not kernel32.CloseHandle(thread_handle):
                     with self._lock:
                         self._pending_thread_handles.add(int(thread_handle))
+
+    def launch_appcontainer(
+        self,
+        executable: str | os.PathLike[str],
+        *,
+        package_sid: str,
+        denied_user_sid: str,
+        args: Sequence[str] = (),
+        working_directory: str | os.PathLike[str] | None = None,
+        environment: dict[str, str] | None = None,
+        resume_immediately: bool = True,
+    ) -> ManagedProcess:
+        """Create an AppContainer worker with process DACLs and creation-time job assignment.
+
+        package_sid and denied_user_sid must come from protected provisioning.
+        Optional AppContainer capabilities are intentionally not accepted here.
+        The current process TokenUser must match the child TokenUser. A denied
+        interactive-user SID is placed before the package allow ACE, so merely
+        creating another AppContainer with the same package SID under that
+        interactive account does not grant it process-object access.
+
+        PROC_THREAD_ATTRIBUTE_JOB_LIST assigns the process during CreateProcessW;
+        the worker is still created suspended and is not resumed until membership,
+        AppContainer SID, user SID and Low integrity have been verified. This does
+        not settle every possible creator-death outcome while CreateProcessW itself
+        is in progress; that remains a documented Windows API contract limitation.
+        """
+        if type(resume_immediately) is not bool:
+            raise ValueError("resume_immediately must be an exact bool")
+        _validate_appcontainer_sid(package_sid, "package_sid")
+        _validate_non_appcontainer_sid(denied_user_sid, "denied_user_sid")
+
+        from guardian.windows_identity import (
+            WindowsPipePeerExpectation,
+            inspect_current_process_user_sid,
+            verify_process_appcontainer_identity,
+        )
+
+        creator_user_sid = inspect_current_process_user_sid()
+        expected_identity = WindowsPipePeerExpectation(
+            user_sid=creator_user_sid,
+            appcontainer_sid=package_sid,
+        )
+
+        with self._lock:
+            self._ensure_open()
+            if len(self._processes) + len(self._pending_cleanup) >= self._max_processes:
+                raise RuntimeError("supervisor process capacity is exhausted")
+
+            executable_path = validate_windows_path_syntax(
+                executable, purpose="executable"
+            )
+            reject_windows_reparse_points(executable_path, purpose="executable")
+            exe = Path(executable_path)
+            if not exe.is_absolute() or not exe.is_file():
+                raise ValueError("executable must be an absolute path to an existing file")
+            exe = exe.resolve(strict=True)
+            if type(args) not in (tuple, list) or len(args) > 256 or any(
+                type(arg) is not str or "\x00" in arg for arg in args
+            ):
+                raise ValueError("args must be a bounded list/tuple of exact NUL-free strings")
+
+            cwd = str(exe.parent)
+            if working_directory is not None:
+                working_path = validate_windows_path_syntax(
+                    working_directory, purpose="working_directory"
+                )
+                reject_windows_reparse_points(
+                    working_path, purpose="working_directory"
+                )
+                directory = Path(working_path)
+                if not directory.is_absolute() or not directory.is_dir():
+                    raise ValueError("working_directory must be an existing absolute directory")
+                cwd = str(directory.resolve(strict=True))
+
+            command = subprocess.list2cmdline([str(exe), *args])
+            try:
+                command_units = len(command.encode("utf-16-le", "strict")) // 2
+            except UnicodeEncodeError:
+                raise ValueError("command line contains invalid UTF-16 text") from None
+            if command_units >= 32767:
+                raise ValueError("command line exceeds the Windows CreateProcessW limit")
+            command_buffer = ctypes.create_unicode_buffer(command)
+            environment_buffer = ctypes.create_unicode_buffer(
+                _build_environment_block(environment)
+            )
+
+            advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+            advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+                wintypes.LPCWSTR, DWORD, ctypes.POINTER(ctypes.c_void_p),
+                ctypes.POINTER(DWORD),
+            ]
+            advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = BOOL
+            advapi32.ConvertStringSidToSidW.argtypes = [
+                wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p)
+            ]
+            advapi32.ConvertStringSidToSidW.restype = BOOL
+            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+            kernel32.LocalFree.restype = ctypes.c_void_p
+
+            descriptors: list[int] = []
+            package_sid_pointer = ctypes.c_void_p()
+            attribute_storage = None
+            attributes = ctypes.c_void_p()
+            attribute_list_initialized = False
+            info = PROCESS_INFORMATION()
+            managed: ManagedProcess | None = None
+            registered = False
+            try:
+                process_sddl = build_appcontainer_object_sddl(
+                    package_sid, denied_user_sid, thread=False
+                )
+                thread_sddl = build_appcontainer_object_sddl(
+                    package_sid, denied_user_sid, thread=True
+                )
+                process_descriptor = ctypes.c_void_p()
+                thread_descriptor = ctypes.c_void_p()
+                needed = DWORD()
+                _check(
+                    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                        process_sddl, 1, ctypes.byref(process_descriptor),
+                        ctypes.byref(needed),
+                    ),
+                    "ConvertStringSecurityDescriptorToSecurityDescriptorW(process DACL)",
+                )
+                descriptors.append(int(process_descriptor.value))
+                _check(
+                    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                        thread_sddl, 1, ctypes.byref(thread_descriptor),
+                        ctypes.byref(needed),
+                    ),
+                    "ConvertStringSecurityDescriptorToSecurityDescriptorW(thread DACL)",
+                )
+                descriptors.append(int(thread_descriptor.value))
+                process_security = SECURITY_ATTRIBUTES(
+                    ctypes.sizeof(SECURITY_ATTRIBUTES), process_descriptor, False
+                )
+                thread_security = SECURITY_ATTRIBUTES(
+                    ctypes.sizeof(SECURITY_ATTRIBUTES), thread_descriptor, False
+                )
+
+                _check(
+                    advapi32.ConvertStringSidToSidW(
+                        package_sid, ctypes.byref(package_sid_pointer)
+                    ),
+                    "ConvertStringSidToSidW(AppContainer SID)",
+                )
+                security_capabilities = SECURITY_CAPABILITIES(
+                    package_sid_pointer, None, 0, 0
+                )
+                job_handles = (HANDLE * 1)(HANDLE(self._job))
+
+                required = SIZE_T()
+                kernel32.InitializeProcThreadAttributeList(
+                    None, 2, 0, ctypes.byref(required)
+                )
+                if required.value <= 0:
+                    raise ctypes.WinError(
+                        ctypes.get_last_error(),
+                        "InitializeProcThreadAttributeList(size)",
+                    )
+                attribute_storage = ctypes.create_string_buffer(required.value)
+                attributes = ctypes.cast(attribute_storage, ctypes.c_void_p)
+                _check(
+                    kernel32.InitializeProcThreadAttributeList(
+                        attributes, 2, 0, ctypes.byref(required)
+                    ),
+                    "InitializeProcThreadAttributeList",
+                )
+                attribute_list_initialized = True
+
+                _check(
+                    kernel32.UpdateProcThreadAttribute(
+                        attributes, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
+                        ctypes.byref(security_capabilities),
+                        ctypes.sizeof(security_capabilities), None, None,
+                    ),
+                    "UpdateProcThreadAttribute(SECURITY_CAPABILITIES)",
+                )
+                _check(
+                    kernel32.UpdateProcThreadAttribute(
+                        attributes, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST,
+                        ctypes.cast(job_handles, ctypes.c_void_p),
+                        ctypes.sizeof(job_handles), None, None,
+                    ),
+                    "UpdateProcThreadAttribute(JOB_LIST)",
+                )
+
+                startup = STARTUPINFOEX()
+                startup.StartupInfo.cb = ctypes.sizeof(STARTUPINFOEX)
+                startup.lpAttributeList = attributes
+                flags = (
+                    CREATE_SUSPENDED
+                    | CREATE_NO_WINDOW
+                    | CREATE_UNICODE_ENVIRONMENT
+                    | EXTENDED_STARTUPINFO_PRESENT
+                )
+                _check(
+                    kernel32.CreateProcessW(
+                        str(exe), command_buffer,
+                        ctypes.byref(process_security),
+                        ctypes.byref(thread_security),
+                        False,
+                        flags,
+                        ctypes.cast(environment_buffer, ctypes.c_void_p),
+                        cwd,
+                        ctypes.cast(
+                            ctypes.byref(startup), ctypes.POINTER(STARTUPINFO)
+                        ),
+                        ctypes.byref(info),
+                    ),
+                    "CreateProcessW(AppContainer + JOB_LIST)",
+                )
+
+                managed = ManagedProcess(
+                    int(info.dwProcessId), int(info.hProcess), int(info.dwThreadId)
+                )
+                self._processes[managed._handle] = managed
+                self._suspended_thread_handles[managed._handle] = int(info.hThread)
+                registered = True
+                # Ownership transfers to the supervisor immediately after the
+                # process and thread handles are inserted into its registries.
+                info.hProcess = None
+                info.hThread = None
+
+                member = BOOL()
+                _check(
+                    kernel32.IsProcessInJob(
+                        HANDLE(managed._handle), self._job, ctypes.byref(member)
+                    ),
+                    "IsProcessInJob(creation-time assignment)",
+                )
+                if not member.value:
+                    raise RuntimeError("AppContainer worker was not in its Job Object at creation")
+
+                identity = verify_process_appcontainer_identity(
+                    managed._handle, expected_identity
+                )
+                if (
+                    identity.appcontainer_sid != package_sid
+                    or identity.user_sid != creator_user_sid
+                    or identity.integrity_rid != 0x1000
+                    or not identity.is_appcontainer
+                ):
+                    raise RuntimeError("AppContainer worker token verification failed")
+
+                if resume_immediately:
+                    self.resume(managed)
+                return managed
+            except BaseException:
+                if managed is not None and registered:
+                    # resume() also aborts on an unexpected suspend count.
+                    # It removes the process from our live registry, so this
+                    # second check is harmless and never reuses a PID.
+                    if managed._handle in self._processes:
+                        self._abort_failed_appcontainer_launch(managed)
+                elif info.hProcess:
+                    temporary = ManagedProcess(
+                        int(info.dwProcessId), int(info.hProcess), int(info.dwThreadId)
+                    )
+                    kernel32.TerminateProcess(info.hProcess, 1)
+                    waited = kernel32.WaitForSingleObject(info.hProcess, 5000)
+                    if waited == WAIT_OBJECT_0:
+                        if not kernel32.CloseHandle(info.hProcess):
+                            self._pending_cleanup[temporary._handle] = temporary
+                    else:
+                        self._pending_cleanup[temporary._handle] = temporary
+                    if info.hThread and not kernel32.CloseHandle(info.hThread):
+                        self._pending_thread_handles.add(int(info.hThread))
+                raise
+            finally:
+                if attribute_list_initialized:
+                    kernel32.DeleteProcThreadAttributeList(attributes)
+                if package_sid_pointer:
+                    kernel32.LocalFree(package_sid_pointer)
+                for descriptor in descriptors:
+                    kernel32.LocalFree(ctypes.c_void_p(descriptor))
+
+    def resume(self, process: ManagedProcess) -> None:
+        """Resume only a still-owned AppContainer worker created by this supervisor."""
+        with self._lock:
+            self._require_owned(process)
+            thread_handle = self._suspended_thread_handles.get(process._handle)
+            if thread_handle is None:
+                raise ValueError("process is not held in the supervisor's suspended state")
+            try:
+                previous = kernel32.ResumeThread(HANDLE(thread_handle))
+                if previous == 0xFFFFFFFF:
+                    raise ctypes.WinError(
+                        ctypes.get_last_error(), "ResumeThread(AppContainer worker)"
+                    )
+                if previous != 1:
+                    raise RuntimeError(
+                        f"unexpected initial thread suspend count: {previous}"
+                    )
+                del self._suspended_thread_handles[process._handle]
+                if not kernel32.CloseHandle(HANDLE(thread_handle)):
+                    self._pending_thread_handles.add(thread_handle)
+            except BaseException:
+                self._abort_failed_appcontainer_launch(process)
+                raise
+
+    def _abort_failed_appcontainer_launch(self, process: ManagedProcess) -> None:
+        """Terminate by the retained creation handle and keep unresolved handles owned."""
+        with self._lock:
+            current = self._processes.pop(process._handle, None)
+            if current is None:
+                current = self._pending_cleanup.get(process._handle, process)
+            thread_handle = self._suspended_thread_handles.pop(process._handle, None)
+            kernel32.TerminateProcess(HANDLE(process._handle), 1)
+            waited = kernel32.WaitForSingleObject(HANDLE(process._handle), 5000)
+            if waited == WAIT_OBJECT_0 and kernel32.CloseHandle(HANDLE(process._handle)):
+                self._pending_cleanup.pop(process._handle, None)
+            else:
+                self._pending_cleanup[process._handle] = current
+            if thread_handle is not None and not kernel32.CloseHandle(HANDLE(thread_handle)):
+                self._pending_thread_handles.add(thread_handle)
 
     def is_member(self, process: ManagedProcess) -> bool:
         with self._lock:
@@ -462,6 +825,12 @@ class WindowsJobSupervisor:
                     del self._pending_cleanup[process._handle]
 
             unresolved_threads = []
+            for process_handle, thread_handle in tuple(self._suspended_thread_handles.items()):
+                if not kernel32.CloseHandle(thread_handle):
+                    unresolved_threads.append(thread_handle)
+                    continue
+                self._suspended_thread_handles.pop(process_handle, None)
+
             for thread_handle in tuple(self._pending_thread_handles):
                 if not kernel32.CloseHandle(thread_handle):
                     unresolved_threads.append(thread_handle)
@@ -478,7 +847,12 @@ class WindowsJobSupervisor:
         self._ensure_open()
         if type(process) is not ManagedProcess:
             raise TypeError("process must be an exact ManagedProcess returned by this supervisor")
-        if type(process.process_id) is not int or type(process._handle) is not int:
+        if (
+            type(process.process_id) is not int
+            or type(process._handle) is not int
+            or type(process.thread_id) is not int
+            or not 0 <= process.thread_id <= 0xFFFFFFFF
+        ):
             raise TypeError("managed process identity fields must be exact integers")
         if self._processes.get(process._handle) != process:
             raise ValueError("process handle is not owned by this supervisor")
@@ -486,6 +860,52 @@ class WindowsJobSupervisor:
     def _ensure_open(self) -> None:
         if self._closed or not self._job:
             raise RuntimeError("supervisor is closed")
+
+
+def _validate_appcontainer_sid(value: str, field: str) -> None:
+    if (
+        type(value) is not str
+        or len(value) > 184
+        or re.fullmatch(r"S-1-15-2-[0-9]+(?:-[0-9]+)*", value) is None
+    ):
+        raise ValueError(f"{field} must be a bounded AppContainer SID")
+
+
+def _validate_non_appcontainer_sid(value: str, field: str) -> None:
+    if (
+        type(value) is not str
+        or len(value) > 184
+        or re.fullmatch(r"S-1-(?:[0-9]+-)*[0-9]+", value) is None
+        or value.startswith("S-1-15-2-")
+    ):
+        raise ValueError(f"{field} must be a bounded non-AppContainer SID")
+
+
+def build_appcontainer_object_sddl(
+    package_sid: str,
+    denied_user_sid: str,
+    *,
+    thread: bool = False,
+) -> str:
+    """Build the explicit worker process/thread DACL used by the supervisor."""
+    _validate_appcontainer_sid(package_sid, "package_sid")
+    _validate_non_appcontainer_sid(denied_user_sid, "denied_user_sid")
+    if package_sid == denied_user_sid:
+        raise ValueError("package_sid and denied_user_sid must be distinct")
+    if type(thread) is not bool:
+        raise TypeError("thread must be an exact bool")
+
+    # Canonical order is important: deny the interactive owner's SID first,
+    # then grant the exact package SID, limit implicit owner rights, and allow
+    # SYSTEM. The production Guardian must run under a different service account
+    # from the interactive user whose SID is denied here.
+    owner_rights = "0x00120800" if thread else "0x00121000"
+    return (
+        f"D:P(D;;GA;;;{denied_user_sid})"
+        f"(A;;GA;;;{package_sid})"
+        f"(A;;{owner_rights};;;OW)"
+        f"(A;;GA;;;SY)"
+    )
 
 
 def _check_handle(handle: HANDLE, operation: str) -> int:

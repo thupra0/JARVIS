@@ -707,6 +707,67 @@ def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
     )
 
 
+def inspect_current_process_user_sid() -> str:
+    """Return TokenUser for the current process, without trusting caller input."""
+    kernel32, advapi32 = _windows_api()
+    kernel32.GetCurrentProcess.argtypes = []
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    token = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(
+        kernel32.GetCurrentProcess(), TOKEN_QUERY, ctypes.byref(token)
+    ):
+        raise _last_error("CURRENT_PROCESS_TOKEN_OPEN_FAILED")
+    try:
+        user_buffer = _token_buffer(advapi32, token, TOKEN_USER_CLASS)
+        user_sid_ptr = ctypes.cast(
+            user_buffer, ctypes.POINTER(_SID_AND_ATTRIBUTES)
+        ).contents.Sid
+        return _sid_string(advapi32, user_sid_ptr)
+    finally:
+        kernel32.CloseHandle(token)
+
+
+def inspect_process_appcontainer_identity(
+    process_handle: int,
+) -> WindowsPipePeerIdentity:
+    """Inspect AppContainer identity through an already-held process handle.
+
+    The handle must come from a trusted process-creation result or a separately
+    authenticated process lookup. A PID alone is deliberately not accepted.
+    """
+    if type(process_handle) is not int or process_handle <= 0:
+        raise ValueError("process_handle must be a positive native handle")
+    kernel32, advapi32 = _windows_api()
+    token = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(
+        wintypes.HANDLE(process_handle), TOKEN_QUERY, ctypes.byref(token)
+    ):
+        raise _last_error("PROCESS_TOKEN_OPEN_FAILED")
+    try:
+        return _inspect_token(advapi32, token)
+    finally:
+        kernel32.CloseHandle(token)
+
+
+def verify_process_appcontainer_identity(
+    process_handle: int,
+    expected: WindowsPipePeerExpectation,
+) -> WindowsPipePeerIdentity:
+    """Require the exact expected user/package SIDs and Low AppContainer token."""
+    if type(expected) is not WindowsPipePeerExpectation:
+        raise TypeError("expected must be a WindowsPipePeerExpectation")
+    identity = inspect_process_appcontainer_identity(process_handle)
+    if identity.user_sid != expected.user_sid:
+        raise WindowsPeerIdentityError("UNEXPECTED_PROCESS_USER_SID")
+    if identity.appcontainer_sid != expected.appcontainer_sid:
+        raise WindowsPeerIdentityError("UNEXPECTED_PROCESS_APPCONTAINER_SID")
+    if not identity.is_appcontainer:
+        raise WindowsPeerIdentityError("PROCESS_NOT_APPCONTAINER")
+    if identity.integrity_rid != 0x1000:
+        raise WindowsPeerIdentityError("UNEXPECTED_PROCESS_INTEGRITY_LEVEL")
+    return identity
+
+
 def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
     """Build a protected DACL for SYSTEM, the server service, and one client role SID."""
     if (

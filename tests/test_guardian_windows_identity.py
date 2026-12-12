@@ -1407,6 +1407,73 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             receive_guardian_hello_and_verify(123, self.expected)
         disconnect.assert_called_once_with(123, "UNEXPECTED_PIPE_HELLO")
 
+    @patch("guardian.windows_identity._inspect_token")
+    @patch("guardian.windows_identity._windows_api")
+    def test_inspect_process_appcontainer_identity_uses_held_process_handle(
+        self, windows_api, inspect_token
+    ):
+        from guardian.windows_identity import inspect_process_appcontainer_identity
+
+        class Kernel:
+            def CloseHandle(self, handle):
+                return True
+
+        class Advapi:
+            def OpenProcessToken(self, process, access, token_out):
+                self.asserted = (
+                    process.value if hasattr(process, "value") else process,
+                    access,
+                )
+                ctypes.cast(
+                    token_out, ctypes.POINTER(ctypes.c_void_p)
+                ).contents.value = 456
+                return True
+
+        advapi = Advapi()
+        windows_api.return_value = (Kernel(), advapi)
+        inspect_token.return_value = self.identity
+        self.assertEqual(inspect_process_appcontainer_identity(123), self.identity)
+        self.assertEqual(advapi.asserted, (123, 0x0008))
+        inspect_token.assert_called_once_with(advapi, ctypes.c_void_p(456))
+
+    @patch("guardian.windows_identity._token_buffer")
+    @patch("guardian.windows_identity._windows_api")
+    def test_inspect_current_process_user_sid_uses_token_user(
+        self, windows_api, token_buffer
+    ):
+        from guardian.windows_identity import (
+            _SID_AND_ATTRIBUTES,
+            inspect_current_process_user_sid,
+        )
+        from unittest.mock import Mock
+
+        kernel = Mock()
+        kernel.GetCurrentProcess.return_value = 0xFFFFFFFF
+        kernel.CloseHandle.return_value = True
+
+        class Advapi:
+            def OpenProcessToken(self, process, access, token_out):
+                ctypes.cast(
+                    token_out, ctypes.POINTER(ctypes.c_void_p)
+                ).contents.value = 789
+                return True
+
+        token_memory = ctypes.create_string_buffer(ctypes.sizeof(_SID_AND_ATTRIBUTES))
+        token_view = ctypes.cast(
+            token_memory, ctypes.POINTER(_SID_AND_ATTRIBUTES)
+        ).contents
+        token_view.Sid = ctypes.c_void_p(0x1234)
+        token_buffer.return_value = token_memory
+        windows_api.return_value = (kernel, Advapi())
+        with patch(
+            "guardian.windows_identity._sid_string",
+            return_value=self.expected.user_sid,
+        ) as sid_string:
+            self.assertEqual(inspect_current_process_user_sid(), self.expected.user_sid)
+        sid_string.assert_called_once()
+        token_buffer.assert_called_once()
+
+
     def test_expectation_type_is_not_duck_typed(self):
         with self.assertRaises(TypeError):
             verify_named_pipe_client(123, object())

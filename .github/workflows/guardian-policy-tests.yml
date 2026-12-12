@@ -71,6 +71,9 @@ jobs:
 
       - name: Run Windows pipe peer identity contract tests
         run: python -m unittest tests.test_guardian_windows_identity -v
+      
+      - name: Run AppContainer launcher security contract tests
+        run: python -m unittest tests.test_windows_appcontainer_launch_contract -v
 
       - name: Compile all Python source and test modules
         run: python -m compileall -q guardian core executor protocol tests tools
@@ -89,3 +92,6 @@ jobs:
 
       - name: Run same-user AppContainer process-object access probe
         run: python -m tools.windows_identity_harness.appcontainer_access_probe
+      
+      - name: Run AppContainer creation-time Job Object and DACL launch probe
+        run: python -m tools.windows_identity_harness.guardian_appcontainer_launch_probe
