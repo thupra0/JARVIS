@@ -175,6 +175,49 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         ):
             self.assertEqual(get_process_session_id(1234), 9)
 
+    def test_get_process_session_id_rejects_exited_handle_before_pid_lookup(self):
+        class Kernel:
+            def WaitForSingleObject(self, _handle, _timeout):
+                return 0  # WAIT_OBJECT_0: process already exited
+
+            def GetProcessId(self, _handle):
+                raise AssertionError("must not query a PID after process exit")
+
+        with patch(
+            "guardian.windows_identity._windows_api",
+            return_value=(Kernel(), None),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PROCESS_EXITED_BEFORE_SESSION_QUERY"
+            ):
+                get_process_session_id(1234)
+
+    def test_get_process_session_id_rejects_exit_during_pid_lookup(self):
+        class Kernel:
+            def __init__(self):
+                self.wait_results = iter((258, 0))
+
+            def WaitForSingleObject(self, _handle, _timeout):
+                return next(self.wait_results)
+
+            def GetProcessId(self, _handle):
+                return 4321
+
+            def ProcessIdToSessionId(self, _process_id, output):
+                ctypes.cast(
+                    output, ctypes.POINTER(ctypes.c_uint32)
+                ).contents.value = 9
+                return True
+
+        with patch(
+            "guardian.windows_identity._windows_api",
+            return_value=(Kernel(), None),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PROCESS_EXITED_DURING_SESSION_QUERY"
+            ):
+                get_process_session_id(1234)
+
     def test_pipe_expectation_requires_process_id_and_creation_time_together(self):
         with self.assertRaises(ValueError):
             WindowsPipePeerExpectation(
