@@ -134,20 +134,20 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
     def test_appcontainer_object_path_is_rebound_to_target_session(self):
         self.assertEqual(
             _bind_appcontainer_object_path_to_session(
-                r"\\Sessions\\0\\AppContainerNamedObjects\\S-1-15-2-123",
+                r"\Sessions\0\AppContainerNamedObjects\S-1-15-2-123",
                 7,
             ),
-            r"Sessions\\7\\AppContainerNamedObjects\\S-1-15-2-123",
+            r"Sessions\7\AppContainerNamedObjects\S-1-15-2-123",
         )
         self.assertEqual(
             _bind_appcontainer_object_path_to_session(
-                r"AppContainerNamedObjects\\S-1-15-2-123",
+                r"AppContainerNamedObjects\S-1-15-2-123",
                 0,
             ),
-            r"Sessions\\0\\AppContainerNamedObjects\\S-1-15-2-123",
+            r"Sessions\0\AppContainerNamedObjects\S-1-15-2-123",
         )
         with self.assertRaises(WindowsPeerIdentityError):
-            _bind_appcontainer_object_path_to_session(r"Sessions\\0\\Other\\Name", 1)
+            _bind_appcontainer_object_path_to_session(r"Sessions\0\Other\Name", 1)
 
     def test_get_process_session_id_uses_session_of_held_process_handle(self):
         class Kernel:
