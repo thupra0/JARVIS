@@ -155,12 +155,37 @@ For each executed test, record:
 - Cleanup result and any remaining profile/temp artefacts.
 - PASS / FAIL / INCONCLUSIVE / BLOCKED verdict with limitations.
 
-## 12. Current verdict
+## 12. Hosted CI result — 2026-12-12
+
+GitHub Actions run **48982255282** completed with **13/13 jobs successful**:
+- 1 read-only host-inventory job.
+- 12 full Windows matrix jobs: Python 3.11, 3.12, 3.13 and 3.14, each repeated three times.
+- The full suite reported **693 tests per matrix job** (8,316 full-suite test executions across the 12 jobs).
+- The focused Guardian smoke test reported 129 tests per job.
+- The real Windows Job Object supervisor adapter test passed in the matrix jobs.
+- The Job Object failure-path test ran 6 tests per job.
+- The AppContainer identity and integrated launch probes passed in the matrix jobs. Logs show distinct Core/Executor identities, Low integrity, sensitive process/thread rights denied to the tested same-user standard-token and same-package AppContainer peers, three sequential same-user pipe attempts rejected before HELLO, and a legitimate AppContainer pipe peer matching PID + creation FILETIME + session.
+
+### Exact hosted environment
+
+The inventory job identified:
+- Product: **Windows Server 2025 Datacenter**
+- Build: **10.0.26100**, UBR **33828**
+- Display version: **24H2**
+- Runner image: **windows-2025-vs2026**, image version **20261207.335.1**
+- Python: **3.13.17, 64-bit**
+- Inventory process session ID: **2**
+
+This is **HOSTED-WINDOWS-CI**, not Windows 11. The runner image and its OS build are now explicitly recorded so the hosted results cannot be passed off as owner-laptop acceptance.
+
+Run link: https://github.com/thupra0/JARVIS/actions/runs/48982255282
+
+## 13. Current verdict
 
 **Windows 11 local acceptance: NOT RUN — laptop unavailable.**
 
-**Hosted Windows CI:** existing tests are configured to run on GitHub-hosted `windows-latest`; exact host classification will be captured by the inventory job. No hosted result is claimed by this document.
+**Hosted Windows CI: PASS — 13/13 jobs, on Windows Server 2025 Datacenter.** This is useful prototype/regression evidence, not Windows 11 local acceptance.
 
-**Production Guardian service / Session 0 IPC:** BLOCKED pending separately approved, narrowly scoped experiment.
+**Production Guardian service / Session 0 IPC:** BLOCKED pending a separate, narrowly scoped and explicitly approved experiment.
 
 **Protected operations:** remain disabled.
