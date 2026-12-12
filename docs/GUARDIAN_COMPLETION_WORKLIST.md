@@ -17,10 +17,11 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 ## Current evidence baseline
 
 - Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
-- Code/test baseline: `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`.
-- Hosted Windows CI run [48960599218](https://github.com/thupra0/JARVIS/actions/runs/48960599218): 12/12 jobs passed, Python 3.11–3.14, three repetitions per version, 662 full-suite tests per job plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle and Job Object/AppContainer probes.
-- A further regression test for FREEZE racing the consumed-capability/STARTED boundary was added in commit `11d5818e4705a10d2ab9f2f3402b620136bcb66164929fffa59ffabbd52aee8a`; hosted run [48963231713](https://github.com/thupra0/JARVIS/actions/runs/48963231713) was queued at the time this worklist was created. Do not count this new test as passing until the run completes successfully.
-- Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
+- Latest code/test baseline: `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511` on `chatgpt-work`. Subsequent documentation/harness-output commits do not change the tested implementation.
+- Hosted Windows CI run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504): **12/12 jobs passed**, Python 3.11–3.14, three repetitions per version, **688 full-suite tests per job**, plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes.
+- Hosted run [48963742011](https://github.com/thupra0/JARVIS/actions/runs/48963742011) also passed 12/12 jobs with 686 tests per job after the FREEZE-versus-STARTED race regression.
+- Hosted run [48963898578](https://github.com/thupra0/JARVIS/actions/runs/48963898578) confirmed that a same-user full-trust process can open the AppContainer-qualified pipe path but is rejected before authenticated session establishment. The pre-HELLO process-token preflight was subsequently validated in run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504).
+- Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, real Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
 - Operational readiness: **NOT PRODUCTION-READY** for real desktop automation or ERP access.
 
 ---
@@ -35,7 +36,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [ ] Validate all rules against real running components.
 - [ ] Prove that no unauthorised action can bypass Guardian.
 
-**Evidence / boundary:** Guardian's controller, policy, capability ledger, authenticated named-pipe/HMAC prototype, action gateway and phased Executor client/runtime exist. Hosted end-to-end tests exercise a synthetic read-only operation and verify that the local handler runs only after a valid Guardian `ACTION_STARTED` response. A lost STARTED acknowledgement does not run the handler and leaves authority unresolved. The new FREEZE-versus-STARTED race regression is awaiting CI. These are prototypes and test fixtures, not a production deployment. No complete proof exists for every rule against installed, independently running production components or for zero-side-effect rejection across all attack paths.
+**Evidence / boundary:** Guardian's controller, policy, capability ledger, authenticated named-pipe/HMAC prototype, action gateway and phased Executor client/runtime exist. Hosted end-to-end tests exercise a synthetic read-only operation and verify that the local handler runs only after a valid Guardian `ACTION_STARTED` response. A lost STARTED acknowledgement does not run the handler and leaves authority unresolved. The FREEZE-versus-consumed-capability/STARTED race regression passed in the 688-test hosted suite. The native pipe probe also verifies that a same-user full-trust client is rejected before HELLO and before any HMAC session bootstrap. These are prototypes and test fixtures, not a production deployment. No complete proof exists for every rule against installed, independently running production components or for zero-side-effect rejection across all attack paths.
 
 # 2. Actual Windows service identity
 
@@ -136,7 +137,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [ ] Recovery and persistence attacks.
 - [ ] Full Windows 11 laptop acceptance testing.
 
-**Evidence / boundary:** existing tests include authenticated-frame tampering/replay/sequence checks, identity contract checks, AppContainer access probes, gateway authorization/replay/connection-binding tests, lost-acknowledgement handling, Job Object harnesses and recovery tests. The checklist remains open because the entire attack matrix is not complete and hosted CI is not local Windows 11 acceptance. Same-user attacker coverage is finite and must not be overstated. A full integrated independent red-team review remains required.
+**Evidence / boundary:** existing tests include authenticated-frame tampering/replay/sequence checks, identity contract checks, AppContainer access probes, a same-user full-trust pipe connection attempt, pre-HELLO process-token rejection, gateway authorization/replay/connection-binding tests, the FREEZE/STARTED race, lost-acknowledgement handling, Job Object harnesses and recovery tests. The 688-test suite passed on all 12 hosted Windows/Python jobs. The checklist remains open because the entire attack matrix is not complete and hosted CI is not local Windows 11 acceptance. Same-user attacker coverage is finite and must not be overstated. Connection-flood/rate-limit testing and a full integrated independent red-team review remain required.
 
 # 9. Guardian security scanner in the HUD
 
