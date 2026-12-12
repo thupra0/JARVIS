@@ -1,10 +1,10 @@
 # JARVIS — Guardian IPC Threat Model
 
-- Status: **design draft; same-user attacker scope owner-approved 2026-12-11; enforcement mechanism not implemented**
+- Status: **threat model plus implementation prototype; same-user attacker scope owner-approved 2026-12-11; production trust boundary not accepted**
 - Branch: `chatgpt-work`
 - Date: 2026-12-08
 - Authority: `DECISIONS.md` and `PROJECT_RULES.md` remain authoritative.
-- Implementation status: an in-process controller core and reference one-use capability/in-flight registry exist. No authenticated Windows IPC server/client, OS-backed Core/Executor role identity, or production authorization lease transport exists.
+- Implementation status: an in-process controller core, reference one-use capability/in-flight registry, authenticated Windows named-pipe/HMAC client/server prototype, Guardian action gateway, phased Executor client/runtime, and offline AppContainer identity probes exist. These are prototypes only; no installed SCM service, production key provisioning, production role provisioning, or accepted cross-session service boundary exists.
 
 ## 1. Purpose
 
@@ -305,3 +305,53 @@ The repository now contains an in-process reference implementation of the contro
 The controller also implements typed FREEZE and resume peer-coordinator ports. The resume port uses a two-phase handoff: peer gate closure must be acknowledged before human resume verification, and peer resume acknowledgement after the persisted RUNNING transition is required before Guardian's local action gate opens.
 
 These components are in-process reference logic and unit tests. They do **not** implement an authenticated IPC transport, Windows token/role verification, a production canonicalizer, an action dispatcher, durable capability replay storage, or process termination. The default assembly remains disabled. The transport and role-binding options in `docs/IPC_ROLE_IDENTITY_OPTIONS.md` and owner gates in `OWNER_REVIEW.md` remain authoritative.
+
+
+## 14. Implementation and threat-model reconciliation — 2026-12-12
+
+The source tree has advanced beyond the original design-only status above. This addendum records implementation facts without converting prototype evidence into production approval.
+
+### 14.1 Existing prototype path
+
+- Guardian owns the state controller, operation policy, canonical action reconstruction, one-use capability issue/consume, and the serialized STARTED transition.
+- The Guardian named-pipe server authenticates the connecting AppContainer token, checks the provisioned user/package SIDs and Low integrity, binds the client to PID plus process-creation FILETIME, and establishes a fresh per-connection HMAC session with sequence/replay/tamper rejection.
+- The client independently checks the server process token against the provisioned restricted Guardian service SID before accepting the authenticated session.
+- The Executor reference runtime does not call a local handler until it receives a valid authenticated Guardian ACTION_STARTED response. Lost STARTED/COMPLETED acknowledgements are not retried; ambiguous authority remains unresolved.
+- The default Guardian and Executor operation registries remain empty. Tests use a synthetic read-only/idempotent operation only. No real desktop action is enabled.
+
+### 14.2 Session-qualified pipe binding
+
+The earlier pipe-name construction used the Guardian process's current Windows session. That is not sufficient for the approved service model because Guardian normally runs in Session 0 while the interactive Executor runs in the owner's session.
+
+The current prototype now:
+- obtains the target Executor session ID from the supervisor's retained process handle (PID is derived from that handle, not accepted from the worker);
+- constructs the AppContainer named-object path using the target session ID rather than assuming Guardian's current session;
+- queries the actual connecting pipe client's session ID from the pipe handle and rejects a mismatch against the expected Executor session.
+
+This closes a known path-construction omission in the prototype. It does **not** prove that an installed Session 0 service can connect to an interactive-session AppContainer on the owner's Windows 11 system. Hosted CI must pass the new tests, and a real service/interactive-session integration test remains required.
+
+### 14.3 Same-user pipe availability question remains open
+
+The pipe DACL grants the narrowly scoped data-I/O rights to the interactive user's SID and the exact AppContainer package SID. Both principals are needed for an AppContainer access check: Microsoft documents that AppContainer access is the intersection of ordinary user/group and AppContainer package/capability grants. The user-SID ACE therefore must not be described as proof that a same-user full-trust process cannot open the endpoint.
+
+A same-user standard process may be able to reach the named-object path and attempt a connection if it can resolve that path. The server's token inspection should reject it before the authenticated session key is released, but that does not by itself prevent connection-slot exhaustion or denial of service. This must be tested directly with a same-user non-AppContainer client, including repeated slow/no-HELLO connections. If the test demonstrates access, the service needs an explicit bounded unauthenticated-connection/availability policy. Do not weaken the AppContainer access intersection or claim the endpoint is inaccessible to all same-user processes without native evidence.
+
+Also evaluate the logon SID in the pipe DACL. Microsoft recommends logon-SID ACL scoping to prevent access from other terminal-services sessions. The current session-qualified object path and client-session check are useful controls, but the logon-SID boundary has not yet been implemented or independently verified.
+
+### 14.4 Remaining acceptance requirements
+
+- Real SCM-installed Guardian service under the restricted virtual service identity, with protected service-object DACLs and a separately scoped maintenance principal.
+- Real Session 0 Guardian to interactive-session Executor named-pipe test on Windows 11.
+- Same-user full-trust connection attempt, slow-client/connection-exhaustion and endpoint-squatting tests.
+- Protected provisioning of role SIDs and any persistent key material; per-session ephemeral HMAC keys do not satisfy persistent key-custody requirements.
+- Independent review of the OS identity, pipe ACL, mutual authentication, handle lifecycle, process-object DACL and action lifecycle.
+- Crash/disconnect recovery, authenticated persistence, anti-rollback and cross-process FREEZE/RESUME acceptance.
+- Full end-to-end zero-side-effect rejection proof for every operation before any operation is enabled.
+
+### 14.5 External Windows API references
+
+- Microsoft Learn, [Named Pipe Security and Access Rights](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights): pipe access is governed by the pipe security descriptor; the article recommends logon-SID ACLs for terminal-session scoping.
+- Microsoft Learn, [Launch an AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer): AppContainer resource access requires the intersection of ordinary user/group and AppContainer package/capability grants.
+- Microsoft Learn, [GetAppContainerNamedObjectPath](https://learn.microsoft.com/en-us/windows/win32/api/securityappcontainer/nf-securityappcontainer-getappcontainernamedobjectpath): retrieves the named-object namespace path for an AppContainer.
+- Microsoft Learn, [Impersonating a Named Pipe Client](https://learn.microsoft.com/en-us/windows/win32/ipc/impersonating-a-named-pipe-client): server-side client identity is obtained by impersonating the client associated with the last message read, and failures must not be treated as an authenticated client.
+
