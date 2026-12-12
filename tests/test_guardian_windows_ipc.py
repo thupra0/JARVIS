@@ -291,7 +291,16 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         ):
             sender = threading.Thread(
                 target=capture_error,
-                args=(lambda: channel.send_message({"safe": True}),),
+                args=(
+                    lambda: channel.send_message(
+                        {
+                            "schema_version": 1,
+                            "message_type": "TEST_MESSAGE",
+                            "request_id": "close-race",
+                            "body": {"safe": True},
+                        }
+                    ),
+                ),
             )
             receiver = threading.Thread(
                 target=capture_error,
