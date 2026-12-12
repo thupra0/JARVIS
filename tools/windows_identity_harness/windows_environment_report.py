@@ -16,10 +16,6 @@ import struct
 import sys
 from typing import Any
 
-if os.name != "nt":
-    raise SystemExit("Windows only: this inventory uses the Windows registry.")
-
-
 def _registry_values() -> dict[str, Any]:
     import winreg
 
@@ -57,16 +53,24 @@ def _session_id() -> int | None:
     return int(session_id.value)
 
 
+def classify_windows_product(product_name: str, installation_type: str) -> str:
+    """Classify by the product identity, never by a build-number guess."""
+    product = product_name.strip()
+    install_type = installation_type.strip().lower()
+    if "Windows 11" in product and "Server" not in product:
+        return "windows-11"
+    if "Server" in product or install_type == "server":
+        return "windows-server"
+    return "other-windows-or-unclassified"
+
+
 def build_report() -> dict[str, Any]:
+    if os.name != "nt":
+        raise OSError("Windows only: this inventory reads the Windows registry.")
     registry = _registry_values()
     product = str(registry.get("ProductName") or "")
     installation_type = str(registry.get("InstallationType") or "")
-    if "Windows 11" in product and "Server" not in product:
-        classification = "windows-11"
-    elif "Server" in product or installation_type.lower() == "server":
-        classification = "windows-server"
-    else:
-        classification = "other-windows-or-unclassified"
+    classification = classify_windows_product(product, installation_type)
 
     runner_keys = ("GITHUB_ACTIONS", "RUNNER_OS", "ImageOS", "ImageVersion")
     runner = {key: os.environ[key] for key in runner_keys if key in os.environ}
