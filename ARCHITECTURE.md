@@ -100,6 +100,10 @@ Before each protected user-requested action, Executor must obtain fresh authoriz
 Executor-created child processes must be tracked and contained where possible. A Windows Job Object supervisor reference adapter and a disposable AppContainer launch/process-object prototype exist. Their exact production configuration, child-process inheritance, breakaway behaviour, creator-death handling, complete descendant accounting and termination verification remain open. Guardian must not declare DISENGAGED while a required process remains alive or its termination is unverified. A standalone reference adapter now exists in `guardian/windows_job.py`. It creates a process suspended, assigns it to a Job Object before resuming, retains process handles, and exposes membership, wait, termination and close operations. It is not wired into GuardianController and does not close the creator-death window, prove complete descendant accounting, establish authenticated process identity, or provide production shutdown evidence. Separate adapter and failure-path harnesses live under `tools/windows_job_harness/` and are outside normal unit-test discovery. The design acceptance requirements and evidence limits remain in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md`.
 
 
+### Future HUD security scanner (deferred)
+
+A future HUD may display Guardian's security-scan status and findings for Core and Executor. This is a deferred feature, not part of the current security boundary. Do not implement the scanner or remediation controls until real Core and Executor components exist, component-integrity evidence and scanner trust boundaries are designed, and human-approved remediation semantics are specified. Track it in \`docs/GUARDIAN_COMPLETION_WORKLIST.md\` §9.
+
 ### Browser and document automation boundary
 
 A future browser adapter is an Executor capability, not a Core capability. Core may request a bounded task; Guardian authorizes it; Executor performs each action. Browser page/document content is untrusted data and cannot grant permissions or change agent instructions. Real school-ERP use is not authorized by this architecture entry.
