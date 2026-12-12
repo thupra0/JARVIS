@@ -502,14 +502,22 @@ def _last_error(code: str) -> WindowsPeerIdentityError:
     return WindowsPeerIdentityError(f"{code}:WIN32_{error}")
 
 
+def _validate_token_info_size(size: int) -> int:
+    """Reject invalid or excessive OS-reported token metadata sizes."""
+    if type(size) is not int or size <= 0:
+        raise WindowsPeerIdentityError("TOKEN_INFO_SIZE_INVALID")
+    if size > MAX_TOKEN_INFO_BYTES:
+        raise WindowsPeerIdentityError("TOKEN_INFO_SIZE_EXCEEDED")
+    return size
+
+
 def _token_buffer(advapi32, token, info_class: int) -> ctypes.Array:
     needed = wintypes.DWORD()
     advapi32.GetTokenInformation(token, info_class, None, 0, ctypes.byref(needed))
     if not needed.value:
         raise _last_error("TOKEN_INFO_SIZE_FAILED")
-    if needed.value > MAX_TOKEN_INFO_BYTES:
-        raise WindowsPeerIdentityError("TOKEN_INFO_SIZE_EXCEEDED")
-    buffer = ctypes.create_string_buffer(needed.value)
+    size = _validate_token_info_size(int(needed.value))
+    buffer = ctypes.create_string_buffer(size)
     if not advapi32.GetTokenInformation(
         token, info_class, buffer, needed, ctypes.byref(needed)
     ):

@@ -305,17 +305,19 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             WindowsServicePeerExpectation(oversized)
 
-    def test_token_buffer_rejects_os_reported_oversized_allocation(self):
-        def report_oversized_size(token, info_class, buffer, size, needed):
-            needed._obj.value = 1024 * 1024 + 1
-            return False
+    def test_token_info_size_validation_is_bounded(self):
+        from guardian.windows_identity import _validate_token_info_size
 
-        get_token_information = Mock(side_effect=report_oversized_size)
+        self.assertEqual(_validate_token_info_size(1024 * 1024), 1024 * 1024)
+        for size in (0, -1, True, "1024"):
+            with self.subTest(size=size), self.assertRaises(
+                WindowsPeerIdentityError
+            ):
+                _validate_token_info_size(size)
         with self.assertRaisesRegex(
             WindowsPeerIdentityError, "TOKEN_INFO_SIZE_EXCEEDED"
         ):
-            _token_buffer(get_token_information, 123, TOKEN_USER_CLASS)
-        get_token_information.assert_called_once()
+            _validate_token_info_size(1024 * 1024 + 1)
 
     def test_service_peer_expectation_requires_virtual_service_sid(self):
         for sid in ("S-1-5-21-1-2-3-1001", "S-1-5-80-1-2", "S-1-5-80-1-2-3-4-5-extra"):

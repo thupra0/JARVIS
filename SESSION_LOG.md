@@ -68,6 +68,10 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Kept Guardian service-SID configuration enabled for the owner-approved Guardian service only. Core/Executor service names remain rejected.
 - Updated tests, project status and RT-32/readiness docs. No service DACL was modified on any machine.
 
+## 2026-12-12 — Make token-size cap test deterministic
+- Replaced the brittle mocked ctypes-by-reference test with a pure bounded-size validator used by the actual token-buffer allocation path.
+- The regression now directly covers zero, negative, non-integer, maximum accepted and over-limit sizes without relying on ctypes mock pointer semantics.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.

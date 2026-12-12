@@ -104,7 +104,7 @@ The approved deployment model is a product decision, not evidence of implementat
 The following primitives now exist in `guardian/windows_identity.py`:
 
 - OS-backed NT SERVICE name-to-SID resolution and restricted service-SID query/configuration for an allowlist of JARVIS service names. Configuration refuses running services and does not install, start or stop them.
-- Service-object DACL inspection and an explicit SYSTEM/Administrators DACL-locking helper. The latter is an elevated deployment operation and has not been run against any JARVIS service.
+- Service-object DACL inspection is available. The DACL mutation helper is deliberately disabled until a narrow maintenance principal and exact service-control rights are selected; the earlier SYSTEM/Administrators policy was too broad for the approved maintenance model.
 - Protected local-only named-pipe creation with an explicit DACL, first-instance protection, remote-client rejection, message mode and non-inheritable handle.
 - A client data-I/O access mask that deliberately excludes FILE_CREATE_PIPE_INSTANCE.
 - Bounded overlapped connect, message read and message write operations; a fixed HELLO is read before peer-token impersonation.
