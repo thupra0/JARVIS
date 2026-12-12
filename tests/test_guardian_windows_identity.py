@@ -51,6 +51,32 @@ from guardian.windows_identity import (
 )
 
 
+
+
+def _create_native_test_pipe(pipe_name: str) -> int:
+    """Create an ephemeral pipe using the test process default DACL.
+
+    Native identity/handshake tests need the current CI user to connect. They
+    intentionally do not exercise the production AppContainer-only pipe ACL;
+    that ACL is covered separately by SDDL contract tests.
+    """
+    kernel32, _ = _windows_api()
+    handle = kernel32.CreateNamedPipeW(
+        pipe_name,
+        0x00000003 | 0x00080000 | 0x40000000,  # duplex, first instance, overlapped
+        0x00000004 | 0x00000002 | 0x00000008,  # message, message read mode, reject remote
+        1,
+        65536,
+        65536,
+        0,
+        None,  # default DACL: test runner only, never used by production code
+    )
+    invalid = ctypes.c_void_p(-1).value
+    if not handle or handle == invalid:
+        raise OSError(ctypes.get_last_error(), "CreateNamedPipeW test pipe failed")
+    return int(handle)
+
+
 class WindowsPeerIdentityContractTests(unittest.TestCase):
     def setUp(self):
         self.expected = WindowsPipePeerExpectation(
@@ -570,11 +596,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "native pipe server identity inspection requires Windows")
     def test_native_pipe_server_identity_comes_from_connected_pipe_handle(self):
         pipe_name = rf"\\.\pipe\JARVIS.Guardian.server-token-{uuid.uuid4().hex}"
-        server_handle = create_guardian_named_pipe(
-            pipe_name,
-            service_sid="S-1-5-11",  # Test-only creator access: Authenticated Users.
-            client_role_sid="S-1-1-0",  # Test-only client access: Everyone.
-        )
+        server_handle = _create_native_test_pipe(pipe_name)
         client_handle = None
         try:
             client_handle = open_guardian_named_pipe_client(
@@ -593,11 +615,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "native pipe handshake requires Windows")
     def test_native_pipe_hello_reads_and_rejects_wrong_service_identity(self):
         pipe_name = rf"\\.\pipe\JARVIS.Guardian.handshake-{uuid.uuid4().hex}"
-        server_handle = create_guardian_named_pipe(
-            pipe_name,
-            service_sid="S-1-5-11",  # Test-only server creator access: Authenticated Users.
-            client_role_sid="S-1-1-0",  # Test-only client access: Everyone.
-        )
+        server_handle = _create_native_test_pipe(pipe_name)
         client_handle = None
         try:
             client_handle = open_guardian_named_pipe_client(pipe_name, timeout_ms=1000)

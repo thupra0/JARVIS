@@ -718,7 +718,7 @@ def build_guardian_pipe_sddl(service_sid: str, client_role_sid: str) -> str:
     if (
         type(client_role_sid) is not str
         or len(client_role_sid) > MAX_SID_STRING_CHARS
-        or re.fullmatch(r"S-1-15-2-(?:[0-9]+-)+[0-9]+", client_role_sid) is None
+        or re.fullmatch(r"S-1-15-2-[0-9]+(?:-[0-9]+)*", client_role_sid) is None
     ):
         raise ValueError("client_role_sid must be a bounded AppContainer SID")
     if service_sid == client_role_sid:

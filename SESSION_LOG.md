@@ -96,6 +96,11 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - This prevents callers from accidentally constructing an ACL with an ordinary user/group SID or swapping role classes while still passing generic SID syntax validation.
 - Added negative tests for wrong SID authorities and malformed AppContainer prefixes.
 
+## 2026-12-12 — Keep production pipe ACL strict while isolating native test setup
+- The first strict-SID CI run exposed native integration tests that intentionally used Authenticated Users/Everyone SIDs to let the CI process connect. Those fixtures were incompatible with the production-only NT SERVICE/AppContainer SID contract.
+- Kept production SDDL validation strict. Native pipe identity/handshake tests now create an ephemeral test pipe using the test process default DACL; they no longer route broad test identities through the production ACL builder.
+- Relaxed the AppContainer SID syntax check to allow the valid prefix plus one or more numeric subauthorities, consistent with the broader existing expectation validator. Role authority remains enforced.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.

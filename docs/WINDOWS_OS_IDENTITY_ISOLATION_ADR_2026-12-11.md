@@ -132,3 +132,6 @@ References: [Microsoft SERVICE_SID_INFO](https://learn.microsoft.com/en-us/windo
 ### Named-pipe ACL principal typing — 2026-12-12
 
 The SDDL builder now requires an NT SERVICE SID for the Guardian server ACE and an AppContainer SID for the client role ACE. Generic syntactically valid SIDs are not accepted for either role. This narrows configuration mistakes; it does not prove the supplied SIDs were securely provisioned or bind them to a specific Core/Executor process.
+
+
+The AppContainer SID syntax gate accepts the AppContainer authority prefix followed by one or more numeric subauthorities; the provisioned SID must still be compared against the OS token observed on the connection. Native test-only pipes use the test process default DACL and are not examples of production ACL policy.
