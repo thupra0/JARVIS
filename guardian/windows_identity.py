@@ -938,6 +938,108 @@ def build_guardian_pipe_sddl(
         "S:(ML;;NW;;;LW)"
     )
 
+def _current_windows_session_id() -> int:
+    """Return the current process session ID using the OS process table."""
+    kernel32, _ = _windows_api()
+    kernel32.GetCurrentProcessId.argtypes = []
+    kernel32.GetCurrentProcessId.restype = wintypes.DWORD
+    kernel32.ProcessIdToSessionId.argtypes = [
+        wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)
+    ]
+    kernel32.ProcessIdToSessionId.restype = wintypes.BOOL
+    session_id = wintypes.DWORD()
+    if not kernel32.ProcessIdToSessionId(
+        kernel32.GetCurrentProcessId(), ctypes.byref(session_id)
+    ):
+        raise _last_error("CURRENT_SESSION_ID_LOOKUP_FAILED")
+    return int(session_id.value)
+
+
+def _qualify_appcontainer_local_pipe_name(
+    pipe_name: str,
+    package_sid: str,
+    *,
+    session_id: int,
+) -> str:
+    """Resolve LOCAL\\name to the package's AppContainer named-object path.
+
+    AppContainer clients pass \\\\.\\pipe\\LOCAL\\name. In an AppContainer,
+    Windows expands LOCAL\\ to that package's private named-object namespace.
+    A full-trust Guardian server must create the pipe at the corresponding
+    fully-qualified path, including the Windows session segment. Passing the
+    literal LOCAL\\ name to CreateNamedPipeW creates a different object and
+    causes the AppContainer client to see ERROR_FILE_NOT_FOUND.
+    """
+    prefix = r"\\\\.\\pipe\\LOCAL\\"
+    if type(pipe_name) is not str or not pipe_name.startswith(prefix):
+        raise ValueError("pipe_name must use the reserved LOCAL AppContainer namespace")
+    if type(session_id) is not int or not 0 <= session_id <= 0xFFFFFFFF:
+        raise ValueError("session_id must be an unsigned 32-bit integer")
+    _validate_appcontainer_pipe_sid(package_sid)
+
+    unqualified_name = pipe_name[len(prefix):]
+    if not unqualified_name or "\\" in unqualified_name:
+        raise ValueError("pipe_name must contain one unqualified pipe name")
+
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    userenv = ctypes.WinDLL("userenv", use_last_error=True)
+    kernel32, _ = _windows_api()
+    advapi32.ConvertStringSidToSidW.argtypes = [
+        wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p)
+    ]
+    advapi32.ConvertStringSidToSidW.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+    userenv.GetAppContainerNamedObjectPath.argtypes = [
+        wintypes.HANDLE, ctypes.c_void_p, wintypes.ULONG,
+        wintypes.LPWSTR, ctypes.POINTER(wintypes.ULONG),
+    ]
+    userenv.GetAppContainerNamedObjectPath.restype = wintypes.BOOL
+
+    package_sid_pointer = ctypes.c_void_p()
+    if not advapi32.ConvertStringSidToSidW(
+        package_sid, ctypes.byref(package_sid_pointer)
+    ):
+        raise _last_error("APPCONTAINER_SID_CONVERSION_FAILED")
+    try:
+        required = wintypes.ULONG()
+        # Like the Windows API sample, the first call queries the required
+        # character count. ERROR_INSUFFICIENT_BUFFER is expected on this call.
+        userenv.GetAppContainerNamedObjectPath(
+            None, package_sid_pointer, 0, None, ctypes.byref(required)
+        )
+        if required.value == 0:
+            raise _last_error("APPCONTAINER_OBJECT_PATH_SIZE_FAILED")
+
+        object_path_buffer = ctypes.create_unicode_buffer(required.value)
+        if not userenv.GetAppContainerNamedObjectPath(
+            None,
+            package_sid_pointer,
+            required.value,
+            object_path_buffer,
+            ctypes.byref(required),
+        ):
+            raise _last_error("APPCONTAINER_OBJECT_PATH_LOOKUP_FAILED")
+
+        object_path = object_path_buffer.value.strip("\\\\")
+        if not object_path:
+            raise WindowsPeerIdentityError("APPCONTAINER_OBJECT_PATH_EMPTY")
+        if not object_path.casefold().startswith("sessions\\"):
+            object_path = f"Sessions\\{session_id}\\{object_path}"
+        return rf"\\.\\pipe\\{object_path}\\{unqualified_name}"
+    finally:
+        kernel32.LocalFree(package_sid_pointer)
+
+
+def _validate_appcontainer_pipe_sid(package_sid: str) -> None:
+    if (
+        type(package_sid) is not str
+        or len(package_sid) > MAX_SID_STRING_CHARS
+        or re.fullmatch(r"S-1-15-2-[0-9]+(?:-[0-9]+)*", package_sid) is None
+    ):
+        raise ValueError("package_sid must be a bounded AppContainer SID")
+
+
 def create_guardian_named_pipe(
     pipe_name: str,
     *,
@@ -966,6 +1068,11 @@ def create_guardian_named_pipe(
     sddl = build_guardian_pipe_sddl(
         service_sid, client_user_sid, client_role_sid
     )
+    native_pipe_name = _qualify_appcontainer_local_pipe_name(
+        pipe_name,
+        client_role_sid,
+        session_id=_current_windows_session_id(),
+    )
     kernel32, advapi32 = _windows_api()
     security_descriptor = ctypes.c_void_p()
     if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -977,7 +1084,7 @@ def create_guardian_named_pipe(
             ctypes.sizeof(_SECURITY_ATTRIBUTES), security_descriptor, False
         )
         handle = kernel32.CreateNamedPipeW(
-            pipe_name,
+            native_pipe_name,
             PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE | FILE_FLAG_OVERLAPPED,
             PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
             1,

@@ -652,6 +652,74 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 self.expected.appcontainer_sid,
             )
 
+    def test_appcontainer_pipe_server_path_is_resolved_to_package_namespace(self):
+        from guardian.windows_identity import _qualify_appcontainer_local_pipe_name
+
+        with (
+            patch("guardian.windows_identity._windows_api") as windows_api,
+            patch("guardian.windows_identity.ctypes.WinDLL") as win_dll,
+        ):
+            class Kernel:
+                def LocalFree(self, pointer):
+                    return pointer
+
+                def GetCurrentProcessId(self):
+                    return 100
+
+                def ProcessIdToSessionId(self, pid, output):
+                    ctypes.cast(
+                        output, ctypes.POINTER(ctypes.c_uint32)
+                    ).contents.value = 1
+                    return True
+
+            class Advapi:
+                def ConvertStringSidToSidW(self, sid, output):
+                    ctypes.cast(
+                        output, ctypes.POINTER(ctypes.c_void_p)
+                    ).contents.value = 0x1234
+                    return True
+
+            class Userenv:
+                def __init__(self):
+                    self.calls = 0
+
+                def GetAppContainerNamedObjectPath(
+                    self, token, sid, capacity, buffer, required
+                ):
+                    self.calls += 1
+                    if buffer is None:
+                        ctypes.cast(
+                            required, ctypes.POINTER(ctypes.c_uint32)
+                        ).contents.value = 32
+                        return False
+                    ctypes.cast(buffer, ctypes.c_wchar_p).value = (
+                        r"\\Sessions\\1\\AppContainerNamedObjects\\S-1-15-2-123"
+                    )
+                    ctypes.cast(
+                        required, ctypes.POINTER(ctypes.c_uint32)
+                    ).contents.value = 32
+                    return True
+
+            kernel = Kernel()
+            advapi = Advapi()
+            userenv = Userenv()
+
+            def load_dll(name, **kwargs):
+                return advapi if name == "advapi32" else userenv
+
+            win_dll.side_effect = load_dll
+            windows_api.return_value = (kernel, advapi)
+
+            resolved = _qualify_appcontainer_local_pipe_name(
+                r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+                "S-1-15-2-123",
+                session_id=1,
+            )
+        self.assertEqual(
+            resolved,
+            r"\\.\pipe\Sessions\1\AppContainerNamedObjects\S-1-15-2-123\JARVIS.Guardian.Executor",
+        )
+
     def test_pipe_creation_rejects_unreserved_names_before_windows_api(self):
         for name in (
             r"\\.\pipe\JARVIS.Guardian",
