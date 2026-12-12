@@ -63,7 +63,7 @@ The authenticated-frame wire version is now 2 and is intentionally incompatible 
 
 ### Output capture
 
-`executor/output.py` provides a bounded append-only byte buffer:
+`executor/output.py` provides a bounded append-only byte buffer backed by one bytearray, avoiding per-fragment object growth:
 - exact bytes only;
 - a strict aggregate limit;
 - no partial append on overflow;

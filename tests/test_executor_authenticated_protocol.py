@@ -110,6 +110,10 @@ class AuthenticatedProtocolTests(unittest.TestCase):
             "FRAME_LENGTH_MISMATCH",
             lambda: receiver.decode(valid + b"x"),
         )
+        self.assert_code(
+            "FRAME_TOO_LARGE",
+            lambda: receiver.decode(valid + (b"x" * 70_000)),
+        )
 
     def test_exact_key_session_and_identity_contract(self):
         for kwargs in (

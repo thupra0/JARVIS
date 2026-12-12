@@ -21,7 +21,9 @@ class BoundedOutputBuffer:
         if type(limit_bytes) is not int or not 0 <= limit_bytes <= 67_108_864:
             raise ValueError("limit_bytes must be an exact integer from 0 to 67,108,864")
         self._limit = limit_bytes
-        self._chunks: list[bytes] = []
+        # A single bounded bytearray avoids unbounded per-chunk Python-object
+        # overhead when a producer emits many tiny output fragments.
+        self._data = bytearray()
         self._size = 0
         self._exceeded = False
         self._lock = threading.Lock()
@@ -50,10 +52,10 @@ class BoundedOutputBuffer:
                 self._exceeded = True
                 raise OutputLimitExceeded("combined output limit exceeded")
             if chunk:
-                self._chunks.append(chunk)
+                self._data.extend(chunk)
                 self._size += len(chunk)
 
     def snapshot(self) -> bytes:
         """Return an immutable copy of all accepted output bytes."""
         with self._lock:
-            return b"".join(self._chunks)
+            return bytes(self._data)

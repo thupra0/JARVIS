@@ -21,6 +21,9 @@ _HEADER = struct.Struct(">4sBBQ16sB")
 _TAG_BYTES = 32
 _LENGTH = struct.Struct(">I")
 _MAX_INNER_FRAME = 65_548
+_MAX_AUTHENTICATED_FRAME = (
+    _HEADER.size + 64 + _TAG_BYTES + _LENGTH.size + _MAX_INNER_FRAME
+)
 _IDENTITY = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 _DOMAIN = b"JARVIS-EXECUTOR-AUTHENTICATED-FRAME-v2\x00"
 
@@ -120,6 +123,8 @@ class AuthenticatedSession:
         """Verify peer, session, order and MAC before parsing inner content."""
         if type(frame) is not bytes:
             raise AuthenticatedFrameRejected("FRAME_MUST_BE_BYTES")
+        if len(frame) > _MAX_AUTHENTICATED_FRAME:
+            raise AuthenticatedFrameRejected("FRAME_TOO_LARGE")
         minimum = _HEADER.size + 1 + _TAG_BYTES + _LENGTH.size
         if len(frame) < minimum:
             raise AuthenticatedFrameRejected("FRAME_TRUNCATED")

@@ -59,6 +59,13 @@ class BoundedOutputBufferTests(unittest.TestCase):
         self.assertEqual(snapshot, b"first")
         self.assertEqual(buffer.snapshot(), b"firstsecond")
 
+    def test_many_tiny_chunks_preserve_exact_bounded_output(self):
+        buffer = BoundedOutputBuffer(50_000)
+        for _ in range(50_000):
+            buffer.append(b"x")
+        self.assertEqual(buffer.size_bytes, 50_000)
+        self.assertEqual(buffer.snapshot(), b"x" * 50_000)
+
 
     def test_concurrent_appends_never_exceed_aggregate_limit(self):
         import threading

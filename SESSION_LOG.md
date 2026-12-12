@@ -230,3 +230,11 @@ Append an entry for every major architecture/design change, owner decision, revi
 - CI workflow on `chatgpt-work` is configured to run the focused authenticated-protocol/fuzz tests, compile checks and full Windows test matrix on pushes affecting `executor/**` or `tests/**`. CI results must be checked after the push.
 - Claude's requested architecture-decision recommendation report was not present in its latest pushed branch tree; only the earlier AppContainer feasibility review was present. That earlier report is draft analysis and has a stale F2-open statement; owner F2 approval supersedes it. No Claude branch files were changed.
 - No operation adapters, process workers, Windows IPC, OS identities, or side-effecting operation registrations were added. The default Executor registry remains empty.
+
+
+## 2026-12-12 — Executor buffer and frame resource-bound hardening
+
+- Replaced the bounded output buffer's list-of-chunks storage with one bounded `bytearray`. This prevents memory amplification from large numbers of tiny output fragments while retaining the strict aggregate byte limit.
+- Added a regression that appends 50,000 one-byte chunks and verifies exact output and byte accounting.
+- Added an early maximum-size rejection to authenticated-frame decoding before header/payload processing; added a 70 KB oversized-frame regression. The parser maximum is derived from the maximum inner frame and bounded header fields.
+- These are in-process resource bounds only. They do not cap memory already allocated by the caller/transport, enforce OS memory limits, or provide worker isolation.
