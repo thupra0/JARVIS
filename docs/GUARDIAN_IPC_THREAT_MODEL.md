@@ -377,7 +377,7 @@ Hosted Windows run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/
 
 ### 14.8 Follow-up static review: target-session path and channel handle lifetime
 
-The resolver now passes the path returned by `GetAppContainerNamedObjectPath` through `_bind_appcontainer_object_path_to_session`. This replaces a current-session prefix (for example `Sessions\0\...`) with the Executor's expected session instead of preserving the Guardian service's session. A regression now models Session 0 resolution with an interactive target session. Hosted CI and a real Session 0 service test are pending.
+The resolver now passes the path returned by `GetAppContainerNamedObjectPath` through `_bind_appcontainer_object_path_to_session`. This replaces a current-session prefix (for example `Sessions\0\...`) with the Executor's expected session instead of preserving the Guardian service's session. A regression now models Session 0 resolution with an interactive target session. Hosted CI [48984620327](https://github.com/thupra0/JARVIS/actions/runs/48984620327) passed 12/12 jobs, including the target-session regression in every job. Real Session 0 service-to-interactive-session validation remains an owner Windows 11 gate.
 
 `GuardianExecutorChannel.close()` now marks the channel closed before waiting for active send/receive calls, rejects new work, and closes its owned native pipe only after active overlapped I/O helpers return. Its regression blocks simultaneous mocked read and write calls while another thread closes the channel. This test does not replace native Windows cancellation-race, delayed-completion, or stuck-I/O validation; RT-38's fail-stop rule and owner Windows 11 acceptance remain relevant.
 

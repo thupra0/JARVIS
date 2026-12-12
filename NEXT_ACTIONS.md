@@ -9,7 +9,7 @@ Working branch: chatgpt-work
 - [x] Read the required project governance, architecture, decision, owner-review and continuity documents, plus the full Guardian worklist/readiness matrix.
 - [x] Review the Windows IPC pipe resolver and channel lifecycle; fix target-session rebinding and shared-handle close ordering; add deterministic regressions.
 - [x] Compare named pipes, AF_UNIX, RPC `ncalrpc`/`ncacn_np` and TCP loopback against the approved same-user threat model; document trade-offs and sources.
-- [ ] Run the full hosted Windows/Python matrix on the review branch and record the exact run and test count.
+- [x] Run the full hosted Windows/Python matrix on the review branch: [48984620327](https://github.com/thupra0/JARVIS/actions/runs/48984620327) passed 12/12 jobs (Python 3.11–3.14, three repetitions each), with 689 full-suite tests per job and both new regressions passing.
 - [ ] Complete same-user connection flood, slow-client, endpoint-squatting and FREEZE responsiveness tests; remain blocked on real service integration and bounded unauthenticated connection policy.
 - [x] Add and run `tools/Scan-JARVIS-Secrets.ps1` across tracked files and reachable Git history for common AWS/GitHub/private-key/Slack/Google/OpenAI-style credentials; no matches. PowerShell 5.1/7 checks passed, including a synthetic finding that reported location only, suppressed the value and exited 1.
 - [x] Inspect declared dependency configuration and GitHub Actions pins: no Python dependency manifest or third-party runtime package is present; workflow actions are pinned to commit SHAs.
@@ -18,7 +18,7 @@ Working branch: chatgpt-work
 - [ ] Add the new target-session path and full-duplex close regressions to the plan after PR #8's plan is integrated or the owner chooses a shared documentation branch.
 - [ ] Assemble the final independent-review bundle after branch commit and hosted CI; no reviewer is appointed by the owner.
 
-Hosted CI pending. Keep default operation registries empty, protected actions disabled, and all machine-level tests gated as documented.
+Hosted Windows CI [48984620327](https://github.com/thupra0/JARVIS/actions/runs/48984620327) passed 12/12 jobs with 689 full-suite tests per job. Keep default operation registries empty, protected actions disabled, and all machine-level tests gated as documented.
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 

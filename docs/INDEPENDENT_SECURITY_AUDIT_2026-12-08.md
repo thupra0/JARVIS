@@ -361,8 +361,8 @@ The built-in `create_disabled_guardian_controller()` deliberately remains FROZEN
 
 On the dedicated `codex/guardian-hardening-2026-12-12` branch based on `chatgpt-work` at `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`, static review found two additional prototype issues:
 
-- The AppContainer pipe path resolver did not use its existing helper to replace a session prefix returned for the Guardian's current session with the target Executor session. A correction and regression were added; hosted CI and real Session 0 service testing are pending.
-- `GuardianExecutorChannel.close()` could close the shared native pipe while its concurrent read/write calls still owned overlapped I/O state. Close now blocks new operations, waits for active operations to return, and then closes the handle. A deterministic mocked full-duplex teardown regression was added; hosted CI and native Windows cancellation testing are pending.
+- The AppContainer pipe path resolver did not use its existing helper to replace a session prefix returned for the Guardian's current session with the target Executor session. A correction and regression were added; the regression passed in all 12 jobs of hosted run 48984620327. Real Session 0 service testing remains open.
+- `GuardianExecutorChannel.close()` could close the shared native pipe while its concurrent read/write calls still owned overlapped I/O state. Close now blocks new operations, waits for active operations to return, and then closes the handle. The deterministic mocked full-duplex regression passed in all 12 jobs of hosted run 48984620327; native Windows cancellation testing remains open.
 
 Repository configuration review found no Python dependency manifest or third-party runtime package; workflow actions are pinned to immutable commit SHAs. `tools/Scan-JARVIS-Secrets.ps1 -ScanReachableHistory` found no matches for six selected common credential formats in tracked text files or reachable Git history. This bounded pattern sweep does not cover all secret formats, binary/untracked data, all sensitive personal information, or replace a maintained scanner and manual review.
 

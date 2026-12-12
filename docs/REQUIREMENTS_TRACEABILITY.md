@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-12
 Branch: `codex/guardian-hardening-2026-12-12`, based on `chatgpt-work` at `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`
-Scope: source-tracked Guardian/Core/Executor tree on the dedicated security-hardening branch. New regression tests are awaiting hosted CI; no result is claimed yet.
+Scope: source-tracked Guardian/Core/Executor tree on the dedicated security-hardening branch. The new regression tests passed in hosted run 48984620327.
 
 This matrix prevents a design statement, a unit test, or a successful CI run from being mistaken for proof of a complete running Guardian. Status terms:
 
@@ -152,8 +152,8 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 | Requirement | Current source | Current evidence | Status |
 |---|---|---|---|
 | G-22 | `guardian/windows_job.py`; `tools/windows_job_harness/test_supervisor_adapter.py`; `tools/windows_job_harness/test_supervisor_failure_paths.py` | Owner-reported local pass of both standalone harnesses; hosted Windows matrix run 48139619345 passed after the adapter source change | Standalone reference adapter and harnesses exist; not integrated, not complete containment proof, not production-ready |
-| G-23 — Target-session AppContainer pipe path | `guardian/windows_identity.py` now applies `_bind_appcontainer_object_path_to_session`; the identity test supplies a Session 0 path and requests target session 1 | Regression added; hosted CI pending. Real Session 0 service-to-interactive-session validation remains an owner Windows 11 gate |
-| G-24 — Keep the shared pipe handle open while channel overlapped I/O is active | `guardian/windows_ipc.py` tracks active full-duplex I/O; `close()` rejects new work and drains active calls before closing | Deterministic mocked simultaneous read/write teardown regression added; hosted CI pending. Native delayed-cancellation and Windows 11 validation remain open |
+| G-23 — Target-session AppContainer pipe path | `guardian/windows_identity.py` now applies `_bind_appcontainer_object_path_to_session`; the identity test supplies a Session 0 path and requests target session 1 | Regression passed in all 12 jobs of hosted run 48984620327. Real Session 0 service-to-interactive-session validation remains an owner Windows 11 gate |
+| G-24 — Keep the shared pipe handle open while channel overlapped I/O is active | `guardian/windows_ipc.py` tracks active full-duplex I/O; `close()` rejects new work and drains active calls before closing | Deterministic mocked simultaneous read/write teardown regression passed in all 12 jobs of hosted run 48984620327. Native delayed-cancellation and Windows 11 validation remain open |
 | G-25 — Scan source and reachable history for common committed credentials without exposing findings | `tools/Scan-JARVIS-Secrets.ps1` scans tracked text files and `git log --all` diffs for six common token/key formats | No matches on this checkout; PowerShell 5.1/7 checks passed. A synthetic positive fixture verified value redaction, file/line reporting and exit code 1. Limited-format scan only; binary data, unrecognized formats, untracked files and manual sensitive-data review remain outside its coverage |
 
 The standalone Windows harnesses are intentionally excluded from `python -m unittest discover -s tests -t .` and from the automatic Guardian policy workflow. The owner-reported local runs must not be conflated with hosted CI. G-22 does not close the process-creation coverage, creator-death, descendant escape, same-user identity or shutdown evidence requirements.

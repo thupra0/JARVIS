@@ -1,4 +1,4 @@
-## 2026-12-12 — Pending hosted verification: IPC lifecycle and target-session binding
+## 2026-12-12 — Hosted verification passed: IPC lifecycle and target-session binding
 
 Static review of the current development base found two prototype defects and adds regressions for both:
 
@@ -6,7 +6,7 @@ Static review of the current development base found two prototype defects and ad
 - `guardian/windows_ipc.py` now prevents `GuardianExecutorChannel.close()` from releasing its shared native handle while simultaneous read/write helpers still own overlapped state. A mocked deterministic regression exercises close during full-duplex I/O.
 - `tools/Scan-JARVIS-Secrets.ps1 -ScanReachableHistory` found no matches for six selected common credential formats in tracked text files or reachable Git history. It does not replace a maintained scanner or manual review. No Python dependency manifest or third-party runtime package was found; workflow Actions are SHA-pinned.
 
-The tests have not yet run in this branch. No Python runtime is available in the checkout; hosted Windows CI is pending. Keep the Session 0 integration and native cancellation/handle-lifetime tests open. All production blockers and the **NOT READY** verdict below remain.
+Hosted Windows CI [48984620327](https://github.com/thupra0/JARVIS/actions/runs/48984620327) passed 12/12 jobs across Python 3.11–3.14 (three repetitions each), including 689 full-suite tests per job and both new regressions. No Python runtime is accessible in the checkout. Keep real Session 0 integration and native cancellation/handle-lifetime validation open; all production blockers and the **NOT READY** verdict below remain.
 
 ## 2026-12-12 — Previously verified implementation snapshot: AppContainer, authenticated IPC and split Guardian/Executor action lifecycle
 

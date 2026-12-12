@@ -649,7 +649,7 @@ The transport-neutral frame codec validated a caller-owned mutable dict/list gra
 
 ## RT-49 — AppContainer pipe path could retain Guardian's session prefix
 
-**Severity: Medium (availability/integration). Status: Target-session rebinding implemented; hosted CI and real service validation pending.**
+**Severity: Medium (availability/integration). Status: Target-session rebinding implemented; hosted Windows regression passed in run 48984620327; real service validation pending.**
 
 Static review found `_bind_appcontainer_object_path_to_session()` had direct unit coverage but was not called by `_qualify_appcontainer_local_pipe_name()`. When Windows returned an AppContainer path already qualified for the caller's current session, the resolver retained that session instead of the requested Executor session. A restricted Guardian service running in Session 0 could therefore construct a pipe name in Session 0 even when the Executor was in an interactive session. This would prevent or misdirect the intended connection; no unauthorized-action bypass was demonstrated.
 
@@ -659,7 +659,7 @@ Static review found `_bind_appcontainer_object_path_to_session()` had direct uni
 
 ## RT-50 — Channel close could race active overlapped read/write calls
 
-**Severity: Medium/High (native handle and I/O lifetime). Status: Drain-before-close implemented; hosted CI pending.**
+**Severity: Medium/High (native handle and I/O lifetime). Status: Drain-before-close implemented; hosted full-duplex regression passed in run 48984620327; native cancellation and owner Windows 11 validation remain pending.**
 
 `GuardianExecutorChannel` serialized sends against sends and receives against receives, but allowed one send and one receive concurrently. `close()` could close the shared pipe handle after an I/O method copied the handle value but before its native overlapped operation returned and released its operation/event/buffer state. That creates unsafe native-handle and I/O cleanup ordering. The review found a lifecycle race; it did not establish remote code execution or a specific attacker-controlled exploit.
 

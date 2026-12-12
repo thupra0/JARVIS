@@ -1,6 +1,6 @@
 # JARVIS GUARDIAN — Completion Worklist
 
-## 2026-12-12 engineering addendum — hosted verification pending
+## 2026-12-12 engineering addendum — hosted verification passed
 
 - [x] Rebind the AppContainer named-object path to the target Executor session even when the API result already contains the Guardian's session prefix; regression covers a Session 0 result and session 1 target.
 - [x] Protect the shared native pipe handle from concurrent close while full-duplex channel I/O is active; regression covers simultaneous read/write and close.
@@ -10,7 +10,7 @@
 - [x] Review the detailed gated Windows 11 acceptance plan in open draft PR #8; avoid duplicating it.
 - [ ] Add this sprint's target-session rebinding and full-duplex channel-close regressions to the Windows 11 plan after its branch is integrated or the owner selects a shared documentation branch.
 - [ ] Prepare final independent-review bundle against the exact committed branch and hosted CI result; the owner has not appointed an independent reviewer.
-- [ ] Obtain hosted Windows/Python CI for the new regressions; no result is claimed yet.
+- [x] Obtain hosted Windows/Python CI for the new regressions: [48984620327](https://github.com/thupra0/JARVIS/actions/runs/48984620327) passed 12/12 jobs (Python 3.11–3.14, three repetitions each), with 689 full-suite tests per job.
 - [ ] Validate target-session path and service-to-interactive AppContainer IPC using the real restricted Guardian service on owner Windows 11.
 - [ ] Test native overlapped cancellation races, delayed completion, endpoint squatting, sustained connection floods and FREEZE responsiveness.
 
