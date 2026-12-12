@@ -16,13 +16,13 @@ from .protocol import FrameRejected, decode_frame, encode_frame
 
 
 _MAGIC = b"JXAU"
-_VERSION = 1
+_VERSION = 2
 _HEADER = struct.Struct(">4sBBQ16sB")
 _TAG_BYTES = 32
 _LENGTH = struct.Struct(">I")
 _MAX_INNER_FRAME = 65_548
 _IDENTITY = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
-_DOMAIN = b"JARVIS-EXECUTOR-AUTHENTICATED-FRAME-v1\x00"
+_DOMAIN = b"JARVIS-EXECUTOR-AUTHENTICATED-FRAME-v2\x00"
 
 
 class AuthenticatedFrameRejected(ValueError):
@@ -36,10 +36,13 @@ class AuthenticatedFrameRejected(ValueError):
 class AuthenticatedSession:
     """One-direction-at-a-time authenticated channel over an untrusted stream.
 
-    Each instance has independent send/receive counters. Create one instance
-    per endpoint and configure the opposite endpoint's identity as peer_id.
-    Sequence numbers must arrive exactly in order. A failed authentication
-    never advances receive state. A valid frame advances it exactly once.
+    Each instance has independent send/receive counters. The sender's configured
+    peer_id is MAC-bound as the intended recipient; the receiver's local_id must
+    match it. Create one instance per endpoint and configure the opposite
+    endpoint's identity as peer_id. Use a fresh key/session pair for every
+    connection; this class does not provision or persist them. Sequence numbers
+    must arrive exactly in order. A failed authentication never advances receive
+    state. A valid frame advances it exactly once.
     """
 
     def __init__(
@@ -91,6 +94,7 @@ class AuthenticatedSession:
         if len(inner) > _MAX_INNER_FRAME:
             raise AuthenticatedFrameRejected("INNER_FRAME_TOO_LARGE")
         sender = self._local_id.encode("ascii")
+        recipient = self._peer_id.encode("ascii")
         with self._send_lock:
             sequence = self._send_sequence
             if sequence > 0xFFFFFFFFFFFFFFFF:
@@ -99,7 +103,14 @@ class AuthenticatedSession:
                 _MAGIC, _VERSION, 0, sequence, self._session_id, len(sender)
             )
             length = _LENGTH.pack(len(inner))
-            authenticated = _DOMAIN + prefix + sender + length + inner
+            # Bind the intended recipient into the MAC context. The recipient
+            # is configured out-of-band on both endpoints, so a frame created
+            # for one peer cannot be redirected to another peer that happens
+            # to share the same key and session ID.
+            authenticated = (
+                _DOMAIN + prefix + sender + bytes((len(recipient),))
+                + recipient + length + inner
+            )
             tag = hmac.new(self._key, authenticated, hashlib.sha256).digest()
             frame = prefix + sender + tag + length + inner
             self._send_sequence += 1
@@ -151,7 +162,11 @@ class AuthenticatedSession:
 
         inner = frame[offset:]
         prefix = frame[:_HEADER.size]
-        authenticated = _DOMAIN + prefix + sender_bytes + length_bytes + inner
+        recipient = self._local_id.encode("ascii")
+        authenticated = (
+            _DOMAIN + prefix + sender_bytes + bytes((len(recipient),))
+            + recipient + length_bytes + inner
+        )
         expected = hmac.new(self._key, authenticated, hashlib.sha256).digest()
         with self._receive_lock:
             if sequence != self._receive_sequence:

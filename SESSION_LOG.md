@@ -218,3 +218,15 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Added static review with residual findings and widened CI path filters to cover `core/**`, `executor/**` and future `protocol/**`.
 - No local laptop tests were run. No Windows IPC, process launch, file operation, browser action, real ERP access or side-effect dispatcher was implemented.
 - `main` remains at `0ef58f615ca95222ffbeda598be96e4ec9a561df40e9967e9078520a507aac94`; no merge, force-push or repository governance change was made.
+
+
+## 2026-12-12 — Executor authenticated-session framing hardening
+
+- Inspected the current `chatgpt-work` Executor package and its focused tests at baseline commit `017a3aad3e3375731fa22119575f1ea01246ca8ccf9d45d054692a7f2ceb14d5`.
+- Confirmed the existing Executor is a substantial reference implementation: typed deny-by-default operation registry, deterministic action digest builder, strict bounded frame codec, HMAC session framing, admission control, cooperative in-process dispatcher, Guardian lifecycle bridge, bounded output and redacted receipt model. It is not a production worker or operational IPC client.
+- Hardened `executor/authenticated_protocol.py` to authenticated-frame version 2. The MAC context now binds the intended recipient identity as well as the sender, session, sequence, length and payload. This prevents a frame intended for one configured peer from being redirected to another peer that reuses the same key/session pair.
+- Added regressions for recipient binding and rejection of the previous authenticated-frame version. Updated the Executor reference status document.
+- The change does not provision or secure keys, authenticate Windows process identity, create a pipe/socket, or provide a production transport. A trusted bootstrap must provide a fresh key/session pair per connection. The frame version bump is wire-incompatible and requires both endpoints to use v2.
+- CI workflow on `chatgpt-work` is configured to run the focused authenticated-protocol/fuzz tests, compile checks and full Windows test matrix on pushes affecting `executor/**` or `tests/**`. CI results must be checked after the push.
+- Claude's requested architecture-decision recommendation report was not present in its latest pushed branch tree; only the earlier AppContainer feasibility review was present. That earlier report is draft analysis and has a stale F2-open statement; owner F2 approval supersedes it. No Claude branch files were changed.
+- No operation adapters, process workers, Windows IPC, OS identities, or side-effecting operation registrations were added. The default Executor registry remains empty.

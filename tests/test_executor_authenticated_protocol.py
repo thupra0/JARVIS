@@ -83,6 +83,21 @@ class AuthenticatedProtocolTests(unittest.TestCase):
         wrong_peer = endpoint("executor", "impostor")
         self.assert_code("UNEXPECTED_PEER", lambda: wrong_peer.decode(sender.encode(message())))
 
+    def test_frame_is_bound_to_intended_recipient_even_if_key_and_session_are_reused(self):
+        sender = endpoint("guardian", "executor")
+        wrong_recipient = endpoint("other-executor", "guardian")
+        frame = sender.encode(message("recipient-bound"))
+        self.assert_code("AUTHENTICATION_FAILED", lambda: wrong_recipient.decode(frame))
+        self.assertEqual(wrong_recipient.next_receive_sequence, 0)
+
+    def test_previous_authenticated_frame_version_is_rejected(self):
+        sender = endpoint("guardian", "executor")
+        receiver = endpoint("executor", "guardian")
+        frame = bytearray(sender.encode(message("version-bound")))
+        frame[4] = 1
+        self.assert_code("UNSUPPORTED_VERSION", lambda: receiver.decode(bytes(frame)))
+        self.assertEqual(receiver.next_receive_sequence, 0)
+
     def test_malformed_and_trailing_frames_are_rejected(self):
         receiver = endpoint("executor", "guardian")
         for frame in (b"", b"JXAU", b"X" * 200):
