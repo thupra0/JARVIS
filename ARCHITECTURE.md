@@ -166,8 +166,9 @@ Redact secrets. Logs must distinguish a DISENGAGE request, confirmation accepted
 5. Spike-test Windows process supervision and authenticated IPC.
 6. Build Core.
 7. Build Executor integration.
-8. Add voice and desktop capabilities.
-9. Add AI collaboration features.
+8. After Core and Executor foundations exist, implement and validate the deferred Guardian HUD health/security scan.
+9. Add voice and desktop capabilities.
+10. Add AI collaboration features.
 
 ## 9. Safety Principle
 
