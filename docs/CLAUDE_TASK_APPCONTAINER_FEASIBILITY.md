@@ -1,7 +1,7 @@
 # Claude Task — AppContainer Feasibility Review
 
 - Repository: `thupra0/JARVIS`
-- Assigned branch: create and use `claude/appcontainer-feasibility-review` from `chatgpt-work`
+- Assigned branch: `claude/appcontainer-feasibility-review` (already created from `chatgpt/ipc-doc-reconciliation`; continue on this branch, do not create or switch branches)
 - Scope: **small, read-only architecture review plus one concise report**. Do not implement production code.
 - Priority: assess whether the current Guardian service identity + distinct Core/Executor AppContainer prototype direction is feasible for JARVIS's actual requirements without weakening the owner-approved same-user-malware threat model.
 
