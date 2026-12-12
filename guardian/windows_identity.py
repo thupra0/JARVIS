@@ -982,7 +982,6 @@ def _qualify_appcontainer_local_pipe_name(
         raise ValueError("pipe_name must contain one unqualified pipe name")
 
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
-    userenv = ctypes.WinDLL("userenv", use_last_error=True)
     kernel32, _ = _windows_api()
     advapi32.ConvertStringSidToSidW.argtypes = [
         wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p)
@@ -990,11 +989,11 @@ def _qualify_appcontainer_local_pipe_name(
     advapi32.ConvertStringSidToSidW.restype = wintypes.BOOL
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
     kernel32.LocalFree.restype = ctypes.c_void_p
-    userenv.GetAppContainerNamedObjectPath.argtypes = [
+    kernel32.GetAppContainerNamedObjectPath.argtypes = [
         wintypes.HANDLE, ctypes.c_void_p, wintypes.ULONG,
         wintypes.LPWSTR, ctypes.POINTER(wintypes.ULONG),
     ]
-    userenv.GetAppContainerNamedObjectPath.restype = wintypes.BOOL
+    kernel32.GetAppContainerNamedObjectPath.restype = wintypes.BOOL
 
     package_sid_pointer = ctypes.c_void_p()
     if not advapi32.ConvertStringSidToSidW(
@@ -1005,14 +1004,14 @@ def _qualify_appcontainer_local_pipe_name(
         required = wintypes.ULONG()
         # Like the Windows API sample, the first call queries the required
         # character count. ERROR_INSUFFICIENT_BUFFER is expected on this call.
-        userenv.GetAppContainerNamedObjectPath(
+        kernel32.GetAppContainerNamedObjectPath(
             None, package_sid_pointer, 0, None, ctypes.byref(required)
         )
         if required.value == 0:
             raise _last_error("APPCONTAINER_OBJECT_PATH_SIZE_FAILED")
 
         object_path_buffer = ctypes.create_unicode_buffer(required.value)
-        if not userenv.GetAppContainerNamedObjectPath(
+        if not kernel32.GetAppContainerNamedObjectPath(
             None,
             package_sid_pointer,
             required.value,
