@@ -117,3 +117,19 @@
 - The main branch head remains af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b.
 - No merge, rebase, cherry-pick, force-push or main-branch change was made. All implementation and documentation work remains on chatgpt-work.
 - The latest Guardian worklist and project status explicitly retain NOT PRODUCTION-READY status and the owner-laptop/owner-decision gates.
+
+
+
+## 2026-12-12 — Claude review reconciliation and Session 0 fail-closed guard
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, `NEXT_ACTIONS.md` and the Guardian completion/readiness documents before implementation.
+- Verified GitHub `chatgpt-work` head at `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`. Created isolated branch `chatgpt/guardian-session-boundary-hardening`; no main change, merge, rebase, force-push or destructive history operation.
+- Read Claude's full feasibility report from `claude/appcontainer-feasibility-review`. Confirmed K1 from source: the current AppContainer worker launcher uses `CreateProcessW`, which inherits the caller's Windows session. It was unsafe to describe this as a service-to-interactive-session launcher.
+- Added `guardian/session_policy.py`: rejects Session 0 for this desktop-worker launcher and requires exact session match.
+- Added `inspect_current_process_session_id()` to `guardian/windows_identity.py`.
+- Modified `guardian/windows_job.py`: reject Session 0 before launch-side work, bind the expected AppContainer peer identity to the creator's session, and verify the child process handle's actual session before resuming the primary thread.
+- Added `tests/test_guardian_session_policy.py` with seven deterministic, platform-independent tests.
+- Added `docs/reviews/CLAUDE_REVIEW_RECONCILIATION_2026-12-12.md`. Corrected stale review statement: `DECISIONS.md` §11 already approves the Guardian restricted service identity model; it does not approve Core/Executor identities or installation. Also noted client-side service-token verification helpers exist, while their full production call-path wiring and cross-session access remain unverified.
+- Updated architecture/worklist/readiness language to make the new guard's narrow effect explicit. It blocks the wrong Session 0 launch path; it does not implement a cross-session launcher.
+- Hosted CI for this branch is pending at the time of this log. No Windows-specific execution, local Windows 11 test, service installation, elevation, Job Object experiment, AppContainer provisioning, or protected action was performed.
+- Remaining readiness blockers unchanged: actual SCM service and DACL validation; interactive-session launcher and Session 0 IPC; production role/key custody; authenticated cross-process FREEZE/RESUME; authenticated anti-rollback storage; creator-death/descendant/handle containment; operation-specific cancellation/terminal evidence; availability flood testing; independent review and owner Windows 11 acceptance.
