@@ -152,10 +152,7 @@ class WindowsPipePeerIdentity:
             or not 1 <= self.process_creation_time_100ns <= 0xFFFFFFFFFFFFFFFF
         ):
             raise ValueError("process_creation_time_100ns must be a positive unsigned 64-bit integer")
-        if self.session_id is not None and (
-            type(self.session_id) is not int or not 0 <= self.session_id <= 0xFFFFFFFF
-        ):
-            raise ValueError("session_id must be an unsigned 32-bit integer")
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,6 +225,10 @@ class WindowsPipePeerExpectation:
             or not 1 <= self.process_creation_time_100ns <= 0xFFFFFFFFFFFFFFFF
         ):
             raise ValueError("process_creation_time_100ns must be a positive unsigned 64-bit integer")
+        if self.session_id is not None and (
+            type(self.session_id) is not int or not 0 <= self.session_id <= 0xFFFFFFFF
+        ):
+            raise ValueError("session_id must be an unsigned 32-bit integer")
 
 
 class WindowsPeerIdentityError(RuntimeError):
@@ -296,6 +297,12 @@ def _windows_api():
         ctypes.POINTER(_FILETIME),
     ]
     kernel32.GetProcessTimes.restype = wintypes.BOOL
+    kernel32.GetProcessId.argtypes = [wintypes.HANDLE]
+    kernel32.GetProcessId.restype = wintypes.DWORD
+    kernel32.ProcessIdToSessionId.argtypes = [
+        wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.ProcessIdToSessionId.restype = wintypes.BOOL
     kernel32.OpenProcess.argtypes = [
         wintypes.DWORD, wintypes.BOOL, wintypes.DWORD,
     ]
