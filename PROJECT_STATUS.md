@@ -25,3 +25,15 @@
 7. Complete integrated independent red-team review and owner-laptop acceptance before enabling any protected operation.
 
 See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_ACTIONS.md` for the engineering queue.
+
+
+
+## 2026-12-12 — Session 0 desktop-launch fail-closed hardening
+
+- Independently reviewed `docs/reviews/CLAUDE_APPCONTAINER_FEASIBILITY_REVIEW.md` against the exact `chatgpt-work` source baseline `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`.
+- Confirmed the key K1 issue: `WindowsJobSupervisor.launch_appcontainer()` uses `CreateProcessW`, which inherits the creator's session. It cannot be treated as a Session 0 Guardian-to-interactive-user launcher.
+- Added `guardian/session_policy.py` and a public current-process session query. The AppContainer launch path now refuses Session 0 before creating a worker process, binds expected identity to the creator's nonzero session, and verifies the child process session before resuming its primary thread.
+- Added seven platform-independent tests in `tests/test_guardian_session_policy.py` covering Session 0 denial, valid interactive IDs, malformed values, exact-session match and mismatch.
+- Added `docs/reviews/CLAUDE_REVIEW_RECONCILIATION_2026-12-12.md` to distinguish confirmed findings, stale review status and unresolved hypotheses. Current `DECISIONS.md` §11 approves the Guardian service identity model; it does not select Core/Executor identities or authorize service installation here.
+- Validation status at documentation time: hosted CI for this branch is pending; Windows-specific launcher execution is not yet performed. No local Windows 11 experiment, service install, elevation, process experiment, or production action occurred.
+- This is a fail-closed guard, not an interactive-session launcher. Production Session 0 IPC, service DACLs, production role/key provisioning, authenticated emergency control, anti-rollback storage, full process containment, operation-specific terminal evidence and local Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY; protected operations remain disabled.
