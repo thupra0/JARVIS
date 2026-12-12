@@ -38,3 +38,9 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - P5 `WTSSendMessage` is an experiment candidate only, not an approved human-authentication mechanism. F5 remains open. F6 safe interim constraints remain in force.
 - No application code, owner decision, service configuration, system security setting or operation registry was changed. No tests were run in this remote reconciliation. No service was installed or elevated; no local experiment was run; no protected action was enabled.
 - Operational verdict remains **NOT PRODUCTION-READY**.
+
+
+### Live branch baseline correction
+- GitHub compare confirms live `chatgpt-work` HEAD is `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`, exactly Claude's stated [CODE] baseline `c25fa6b`.
+- Previously tracked `56f740a...` snapshot references are stale relative to the live branch ref and should not be represented as newer current code without reconciliation.
+- Claude's K1–K3 review must be assessed against the current branch. The exact K1 launcher definition still needs independent source-location review.
