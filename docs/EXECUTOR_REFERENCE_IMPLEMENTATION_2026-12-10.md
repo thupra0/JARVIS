@@ -25,6 +25,19 @@
 
 The aggregate parameter-byte budget is a resource bound, not a canonical serialization or action digest. Guardian must independently canonicalize and authorize.
 
+### Static operation adapter bindings
+
+`executor/adapters.py` provides an immutable adapter-binding registry:
+- each binding declares one exact operation ID and schema version;
+- every operation in the supplied immutable operation registry must have exactly one binding;
+- missing, duplicate, unregistered and schema-mismatched bindings are rejected at construction;
+- handler maps are returned as fresh exact dictionaries for the existing dispatcher contract;
+- a binding registry can only produce handlers for the exact operation-registry instance it was created with;
+- no dynamic imports, plugin discovery, process APIs or I/O are used.
+
+This is static wiring validation only. A callable is not made trustworthy by registration; it must be reviewed trusted code. The binding layer does not enforce Guardian authorization, isolate a handler, terminate it, or verify a side effect. Both the product operation registry and default adapter registry remain empty.
+
+
 ### Redacted execution receipts
 
 `executor/receipts.py` defines an immutable metadata-only receipt for a correlated action: request/runtime/epoch, operation and action digest, result status, monotonic start/finish values, output byte count and SHA-256, evidence-completeness flag, and bounded reason/error-type codes. `receipt_message()` creates the protocol envelope used for a read-only status view.

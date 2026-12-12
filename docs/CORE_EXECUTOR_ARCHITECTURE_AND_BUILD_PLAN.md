@@ -202,7 +202,7 @@ The existing controller and capability/runtime reference code cover parts of ste
 
 ## 5. Executor: constrained operation engine
 
-Executor should be deliberately boring. It is a typed dispatcher, not a second AI agent. The initial `executor/registry.py` reference is implemented: it defines operation risk/retry metadata, typed primitive parameter rules and an explicit registry whose default instance contains zero operations. It has no dispatcher, IPC client or side-effect functions. This is a proposal-validation layer, not a security boundary.
+Executor should be deliberately boring. It is a typed dispatcher, not a second AI agent. The reference implementation now includes an empty-by-default `executor/registry.py`, typed primitive parameter rules, deterministic action canonicalization, a static `executor/adapters.py` binding registry, and a cooperative in-process dispatcher. The adapter registry requires an exact one-to-one mapping between registered operation IDs/schema versions and fixed handler callables; it performs no dynamic import or operation discovery. These are reference contracts and test seams, not a production security boundary. There is still no production IPC client, isolated worker process or real-world side-effect adapter.
 
 ### 5.1 Internal structure
 
@@ -426,6 +426,7 @@ Phases 1-3 are the next sensible software work while the laptop is unavailable. 
 | `guardian/unavailable.py` | Safe disabled default assembly | Must remain the default until gates close |
 | `core/task_graph.py` | Pure Core planner DAG validator | No execution or Guardian authority |
 | `executor/registry.py` | Deny-by-default operation metadata, primitive proposal validation and strict Unicode/type checks | Empty registry; no real operation schemas or OS target canonicalization |
+| `executor/adapters.py` | Static one-to-one operation/schema-to-handler binding registry; no dynamic discovery | Explicit trusted callables only; not a sandbox, OS identity boundary or production adapter framework |
 | `executor/canonical.py` | Deterministic versioned action digest bound to request/runtime/epoch/operation/schema/budgets/typed parameters | Digest builder only; Guardian must independently recompute; not path/URL/handle canonicalization |
 | `executor/output.py` | Bounded append-only output capture | No process stream attachment or producer termination |
 | `executor/dispatcher.py` | Cooperative in-process reference dispatcher with fail-closed callback, cancellation/deadline and bounded output | Trusted test handlers only; not a production security boundary |

@@ -238,3 +238,13 @@ Append an entry for every major architecture/design change, owner decision, revi
 - Added a regression that appends 50,000 one-byte chunks and verifies exact output and byte accounting.
 - Added an early maximum-size rejection to authenticated-frame decoding before header/payload processing; added a 70 KB oversized-frame regression. The parser maximum is derived from the maximum inner frame and bounded header fields.
 - These are in-process resource bounds only. They do not cap memory already allocated by the caller/transport, enforce OS memory limits, or provide worker isolation.
+
+
+## 2026-12-12 — Static Executor adapter-binding contract
+
+- Added `executor/registry.py:get_spec()` as a read-only exact-ID lookup for immutable operation specs.
+- Added `executor/adapters.py`: immutable one-to-one binding of every explicit operation ID/schema version to one fixed callable; rejects missing, duplicate, unregistered and schema-mismatched adapters. Handler maps are fresh exact dictionaries and can only be requested using the exact registry instance bound at construction.
+- Added `tests/test_executor_adapters.py` covering default-deny, one-to-one binding, registry mismatch, missing/extra/duplicate adapters, schema mismatch, hostile types, mutability and dispatcher wiring; added a spec-lookup regression.
+- Updated the Executor reference and Core/Executor build-plan documents to distinguish static binding contracts from production adapters and OS isolation.
+- Default operation and adapter registries remain empty. No side-effecting handler, process worker, Windows IPC or role identity was added.
+- Verification pending for the commit containing this change; prior commit `d2e7e7d005280598bb2a02cc72df7f79e51e342a233ff65d474401b12cc3c744` passed 12/12 hosted Windows CI jobs across Python 3.11-3.14 with three repetitions each.

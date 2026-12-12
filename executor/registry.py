@@ -181,6 +181,12 @@ class OperationRegistry:
     def operation_ids(self) -> frozenset[str]:
         return frozenset(self._specs)
 
+    def get_spec(self, operation_id: str) -> OperationSpec | None:
+        """Return the immutable spec for an exact operation ID, or None."""
+        if type(operation_id) is not str:
+            return None
+        return self._specs.get(operation_id)
+
     def validate(self, proposal: OperationProposal) -> ValidatedOperationProposal:
         if type(proposal) is not OperationProposal:
             raise OperationRejected("INVALID_PROPOSAL_TYPE")

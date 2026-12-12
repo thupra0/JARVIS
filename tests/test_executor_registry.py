@@ -367,6 +367,15 @@ class ExecutorRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid rejection code"):
             OperationRejected(TextChild("INVALID_OPERATION_ID"))
 
+    def test_get_spec_returns_only_exact_registered_operation(self):
+        registry = OperationRegistry((spec(),))
+        self.assertEqual(registry.get_spec("fixture.inspect"), spec())
+        self.assertIsNone(registry.get_spec("not.registered"))
+        class HostileText(str):
+            def __hash__(self):
+                raise AssertionError("hostile hash must not run")
+        self.assertIsNone(registry.get_spec(HostileText("fixture.inspect")))
+
 
 if __name__ == "__main__":
     unittest.main()
