@@ -25,6 +25,9 @@ from guardian.windows_identity import (
     query_service_sid_type,
     configure_jarvis_service_sid_restricted,
     SERVICE_QUERY_CONFIG,
+    SC_MANAGER_CONNECT,
+    _windows_api,
+    _query_service_configuration,
     SERVICE_QUERY_STATUS,
     SERVICE_CHANGE_CONFIG,
     SERVICE_WIN32_OWN_PROCESS,
@@ -205,6 +208,28 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             with self.subTest(name=name):
                 with self.assertRaises(ValueError):
                     lookup_nt_service_sid(name)
+
+    @unittest.skipUnless(os.name == "nt", "service configuration query requires Windows")
+    def test_native_query_service_configuration_reads_builtin_service(self):
+        _, advapi32 = _windows_api()
+        scm = advapi32.OpenSCManagerW(None, None, SC_MANAGER_CONNECT)
+        self.assertTrue(scm)
+        service = None
+        try:
+            service = advapi32.OpenServiceW(
+                scm, "EventLog", SERVICE_QUERY_CONFIG
+            )
+            self.assertTrue(service)
+            service_type, start_name = _query_service_configuration(
+                advapi32, service
+            )
+            self.assertIn(service_type, (0x10, 0x20))
+            self.assertIsInstance(start_name, str)
+            self.assertTrue(start_name)
+        finally:
+            if service:
+                advapi32.CloseServiceHandle(service)
+            advapi32.CloseServiceHandle(scm)
 
     @unittest.skipUnless(os.name == "nt", "service SID lookup requires Windows")
     def test_service_sid_lookup_resolves_builtin_windows_service(self):

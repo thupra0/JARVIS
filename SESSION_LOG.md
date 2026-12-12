@@ -78,6 +78,10 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Added pure regression tests for valid and rejected service configurations and a static boundary assertion.
 - This follows Windows service-SID semantics: restricted service SIDs are added to the process token's restricted SID list, and every service sharing that process must also be restricted. Guardian therefore must own its process. No service was installed or modified.
 
+## 2026-12-12 — Native test for QueryServiceConfigW structure parsing
+- Added a Windows-only test that opens the built-in EventLog service read-only and exercises the new bounded `QueryServiceConfigW` parser against a real service configuration.
+- The test confirms the returned service type is a supported own/share-process type and that a non-empty start-account string is parsed. It does not modify EventLog or any JARVIS service.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
