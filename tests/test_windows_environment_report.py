@@ -31,10 +31,10 @@ class WindowsEnvironmentClassificationTests(unittest.TestCase):
             "other-windows-or-unclassified",
         )
 
-    def test_matching_is_case_sensitive_to_explicit_product_name(self):
+    def test_product_name_matching_is_case_insensitive(self):
         self.assertEqual(
             classify_windows_product("windows 11 pro", "Client"),
-            "other-windows-or-unclassified",
+            "windows-11",
         )
 
 
