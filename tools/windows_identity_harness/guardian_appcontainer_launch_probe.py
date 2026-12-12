@@ -43,7 +43,11 @@ def main() -> int:
                 args=("/user",),
                 package_sid=package_sid,
                 denied_user_sid=owner_user_sid,
-                environment={},
+                environment={
+                    "SystemRoot": os.environ["SystemRoot"],
+                    "WINDIR": os.environ["SystemRoot"],
+                    "PATH": os.path.join(os.environ["SystemRoot"], "System32"),
+                },
                 resume_immediately=False,
             )
             if not supervisor.is_member(process):

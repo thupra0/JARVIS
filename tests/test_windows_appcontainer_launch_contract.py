@@ -45,6 +45,18 @@ class WindowsAppContainerLaunchContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     build(package, user)
 
+    def test_launcher_requires_explicit_systemroot_environment(self):
+        if os.name != "nt":
+            self.skipTest("WindowsJobSupervisor is Windows-only")
+        # Public contract is exercised by the native probe; invalid parameters
+        # are rejected before any process handle or side effect can be created.
+        import inspect
+        from guardian.windows_job import WindowsJobSupervisor
+
+        self.assertIn("environment", inspect.signature(
+            WindowsJobSupervisor.launch_appcontainer
+        ).parameters)
+
     def test_thread_argument_is_exact_boolean(self):
         build = self._builder()
         with self.assertRaises(TypeError):

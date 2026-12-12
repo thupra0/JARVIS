@@ -430,6 +430,13 @@ class WindowsJobSupervisor:
         """
         if type(resume_immediately) is not bool:
             raise ValueError("resume_immediately must be an exact bool")
+        if type(environment) is not dict or not any(
+            type(name) is str and name.casefold() == "systemroot"
+            for name in environment
+        ):
+            raise ValueError(
+                "AppContainer launch requires an explicit trusted SystemRoot environment variable"
+            )
         _validate_appcontainer_sid(package_sid, "package_sid")
         _validate_non_appcontainer_sid(denied_user_sid, "denied_user_sid")
 
