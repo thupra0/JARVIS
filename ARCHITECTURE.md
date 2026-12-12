@@ -172,3 +172,20 @@ Redact secrets. Logs must distinguish a DISENGAGE request, confirmation accepted
 ## 9. Safety Principle
 
 No AI model may override Guardian, authentication, permission enforcement or emergency controls. Safety-critical enforcement must be local, explicit, testable and fail closed.
+
+## 10. Deferred Guardian HUD health and security scan
+
+The HUD is planned to include an owner-triggered **Ask Guardian to scan** control for Core and Executor. This is a deferred feature: do not implement the HUD control or scan pipeline until the Core and Executor foundations exist.
+
+The intended scan is a read-only assessment of component health, source/configuration, dependencies, expected process identity and containment, approved build/file integrity, runtime anomalies, suspicious code indicators and policy violations. Exact checks depend on the components and evidence available when this workstream begins.
+
+Security boundaries for the future feature:
+
+- Guardian owns scan admission, scope and result recording. Core and Executor cannot self-certify or suppress findings.
+- Perform parsing and analysis in a separate, constrained, read-only scanner worker. Do not parse or execute untrusted source/content inside the privileged Guardian service.
+- Bind each report to exact component/build or source snapshot identities; record coverage, timestamp, findings, severity, evidence and limitations.
+- Incomplete coverage must be reported as **INCONCLUSIVE**. "No findings" must never be presented as proof of safety or absence of malicious code.
+- The scan button grants no remediation authority. File modification, deletion, quarantine, process termination or execution requires a separate owner-authorized and Guardian-authorized workflow.
+- Scanning must not bypass FREEZE/DISENGAGE or open the action gate.
+
+Detailed future requirements: `docs/GUARDIAN_HUD_SECURITY_SCAN.md`.
