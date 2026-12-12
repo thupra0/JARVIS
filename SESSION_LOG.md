@@ -14,6 +14,12 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Added platform-independent tests proving the rejected names fail before any Windows API call and that `JARVISGuardian` passes the allowlist gate without touching the host service manager.
 - No installed service or Windows service configuration was changed. Hosted Windows CI is required to validate this code change; local Windows 11 validation remains outstanding.
 
+## 2026-12-12 — Fix Guardian service status-query access mask
+- Static review found that `configure_jarvis_service_sid_restricted` called `QueryServiceStatus` on a handle opened without `SERVICE_QUERY_STATUS`; the API could reject the query with access denied.
+- Added `SERVICE_QUERY_STATUS` to the requested service access mask.
+- Added a platform-independent regression test that intercepts `OpenServiceW`, asserts the exact access mask and confirms no service configuration change is attempted by the test.
+- No Windows service was opened or modified during this test. Hosted Windows CI and local Windows 11 validation remain required.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.

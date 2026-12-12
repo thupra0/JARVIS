@@ -17,6 +17,9 @@ from guardian.windows_identity import (
     lookup_nt_service_sid,
     query_service_sid_type,
     configure_jarvis_service_sid_restricted,
+    SERVICE_QUERY_CONFIG,
+    SERVICE_QUERY_STATUS,
+    SERVICE_CHANGE_CONFIG,
     lock_jarvis_service_control_dacl,
     verify_named_pipe_service_client,
     receive_guardian_service_hello_and_verify,
@@ -121,6 +124,26 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "WINDOWS_API_REACHED"):
                     helper("JARVISGuardian")
                 windows_api.assert_called_once_with()
+
+    def test_guardian_sid_configuration_requests_status_query_access(self):
+        with patch("guardian.windows_identity._windows_api") as windows_api:
+            kernel32 = Mock()
+            advapi32 = Mock()
+            windows_api.return_value = (kernel32, advapi32)
+            advapi32.OpenSCManagerW.return_value = 100
+            advapi32.OpenServiceW.return_value = 200
+            # Stop immediately after OpenServiceW. The test is about the
+            # requested access mask, not changing any real service.
+            advapi32.QueryServiceStatus.side_effect = RuntimeError("STOP_AFTER_ACCESS_CHECK")
+            with self.assertRaisesRegex(RuntimeError, "STOP_AFTER_ACCESS_CHECK"):
+                configure_jarvis_service_sid_restricted("JARVISGuardian")
+            requested = advapi32.OpenServiceW.call_args.args[2]
+            self.assertEqual(
+                requested,
+                SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS | SERVICE_CHANGE_CONFIG,
+            )
+            advapi32.ChangeServiceConfig2W.assert_not_called()
+            self.assertEqual(advapi32.CloseServiceHandle.call_count, 2)
 
     @unittest.skipUnless(os.name == "nt", "service configuration query requires Windows")
     def test_service_sid_type_query_reads_builtin_service_without_modifying_it(self):

@@ -344,7 +344,8 @@ def configure_jarvis_service_sid_restricted(service_name: str) -> None:
     service = wintypes.HANDLE()
     try:
         service = advapi32.OpenServiceW(
-            scm, service_name, SERVICE_QUERY_CONFIG | SERVICE_CHANGE_CONFIG
+            scm, service_name,
+            SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS | SERVICE_CHANGE_CONFIG
         )
         if not service:
             raise _last_error("SERVICE_OPEN_FAILED")
