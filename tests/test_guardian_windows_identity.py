@@ -128,15 +128,23 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                             helper(name)
                         windows_api.assert_not_called()
 
-            # Prove the approved name passes the allowlist gate without
-            # making any real Windows service-control call.
-            with patch(
-                "guardian.windows_identity._windows_api",
-                side_effect=RuntimeError("WINDOWS_API_REACHED"),
-            ) as windows_api:
-                with self.assertRaisesRegex(RuntimeError, "WINDOWS_API_REACHED"):
-                    helper("JARVISGuardian")
-                windows_api.assert_called_once_with()
+        # Guardian SID configuration may reach the mocked SCM boundary.
+        with patch(
+            "guardian.windows_identity._windows_api",
+            side_effect=RuntimeError("WINDOWS_API_REACHED"),
+        ) as windows_api:
+            with self.assertRaisesRegex(RuntimeError, "WINDOWS_API_REACHED"):
+                configure_jarvis_service_sid_restricted("JARVISGuardian")
+            windows_api.assert_called_once_with()
+
+        # DACL mutation must remain disabled until a narrow maintenance
+        # principal is selected; it must not even open the SCM.
+        with patch("guardian.windows_identity._windows_api") as windows_api:
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "MAINTENANCE_PRINCIPAL_NOT_CONFIGURED"
+            ):
+                lock_jarvis_service_control_dacl("JARVISGuardian")
+            windows_api.assert_not_called()
 
     def test_guardian_sid_configuration_requests_status_query_access(self):
         with patch("guardian.windows_identity._windows_api") as windows_api:

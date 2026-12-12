@@ -2,15 +2,16 @@
 
 This module resolves and inspects Windows service SIDs, configures restricted
 service SID type for the owner-approved stopped Guardian service only, reads/applies a
-service-object DACL, creates a protected local named pipe, and inspects the
+service-object DACL, refuses broad DACL mutation until a narrow maintenance principal is provisioned, creates a protected local named pipe, and inspects the
 connected peer's impersonation token. It does not install services, provision
-or protect role credentials, authenticate Guardian to clients, implement a
-request dispatcher, or prove process-object isolation. These primitives are
+or protect role credentials, provide cryptographic server authentication,
+implement a request dispatcher, or prove process-object isolation. These primitives are
 not a production IPC boundary until integrated and attacked on Windows.
 
 No caller-supplied PID, SID string, role label, or Core message is accepted as
-identity evidence. Peer identity is obtained from the connected pipe client's
-OS token, not from protocol claims.
+identity evidence. Server-side client identity comes from the pipe impersonation
+token; client-side server identity comes from the process token associated with
+the server PID queried from the connected pipe handle.
 """
 from __future__ import annotations
 
@@ -449,54 +450,18 @@ def query_service_dacl_sddl(service_name: str) -> str:
 
 
 def lock_jarvis_service_control_dacl(service_name: str) -> None:
-    """Restrict service-object control to SYSTEM and Administrators only.
+    """Fail closed until the dedicated maintenance principal is provisioned.
 
-    Requires an elevated installer/admin context and a stopped service. This
-    denies ordinary users SERVICE_STOP, SERVICE_CHANGE_CONFIG, DELETE,
-    WRITE_DAC and WRITE_OWNER by omission from the protected DACL.
+    The previous SYSTEM/Administrators DACL granted broad service-object
+    control to every elevated local administrator. That does not meet the
+    owner's approved separate, narrowly scoped maintenance-process boundary.
+    No service DACL is changed until that principal and its exact rights are
+    selected, provisioned and protected by the installer.
     """
     _validate_service_name(service_name)
     if service_name != "JARVISGuardian":
         raise ValueError("only the owner-approved JARVISGuardian service may be modified")
-    _, advapi32 = _windows_api()
-    scm = advapi32.OpenSCManagerW(None, None, SC_MANAGER_CONNECT)
-    if not scm:
-        raise _last_error("SCM_OPEN_FAILED")
-    service = wintypes.HANDLE()
-    descriptor = ctypes.c_void_p()
-    try:
-        service = advapi32.OpenServiceW(
-            scm, service_name,
-            SERVICE_QUERY_STATUS | SERVICE_READ_CONTROL | SERVICE_WRITE_DAC,
-        )
-        if not service:
-            raise _last_error("SERVICE_OPEN_FAILED")
-        status = _SERVICE_STATUS()
-        if not advapi32.QueryServiceStatus(service, ctypes.byref(status)):
-            raise _last_error("SERVICE_STATUS_QUERY_FAILED")
-        if status.dwCurrentState != SERVICE_STOPPED:
-            raise WindowsPeerIdentityError("SERVICE_MUST_BE_STOPPED_FOR_DACL_CHANGE")
-        sddl = "D:P(A;;GA;;;SY)(A;;GA;;;BA)"
-        if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            sddl, SDDL_REVISION_1, ctypes.byref(descriptor), None
-        ):
-            raise _last_error("SERVICE_DACL_CONVERSION_FAILED")
-        if not advapi32.SetServiceObjectSecurity(
-            service, DACL_SECURITY_INFORMATION, descriptor
-        ):
-            raise _last_error("SERVICE_DACL_CONFIGURATION_FAILED")
-        actual = query_service_dacl_sddl(service_name)
-        if actual != sddl:
-            raise WindowsPeerIdentityError("SERVICE_DACL_CONFIGURATION_NOT_VERIFIED")
-    finally:
-        if descriptor:
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
-            kernel32.LocalFree.restype = ctypes.c_void_p
-            kernel32.LocalFree(descriptor)
-        if service:
-            advapi32.CloseServiceHandle(service)
-        advapi32.CloseServiceHandle(scm)
+    raise WindowsPeerIdentityError("MAINTENANCE_PRINCIPAL_NOT_CONFIGURED")
 
 
 def lookup_nt_service_sid(service_name: str) -> str:

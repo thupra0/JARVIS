@@ -648,7 +648,7 @@ The 2026-12-11 status snapshots in earlier sections are historical. The current 
 
 - The service-SID configuration and service-control DACL mutation helpers accept only `JARVISGuardian`; attempts to modify `JARVISCore` or `JARVISExecutor` are rejected before any Windows API call.
 - Guardian SID configuration requests `SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS | SERVICE_CHANGE_CONFIG`; the regression test asserts the exact requested access mask without changing a service.
-- The existing service-object DACL helper still applies `D:P(A;;GA;;;SY)(A;;GA;;;BA)`, granting full service-object access to the broad local Administrators group. This does not yet satisfy the owner's narrower maintenance-process boundary and must not be represented as production-ready.
+- The service-object DACL mutation helper is deliberately disabled with `MAINTENANCE_PRINCIPAL_NOT_CONFIGURED`; the previous SYSTEM/Administrators DACL granted broad local-administrator service-object access and did not satisfy the owner's narrower maintenance-process boundary. No service DACL is changed until a narrow maintenance principal is selected and provisioned.
 - No JARVIS service is installed or modified. Service/process DACL enforcement, same-user access-denial tests, actual service-token inspection, production IPC integration and local Windows 11 validation remain open.
 
 **Latest hosted verification:** workflow [48941770474](https://github.com/thupra0/JARVIS/actions/runs/48941770474) passed 12/12 Windows jobs on commit `a1d0cc9df341d63fcd1c21809d8d3eb23f3dee92c1f91c4c0caf04ddcde831ec` (Python 3.11–3.14, three repetitions each). This is hosted CI evidence, not local laptop or installed-service security proof.

@@ -62,6 +62,12 @@ A concise chronology of major changes and handoffs. This is not a transcript; de
 - Hosted CI showed the oversized-size test fixture did not update the ctypes DWORD passed by reference, so the test failed at the earlier zero-size guard rather than exercising the 1 MiB cap.
 - Corrected the test to set the actual ctypes object referenced by the pointer. Production code was not changed for this test-fixture failure.
 
+## 2026-12-12 — Disable over-broad Guardian service DACL mutation
+- The existing service DACL helper granted GENERIC_ALL to SYSTEM and the broad local Administrators group. That did not meet the owner's separate narrowly scoped elevated maintenance-process boundary.
+- Disabled DACL mutation pending selection and protected provisioning of a dedicated maintenance principal and its exact service-control rights. The helper now fails closed with `MAINTENANCE_PRINCIPAL_NOT_CONFIGURED` and does not call the Windows API.
+- Kept Guardian service-SID configuration enabled for the owner-approved Guardian service only. Core/Executor service names remain rejected.
+- Updated tests, project status and RT-32/readiness docs. No service DACL was modified on any machine.
+
 ## 2026-12-08 — Preliminary independent static security audit
 - Fetched the current chatgpt-work branch tip before writing; reviewed source baseline 275b28af4d330a25023ffd3914e3a330ae128f197914aec3b11f19b1a7f9fa9e.
 - Directly inspected PROJECT_RULES.md, DECISIONS.md, guardian/state.py, guardian/transitions.py, tests/test_guardian_transitions.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md and docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md.
