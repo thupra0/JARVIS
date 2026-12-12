@@ -12,6 +12,7 @@ import hashlib
 import re
 import threading
 from dataclasses import dataclass
+from typing import Any, Mapping
 from guardian.windows_identity import WindowsServicePeerExpectation
 from guardian.windows_ipc import GuardianExecutorChannel, connect_executor_to_guardian
 
