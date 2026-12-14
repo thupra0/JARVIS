@@ -1,6 +1,7 @@
 import unittest
 
 from guardian.windows_cng import (
+    CngEcdsaP256Signer,
     CngKeyPolicyError,
     validate_guardian_key_acl,
 )
@@ -84,6 +85,18 @@ class GuardianCngKeyAclPolicyTests(unittest.TestCase):
             self.validate(maintenance_sid=SERVICE_SID)
         self.assertEqual(
             caught.exception.code, "CNG_MAINTENANCE_SID_MUST_BE_DISTINCT"
+        )
+
+    def test_signer_rejects_interactive_user_sid_as_maintenance_identity(self):
+        with self.assertRaises(CngKeyPolicyError) as caught:
+            CngEcdsaP256Signer(
+                "Microsoft Platform Crypto Provider",
+                "synthetic-key-name",
+                guardian_service_sid=SERVICE_SID,
+                maintenance_sid=OTHER_SID,
+            )
+        self.assertEqual(
+            caught.exception.code, "CNG_MAINTENANCE_SID_REQUIRED"
         )
 
     def test_owner_must_be_one_of_the_two_explicit_principals(self):
