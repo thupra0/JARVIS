@@ -36,6 +36,8 @@ OWNER_SECURITY_INFORMATION = 0x00000001
 DACL_SECURITY_INFORMATION = 0x00000004
 MUTEX_ALL_ACCESS = 0x001F0001
 _MAX_ANCHOR_BYTES = 4096
+_PENDING_CLEANUP_LOCK = threading.RLock()
+_PENDING_CLEANUP_STORES = []
 
 
 class _SECURITY_ATTRIBUTES(ctypes.Structure):
@@ -279,6 +281,8 @@ class WindowsRegistryAnchorStore:
             try:
                 self._cleanup_constructor_failure()
             except Exception as cleanup_error:
+                with _PENDING_CLEANUP_LOCK:
+                    _PENDING_CLEANUP_STORES.append(self)
                 raise AuthenticatedPersistenceError(
                     "ANCHOR_CONSTRUCTOR_CLEANUP_FAILED"
                 ) from cleanup_error
@@ -393,18 +397,20 @@ class WindowsRegistryAnchorStore:
         failed = False
         if self._mutex is not None:
             try:
-                if self._api.close_mutex(self._mutex) is not True:
+                if self._api.close_mutex(self._mutex) is True:
+                    self._mutex = None
+                else:
                     failed = True
             except Exception:
                 failed = True
-            self._mutex = None
         if self._key is not None:
             try:
                 self._api.close_key(self._key)
+                self._key = None
             except Exception:
                 failed = True
-            self._key = None
         if failed:
+            self._poisoned = True
             raise AuthenticatedPersistenceError("ANCHOR_CONSTRUCTOR_HANDLE_CLOSE_FAILED")
 
     def close(self) -> None:
@@ -439,3 +445,34 @@ class WindowsRegistryAnchorStore:
 
     def __exit__(self, exc_type, exc, traceback):
         self.close()
+
+def retry_pending_anchor_handle_cleanup() -> int:
+    """Retry cleanup for handles retained after a failed constructor unwind.
+
+    Returns the number of stores fully cleaned. Raises while any handle remains
+    live; callers must not ignore this error during service shutdown/recovery.
+    """
+    with _PENDING_CLEANUP_LOCK:
+        pending = tuple(_PENDING_CLEANUP_STORES)
+    cleaned = 0
+    failures = []
+    for store in pending:
+        try:
+            store.close()
+        except Exception as exc:
+            failures.append(exc)
+            continue
+        with _PENDING_CLEANUP_LOCK:
+            if store in _PENDING_CLEANUP_STORES:
+                _PENDING_CLEANUP_STORES.remove(store)
+        cleaned += 1
+    if failures:
+        raise AuthenticatedPersistenceError(
+            "PENDING_ANCHOR_HANDLE_CLEANUP_FAILED"
+        ) from failures[0]
+    return cleaned
+
+
+def pending_anchor_handle_cleanup_count() -> int:
+    with _PENDING_CLEANUP_LOCK:
+        return len(_PENDING_CLEANUP_STORES)
