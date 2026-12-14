@@ -278,3 +278,8 @@ Microsoft's CreateProcessAsUserW documentation states that the caller typically 
 ### F5 challenge lifecycle implementation checkpoint — 2026-12-14
 
 A pure in-memory GuardianWebAuthnChallengeLedger prototype now binds RESUME/DISENGAGE challenges to runtime, epoch, revision, state, request and confirmation-summary digest; enforces 60-second expiry, one outstanding challenge per purpose, one-use consumption, live snapshot rechecks and the selected five-attempt cooldown. Nineteen synthetic tests are added to the focused Guardian smoke. This is not a native WebAuthn assertion verifier or trusted UI, is not wired into GuardianController, and does not authorize either transition. Windows Hello/FIDO2 integration, credential storage, trusted display and Windows 11 same-user spoof testing remain blocking.
+
+
+### F5 challenge lifecycle hosted validation — 2026-12-14
+
+Hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed 17/17 jobs. The focused Guardian smoke passed 152 tests, including 20 challenge-ledger tests; the Python 3.15 full suite passed 797 tests. Native WebAuthn, credential storage, trusted display, durable attempt guard and Windows 11 acceptance remain unimplemented and blocking.
