@@ -78,9 +78,6 @@ class GuardianExecutorPipeService:
             raise ValueError("pipe_name must use the reserved LOCAL Guardian namespace")
         # Reuse strict SID value objects instead of trusting free-form strings.
         expected_guardian = WindowsServicePeerExpectation(guardian_service_sid)
-        # Do not trust the configured service SID string alone. The live host
-        # must actually run as that restricted virtual service account.
-        verify_current_process_service_identity(expected_guardian)
         if type(expected_executor) is not WindowsPipePeerExpectation:
             raise TypeError("expected_executor must be an exact WindowsPipePeerExpectation")
         if expected_executor.process_id is None:
@@ -89,6 +86,9 @@ class GuardianExecutorPipeService:
             raise ValueError("Guardian service requires the Executor's verified Windows session ID")
         # A desktop Executor must never be accepted in the service's Session 0.
         require_interactive_session_id(expected_executor.session_id)
+        # Do not trust the configured service SID string alone. The live host
+        # must actually run as that restricted virtual service account.
+        verify_current_process_service_identity(expected_guardian)
         if type(gateway) is not GuardianActionGateway:
             raise TypeError("gateway must be an exact GuardianActionGateway")
         for value, label in (
