@@ -611,3 +611,11 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 - [x] 21 synthetic tests included in focused Guardian smoke.
 - [x] Run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed 17/17 jobs; smoke 152 tests; Python 3.15 full suite 797 tests.
 - [ ] Native Windows WebAuthn, credential provisioning, trusted UI, durable lockout and GuardianController integration remain open.
+
+
+### F5 concurrent cooldown race fix — 2026-12-14
+
+- [x] Recheck cooldown atomically at final challenge consumption; an in-flight successful assertion cannot clear a lockout triggered by concurrent invalid assertions.
+- [x] Add deterministic concurrency regression; 21 WebAuthn challenge-ledger tests.
+- [x] Hosted Windows run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011) passed 17/17 jobs across Python 3.11–3.15, three repetitions each; Python 3.15 smoke 153, full suite 798.
+- [ ] Native WebAuthn, credential lifecycle, trusted display, durable lockout and GuardianController integration remain open.
