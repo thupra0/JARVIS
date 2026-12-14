@@ -426,3 +426,16 @@ A review of the in-memory challenge ledger identified a race: a successful asser
 Hosted Windows validation for final code head: run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011), 17/17 jobs passed. Python 3.11–3.15 matrix, three repetitions per version. Python 3.15 run 1/3 passed 153 focused Guardian smoke tests, 798 full-suite tests, repository-wide compile, Job Object supervisor adapter and failure-path harness. Dedicated AppContainer isolation and bounded credential-sweep jobs passed.
 
 Still not production WebAuthn: verifier remains injected, no native assertion parsing/signature/credential validation, trusted display, protected credential store, durable cross-process lockout or GuardianController integration. Owner Windows 11 acceptance and service identity constraints remain blockers. No protected transitions enabled.
+
+
+## 2026-12-14 — CNG key ACL principal-policy hardening
+
+Reviewed guardian/windows_cng.py against DECISIONS.md §12.6 and found the existing ACL policy implicitly allowed SYSTEM plus the Guardian service SID, while the selected design calls for Guardian plus an owner-authorized maintenance identity. Changed the signer to require an explicit, distinct maintenance SID whenever protected ACL checks are enabled. The owner and exact two allowed ACE principals must be either the Guardian service SID or configured maintenance SID; SYSTEM is not silently added. Renamed the status field to key_acl_principals_verified.
+
+Reviewed guardian/windows_identity.py and found that the descriptor inspector parses ACE types/flags and SIDs but not ACE access-mask semantics. Its docstring now explicitly states this limitation. Microsoft documentation does not provide an authoritative KSP generic mapping in the references reviewed, so the code does not guess. This is principal-structure validation only, not proof of signing-only access, key non-deletion or immutable ACL. Production key custody remains blocked.
+
+Added tests/test_guardian_windows_cng_policy.py with 11 pure policy tests, updated the Windows CNG test to require the maintenance SID, and included the pure policy suite in the focused Guardian smoke.
+
+Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed **17/17 jobs**. Focused Guardian smoke passed **164 tests**, Python 3.15 full suite passed **810 tests**, and all 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
+
+No key provisioning, registry anchor, SQLite integration, service installation, privilege change, local Windows 11 experiment, protected action or merge occurred.
