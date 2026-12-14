@@ -119,9 +119,17 @@ def _snapshot_matches(
     ):
         return False
     if request.purpose is WebAuthnPurpose.RESUME:
-        return snapshot.state is GuardianState.FROZEN and not snapshot.action_gate_open
+        return (
+            snapshot.state is GuardianState.FROZEN
+            and not snapshot.action_gate_open
+            and not snapshot.interrupted_shutdown
+        )
     if request.purpose is WebAuthnPurpose.DISENGAGE:
-        return snapshot.state is GuardianState.RUNNING and snapshot.action_gate_open
+        return (
+            snapshot.state is GuardianState.RUNNING
+            and snapshot.action_gate_open
+            and not snapshot.interrupted_shutdown
+        )
     return False
 
 
@@ -215,13 +223,25 @@ class GuardianWebAuthnChallengeLedger:
             raise ValueError("purpose must be an exact WebAuthnPurpose")
         summary = _validate_summary(confirmation_summary)
         if purpose is WebAuthnPurpose.RESUME:
-            if snapshot.state is not GuardianState.FROZEN or snapshot.action_gate_open:
-                raise WebAuthnChallengeError("RESUME challenge requires a closed FROZEN snapshot")
+            if (
+                snapshot.state is not GuardianState.FROZEN
+                or snapshot.action_gate_open
+                or snapshot.interrupted_shutdown
+            ):
+                raise WebAuthnChallengeError(
+                    "RESUME challenge requires a closed, non-interrupted FROZEN snapshot"
+                )
             if request_id is not None:
                 raise ValueError("RESUME challenge does not accept a caller request_id")
         elif purpose is WebAuthnPurpose.DISENGAGE:
-            if snapshot.state is not GuardianState.RUNNING or not snapshot.action_gate_open:
-                raise WebAuthnChallengeError("DISENGAGE challenge requires an open RUNNING snapshot")
+            if (
+                snapshot.state is not GuardianState.RUNNING
+                or not snapshot.action_gate_open
+                or snapshot.interrupted_shutdown
+            ):
+                raise WebAuthnChallengeError(
+                    "DISENGAGE challenge requires a non-interrupted open RUNNING snapshot"
+                )
             if type(request_id) is not str or _REQUEST_ID_RE.fullmatch(request_id) is None:
                 raise ValueError("DISENGAGE challenge requires a bounded request_id")
 
