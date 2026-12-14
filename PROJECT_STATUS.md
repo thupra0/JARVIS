@@ -311,3 +311,13 @@ The CNG change is principal-identity hardening only, not production key custody.
 - [x] Add 11 pure policy tests and include them in focused Guardian smoke.
 - [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs; Python 3.15 smoke 164, full suite 810.
 - [ ] Establish Microsoft Platform Crypto Provider/Software KSP access-mask behavior and validate actual service/maintenance tokens on owner Windows 11. No production key provisioned or used.
+
+
+## 2026-12-14 — Authenticated SQLite repository reference adapter added
+
+- [x] Add guardian/authenticated_sqlite_repository.py with signed state/audit records and an injected atomic monotonic-anchor CAS interface.
+- [x] Full verification on reads; explicit FROZEN first-install only; no silent adoption/repair.
+- [x] Reverify full snapshot under SQLite write lock; SQLite-first/anchor-second commit; post-anchor full readback before reporting success.
+- [x] Bound audit history and reject malformed SQLite column types/lengths.
+- [x] Add trigger-tamper, malformed-column, oversized-history and concurrent-writer tests.
+- [ ] Concrete protected HKLM anchor, production CNG key provisioning/ACL, crash/power-loss and backup recovery, GuardianController integration and owner Windows 11 acceptance remain open. Test anchor and signer are synthetic; this is not authoritative production persistence.
