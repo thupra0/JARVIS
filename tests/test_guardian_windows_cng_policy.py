@@ -67,6 +67,13 @@ class GuardianCngKeyAclPolicyTests(unittest.TestCase):
             self.validate(guardian_service_sid=OTHER_SID)
         self.assertEqual(caught.exception.code, "CNG_GUARDIAN_SERVICE_SID_INVALID")
 
+    def test_interactive_user_sid_cannot_be_maintenance_identity(self):
+        with self.assertRaises(CngKeyPolicyError) as caught:
+            self.validate(maintenance_sid=OTHER_SID)
+        self.assertEqual(
+            caught.exception.code, "CNG_MAINTENANCE_SID_INVALID"
+        )
+
     def test_invalid_maintenance_sid_is_rejected(self):
         with self.assertRaises(CngKeyPolicyError) as caught:
             self.validate(maintenance_sid="not-a-sid")
