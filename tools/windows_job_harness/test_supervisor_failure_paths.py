@@ -165,6 +165,60 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
             for handle in child_handles:
                 windows_job.kernel32.CloseHandle(handle)
 
+    def test_terminate_all_and_verify_waits_for_parent_and_descendant_drain(self):
+        supervisor = WindowsJobSupervisor()
+        try:
+            with tempfile.TemporaryDirectory(prefix="jarvis-job-drain-") as temp:
+                pid_file = Path(temp) / "children.txt"
+                child_code = "import time; time.sleep(60)"
+                parent_code = (
+                    "import subprocess,sys,time,pathlib; "
+                    "children=[subprocess.Popen([sys.executable,'-c',sys.argv[2]]) "
+                    "for _ in range(4)]; "
+                    "pathlib.Path(sys.argv[1]).write_text('\\n'.join(str(p.pid) for p in children)); "
+                    "time.sleep(60)"
+                )
+                parent = supervisor.launch(
+                    sys.executable,
+                    ["-c", parent_code, str(pid_file), child_code],
+                )
+                child_pids = wait_for_pid_file(pid_file, expected=4)
+
+                # Confirm real descendants joined the Job Object, then release
+                # our extra process-object references before checking accounting.
+                for pid in child_pids:
+                    handle = windows_job.kernel32.OpenProcess(
+                        windows_job.PROCESS_QUERY_LIMITED_INFORMATION
+                        | windows_job.SYNCHRONIZE,
+                        False,
+                        pid,
+                    )
+                    self.assertTrue(handle, f"could not open child process {pid}")
+                    member = windows_job.BOOL()
+                    self.assertTrue(
+                        windows_job.kernel32.IsProcessInJob(
+                            handle, supervisor._job, ctypes.byref(member)
+                        )
+                    )
+                    self.assertTrue(member.value, f"child {pid} escaped Job Object")
+                    self.assertTrue(windows_job.kernel32.CloseHandle(handle))
+
+                self.assertTrue(
+                    supervisor.terminate_all_and_verify(
+                        exit_code=0xBEEF, timeout_ms=10000
+                    ),
+                    "Job Object did not reach ActiveProcesses == 0",
+                )
+                self.assertEqual(supervisor._query_active_process_count(), 0)
+                self.assertEqual(supervisor.wait(parent, timeout_ms=0), 0xBEEF)
+                print(
+                    "[PASS] TerminateJobObject plus retained-handle release and "
+                    "JobObjectBasicAccountingInformation verified parent and "
+                    "descendant drain (ActiveProcesses=0)."
+                )
+        finally:
+            supervisor.close()
+
     def test_partial_initialization_closes_created_job_handle(self):
         original_create_job = windows_job.kernel32.CreateJobObjectW
         original_close = windows_job.kernel32.CloseHandle
