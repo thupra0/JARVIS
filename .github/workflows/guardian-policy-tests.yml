@@ -68,6 +68,7 @@ jobs:
           git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "allowlisted synthetic fixture" | Out-Null
           $allowlistOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -RepositoryRoot $temp -ScanReachableHistory 2>&1 | Out-String)
           $allowlistExit = $LASTEXITCODE
+          $global:LASTEXITCODE = 0
           if ($allowlistExit -ne 0) { Write-Output $allowlistOutput; throw "Allowlisted synthetic fixture expected exit 0, got $allowlistExit" }
           if ($allowlistOutput.Contains($allowlisted)) { throw "Scanner leaked an allowlisted synthetic value" }
 
@@ -81,6 +82,7 @@ jobs:
           Write-Output "Synthetic fixture diagnostic: tracked=$($trackedFixture -contains 'fixture.md'), length=$fileLength"
           $currentOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -RepositoryRoot $temp 2>&1 | Out-String)
           $currentExit = $LASTEXITCODE
+          $global:LASTEXITCODE = 0
           if ($currentExit -ne 1) { Write-Output $currentOutput; throw "Current-file fixture expected exit 1, got $currentExit" }
           if ($currentOutput.Contains($positive)) { throw "Scanner leaked a synthetic credential value" }
           if (-not $currentOutput.Contains("fixture.md:1")) { throw "Scanner omitted the synthetic file/line location" }
@@ -90,6 +92,7 @@ jobs:
           git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove positive synthetic finding" | Out-Null
           $historyOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -RepositoryRoot $temp -ScanReachableHistory 2>&1 | Out-String)
           $historyExit = $LASTEXITCODE
+          $global:LASTEXITCODE = 0
           if ($historyExit -ne 1) { Write-Output $historyOutput; throw "History fixture expected exit 1, got $historyExit" }
           if ($historyOutput.Contains($positive)) { throw "History scan leaked a synthetic credential value" }
           if (-not $historyOutput.Contains("fixture.md")) { throw "History scan omitted the synthetic changed path" }
