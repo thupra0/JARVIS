@@ -179,3 +179,15 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 **Guardian is NOT production-ready for real desktop automation or ERP access.** Existing components include foundations and prototypes, but there is not yet a proven production Guardian-to-Core/Executor trust boundary, trusted key provisioning, verified installed service identities, or complete process isolation and recovery.
 
 The owner must run local Windows 11 acceptance commands and approve separately gated machine-level actions. No production service installation, administrator elevation, protected-action enablement, real desktop automation or ERP access is authorised by this worklist.
+
+
+## 2026-12-14 — Policy decisions selected under owner delegation
+
+- The owner delegated security-policy choices to the assistant. Selected decisions are in DECISIONS.md §12.
+- F3 transport: Windows local named pipes only for v1, with mutual OS authentication, first-instance/DACL protection, remote-client rejection and bounded authenticated framing.
+- F4 authorization: exact-action, one-use, short-lived capability; no retry after ambiguous acknowledgements.
+- F5 human auth: Windows WebAuthn with user verification; no password/voice/AI fallback. Enrollment, trusted display, credential recovery and assertion verification are still unimplemented.
+- F6 FREEZE: every operation needs an explicit cancellation class; OUTCOME_UNKNOWN and unclassified operations remain disabled.
+- F8 launch: offline Guardian-owned CreateProcessAsUserW prototype only with existing service-token privileges. No new privilege grant or fallback broker/service model.
+- B1–B4: WebAuthn confirmation, five-second cooperative shutdown, ten-second initial termination verification, fail-closed interrupted recovery, authenticated SQLite records plus protected monotonic anchor.
+- These decisions close policy selection only. Guardian is NOT PRODUCTION-READY; both primary acceptance goals remain open. No protected operations are enabled.
