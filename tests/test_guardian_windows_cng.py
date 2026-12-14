@@ -84,7 +84,7 @@ class GuardianWindowsCngTests(unittest.TestCase):
                 key_name,
                 require_hardware=True,
                 guardian_service_sid="S-1-5-80-1-2-3-4-5",
-                maintenance_sid="S-1-5-21-10-20-30-1001",
+                maintenance_sid="S-1-5-80-9-8-7-6-5",
             )
         self.assertEqual(caught.exception.code, "CNG_PROVIDER_NOT_HARDWARE_BACKED")
 
