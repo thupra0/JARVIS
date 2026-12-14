@@ -194,3 +194,18 @@ This is hosted Windows runner evidence, not owner Windows 11 acceptance. The cre
 
 ### Remaining production gates
 The supervisor drain adapter is still not wired into GuardianController's complete shutdown-evidence provider. Job accounting covers only processes associated with that Job Object; it does not resolve the CreateProcessW/JOB_LIST creator-death window, processes created outside the Job Object, or non-process resource release. Real restricted SCM service startup, service-object DACLs, Session 0 to interactive IPC, production key custody, WebAuthn, authenticated anti-rollback persistence, cross-process emergency controls, independent same-user review and owner Windows 11 acceptance remain open. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+
+## 2026-12-14 — Real AppContainer Guardian pipe integration verified
+
+- [x] Add a standard-user-only end-to-end harness that launches a separate Python Executor inside a disposable AppContainer, suspended and assigned to its Job Object before resume.
+- [x] Run the real `GuardianExecutorPipeService`, named-pipe transport, authenticated session handshake, `GuardianActionGateway`, `ExecutorGuardianClient` and `GuardianBoundExecutor` across the process boundary.
+- [x] Server verifies the actual AppContainer peer process identity (PID + creation FILETIME + user/session/package identity) before accepting the authenticated session.
+- [x] Execute one synthetic bounded READ_ONLY operation. Exactly one Executor handler invocation occurred.
+- [x] Verify four authenticated attacks were denied: unregistered `process.launch`, `ACTION_EXECUTE` without a grant, replay of a consumed capability, and forged `ACTION_COMPLETE` without a started action.
+- [x] Verify Guardian pending grants and in-flight action state are empty after the client disconnects.
+- [x] The same-user standard-token probe also rejected unauthenticated pipe connections before HELLO/session establishment.
+- [x] Verify latest PR-head hosted run [49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808895): **17/17 jobs passed**. Python 3.15 run 1/3 passed repository-wide compilation, **747 full-suite tests**, **131 Guardian smoke tests**, and the Job Object drain harness (`ActiveProcesses=0`).
+
+### Explicit limits of this integration evidence
+The E2E server runs as a standard-user test process, not the installed `NT SERVICE\\JARVISGuardian` account. The harness deliberately substitutes the server's service-SID verification and the client-side service-SID check; the test client binds to the expected live server PID and same user SID. The server-side AppContainer client identity verification and authenticated IPC handshake are real. The controller/repository fixture is in-memory and the handler is a synthetic bounded read-only fixture, not real filesystem automation. This does not validate the restricted SCM service identity, service-object DACL, Session 0 to interactive-session IPC, production persistence, owner Windows 11, or real side effects. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
