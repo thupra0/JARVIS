@@ -2,7 +2,7 @@
 
 - Branch: `chatgpt/guardian-production-hardening`
 - Prepared: 2026-12-14
-- Status: **Security policy choices delegated and recorded; implementation and acceptance gates remain open**
+- Status: **Guardian policy choices delegated/selected; implementation and acceptance gates remain open**
 - This file contains choices for the human owner. Explicitly approved choices are marked below; all other choices remain open. No unapproved choice is inferred.
 - Engineering documentation and static review may continue without these decisions. Harness implementation, process experiments and GuardianController implementation remain gated as described below.
 
@@ -194,26 +194,26 @@ These questions must be resolved before a production GuardianController or IPC i
 - After a crash or machine restart, Guardian starts in `FROZEN`. No automation or protected action is enabled until the owner explicitly authorizes recovery through Guardian.
 - Updates and uninstall are owner-authorized maintenance operations. They use a separate, narrowly scoped elevated maintenance process with an audit trail. Uninstall requires explicit owner approval.
 
-**Approval boundary:** this decision approves Guardian's identity and deployment model only. It does not select or approve the Core/Executor identity mechanism, three Windows services, AppContainer, a broker design, a production installer, process DACL implementation, or any protected desktop/ERP operation. These require their own engineering evidence and, where applicable, owner review.
+**Approval boundary:** F2 approves Guardian's identity and deployment model only. F7 separately selects distinct Core/Executor AppContainer identities for offline prototyping; it does not approve production deployment, three Windows services, a broker design, a production installer, process DACL implementation, or any protected desktop/ERP operation. These require their own engineering evidence and Windows 11 acceptance.
 
 ### F3. IPC transport and server identity
 
-**Status: OPEN.** Compare Windows named pipes, local sockets and supported RPC options. The selected design must authenticate both directions: clients verify they are talking to the real Guardian endpoint, and Guardian verifies client identity/role. Endpoint squatting, remote access, stale endpoints and duplicate Guardian instances must be addressed.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Windows local named pipes are the sole v1 transport, with first-instance creation, explicit DACL, remote-client rejection, mutual OS identity authentication and bounded authenticated framing. Endpoint squatting, remote access, stale endpoints, duplicate instances and cross-session operation remain implementation/acceptance gates. See DECISIONS.md §12.1.
 
 ### F4. Authorization capability and retry semantics
 
-**Status: OPEN.** The protocol must bind each one-use authorization to the exact Executor, operation, target, parameters, state epoch and expiry. Consumption must be atomic before the side effect. A lost response must not cause an unsafe automatic retry.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Use exact-action, one-use, short-lived capabilities bound to Executor process/connection, operation, canonical target/parameter digest, request, runtime, epoch and expiry. Consume atomically before STARTED; never retry after an ambiguous acknowledgement. See DECISIONS.md §12.2.
 
 ### F5. Human authentication and emergency UI
 
-**Status: OPEN.** The existing FREEZE/DISENGAGE semantics remain owner-approved. The exact Guardian-controlled UI/authentication mechanism, resume authentication, DISENGAGE confirmation, lockout and recovery remain unresolved as listed in `DECISIONS.md`.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Use Windows WebAuthn with user verification for resume and pre-DISENGAGE confirmation; no password, voice or AI fallback. Credential enrollment, assertion verification, trusted display, lockout and recovery remain unimplemented and block enablement. See DECISIONS.md §12.3 and docs/GUARDIAN_WEBAUTHN_DESIGN.md.
 
 
 ### F6. FREEZE handling for already-started actions
 
 **Question:** Once Guardian atomically closes the action gate and enters FROZEN, what cancellation/containment policy applies to each class of action that had already started?
 
-**Status: OPEN.** The approved immediate FREEZE semantics remain unchanged: close the gate immediately, cancel queued work, and block new actions. The current decisions do not define whether an already-started file operation, application launch, download, browser navigation or command is cooperatively cancelled, terminated, allowed to reach a safe point, or reported as outcome-unknown.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Every operation must declare CANCEL_BEFORE_SIDE_EFFECT, TERMINATE_AND_VERIFY, FINISH_TO_SAFE_POINT or OUTCOME_UNKNOWN. Current policy code defaults to OUTCOME_UNKNOWN and permits only CANCEL_BEFORE_SIDE_EFFECT; other classes remain disabled until their supervisor/evidence providers exist. See DECISIONS.md §12.4. This does not implement cancellation.
 
 **Safe interim constraint:** issue FREEZE immediately; do not wait for an Executor acknowledgement before closing the authorization gate. Revoke outstanding unused authorizations and classify already-started work separately. Do not claim rollback or successful cancellation without evidence. Do not enable an operation with unbounded or undefined in-flight cancellation behaviour. Record the operation-specific policy and verification evidence before enabling that operation.
 
