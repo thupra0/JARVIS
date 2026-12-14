@@ -288,3 +288,16 @@ The prototype uses an injected verifier and synthetic RP ID/origin. It is not pr
 - [x] Latest hosted Windows run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011) passed 17/17 jobs across Python 3.11–3.15 (three repetitions per version), including focused smoke, full suite, repository-wide compile and Windows harnesses.
 - [x] Python 3.15 run 1/3 reports 153 focused smoke tests and 798 full-suite tests.
 - [ ] Native WebAuthn, credential enrollment/storage/revocation, trusted confirmation display, durable lockout, GuardianController integration and owner Windows 11 same-user acceptance remain open. No protected transition enabled.
+
+
+## 2026-12-14 — CNG key ACL principal-policy hardening and CI green
+
+- [x] CNG ACL checks require both the Guardian service SID and an explicit, distinct maintenance SID.
+- [x] Remove implicit SYSTEM trust; the only allowed principals are the two explicit configured identities.
+- [x] Require protected DACL, exactly two simple allow ACEs and trusted owner; status field is key_acl_principals_verified.
+- [x] Add 11 pure policy tests and include them in focused Guardian smoke.
+- [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed **17/17 jobs**; focused smoke passed **164 tests**, Python 3.15 full suite **810 tests**.
+- [ ] ACE access-mask semantics are not validated; no KSP-specific generic mapping is assumed. Actual Windows 11 provider/token ACL validation remains blocking.
+- [ ] Key provisioning, authenticated SQLite integration, HKLM monotonic anchor and crash/recovery acceptance remain open.
+
+The CNG change is principal-identity hardening only, not production key custody. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
