@@ -316,3 +316,10 @@ The standalone reference adapter's generic launch() path previously created a su
 - [x] Update the Windows failure-path harness to inject a creation-time membership-verification failure rather than a post-creation assignment failure.
 
 **Important remaining limit:** this removes the known deterministic post-return/pre-assignment gap for the generic path. It does not prove what happens if the creator is terminated while CreateProcessW itself is in progress with PROC_THREAD_ATTRIBUTE_JOB_LIST. The Windows API contract/recovery question in §4.2 remains unresolved; a finite set of clean race trials cannot establish atomic rollback. This reference adapter is still not wired into GuardianController or a real restricted SCM service, and does not provide complete process-creation coverage or non-process resource evidence. No production readiness claim follows from this change.
+
+
+### Validation update — hosted Windows run 49327878641
+
+The final PR-head workflow run 49327878641 completed **17/17 jobs successfully**. Each of the 15 Python matrix jobs (3.11–3.15, three repetitions each) passed the focused Guardian smoke, repository-wide compile, full unit suite, real Windows Job Object supervisor adapter, Windows supervisor failure-path harness, AppContainer identity/process-object probes and AppContainer launch/DACL probe. Python 3.15 run 1/3 explicitly reported 132 focused smoke tests and 777 full-suite tests; the native supervisor adapter reported Job Object ActiveProcesses=0 and the failure-path harness passed.
+
+This hosted evidence validates the updated reference path on Windows Server runners. It does not settle the creator-death-while-inside-CreateProcessW/JOB_LIST API-contract case, prove the production restricted service identity, or replace owner Windows 11 acceptance.
