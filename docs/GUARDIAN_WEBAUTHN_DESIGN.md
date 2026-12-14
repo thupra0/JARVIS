@@ -124,7 +124,7 @@ If the trusted display requirement cannot be met, WebAuthn is not sufficient for
 
 ## 10. Implementation status
 
-No WebAuthn registration, assertion parser, signature verifier, credential store, trusted UI or Guardian adapter has been implemented. This document is a design contract only. Keep the human authorization verifier unavailable and protected transitions disabled until the tests above pass.
+A pure in-memory challenge lifecycle prototype now exists; see the 2026-12-14 checkpoint above. No native WebAuthn registration, assertion parser, signature verifier, protected credential store, trusted UI or GuardianController adapter has been implemented. This document remains a design contract. Keep the human authorization verifier unavailable and protected transitions disabled until the native and Windows 11 tests above pass.
 
 
 ## 2026-12-14 — Native WebAuthn UI boundary clarification
@@ -144,3 +144,19 @@ Required design consequences:
 Microsoft references:
 - [WebAuthNAuthenticatorGetAssertion](https://learn.microsoft.com/en-us/windows/win32/api/webauthn/nf-webauthn-webauthnauthenticatorgetassertion) — HWND is the window used to display the UI; the API returns a signed assertion.
 - [Windows WebAuthn API](https://learn.microsoft.com/en-us/windows/win32/api/_webauthn/) — native API surface and supporting structures.
+
+
+## 2026-12-14 — Pure challenge lifecycle prototype added
+
+A pure, in-memory challenge ledger now exists in guardian/webauthn_challenge.py, with 19 synthetic tests in tests/test_guardian_webauthn_challenge.py and inclusion in tools/guardian_smoke_test.py.
+
+Implemented prototype properties:
+- one-use 32-byte random challenge, encoded for the native WebAuthn client;
+- binding to purpose (RESUME or DISENGAGE), runtime ID, epoch, revision, exact Guardian state, request ID and SHA-256 digest of the canonical confirmation summary;
+- maximum 60-second lifetime and at most one outstanding challenge per transition purpose;
+- current snapshot rechecked before and after assertion verification;
+- concurrent verification reservation, cancellation and full invalidation hooks;
+- five invalid assertions in a rolling 60-second window trigger a 60-second cooldown;
+- strict bounded assertion input and exact-True verifier result; exceptions, stale snapshots, expiry, replay and clock rollback fail closed.
+
+The verifier is an injected protocol/test double only. The ledger does not call WebAuthNAuthenticatorGetAssertion, parse clientDataJSON/authenticator data, verify signatures, enroll/store credentials, establish a trusted display, persist cooldown state, or integrate with GuardianController. The RP ID/origin values used by tests are synthetic and are not production values. The native WebAuthn adapter and trusted display remain mandatory blockers; keep RESUME and DISENGAGE unavailable in production.
