@@ -136,3 +136,14 @@ The bounded repository scanner no longer contains a synthetic-value allowlist. T
 Latest scanner commits are `272e427cf4a7e46400a790741e5b2461c3a35966f6cc1b821e1fe8855b76eac1` and `883dfb5d024554e25802b8a646bf83c9d9ac3b78319bafe12dbe29005df689a6`. Validation of these commits is pending: the earlier 14/14 run 49229861365 predates them, and no new workflow run was returned by the queried commit/event lookup. The scanner remains limited to six credential patterns and is not a full secret/privacy audit.
 
 Guardian remains **NOT PRODUCTION-READY**. Protected actions remain disabled pending the production service/identity boundary, cross-session IPC, key custody, human authentication, authenticated anti-rollback persistence, emergency-control transport/recovery, complete process containment, operation-specific cancellation, independent red-team review and owner Windows 11 acceptance.
+
+## 2026-12-14 — Scanner history finding investigation
+
+- [x] Run latest scanner/no-allowlist change in hosted CI: runs 49244685321, 49244874761 and 49245145455 all passed the 12 Python matrix jobs and standard-user AppContainer probe, but the repository-history scanner step failed.
+- [x] Confirm current tracked-file scan reports no matches for the six configured patterns.
+- [x] Confirm the history finding is an AWS-pattern match attributed to `.github/workflows/guardian-policy-tests.yml`; the scanner suppresses values and reports only pattern/path.
+- [x] Add commit provenance to history findings and ensure the Git log format actually includes commit IDs (`--format='commit %H'`).
+- [ ] Inspect the exact historical commit/line behind the AWS-shaped workflow match. Do not restore a global value allowlist. If it is a synthetic test fixture, use a narrowly scoped, auditable exception tied to the exact fixture provenance and add a negative test proving the same value elsewhere is still detected.
+- [ ] Verify run 49245441557 on the latest scanner commit; its jobs were not yet available when this note was written.
+
+The failure is not proof of a live credential. It is an unresolved historical pattern match and must be investigated, not silently suppressed. All other jobs in runs 49244685321, 49244874761 and 49245145455 completed successfully. Guardian remains NOT PRODUCTION-READY.
