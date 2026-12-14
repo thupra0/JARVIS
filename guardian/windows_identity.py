@@ -2182,7 +2182,20 @@ class WindowsCngApi:
         return bytes(buffer[:returned.value])
 
     def inspect_security_descriptor(self, descriptor: bytes) -> tuple[str, tuple[str, ...], bool, int]:
-        """Return owner SID, allowed ACE SIDs, DACL protection and ACE count.
+        owner_sid, allowed_aces, protected, ace_count = (
+            self.inspect_security_descriptor_with_masks(descriptor)
+        )
+        return (
+            owner_sid,
+            tuple(sorted(sid for sid, _mask in allowed_aces)),
+            protected,
+            ace_count,
+        )
+
+    def inspect_security_descriptor_with_masks(
+        self, descriptor: bytes
+    ) -> tuple[str, tuple[tuple[str, int], ...], bool, int]:
+        """Return owner SID, (allow ACE SID, mask) pairs, DACL protection and count.
 
         This is structural/principal inspection only. It rejects deny,
         inherited, object, callback and unknown ACE types, but it does not
@@ -2273,7 +2286,7 @@ class WindowsCngApi:
         if not 1 <= size_info.AceCount <= 64:
             raise OSError("CNG key DACL ACE count is outside bounds")
 
-        allowed_sids = []
+        allowed_aces = []
         for index in range(int(size_info.AceCount)):
             ace_pointer = ctypes.c_void_p()
             if not self._advapi32.GetAce(
@@ -2298,11 +2311,17 @@ class WindowsCngApi:
             sid_length = int(self._advapi32.GetLengthSid(sid_pointer))
             if sid_length <= 0 or header.AceSize < 8 + sid_length:
                 raise OSError("CNG key DACL ACE SID is truncated")
-            allowed_sids.append(sid_text(sid_pointer))
+            allowed_aces.append((sid_text(sid_pointer), int(ace.Mask)))
 
+        allowed_sids = [sid for sid, _mask in allowed_aces]
         if len(set(allowed_sids)) != len(allowed_sids):
-            raise OSError("CNG key DACL contains duplicate allow principals")
-        return owner_sid, tuple(sorted(allowed_sids)), dacl_protected, int(size_info.AceCount)
+            raise OSError("security descriptor contains duplicate allow principals")
+        return (
+            owner_sid,
+            tuple(sorted(allowed_aces)),
+            dacl_protected,
+            int(size_info.AceCount),
+        )
 
     def free_object(self, handle: int, operation: str = "NCryptFreeObject") -> None:
         if type(handle) is not int or handle <= 0:
