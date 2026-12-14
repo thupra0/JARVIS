@@ -288,3 +288,8 @@ Hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994
 ### Authenticated persistence key ACL checkpoint — 2026-12-14
 
 CNG key ACL principal checks now require exactly the Guardian service SID and an explicitly configured distinct maintenance SID; SYSTEM is not implicitly trusted. The code only verifies protected DACL structure/principals, not ACE access masks or provider-specific KSP permissions. The field is deliberately named key_acl_principals_verified. Do not treat it as proof of signing-only access or production key custody. Windows 11 access-mask validation and key provisioning remain blocking.
+
+
+### Authenticated SQLite prototype hosted validation — 2026-12-14
+
+Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed 17/17 jobs. Focused Guardian smoke passed 187 tests; Python 3.15 full suite passed 833 tests. The repository prototype uses a synthetic HMAC signer and in-memory anchor interface only. Protected HKLM anchor, CNG key provisioning/access-mask acceptance, crash/power-loss and backup recovery, GuardianController wiring and owner Windows 11 acceptance remain blocking.
