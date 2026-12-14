@@ -249,6 +249,23 @@ def main() -> int:
             working_directory=str(temp_path),
             resume_immediately=False,
         )
+        attacker_expectation = supervisor.appcontainer_peer_expectation(
+            attacker_process,
+            expected_appcontainer_sid=package_sid,
+        )
+        if (
+            attacker_expectation.user_sid != expected_executor.user_sid
+            or attacker_expectation.appcontainer_sid != expected_executor.appcontainer_sid
+            or attacker_expectation.session_id != expected_executor.session_id
+            or attacker_expectation.process_id == expected_executor.process_id
+            or attacker_expectation.process_creation_time_100ns
+            == expected_executor.process_creation_time_100ns
+        ):
+            raise AssertionError(
+                "peer impersonation fixture did not share user/package/session "
+                "while using a distinct process instance"
+            )
+
         server_thread = threading.Thread(
             target=serve, name="guardian-peer-impersonation-e2e", daemon=True
         )
