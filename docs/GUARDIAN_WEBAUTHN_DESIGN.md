@@ -125,3 +125,22 @@ If the trusted display requirement cannot be met, WebAuthn is not sufficient for
 ## 10. Implementation status
 
 No WebAuthn registration, assertion parser, signature verifier, credential store, trusted UI or Guardian adapter has been implemented. This document is a design contract only. Keep the human authorization verifier unavailable and protected transitions disabled until the tests above pass.
+
+
+## 2026-12-14 — Native WebAuthn UI boundary clarification
+
+Microsoft's native WebAuthNAuthenticatorGetAssertion API takes an HWND described as the window handle used to display the UI. A Session 0 Guardian service cannot assume it owns a usable interactive window. The call therefore belongs in a fixed interactive user-session component, while Guardian remains the authority that creates the nonce-bound challenge and independently verifies the returned assertion.
+
+The HWND parameter does **not** by itself prove that the owner saw the exact Guardian transition details. The Windows-owned authenticator UI proves the authenticator ceremony/user-verification path; the project must separately prove that the surrounding trusted confirmation surface displays the exact transition, state, epoch and consequences, and that same-user malware cannot spoof, replace or overlay that information. A challenge digest bound to the assertion prevents substitution after Guardian issues it, but it does not prove that the human was shown the corresponding digest contents.
+
+Required design consequences:
+- The interactive client must be a fixed, signed, least-privilege component; it cannot choose transition purpose, challenge, epoch, RP ID or credential policy.
+- Guardian sends a typed, authenticated confirmation request. The client renders the exact canonical details supplied by Guardian, then invokes Windows WebAuthn with a valid HWND.
+- Guardian verifies the assertion independently and consumes the challenge once. The UI process's Boolean result is never authority.
+- Session 0/service restart, disconnected session, RDP, fast user switching, multiple concurrent authenticator requests, UI timeout, overlay/spoof risk or inability to prove the trusted display all fail closed.
+- Before a new authenticator operation, abort any other in-progress operation in that authenticator session using WebAuthNCancelCurrentOperation as required by the API remarks.
+- If the exact transaction display cannot be trusted against the same-user attacker, WebAuthn user verification alone is insufficient for RESUME or pre-DISENGAGE. Keep those transitions disabled.
+
+Microsoft references:
+- [WebAuthNAuthenticatorGetAssertion](https://learn.microsoft.com/en-us/windows/win32/api/webauthn/nf-webauthn-webauthnauthenticatorgetassertion) — HWND is the window used to display the UI; the API returns a signed assertion.
+- [Windows WebAuthn API](https://learn.microsoft.com/en-us/windows/win32/api/_webauthn/) — native API surface and supporting structures.
