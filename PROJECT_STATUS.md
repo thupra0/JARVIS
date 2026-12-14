@@ -235,3 +235,15 @@ Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/
 
 ### Explicit limits
 The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provider, key ACL/provisioning/rotation, protected HKLM monotonic-anchor DACL, SQLite transaction integration, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
+
+
+## 2026-12-14 — Generic Job Object launch path hardened
+
+- [x] Replace generic CreateProcessW then AssignProcessToJobObject with PROC_THREAD_ATTRIBUTE_JOB_LIST creation-time assignment.
+- [x] Verify membership through the retained process handle before resume.
+- [x] Register retained process/thread handles before resume; retain unresolved cleanup and report cleanup failure.
+- [x] Add regression coverage for attribute binding and registry-before-resume ordering; update the Windows failure harness for membership-verification failure.
+- [ ] Resolve creator death while inside CreateProcessW/JOB_LIST; the public contract and current evidence do not establish atomic rollback/cleanup.
+- [ ] Integrate the reviewed supervisor with GuardianController and the real restricted service, with complete process/resource evidence.
+
+This is reference-adapter hardening only. No local Windows 11 harness was run in this environment. No service installation, privilege grant, machine change, real automation or merge was performed. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
