@@ -81,39 +81,29 @@ These are separate from harness setup. The harness choices do not decide Guardia
 
 ### B1. DISENGAGE confirmation
 
-Choose the Guardian-controlled confirmation interaction and its timeout/cancellation behaviour *before* entering DISENGAGING.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Require a fresh Windows WebAuthn assertion with user verification and a separate explicit confirmation before Guardian commits DISENGAGING. The challenge binds the exact transition, runtime and state epoch. No password, voice or AI fallback is permitted. Credential enrollment, assertion verification and trusted display remain implementation/acceptance gates. See DECISIONS.md §12.3 and docs/GUARDIAN_WEBAUTHN_DESIGN.md.
 
-**Constraint already approved:** confirmation is required before shutdown begins; after DISENGAGING starts, the current runtime cannot recover to RUNNING/FROZEN or cancel the shutdown.
+**Constraint retained:** after DISENGAGING starts, the current runtime cannot recover to RUNNING/FROZEN or cancel the shutdown.
 
 ### B2. Graceful shutdown and escalation
 
-Choose how long workers get to stop cooperatively, what escalation is permitted, and how a stalled shutdown is shown.
-
-**Constraint already approved:** a timeout or unresponsive worker must never be treated as successful shutdown. If termination cannot be verified, Guardian remains DISENGAGING.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Use a five-second cooperative shutdown window. Only after the production containment contract is proven may Guardian request termination through the exact retained Job Object/process handles. Use a ten-second initial verification window; if the required stopped/resource predicate is not independently proven, remain DISENGAGING and surface an incomplete/stalled state. Never treat a timeout or API success code as successful shutdown. See DECISIONS.md §12.5.
 
 ### B3. Interrupted-shutdown recovery
 
-Choose the human-led startup procedure after Guardian crashes or Windows restarts during DISENGAGING.
-
-**Constraint already approved:** startup fails closed; it must not silently resume normal automation or pretend the prior shutdown completed.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** A persisted DISENGAGING state remains blocked after restart. Never restore the old runtime. Owner-authorized maintenance may create a new FROZEN runtime only after independent evidence proves required prior processes/resources are safe. Missing, corrupt, rolled-back or ambiguous state blocks recovery. See DECISIONS.md §12.5.
 
 ### B4. Persistence
 
-Choose the state/log format, atomic-write strategy, and corruption-recovery procedure.
-
-**Constraint already approved:** missing, corrupt or ambiguous state fails closed.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Keep SQLite for transactional state/audit, but require ECDSA P-256/SHA-256 record signatures through Windows CNG/KSP, an append-only audit chain and a separate protected HKLM monotonic revision/digest anchor. Any mismatch fails closed; no automatic backup rollback. See DECISIONS.md §12.6 and docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md. This is a design choice, not an implemented adapter.
 
 ### B5. FREEZE resume authentication
 
-Choose the human authentication method and failed-attempt lockout/recovery details.
-
-**Constraint already approved:** FROZEN-to-RUNNING requires explicit human authorization verified by Guardian; Core/AI cannot authorize it.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Use Windows WebAuthn with user verification for FROZEN-to-RUNNING. No password, voice or AI fallback. Credential enrollment, public-key storage, trusted display, rate limiting and recovery remain unimplemented and block resume. See DECISIONS.md §12.3 and docs/GUARDIAN_WEBAUTHN_DESIGN.md.
 
 ### B6. Independent reviewer
 
-Choose whether to appoint an independent reviewer and, if yes, which person/tool.
-
-**Current status:** Gemini supplied a one-off review of the Windows harness plan, but has not been appointed to an ongoing reviewer role.
+**Status: UNCHANGED — no independent reviewer appointed.** Gemini supplied a one-off review of the Windows harness plan, but has not been appointed to an ongoing reviewer role.
 
 ## C. Technical blockers that are not owner preferences
 
@@ -127,12 +117,13 @@ These cannot be solved merely by choosing a folder or approving a test.
 
 Even after harness experiments, the production supervisor must meet the acceptance criteria in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` and receive security review. No harness result alone makes JARVIS operationally ready.
 
-## D. Current status
+## D. Current status — reconciled 2026-12-14
 
-- Guardian transition-policy foundation exists; the owner reports all 17 transition tests passed on Windows. This is not Windows process-supervision evidence.
-- Windows Job Object research and test plans are documentation only; no harness code or Job Object experiment has run.
-- The process-supervision contract is a design draft, not owner-approved or implemented.
-- `main` remains untouched. No merge is requested by this brief.
+- Guardian transition-policy foundation and reference controller tests exist. Hosted run 49227168549 passed the 724-test full suite in each of 12 Python matrix jobs, plus Windows Job Object adapter/failure-path harnesses and the standard-user AppContainer probe.
+- The hosted runner was Windows Server 2025, not the owner's Windows 11 laptop. The owner previously reported successful local harness commands, but those do not establish complete creator-death/descendant accounting or production process containment.
+- Windows Job Object harness and process-supervision contract remain experimental/reference work. The production supervisor is not integrated into a real Guardian service and the complete containment contract is not accepted.
+- PR #11 remains draft/open on chatgpt/guardian-production-hardening. main and chatgpt-work remain untouched; no merge is requested or performed.
+- Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
 
 ## E. Browser and school-ERP pilot decisions — future gate
