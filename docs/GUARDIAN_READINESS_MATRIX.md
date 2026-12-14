@@ -71,4 +71,4 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 - Direct Guardian launch is incompatible with the current F2 privilege model: `CreateProcessW` remains in Session 0; `WTSQueryUserToken` requires LocalSystem plus `SeTcbPrivilege`; `CreateProcessAsUser` requires additional privileges. No such privilege expansion is approved.
 - The safest low-privilege prototype direction is a user-session bootstrap with a fixed launch table and no Guardian authority or generic proxy surface. It is not production-ready until exact process-instance binding across sessions is designed and adversarially reviewed.
 - Proposed F8 owner questions are OPEN in `OWNER_REVIEW.md`. No owner decision was changed.
-- Nine synthetic/static tests added; current PR CI is pending. Local Windows 11 multi-session service acceptance remains unrun. Protected operations remain disabled.
+- Eleven synthetic/static/session-zero rejection tests added; current PR CI is pending. Local Windows 11 multi-session service acceptance remains unrun. Protected operations remain disabled.
