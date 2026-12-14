@@ -118,3 +118,13 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Run 49229544108 passed all 12 Python matrix jobs and the standard-user AppContainer job; each Python job passed the full 724-test suite. The bounded main-repository credential scan also passed under Windows PowerShell 5.1 and reported no matches for its six selected patterns in tracked files or reachable Git history.
 - The synthetic test then failed only because the outer PowerShell step retained the expected child scanner exit code of 1 after validating it. The harness now explicitly resets LASTEXITCODE after capturing each expected child exit code.
 - Latest full workflow run 49229861365 is queued/running for the corrected scanner harness and current branch head. Its result is not yet known.
+
+
+## 2026-12-14 — Latest complete Guardian CI validation
+
+- Hosted run [49229861365](https://github.com/thupra0/JARVIS/actions/runs/49229861365) passed **14/14 jobs** on Windows Server 2025: 12 Python 3.11–3.14 matrix jobs, standard-user AppContainer isolation probe, and bounded repository credential sweep.
+- Each Python matrix job passed **724 full-suite tests**; total **8,688 full-suite executions** across the 12 jobs.
+- The credential-sweep job passed under Windows PowerShell 5.1 and its synthetic tests passed under PowerShell 7: exact allowlisted fixture ignored, positive current-file and historical findings detected, and values suppressed from output.
+- The six selected patterns (AWS access key, GitHub token, private-key header, Slack token, Google API key, OpenAI-style key) had no matches in tracked text files or reachable Git history. This is a bounded regex sweep, not a complete secret/privacy audit.
+- This run validates code/workflow head 7520e290b6b2eacb1860efc6af12d88957f142d25f16763d8ea5f41bb60b9c60. Commits after that head are documentation-only.
+- No local Windows 11 acceptance, real Guardian service installation, privilege grant, WebAuthn/CNG/registry production adapter, real desktop action or protected operation occurred. Guardian remains NOT PRODUCTION-READY.
