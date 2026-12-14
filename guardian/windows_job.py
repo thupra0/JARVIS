@@ -254,10 +254,9 @@ def _configure_api() -> None:
 class WindowsJobSupervisor:
     """Owns one non-breakaway Job Object and retained process handles.
 
-    terminate_all() waits for retained direct process handles only.
-    terminate_all_and_verify() additionally releases those process handles and
-    requires JobObjectBasicAccountingInformation.ActiveProcesses == 0 before
-    reporting a drained Job Object. Neither method proves processes launched
+    Both public terminate_all() entry points release retained process handles
+    and require JobObjectBasicAccountingInformation.ActiveProcesses == 0
+    before reporting a drained Job Object. Neither method proves processes launched
     outside this Job Object or non-process resource cleanup. Closing the
     supervisor retains KILL_ON_JOB_CLOSE as a final containment fallback.
     """
@@ -867,37 +866,41 @@ class WindowsJobSupervisor:
             return int(code.value)
 
     def terminate_all(self, exit_code: int = 1, timeout_ms: int = 10000) -> bool:
-        if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
-            raise ValueError("exit_code must be an unsigned 32-bit integer")
-        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
-            raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
-        # Keep ownership stable through all waits. No new worker may enter
-        # after a shutdown request, even if this bounded wait is inconclusive.
-        with self._lock:
-            self._ensure_open()
-            self._termination_requested = True
-            _check(
-                kernel32.TerminateJobObject(self._job, exit_code),
-                "TerminateJobObject",
-            )
-            all_exited = True
-            deadline = time.monotonic() + timeout_ms / 1000
-            # Failed-launch processes may not have been assigned to the Job
-            # Object. They remain owned by retained handles and must be
-            # explicitly terminated and waited here as well; otherwise this
-            # method could report success while an unassigned child survives.
-            pending = tuple(self._pending_cleanup.values())
-            for process in pending:
-                # A false return can mean the process already exited. The
-                # retained-handle wait below is the authoritative evidence.
-                kernel32.TerminateProcess(process._handle, exit_code)
-            owned = (*tuple(self._processes.values()), *pending)
-            for process in owned:
-                remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
-                result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
-                if result != WAIT_OBJECT_0:
-                    all_exited = False
-            return all_exited
+        """Terminate all assigned work and verify the Job Object is drained."""
+        return self.terminate_all_and_verify(
+            exit_code=exit_code,
+            timeout_ms=timeout_ms,
+        )
+
+    def _terminate_direct_processes_locked(
+        self, exit_code: int, timeout_ms: int
+    ) -> bool:
+        """Request job termination and wait for every retained direct handle.
+
+        Caller holds _lock and has already latched shutdown. This is only the
+        first phase; its result alone is never complete descendant evidence.
+        """
+        _check(
+            kernel32.TerminateJobObject(self._job, exit_code),
+            "TerminateJobObject",
+        )
+        all_exited = True
+        deadline = time.monotonic() + timeout_ms / 1000
+        # Failed-launch processes may not have been assigned to the Job
+        # Object. They remain owned by retained handles and must be explicitly
+        # terminated and waited here as well.
+        pending = tuple(self._pending_cleanup.values())
+        for process in pending:
+            # A false return can mean the process already exited. The retained
+            # handle wait below is the authoritative evidence.
+            kernel32.TerminateProcess(process._handle, exit_code)
+        owned = (*tuple(self._processes.values()), *pending)
+        for process in owned:
+            remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
+            result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
+            if result != WAIT_OBJECT_0:
+                all_exited = False
+        return all_exited
 
     def _query_active_process_count(self) -> int:
         """Read the kernel's current Job Object membership count."""
@@ -937,7 +940,10 @@ class WindowsJobSupervisor:
             self._ensure_open()
             self._termination_requested = True
             remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
-            if not self.terminate_all(exit_code=exit_code, timeout_ms=remaining_ms):
+            if not self._terminate_direct_processes_locked(
+                exit_code=exit_code,
+                timeout_ms=remaining_ms,
+            ):
                 return False
 
             # Direct process handles are now signaled. Capture exit codes before
