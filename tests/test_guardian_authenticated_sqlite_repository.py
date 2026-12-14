@@ -155,10 +155,8 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                 event=event,
             )
         self.assertEqual(self.anchor.value, old_anchor)
-        with self.assertRaises(AuthenticatedPersistenceError):
-            self.repository.load_state()
-        reopened = self.make_repository()
-        self.assertEqual(reopened.load_state().revision, 0)
+        # A stale caller is rejected, but the repository itself remains healthy.
+        self.assertEqual(self.repository.load_state().revision, 0)
 
     def test_two_repository_instances_cannot_commit_from_the_same_snapshot(self):
         self.initialize()
@@ -251,7 +249,10 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             self.commit_event()
         # The transaction is rolled back before the anchor is advanced.
         self.assertEqual(self.anchor.value, old_anchor)
-        self.assertEqual(self.repository.load_state().revision, 0)
+        with self.assertRaises(AuthenticatedPersistenceError):
+            self.repository.load_state()
+        reopened = self.make_repository()
+        self.assertEqual(reopened.load_state().revision, 0)
 
     def test_first_install_does_not_report_success_when_insert_trigger_tampers(self):
         connection = sqlite3.connect(self.path)
