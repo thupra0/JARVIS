@@ -653,3 +653,6 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Implement CNG ECDSA key provisioning, protected key ACL, authenticated SQLite integration and HKLM monotonic anchor with crash-ordering/recovery tests.
 - [ ] Integrate process supervisor into GuardianController/service and prove complete process-creation coverage plus non-process resource evidence.
 - [ ] Complete restricted SCM service DACL/startup/recovery, cross-session IPC, independent same-user review and owner Windows 11 acceptance.
+
+
+- [ ] Validate the concurrent-verification cooldown race fix on all 3.11–3.15 CI jobs and focused Guardian smoke.
