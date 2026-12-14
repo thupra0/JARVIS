@@ -147,3 +147,13 @@ Guardian remains **NOT PRODUCTION-READY**. Protected actions remain disabled pen
 - [ ] Verify run 49245441557 on the latest scanner commit; its jobs were not yet available when this note was written.
 
 The failure is not proof of a live credential. It is an unresolved historical pattern match and must be investigated, not silently suppressed. All other jobs in runs 49244685321, 49244874761 and 49245145455 completed successfully. Guardian remains NOT PRODUCTION-READY.
+
+## 2026-12-14 — Scanner hardening verification checkpoint
+
+- [x] Remove the global synthetic credential-value allowlist; current tracked-file scanning never exempts that value.
+- [x] Identify the historical AWS-pattern matches as synthetic fixtures introduced in five reviewed immutable commits: three workflow-fixture commits and two temporary scanner-source commits. The exception is now limited to the AWS pattern in those exact commit/path pairs only; it cannot suppress the same value in current files, another path, another commit, or another credential pattern.
+- [x] Keep the fixture value constructed from fragments in the current scanner source so the scanner does not match its own test metadata.
+- [x] Run hosted scanner main sweep and isolated synthetic current-file/history detection plus redaction checks successfully in Actions run 49246407277.
+- [ ] Finish the remaining 12-Python-matrix (3.11–3.14, three repetitions each) and standard-user AppContainer jobs in run 49246407277 before recording the whole workflow green.
+
+The scanner is still a bounded six-pattern sweep, not a complete secret/privacy audit. Guardian remains NOT PRODUCTION-READY pending the production Guardian and Windows 11 acceptance gates.
