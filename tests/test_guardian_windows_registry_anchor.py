@@ -13,7 +13,7 @@ from guardian.windows_registry_anchor import (
 
 
 SERVICE_SID = "S-1-5-80-1-2-3-4-5"
-MAINTENANCE_SID = "S-1-5-21-10-20-30-1001"
+MAINTENANCE_SID = "S-1-5-80-9-8-7-6-5"
 MUTEX_NAME = "Global\\JARVISGuardianAnchor-" + "a" * 32
 SUBKEY = "SOFTWARE\\JARVIS\\Guardian\\Persistence"
 
