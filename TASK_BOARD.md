@@ -545,3 +545,15 @@ This is a reference-adapter hardening milestone, not production Guardian complet
 - [ ] Complete launch coverage, persistence anti-rollback, WebAuthn, cross-process emergency controls, independent red-team and owner Windows 11 acceptance.
 
 Test boundary: service SID verification is intentionally bypassed in this standard-user harness; the client binds to the expected server PID and same user SID. The server-side AppContainer peer authentication is real. This is not production service acceptance. Protected actions remain disabled.
+
+
+## 2026-12-14 — Extended same-user IPC red-team passed
+
+The real AppContainer pipe E2E now also proves:
+- [x] Same-user endpoint squatting: an attacker creates the exact pipe name first; Guardian's first-instance pipe creation fails closed before any authenticated session.
+- [x] Same-package process impersonation: a second AppContainer process has the same user SID, package SID and session as the provisioned Executor but a different PID and creation FILETIME. Guardian rejects its HELLO before session bootstrap.
+- [x] One-use capability replay while the original action is already in-flight is denied.
+- [x] Replay after completion remains denied; execute without a grant and forged completion without a started action remain denied.
+- [x] Only the single authorized read-only handler invocation occurs; pending grants and in-flight action state are empty after disconnect.
+
+Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/49309691999) passed **17/17 jobs**. This remains a hosted standard-user harness with service-SID verification deliberately substituted; it is not SCM service or owner Windows 11 acceptance.
