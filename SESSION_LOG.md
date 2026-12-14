@@ -169,3 +169,13 @@
 - PR #11 hosted workflow run 49225223855 completed 13/13 jobs successfully. It validates the code/test snapshot at 1d6ae32581ea340ca1212ef7bbfe7b9d733909635c666180a5e9734b3cde747d; subsequent commits are documentation-only. Latest documentation-head run 49225582868 was pending with no jobs yet returned when last checked.
 - No local Windows 11 access, SCM installation, elevation, privilege change, Job Object stage, real desktop action or ERP pilot occurred.
 - Next: verify CI, review the new channel code and tests, then continue with the highest-risk offline Guardian gaps: protected key/anti-rollback adapter design, exact service launch preconditions, WebAuthn challenge contracts, and operation-specific cancellation evidence. Keep all protected operations disabled.
+
+
+## 2026-12-14 — Additional Guardian security design work
+
+- Researched Microsoft WebAuthn API and CNG/KSP references. Confirmed native WebAuthNAuthenticatorGetAssertion accepts an HWND, RP ID, client data and assertion options; the options include an explicit user-verification requirement. Microsoft documents that the assertion signature represents authenticator consent to a specific transaction.
+- Added docs/GUARDIAN_WEBAUTHN_DESIGN.md with challenge and assertion verification requirements, credential enrollment/revocation, UI trust caveats, rate limiting and Windows 11 acceptance cases.
+- Added docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md with CNG ECDSA P-256/SHA-256 record signing, a signed audit chain, TPM-backed provider preference, software KSP fallback, protected HKLM monotonic anchor and cross-store crash semantics.
+- Updated DECISIONS.md §12.6 to specify ECDSA P-256/SHA-256 and audit-chain signing.
+- Extended IPC channel teardown tests to cover concurrent close callers and sticky native close failure. Run 49225771038 was in progress when this log entry was written.
+- These are design and test changes only. No WebAuthn/CNG/registry implementation, local service install, elevation, privilege change or owner Windows 11 acceptance occurred.
