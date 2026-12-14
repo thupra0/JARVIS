@@ -206,3 +206,10 @@
 - The same job's synthetic test failed because the fixture file was not being tracked in the temporary repository. Earlier synthetic iterations also exposed a literal test key in the workflow and a PowerShell working-directory assumption. These were harness issues, not detected real credentials.
 - Reworked the scanner to accept an explicit RepositoryRoot and use git -C for both tracked files and history. Reworked the synthetic workflow to construct fake values at runtime, test exact allowlisting, current-file detection and history detection, and force-add fixture.md.
 - Latest branch head bd47316f65892e09534e79d859b5d708b6a15eea879ea50fa7286d0e63f2deaf had no returned workflow result yet.
+
+
+## 2026-12-14 — Final scanner harness exit-code fix
+
+- Run 49229544108: 12/12 Python matrix jobs and the standard-user AppContainer job passed; each Python job passed 724 tests. The main repository scanner passed under Windows PowerShell 5.1 and reported no selected-pattern matches.
+- Synthetic redaction assertions reached the end of their checks, but the outer PowerShell workflow step exited 1 because the expected child scanner exit code remained in LASTEXITCODE. The harness now captures and resets LASTEXITCODE after each expected child result.
+- Run 49229861365 is queued/running against the corrected workflow head. No pass is claimed yet.
