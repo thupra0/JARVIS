@@ -5,6 +5,7 @@ import hmac
 import shutil
 import sqlite3
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -155,6 +156,51 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             )
         self.assertEqual(self.anchor.value, old_anchor)
         self.assertEqual(self.repository.load_state().revision, 0)
+
+    def test_two_repository_instances_cannot_commit_from_the_same_snapshot(self):
+        self.initialize()
+        second_repository = self.make_repository()
+        barrier = threading.Barrier(2)
+        results = []
+
+        def writer(repository, reason):
+            current = repository.load_state()
+            candidate = PersistedGuardianState(
+                state=current.state,
+                epoch=current.epoch,
+                revision=current.revision + 1,
+                runtime_id=current.runtime_id,
+            )
+            event = AuditEvent(
+                event_type=AuditEventType.ACTION_QUEUED,
+                epoch=candidate.epoch,
+                state=candidate.state,
+                reason_code=reason,
+            )
+            barrier.wait(timeout=5)
+            try:
+                results.append(
+                    repository.commit(
+                        expected_revision=current.revision,
+                        new_state=candidate,
+                        event=event,
+                    )
+                )
+            except Exception as exc:
+                results.append(exc)
+
+        workers = (
+            threading.Thread(target=writer, args=(self.repository, "WRITER_A")),
+            threading.Thread(target=writer, args=(second_repository, "WRITER_B")),
+        )
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(10)
+        self.assertTrue(all(not worker.is_alive() for worker in workers))
+        self.assertEqual(sum(type(item) is PersistedGuardianState for item in results), 1)
+        self.assertEqual(self.repository.load_state().revision, 1)
+        self.assertEqual(len(self.repository.read_audit_events()), 2)
 
     def test_unresolved_action_start_survives_and_completion_reconciles(self):
         self.initialize()
