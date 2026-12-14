@@ -259,3 +259,14 @@ This is reference-adapter hardening only. No local Windows 11 harness was run in
 - [ ] Still blocked: creator termination while inside CreateProcessW/JOB_LIST; actual restricted SCM service and Session 0 interactive launch; CNG key provisioning/HKLM anchor; WebAuthn enrollment/verification/trusted display; complete process/resource coverage; owner Windows 11 acceptance and independent review.
 
 This is hosted Windows Server evidence for a reference adapter, not production Guardian acceptance. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+
+## 2026-12-14 — WebAuthn challenge lifecycle prototype added
+
+- [x] Add guardian/webauthn_challenge.py with one-use challenge binding for RESUME and DISENGAGE.
+- [x] Bind challenge to purpose, runtime, epoch, revision, state, request ID and canonical confirmation-summary digest.
+- [x] Enforce 60-second expiry, one outstanding challenge per purpose, concurrent verification reservation, live snapshot rechecks and five-invalid-attempt cooldown.
+- [x] Add 19 synthetic tests and include them in the focused Guardian smoke suite.
+- [ ] Native Windows WebAuthn API, credential enrollment/storage/revocation, assertion signature and origin verification, trusted display, durable lockout and GuardianController integration remain open.
+
+The prototype uses an injected verifier and synthetic RP ID/origin. It is not production authentication and does not authorize RESUME or DISENGAGE. Guardian remains NOT PRODUCTION-READY.
