@@ -30,17 +30,17 @@ $knownSyntheticHistoryFixtures = @(
     [pscustomobject]@{
         Commit = 'f5028d6df8fa98cbd79c7a244b153c45d4b95b413df532dc9a06aacf3f91755d'
         Path = '.github/workflows/guardian-policy-tests.yml'
-        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA0000000000000000"'
+        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA' + ('0' * 16) + '"'
     },
     [pscustomobject]@{
         Commit = 'cc7a0142a9ff926eb8de0a1c12bf74a86e6e9010454405bae414569e020e1855'
         Path = '.github/workflows/guardian-policy-tests.yml'
-        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA0000000000000000"'
+        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA' + ('0' * 16) + '"'
     },
     [pscustomobject]@{
         Commit = '1dac9ed72d10d75940342da8e5da6fb458b57ff74b88986537e2d0398e232cc6'
         Path = '.github/workflows/guardian-policy-tests.yml'
-        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA0000000000000000"'
+        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA' + ('0' * 16) + '"'
     }
 )
 
