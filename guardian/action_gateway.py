@@ -123,9 +123,10 @@ class GuardianActionGateway:
                 spec is None
                 or spec.risk != "READ_ONLY"
                 or spec.retry_policy != "IDEMPOTENT"
+                or spec.freeze_policy == "OUTCOME_UNKNOWN"
             ):
                 raise ValueError(
-                    "initial IPC broker permits only Guardian-allowlisted READ_ONLY/IDEMPOTENT operations"
+                    "initial IPC broker permits only Guardian-allowlisted READ_ONLY/IDEMPOTENT operations with a known FREEZE policy"
                 )
 
         self._controller = controller
