@@ -181,3 +181,23 @@ The test suite covers first-install, signed commit, stale revision, unresolved-a
 
 ### Explicit limits
 This remains an offline reference adapter. GuardianMonotonicAnchorStore is only a protocol; tests use an in-memory anchor. No protected HKLM anchor implementation, Windows registry ACL, atomic durable anchor CAS, production CNG key provisioning, key access-mask verification, protected database-file DACL, backup/restore acceptance, crash/power-loss testing, GuardianController wiring or owner Windows 11 acceptance exists. The test signer is synthetic HMAC. Do not treat this adapter as authoritative production persistence.
+
+
+## 2026-12-14 — CNG key ACL principal-policy foundation
+
+The CNG signer now requires an explicit maintenance SID whenever protected ACL verification is enabled. Its principal check requires a valid, distinct Guardian service SID and maintenance SID; a protected DACL with exactly two simple allow ACEs; exactly those two SIDs; and an owner equal to one of them. SYSTEM is not implicitly trusted and is accepted only if explicitly configured as the maintenance SID.
+
+The signer reports key_acl_principals_verified, deliberately not key_acl_verified. The Windows descriptor inspector parses ACE type/flags and principal SIDs, but does **not** validate ACE access masks. Do not claim that this proves signing-only access, prevents WRITE_DAC/WRITE_OWNER, or prevents key deletion/ACL modification. The production CNG key-ACL gate remains open until provider-specific access-mask behavior is established and tested on Windows 11 with the actual service and maintenance tokens.
+
+Pure policy tests are in tests/test_guardian_windows_cng_policy.py and included in the focused Guardian smoke suite. The CNG signer is not yet provisioning keys and is not authoritative production key custody.
+
+References:
+- [Key Storage Property Identifiers](https://learn.microsoft.com/en-us/windows/win32/seccng/key-storage-property-identifiers) — NCRYPT_SECURITY_DESCR_PROPERTY and key usage/export properties.
+- [Standard Access Rights](https://learn.microsoft.com/en-us/windows/win32/secauthz/standard-access-rights) — DELETE, READ_CONTROL, WRITE_DAC and WRITE_OWNER.
+- [CNG Key Storage Providers](https://learn.microsoft.com/en-us/windows/win32/seccertenroll/cng-key-storage-providers) — provider differences and TPM-backed Platform Crypto Provider.
+
+## 2026-12-14 — Authenticated SQLite prototype hosted validation
+
+Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed **17/17 jobs**. The focused Guardian smoke passed **187 tests** and the full JARVIS suite passed **833 tests** on Python 3.15 run 3/3. All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
+
+The authenticated SQLite tests use a synthetic HMAC signer and in-memory anchor store. This is not validation of CNG, HKLM, Windows registry ACLs, power-loss behavior or owner Windows 11 acceptance.
