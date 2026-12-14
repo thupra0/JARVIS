@@ -639,3 +639,13 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 - [x] Add 11 pure policy tests; focused smoke includes them.
 - [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs; Python 3.15 smoke 164, full suite 810.
 - [ ] Validate ACE access masks/provider-specific KSP semantics and real Windows 11 service/maintenance tokens before production key custody.
+
+
+### Authenticated SQLite repository reference adapter — 2026-12-14
+
+- [x] Add signed state/audit SQLite repository and external anchor CAS protocol.
+- [x] Explicit FROZEN first install, full verification, bounded audit history, strict row types and write-lock re-verification.
+- [x] SQLite-first/anchor-second ordering, poisoned failure state and post-anchor readback.
+- [x] Test trigger tampering, malformed storage types, history bounds and concurrent writers; 23 repository tests.
+- [ ] Concrete protected HKLM anchor, production CNG key provisioning/ACL, crash recovery, backup/restore and Windows 11 acceptance.
+- [ ] GuardianController integration remains blocked; no production persistence claim.
