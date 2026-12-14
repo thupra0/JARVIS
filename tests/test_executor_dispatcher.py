@@ -3,6 +3,7 @@ from __future__ import annotations
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 from executor.dispatcher import (
     DispatchStatus,
@@ -153,22 +154,34 @@ class InProcessDispatcherTests(unittest.TestCase):
 
     def test_start_callback_overrun_enters_handler_before_timeout_checkpoint(self):
         events = []
+        clock = {"value": 0.0}
+
+        def monotonic():
+            return clock["value"]
+
         def start(proposal):
             events.append("start")
-            time.sleep(0.03)
+            # Deterministically overrun the proposal budget after Guardian has
+            # acknowledged STARTED; avoid a wall-clock sleep that can expire
+            # before the pre-start checkpoint on a busy CI runner.
+            clock["value"] = 0.03
             return True
+
         def handler(context, parameters):
             events.append("handler-entered")
             context.checkpoint()
             return b"unreachable"
+
         dispatcher = InProcessDispatcher(
             make_registry(timeout=1000),
             {"fixture.echo": handler},
             authorizer=lambda proposal: True,
             start_callback=start,
             terminal_observer=lambda proposal: events.append("terminal"),
+            admission_clock=lambda: 0.0,
         )
-        result = dispatcher.dispatch(make_proposal(timeout=10))
+        with patch("executor.dispatcher.time.monotonic", side_effect=monotonic):
+            result = dispatcher.dispatch(make_proposal(timeout=10))
         self.assertEqual(result.status, DispatchStatus.TIMED_OUT)
         self.assertEqual(events, ["start", "handler-entered", "terminal"])
 
