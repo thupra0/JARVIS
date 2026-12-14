@@ -109,7 +109,7 @@ class CngEcdsaP256Signer:
             raise CngKeyPolicyError("CNG_GUARDIAN_SERVICE_SID_REQUIRED")
         if require_acl and (
             type(maintenance_sid) is not str
-            or _SID_RE.fullmatch(maintenance_sid) is None
+            or _SERVICE_SID_RE.fullmatch(maintenance_sid) is None
         ):
             raise CngKeyPolicyError("CNG_MAINTENANCE_SID_REQUIRED")
         if require_acl and maintenance_sid == guardian_service_sid:
