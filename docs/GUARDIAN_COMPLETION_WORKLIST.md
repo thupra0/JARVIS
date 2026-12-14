@@ -382,3 +382,18 @@ Run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) pa
 - [x] Explicitly document that ACE access masks are not validated and provider-specific key rights are unknown.
 - [x] Hosted Windows run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed **17/17 jobs**. Python 3.15 run 1/3 passed **164 focused Guardian smoke tests** and **810 full-suite tests**; all 15 Python matrix jobs passed.
 - [ ] Establish provider-specific access-mask semantics and validate real service/maintenance token rights on Windows 11 before treating any CNG key as production custody.
+
+
+## 2026-12-14 — Authenticated SQLite repository reference adapter
+
+- [x] Add an authenticated SQLite GuardianRepository adapter using signed state/audit records and an injected monotonic-anchor CAS protocol.
+- [x] Require explicit FROZEN first-install initialization; refuse adoption or repair of existing data.
+- [x] Verify signed state, complete ordered audit chain and external anchor on every read.
+- [x] Bound audit history and validate SQLite storage types/lengths before decoding.
+- [x] Re-verify the complete snapshot after taking BEGIN IMMEDIATE to prevent concurrent writers from committing against stale snapshots.
+- [x] Commit SQLite first, CAS the anchor second, poison on ambiguous failure, and re-read/verify after anchor update before returning success.
+- [x] Add trigger-tampering and concurrent-writer regression tests.
+- [ ] Implement protected HKLM monotonic-anchor storage and DACL; no concrete production anchor exists.
+- [ ] Integrate a provisioned CNG signer with authoritative provider-specific key ACL semantics.
+- [ ] Add actual power-loss/process-crash ordering and backup/restore acceptance on Windows 11.
+- [ ] Wire the adapter into GuardianController only after key custody, anchor and recovery acceptance; keep current repository non-authoritative.
