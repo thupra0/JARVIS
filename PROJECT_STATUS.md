@@ -330,3 +330,13 @@ The CNG change is principal-identity hardening only, not production key custody.
 - [x] All 15 Python matrix jobs (3.11–3.15, three repetitions each), repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
 - [ ] The authenticated SQLite adapter uses a synthetic HMAC signer and in-memory anchor test double. No production HKLM anchor, CNG key provisioning/access-mask verification, controller integration, crash/power-loss acceptance or owner Windows 11 validation exists.
 - [ ] CNG ACL code verifies exact principals only, not access masks. Do not treat it as production key custody.
+
+
+## 2026-12-14 — Windows HKLM monotonic-anchor adapter prototype added
+
+- [x] Add guardian/windows_registry_anchor.py implementing a pre-provisioned HKLM anchor store with cross-process named-mutex CAS.
+- [x] Use a random Global mutex name from the protected key; mutex DACL limited to the Guardian service SID and a distinct maintenance service SID.
+- [x] Flush and read back each REG_BINARY anchor write; fail closed on timeout, malformed values, release/flush/readback and cleanup failures.
+- [x] Require maintenance identity to be a dedicated NT SERVICE SID, not the interactive user SID.
+- [x] Add fake Win32/registry API tests and authenticated repository integration.
+- [ ] Registry/mutex ACE masks are not yet validated; current descriptor checks are principal-only. Actual provisioning, DACL rights, real service tokens, owner Windows 11 acceptance and crash/power-loss recovery remain open. No HKLM or service configuration was changed.
