@@ -1,6 +1,13 @@
+import hashlib
+import hmac
+import tempfile
 import unittest
+from pathlib import Path
 
 from guardian.authenticated_records import AuthenticatedPersistenceError
+from guardian.authenticated_sqlite_repository import AuthenticatedSQLiteGuardianRepository
+from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+from guardian.state import GuardianState
 from guardian.windows_registry_anchor import (
     HKEY_READ_ANCHOR,
     REG_BINARY,
@@ -109,7 +116,55 @@ def make_store(api=None, **overrides):
     return WindowsRegistryAnchorStore(**values), api
 
 
+class _TestRecordSigner:
+    def sign(self, key_id, digest):
+        return hmac.new(b"registry-anchor-test-key", digest, hashlib.sha256).digest()
+
+    def verify(self, key_id, digest, signature):
+        expected = self.sign(key_id, digest)
+        return hmac.compare_digest(expected, signature)
+
+
 class WindowsRegistryAnchorStoreTests(unittest.TestCase):
+    def test_authenticated_repository_uses_registry_anchor_compare_and_swap(self):
+        store, api = make_store()
+        with tempfile.TemporaryDirectory() as directory:
+            repository = AuthenticatedSQLiteGuardianRepository(
+                Path(directory) / "guardian-authenticated.sqlite",
+                signer=_TestRecordSigner(),
+                key_id="registry-anchor-test-key",
+                anchor_store=store,
+            )
+            initial = repository.initialize_frozen(
+                runtime_id="registry-anchor-integration"
+            )
+            self.assertEqual(initial.state, GuardianState.FROZEN)
+            first_anchor = store.read_anchor()
+            self.assertIsNotNone(first_anchor)
+
+            updated = PersistedGuardianState(
+                state=GuardianState.FROZEN,
+                epoch=0,
+                revision=1,
+                runtime_id=initial.runtime_id,
+            )
+            event = AuditEvent(
+                event_type=AuditEventType.ACTION_QUEUED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                reason_code="REGISTRY_ANCHOR_INTEGRATION",
+            )
+            saved = repository.commit(
+                expected_revision=0,
+                new_state=updated,
+                event=event,
+            )
+            self.assertEqual(saved, updated)
+            self.assertEqual(repository.load_state(), updated)
+            self.assertNotEqual(store.read_anchor(), first_anchor)
+            self.assertEqual(api.flush_calls, 2)
+        store.close()
+
     def test_opens_only_existing_hklm_key_with_minimum_required_access(self):
         store, api = make_store()
         self.assertEqual(api.opened_subkey, SUBKEY)
