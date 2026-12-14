@@ -97,7 +97,7 @@ class FakeRegistryApi:
 
 def make_inspector(api):
     def inspect(descriptor):
-        if descriptor == api.key_descriptor or descriptor == api.mutex_descriptor:
+        if descriptor in (b"key-descriptor", b"mutex-descriptor"):
             return SERVICE_SID, (MAINTENANCE_SID, SERVICE_SID), True, 2
         return "S-1-5-21-99-99-99-1001", (SERVICE_SID,), False, 1
     return inspect
