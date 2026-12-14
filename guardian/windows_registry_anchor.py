@@ -321,7 +321,11 @@ class WindowsRegistryAnchorStore:
                 self._poisoned = True
                 raise AuthenticatedPersistenceError("ANCHOR_MUTEX_WAIT_FAILED") from exc
             if type(result) is not int or result not in (WAIT_OBJECT_0, WAIT_ABANDONED):
-                self._poisoned = result == WAIT_FAILED
+                # Timeout is a bounded availability failure; every other
+                # unexpected wait result makes mutex ownership uncertain.
+                self._poisoned = not (
+                    type(result) is int and result == WAIT_TIMEOUT
+                )
                 raise AuthenticatedPersistenceError("ANCHOR_MUTEX_WAIT_FAILED")
             try:
                 # WAIT_ABANDONED is accepted. The repository compares the
@@ -411,21 +415,24 @@ class WindowsRegistryAnchorStore:
             failures = []
             if self._mutex is not None:
                 try:
-                    if not self._api.close_mutex(self._mutex):
+                    if self._api.close_mutex(self._mutex) is True:
+                        self._mutex = None
+                    else:
                         failures.append("MUTEX_CLOSE_FAILED")
                 except Exception:
                     failures.append("MUTEX_CLOSE_FAILED")
-                self._mutex = None
             if self._key is not None:
                 try:
                     self._api.close_key(self._key)
+                    self._key = None
                 except Exception:
                     failures.append("REGISTRY_KEY_CLOSE_FAILED")
-                self._key = None
-            self._closed = True
             if failures:
+                # Retain every handle whose close failed so an explicit
+                # subsequent close() can retry cleanup.
                 self._poisoned = True
                 raise AuthenticatedPersistenceError("ANCHOR_HANDLE_CLOSE_FAILED")
+            self._closed = True
 
     def __enter__(self):
         self._ensure_healthy()
