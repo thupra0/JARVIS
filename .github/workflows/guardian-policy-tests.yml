@@ -61,19 +61,24 @@ jobs:
           Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA0000000000000000"
           git -C $temp add .
           git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "synthetic secret fixture" | Out-Null
-          $currentOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") 2>&1 | Out-String)
-          $currentExit = $LASTEXITCODE
-          if ($currentExit -ne 1) { throw "Current-file fixture expected exit 1, got $currentExit" }
-          if ($currentOutput.Contains("AKIA0000000000000000")) { throw "Scanner leaked a synthetic credential value" }
-          if (-not $currentOutput.Contains("fixture.txt:1")) { throw "Scanner omitted the synthetic file/line location" }
-          Set-Content -NoNewline (Join-Path $temp "fixture.txt") "clean"
-          git -C $temp add fixture.txt
-          git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove synthetic secret fixture" | Out-Null
-          $historyOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -ScanReachableHistory 2>&1 | Out-String)
-          $historyExit = $LASTEXITCODE
-          if ($historyExit -ne 1) { throw "History fixture expected exit 1, got $historyExit" }
-          if ($historyOutput.Contains("AKIA0000000000000000")) { throw "History scan leaked a synthetic credential value" }
-          if (-not $historyOutput.Contains("fixture.txt")) { throw "History scan omitted the synthetic changed path" }
+          Push-Location $temp
+          try {
+            $currentOutput = (& pwsh -NoProfile -File ./Scan-JARVIS-Secrets.ps1 2>&1 | Out-String)
+            $currentExit = $LASTEXITCODE
+            if ($currentExit -ne 1) { throw "Current-file fixture expected exit 1, got $currentExit" }
+            if ($currentOutput.Contains("AKIA0000000000000000")) { throw "Scanner leaked a synthetic credential value" }
+            if (-not $currentOutput.Contains("fixture.txt:1")) { throw "Scanner omitted the synthetic file/line location" }
+            Set-Content -NoNewline (Join-Path $temp "fixture.txt") "clean"
+            git add fixture.txt
+            git -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove synthetic secret fixture" | Out-Null
+            $historyOutput = (& pwsh -NoProfile -File ./Scan-JARVIS-Secrets.ps1 -ScanReachableHistory 2>&1 | Out-String)
+            $historyExit = $LASTEXITCODE
+            if ($historyExit -ne 1) { throw "History fixture expected exit 1, got $historyExit" }
+            if ($historyOutput.Contains("AKIA0000000000000000")) { throw "History scan leaked a synthetic credential value" }
+            if (-not $historyOutput.Contains("fixture.txt")) { throw "History scan omitted the synthetic changed path" }
+          } finally {
+            Pop-Location
+          }
 
   standard-user-appcontainer:
     name: AppContainer isolation probes as a standard user
