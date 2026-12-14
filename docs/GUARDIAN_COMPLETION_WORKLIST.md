@@ -324,10 +324,18 @@ The change closes the deterministic return-before-assignment window in the gener
 - [x] Bind challenge to transition purpose, Guardian runtime ID, epoch, revision, exact state, request ID and canonical confirmation-summary digest.
 - [x] Enforce 60-second expiry, one outstanding challenge per purpose, concurrent verification reservation and live snapshot rechecks before/after verification.
 - [x] Enforce five invalid assertions per rolling minute followed by a 60-second cooldown; invalidate all pending challenges on runtime reset.
-- [x] Add 19 synthetic tests and include the module in the focused Guardian smoke suite.
+- [x] Add 20 synthetic tests and include the module in the focused Guardian smoke suite.
 - [ ] Implement native Windows WebAuthn API calls and strict assertion parsing/signature/credential/RP-ID/origin/user-verification checks.
 - [ ] Implement credential enrollment, protected public-key storage, revocation/recovery and durable attempt guard.
 - [ ] Prove the trusted interactive confirmation display against same-user spoof/overlay attacks.
 - [ ] Integrate with GuardianController only after the native verifier and trusted display pass Windows 11 acceptance.
 
 This is a lifecycle prototype only. It does not close F5, does not authorize RESUME/DISENGAGE and is not production human authentication.
+
+
+### F5 challenge ledger hosted validation
+
+- [x] Latest code-head run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed **17/17 jobs**.
+- [x] Focused Guardian smoke passed **152 tests**, including 20 challenge-ledger tests.
+- [x] Python 3.15 full suite passed **797 tests**; all 15 Python matrix jobs passed repository-wide compile and full suite.
+- [ ] Native Windows WebAuthn, credential enrollment/storage, trusted display, durable attempt guard and owner Windows 11 same-user acceptance remain open. No protected transition enabled.
