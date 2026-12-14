@@ -7,7 +7,7 @@ from guardian.windows_cng import (
 
 
 SERVICE_SID = "S-1-5-80-1-2-3-4-5"
-MAINTENANCE_SID = "S-1-5-21-10-20-30-1001"
+MAINTENANCE_SID = "S-1-5-80-9-8-7-6-5"
 OTHER_SID = "S-1-5-21-10-20-30-1002"
 SYSTEM_SID = "S-1-5-18"
 
