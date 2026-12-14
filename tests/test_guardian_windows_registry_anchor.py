@@ -1,13 +1,17 @@
+import ctypes
 import hashlib
 import hmac
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from ctypes import wintypes
 
 from guardian.authenticated_records import AuthenticatedPersistenceError
 from guardian.authenticated_sqlite_repository import AuthenticatedSQLiteGuardianRepository
 from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
 from guardian.state import GuardianState
+from guardian.windows_identity import WindowsCngApi
 from guardian.windows_registry_anchor import (
     HKEY_READ_ANCHOR,
     MUTEX_ACCESS_REQUIRED,
@@ -148,6 +152,57 @@ class _TestRecordSigner:
 
 
 class WindowsRegistryAnchorStoreTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "requires native Windows security descriptor APIs")
+    def test_native_descriptor_inspector_returns_registry_ace_masks(self):
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.LPVOID),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+        kernel32.LocalFree.restype = wintypes.HLOCAL
+
+        sddl = (
+            f"O:{MAINTENANCE_SID}D:P"
+            f"(A;;0x{REGISTRY_KEY_ACCESS_REQUIRED:08x};;;{SERVICE_SID})"
+            f"(A;;0x{REGISTRY_KEY_ACCESS_REQUIRED:08x};;;{MAINTENANCE_SID})"
+        )
+        descriptor_pointer = wintypes.LPVOID()
+        descriptor_size = wintypes.DWORD()
+        self.assertTrue(
+            advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl,
+                1,
+                ctypes.byref(descriptor_pointer),
+                ctypes.byref(descriptor_size),
+            ),
+            ctypes.FormatError(ctypes.get_last_error()),
+        )
+        try:
+            descriptor = ctypes.string_at(
+                descriptor_pointer, descriptor_size.value
+            )
+            inspector = WindowsCngApi()
+            owner, ace_masks, protected, count = (
+                inspector.inspect_security_descriptor_with_masks(descriptor)
+            )
+            self.assertEqual(owner, MAINTENANCE_SID)
+            self.assertEqual(
+                ace_masks,
+                tuple(sorted((
+                    (SERVICE_SID, REGISTRY_KEY_ACCESS_REQUIRED),
+                    (MAINTENANCE_SID, REGISTRY_KEY_ACCESS_REQUIRED),
+                ))),
+            )
+            self.assertTrue(protected)
+            self.assertEqual(count, 2)
+        finally:
+            kernel32.LocalFree(descriptor_pointer)
+
     def test_authenticated_repository_uses_registry_anchor_compare_and_swap(self):
         store, api = make_store()
         with tempfile.TemporaryDirectory() as directory:
