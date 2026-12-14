@@ -147,7 +147,7 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
                     member = windows_job.BOOL()
                     self.assertTrue(
                         windows_job.kernel32.IsProcessInJob(
-                            handle, supervisor._job, windows_job.windows_job.ctypes.byref(member)
+                            handle, supervisor._job, windows_job.ctypes.byref(member)
                         )
                     )
                     self.assertTrue(
@@ -197,7 +197,7 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
                     member = windows_job.BOOL()
                     self.assertTrue(
                         windows_job.kernel32.IsProcessInJob(
-                            handle, supervisor._job, ctypes.byref(member)
+                            handle, supervisor._job, windows_job.ctypes.byref(member)
                         )
                     )
                     self.assertTrue(member.value, f"child {pid} escaped Job Object")
