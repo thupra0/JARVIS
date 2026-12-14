@@ -423,7 +423,7 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [x] Reject LocalSystem/SeTcb or extra Guardian privileges as an unapproved shortcut.
 - [x] Document the low-privilege user-session bootstrap direction and its unresolved exact-process binding in docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md.
 - [x] Add proposed OPEN owner gate F8 without changing DECISIONS.md or any existing owner decision.
-- [x] Add eleven synthetic/static/session-zero rejection tests and run them in the Windows CI matrix.
+- [x] Add twelve synthetic/static/session-zero rejection tests and run them in the Windows CI matrix.
 - [ ] Design an authenticated cross-session process-instance binding that resists same-user impersonation; PID/path/session/role claims alone are insufficient.
 - [ ] Obtain owner decision on the F8 bootstrap/task-scheduler/privileged-broker questions before implementing deployment or privileged launch code.
 - [ ] Run real multi-session Windows 11 acceptance with the restricted Guardian service after the mechanism is reviewed and separately approved.
