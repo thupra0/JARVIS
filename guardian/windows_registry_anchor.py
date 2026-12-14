@@ -36,6 +36,7 @@ ERROR_INSUFFICIENT_BUFFER = 122
 OWNER_SECURITY_INFORMATION = 0x00000001
 DACL_SECURITY_INFORMATION = 0x00000004
 MUTEX_ACCESS_REQUIRED = 0x00120001  # READ_CONTROL | SYNCHRONIZE | MUTEX_MODIFY_STATE
+REGISTRY_KEY_ACCESS_REQUIRED = 0x00020003  # READ_CONTROL | KEY_QUERY_VALUE | KEY_SET_VALUE
 _MAX_ANCHOR_BYTES = 4096
 _PENDING_CLEANUP_LOCK = threading.RLock()
 _PENDING_CLEANUP_STORES = []
@@ -292,6 +293,8 @@ class WindowsRegistryAnchorStore:
             self._verify_descriptor(
                 self._api.get_registry_security_descriptor(self._key),
                 "ANCHOR_REGISTRY_DACL_INVALID",
+                expected_mask=REGISTRY_KEY_ACCESS_REQUIRED,
+                expected_owners={maintenance_sid},
             )
             mutex_name, value_type = self._api.query_value(
                 self._key, self.MUTEX_VALUE_NAME
@@ -308,6 +311,8 @@ class WindowsRegistryAnchorStore:
             self._verify_descriptor(
                 self._api.get_mutex_security_descriptor(self._mutex),
                 "ANCHOR_MUTEX_DACL_INVALID",
+                expected_mask=MUTEX_ACCESS_REQUIRED,
+                expected_owners={guardian_service_sid, maintenance_sid},
             )
         except Exception:
             try:
@@ -320,15 +325,25 @@ class WindowsRegistryAnchorStore:
                 ) from cleanup_error
             raise
 
-    def _verify_descriptor(self, descriptor: bytes, error_code: str) -> None:
+    def _verify_descriptor(
+        self,
+        descriptor: bytes,
+        error_code: str,
+        *,
+        expected_mask: int,
+        expected_owners: set[str],
+    ) -> None:
         try:
-            owner_sid, allowed_sids, protected, ace_count = self._inspect(descriptor)
+            owner_sid, allowed_sids, protected, ace_count, ace_masks = self._inspect(
+                descriptor
+            )
         except Exception as exc:
             raise AuthenticatedPersistenceError(error_code) from exc
         expected = {self._service_sid, self._maintenance_sid}
+        expected_masks = tuple(sorted((sid, expected_mask) for sid in expected))
         if (
             type(owner_sid) is not str
-            or owner_sid not in expected
+            or owner_sid not in expected_owners
             or type(allowed_sids) is not tuple
             or len(allowed_sids) != 2
             or any(type(sid) is not str for sid in allowed_sids)
@@ -337,6 +352,16 @@ class WindowsRegistryAnchorStore:
             or protected is not True
             or type(ace_count) is not int
             or ace_count != 2
+            or type(ace_masks) is not tuple
+            or len(ace_masks) != 2
+            or any(
+                type(entry) is not tuple
+                or len(entry) != 2
+                or type(entry[0]) is not str
+                or type(entry[1]) is not int
+                for entry in ace_masks
+            )
+            or tuple(sorted(ace_masks)) != expected_masks
         ):
             raise AuthenticatedPersistenceError(error_code)
 
