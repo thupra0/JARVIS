@@ -261,3 +261,8 @@ The CNG signer requires an explicit, distinct Guardian service SID and owner-aut
 #### Authenticated SQLite prototype validation — 2026-12-14
 
 Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed **17/17 jobs**. The focused Guardian smoke passed **187 tests** and Python 3.15 full suite passed **833 tests**. The authenticated SQLite adapter remains a reference prototype using a synthetic HMAC signer and in-memory anchor; no production HKLM anchor, CNG key provisioning, Windows 11 acceptance or GuardianController integration exists.
+
+
+#### HKLM monotonic-anchor adapter prototype — 2026-12-14
+
+A WindowsRegistryAnchorStore reference adapter now opens a pre-provisioned HKLM key and implements bounded anchor reads plus named-mutex serialized compare-and-swap, RegFlushKey and readback. It never creates or ACL-modifies the registry key. The mutex name is random and read from the protected key. Both the Guardian service and maintenance identities must be distinct NT SERVICE SIDs; interactive user SIDs are rejected to preserve the same-user attacker threat model. The current descriptor inspector checks principals/owner/protection only, not registry/mutex ACE masks. No real HKLM provisioning, service installation or machine change is authorized or performed. Windows 11 token/access-mask/crash acceptance remains open.
