@@ -403,7 +403,11 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             self._ensure_healthy()
             connection = self._connect()
             try:
-                verified, events, old_anchor = self._read_verified(connection)
+                try:
+                    verified, events, old_anchor = self._read_verified(connection)
+                except AuthenticatedPersistenceError:
+                    self._poisoned = True
+                    raise
                 if verified is None:
                     raise AuthenticatedPersistenceError("STATE_NOT_INITIALIZED")
                 current = verified.state_record.record
@@ -493,8 +497,10 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
                     if connection.execute("SELECT changes()").fetchone()[0] != 1:
                         raise RuntimeError("authenticated state update failed")
                     connection.execute("COMMIT")
-                except Exception:
+                except Exception as exc:
                     connection.execute("ROLLBACK")
+                    if isinstance(exc, AuthenticatedPersistenceError):
+                        self._poisoned = True
                     raise
             finally:
                 connection.close()
