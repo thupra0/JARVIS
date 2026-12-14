@@ -226,3 +226,8 @@ guardian/webauthn_challenge.py now provides a pure in-memory, fail-closed challe
 ### Authenticated persistence key ACL status — 2026-12-14
 
 The CNG signer now requires an explicit Guardian service SID plus a distinct maintenance SID for protected principal checks. It verifies a protected DACL, exact two-principal allow-list and owner identity. It does not validate ACE access masks or prove provider-specific KSP signing-only permissions; its status field is key_acl_principals_verified. Key provisioning, protected HKLM anchor, SQLite integration and Windows 11 access-mask acceptance remain open. See docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md.
+
+
+### Authenticated persistence reference adapter — 2026-12-14
+
+guardian/authenticated_sqlite_repository.py provides a reference implementation of signed SQLite state/audit records with an injected external monotonic-anchor CAS interface. It fails closed on tampering, stale writers, anchor mismatch and ambiguous commit. It is not the production repository: protected HKLM anchor, provisioned CNG key custody, Windows ACLs, crash recovery, GuardianController integration and owner Windows 11 acceptance remain mandatory.
