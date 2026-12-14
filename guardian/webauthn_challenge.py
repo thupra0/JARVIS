@@ -116,11 +116,10 @@ def _snapshot_matches(
         or snapshot.epoch != request.epoch
         or snapshot.revision != request.revision
         or snapshot.state is not request.state
-        or snapshot.action_gate_open
     ):
         return False
     if request.purpose is WebAuthnPurpose.RESUME:
-        return snapshot.state is GuardianState.FROZEN
+        return snapshot.state is GuardianState.FROZEN and not snapshot.action_gate_open
     if request.purpose is WebAuthnPurpose.DISENGAGE:
         return snapshot.state is GuardianState.RUNNING and snapshot.action_gate_open
     return False
@@ -187,6 +186,7 @@ class GuardianWebAuthnChallengeLedger:
         self._by_purpose: dict[WebAuthnPurpose, str] = {}
         self._invalid_attempts: deque[float] = deque()
         self._cooldown_until: float | None = None
+        self._last_now: float | None = None
 
     @property
     def outstanding_count(self) -> int:
@@ -307,35 +307,39 @@ class GuardianWebAuthnChallengeLedger:
         verified = False
         try:
             before = snapshot_provider()
-            if not _snapshot_matches(before, pending.request):
-                return None
-            assertion_checked = True
-            verified = (
-                verifier.verify(
-                    assertion,
-                    challenge=pending.request.challenge,
-                    rp_id=self._rp_id,
-                    allowed_origins=self._allowed_origins,
-                    require_user_verification=True,
+            if _snapshot_matches(before, pending.request):
+                assertion_checked = True
+                verified = (
+                    verifier.verify(
+                        assertion,
+                        challenge=pending.request.challenge,
+                        rp_id=self._rp_id,
+                        allowed_origins=self._allowed_origins,
+                        require_user_verification=True,
+                    )
+                    is True
                 )
-                is True
-            )
-            after = snapshot_provider()
-            if not _snapshot_matches(after, pending.request):
-                verified = False
-                assertion_checked = False
+                after = snapshot_provider()
+                if not _snapshot_matches(after, pending.request):
+                    verified = False
+                    assertion_checked = False
         except Exception:
             verified = False
-            assertion_checked = True
 
         with self._lock:
             current = self._pending.get(challenge)
             if current is not pending:
                 return None
+            try:
+                final_now = self._now()
+            except WebAuthnChallengeError:
+                self._remove_locked(challenge)
+                return None
+            expired = final_now >= pending.expires_at
             self._remove_locked(challenge)
-            if not verified:
-                if assertion_checked:
-                    self._record_invalid_attempt_locked(self._now())
+            if not verified or expired:
+                if assertion_checked and not expired:
+                    self._record_invalid_attempt_locked(final_now)
                 return None
             self._invalid_attempts.clear()
             self._cooldown_until = None
@@ -362,10 +366,18 @@ class GuardianWebAuthnChallengeLedger:
             self._by_purpose.clear()
 
     def _now(self) -> float:
-        value = self._clock()
+        try:
+            value = self._clock()
+        except Exception as exc:
+            raise WebAuthnChallengeError("monotonic clock is unavailable") from exc
         if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
             raise WebAuthnChallengeError("monotonic clock is unavailable")
-        return float(value)
+        value = float(value)
+        with self._lock:
+            if self._last_now is not None and value < self._last_now:
+                raise WebAuthnChallengeError("monotonic clock moved backwards")
+            self._last_now = value
+        return value
 
     def _remove_locked(self, challenge: str) -> bool:
         pending = self._pending.pop(challenge, None)
