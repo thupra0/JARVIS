@@ -19,8 +19,8 @@ from guardian.windows_cng import (
     CngEcdsaP256KeyRing,
     CngEcdsaP256Signer,
     CngKeyPolicyError,
-    _CngApi,
 )
+from guardian.windows_identity import WindowsCngApi
 
 
 @unittest.skipUnless(os.name == "nt", "Windows CNG is Windows-only")
@@ -28,14 +28,14 @@ class GuardianWindowsCngTests(unittest.TestCase):
     PROVIDER = "Microsoft Software Key Storage Provider"
 
     def setUp(self):
-        self.api = _CngApi()
+        self.api = WindowsCngApi()
         self.provider = self.api.open_provider(self.PROVIDER)
         self.key_names = []
 
     def tearDown(self):
         for key_name in self.key_names:
             try:
-                self.api.delete_persisted_key_for_test(self.provider, key_name)
+                self.api.delete_software_test_key(self.provider, key_name)
             except Exception:
                 pass
         try:
@@ -45,7 +45,7 @@ class GuardianWindowsCngTests(unittest.TestCase):
 
     def create_key(self):
         key_name = "JARVIS-CI-" + uuid.uuid4().hex
-        self.api.create_persisted_key_for_test(self.provider, key_name)
+        self.api.create_software_test_key(self.provider, key_name)
         self.key_names.append(key_name)
         return key_name
 
