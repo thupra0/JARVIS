@@ -34,7 +34,7 @@ WAIT_FAILED = 0xFFFFFFFF
 ERROR_INSUFFICIENT_BUFFER = 122
 OWNER_SECURITY_INFORMATION = 0x00000001
 DACL_SECURITY_INFORMATION = 0x00000004
-MUTEX_ALL_ACCESS = 0x001F0001
+MUTEX_ACCESS_REQUIRED = 0x00100001  # SYNCHRONIZE | MUTEX_MODIFY_STATE
 _MAX_ANCHOR_BYTES = 4096
 _PENDING_CLEANUP_LOCK = threading.RLock()
 _PENDING_CLEANUP_STORES = []
@@ -141,7 +141,7 @@ class _WindowsRegistryApi:
         # The random name is provisioned in the protected HKLM key. The DACL
         # grants full mutex access only to the two trusted identities.
         sddl = (
-            f"D:P(A;;0x{MUTEX_ALL_ACCESS:08x};;;{service_sid})"
+            f"D:P(A;;0x{MUTEX_ACCESS_REQUIRED:08x};;;{service_sid})"
             f"(A;;0x{MUTEX_ALL_ACCESS:08x};;;{maintenance_sid})"
         )
         descriptor = wintypes.LPVOID()
