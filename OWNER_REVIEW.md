@@ -283,3 +283,8 @@ A pure in-memory GuardianWebAuthnChallengeLedger prototype now binds RESUME/DISE
 ### F5 challenge lifecycle hosted validation — 2026-12-14
 
 Hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed 17/17 jobs. The focused Guardian smoke passed 152 tests, including 21 challenge-ledger tests; the Python 3.15 full suite passed 797 tests. Native WebAuthn, credential storage, trusted display, durable attempt guard and Windows 11 acceptance remain unimplemented and blocking.
+
+
+### Authenticated persistence key ACL checkpoint — 2026-12-14
+
+CNG key ACL principal checks now require exactly the Guardian service SID and an explicitly configured distinct maintenance SID; SYSTEM is not implicitly trusted. The code only verifies protected DACL structure/principals, not ACE access masks or provider-specific KSP permissions. The field is deliberately named key_acl_principals_verified. Do not treat it as proof of signing-only access or production key custody. Windows 11 access-mask validation and key provisioning remain blocking.
