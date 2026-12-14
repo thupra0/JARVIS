@@ -399,3 +399,10 @@ Final PR-head run [49327878641](https://github.com/thupra0/JARVIS/actions/runs/4
 The first iterations exposed three test/implementation integration defects (cleanup helper rename, mocked native handle representation and assertion indentation/error text); each was corrected from actual CI logs, and the final exact PR head passed. The previous failed runs are retained in GitHub Actions history and are not represented as passing.
 
 This remains hosted Windows Server evidence. The generic launch path's post-return/pre-assignment gap is removed by JOB_LIST, but creator termination while CreateProcessW itself is in progress remains unresolved. The supervisor is not wired into the production GuardianController or installed restricted SCM service. No owner Windows 11 harness, service installation, elevation, privilege change, protected action, real desktop/ERP action or merge occurred.
+
+
+## 2026-12-14 — WebAuthn challenge lifecycle prototype
+
+Added guardian/webauthn_challenge.py and tests/test_guardian_webauthn_challenge.py. The in-memory ledger issues 32-byte random challenges for RESUME and DISENGAGE, binds them to purpose/runtime/epoch/revision/state/request ID and a canonical confirmation-summary digest, expires them after 60 seconds, allows one outstanding challenge per purpose, reserves concurrent verification, rechecks the current snapshot before and after an injected verifier, and applies the selected five-invalid-attempt/60-second cooldown. Added 19 synthetic tests and included the module in tools/guardian_smoke_test.py.
+
+This does not call Windows WebAuthn, parse or verify native assertions, provision credentials, establish trusted display, persist cooldown state, or integrate with GuardianController. Synthetic RP ID/origin are test-only. It does not close F5 and cannot authorize RESUME/DISENGAGE. CI validation is pending.
