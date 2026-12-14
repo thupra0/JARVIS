@@ -99,16 +99,18 @@ DISENGAGED is terminal for the current runtime.
 - Reviews must identify the exact branch/commit or uploaded snapshot inspected and distinguish owner-approved requirements, recommendations and unresolved questions.
 - No AI may merge directly into main. The human owner approves all merges.
 
-## 7. Unresolved implementation decisions
+## 7. Unresolved implementation and acceptance decisions
 
-The following details remain open and must be designed and tested before the relevant implementation:
+The owner delegated the product/security policy choices for DISENGAGE confirmation, shutdown timing, interrupted recovery, persistence/key custody, resume authentication, IPC transport, authorization semantics, FREEZE cancellation classes and the Session 0 launch prototype direction on 2026-12-14. Those selections are recorded in §12.
 
-1. Exact Guardian-controlled DISENGAGE confirmation interaction and its timeout/cancellation behaviour before DISENGAGING begins.
-2. Graceful worker shutdown timeout, escalation policy and how a stalled shutdown is surfaced to the user.
-3. Exact human-led startup procedure after an interrupted DISENGAGING state. It must remain fail-closed and must not restore the original runtime from DISENGAGING to RUNNING or FROZEN.
-4. Windows process containment and verification details, including Job Object configuration and child-process escape handling.
-5. Persistence format, atomic-write strategy and corruption-recovery procedure.
-6. FREEZE resume authentication mechanism and its lockout/recovery details.
+The following engineering and acceptance work remains open:
+1. Implement and verify the selected Windows WebAuthn credential enrollment, assertion verification, trusted confirmation display, lockout and recovery flow.
+2. Implement the selected five-second cooperative shutdown and ten-second initial verification policy through a production supervisor; prove the required stopped/resource predicate.
+3. Implement the interrupted-shutdown maintenance recovery workflow without restoring the prior runtime.
+4. Complete Job Object creator-death, descendant-accounting, handle-inheritance/duplication/theft and independent termination-evidence work.
+5. Implement authenticated state/audit records, CNG key custody, the protected HKLM monotonic anchor and crash-ordering/recovery tests.
+6. Prototype the Guardian-owned client-token launch only with privileges already present; prove the CreateProcessAsUserW + AppContainer + Job Object combination on Windows 11.
+7. Complete production SCM/service DACLs, mutual IPC authentication, cross-session process binding, integrated same-user red-team, independent review and owner Windows 11 acceptance.
 
 
 ## 8. Windows Job Object harness setup decisions
