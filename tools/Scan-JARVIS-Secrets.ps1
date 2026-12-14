@@ -13,6 +13,8 @@ $repoRoot = [System.IO.Path]::GetFullPath($repoRootText.Trim())
 
 # This is a small, dependency-free sweep for common credential encodings. It
 # is not a replacement for a maintained secret scanner or manual review.
+$knownSyntheticValues = @('AKIA' + ('0' * 16))
+
 $patterns = @(
     [pscustomobject]@{ Name = 'AWS access key'; Regex = '(AKIA|ASIA)[0-9A-Z]{16}' },
     [pscustomobject]@{ Name = 'GitHub token'; Regex = '(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})' },
@@ -44,7 +46,11 @@ try {
             $lineNumber = 0
             foreach ($line in [System.IO.File]::ReadLines($absolutePath)) {
                 $lineNumber++
-                if ($line -match $pattern.Regex) {
+                $matches = [regex]::Matches($line, $pattern.Regex)
+                $unexpectedMatches = @(
+                    $matches | Where-Object { $knownSyntheticValues -notcontains $_.Value }
+                )
+                if ($unexpectedMatches.Count -gt 0) {
                     $locations += "${relativePath}:$lineNumber"
                 }
             }
@@ -60,17 +66,53 @@ try {
     }
 
     if ($ScanReachableHistory) {
-        $historyRegex = ($patterns | ForEach-Object { $_.Regex }) -join '|'
-        $historyPaths = @(& git log --all --format= --name-only -G $historyRegex | Where-Object { $_ } | Sort-Object -Unique)
+        # Inspect changed lines rather than only changed paths so the exact
+        # synthetic fixture can be excluded without allowlisting a whole file.
+        $historyLines = @(& git log --all --format= --no-ext-diff --unified=0 -p)
         if ($LASTEXITCODE -ne 0) {
             throw 'Git history scan failed.'
         }
+        $historyPaths = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase
+        )
+        $currentPath = ''
+        foreach ($historyLine in $historyLines) {
+            if ($historyLine -match '^diff --git a/(.+) b/(.+)
+
+    if ($findingCount -gt 0) {
+        Write-Output 'Review matching files and commits locally without pasting credential values into logs or chat.'
+        exit 1
+    }
+    Write-Output 'No matches for the selected credential patterns. This is not a complete secret/privacy audit.'
+} finally {
+    Pop-Location
+}
+) {
+                $currentPath = $Matches[1]
+                continue
+            }
+            if (
+                ($historyLine.StartsWith('+') -and -not $historyLine.StartsWith('+++')) -or
+                ($historyLine.StartsWith('-') -and -not $historyLine.StartsWith('---'))
+            ) {
+                $changedText = $historyLine.Substring(1)
+                foreach ($pattern in $patterns) {
+                    $matches = [regex]::Matches($changedText, $pattern.Regex)
+                    foreach ($match in $matches) {
+                        if ($knownSyntheticValues -notcontains $match.Value -and $currentPath) {
+                            [void]$historyPaths.Add($currentPath)
+                        }
+                    }
+                }
+            }
+        }
+
         if ($historyPaths.Count -eq 0) {
-            Write-Output 'Reachable Git history - selected credential patterns: no matching changed paths'
+            Write-Output 'Reachable Git history - selected credential patterns: no matching changed lines'
         } else {
             $findingCount += $historyPaths.Count
             Write-Output 'Reachable Git history - selected credential patterns matched these paths; values suppressed:'
-            $historyPaths | ForEach-Object { Write-Output "  $_" }
+            $historyPaths | Sort-Object | ForEach-Object { Write-Output "  $_" }
         }
     }
 
