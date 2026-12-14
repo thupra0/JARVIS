@@ -126,7 +126,7 @@ class GuardianActionGateway:
                 or spec.freeze_policy != "CANCEL_BEFORE_SIDE_EFFECT"
             ):
                 raise ValueError(
-                    "initial IPC broker permits only Guardian-allowlisted READ_ONLY/IDEMPOTENT operations with a known FREEZE policy"
+                    "initial IPC broker permits only Guardian-allowlisted READ_ONLY/IDEMPOTENT operations with CANCEL_BEFORE_SIDE_EFFECT policy"
                 )
 
         self._controller = controller
