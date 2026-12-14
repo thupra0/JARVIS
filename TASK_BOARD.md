@@ -2,10 +2,10 @@
 
 ## Project Status
 
-Latest Guardian hardening checkpoint (2026-12-14): draft PR #11 on chatgpt/guardian-production-hardening. Hosted Windows run 49227168549 passed 14/14 jobs, including 12 Python matrix jobs, standard-user AppContainer probe and bounded repository credential sweep. Each Python job passed 724 full-suite tests. The selected-format sweep found no matches in tracked files or reachable Git history; it is not a complete secret audit. GuardianActionPolicy now denies unclassified/unsupported FREEZE classes; only CANCEL_BEFORE_SIDE_EFFECT is accepted by the current gateway. WebAuthn and authenticated CNG/registry persistence remain design-only. Latest workflow includes an additional synthetic redaction test; its result must be checked separately. No service installation, privilege grants, local Windows 11 acceptance, protected action or merge occurred. Guardian remains NOT PRODUCTION-READY.
+Latest Guardian hardening checkpoint (2026-12-14): draft PR #11 on chatgpt/guardian-production-hardening. Hosted Windows run 49246407277 passed 14/14 jobs: 12 Python matrix jobs (Python 3.11–3.14, three repetitions each; 724 full-suite tests per job), standard-user AppContainer/process-object/pipe probe, and bounded credential scanner with synthetic current/history detection and redaction. The scanner no longer has a global synthetic-value allowlist; five reviewed immutable commit/path pairs are narrowly exempted for historical synthetic test fixtures only. The scanner is six-pattern coverage, not a complete secret audit. GuardianActionPolicy denies unclassified/unsupported FREEZE classes; only CANCEL_BEFORE_SIDE_EFFECT is accepted by the current gateway. WebAuthn and authenticated CNG/registry persistence remain design-only. No service installation, privilege grants, local Windows 11 acceptance, protected action or merge occurred. Guardian remains NOT PRODUCTION-READY.
 
 
-Latest Guardian hardening continuation (2026-12-14): branch chatgpt/guardian-production-hardening, draft PR #11 targeting chatgpt-work. Fixed Guardian IPC full-duplex close lifetime race; added concurrent-close and sticky-close-failure tests; added Guardian operation FREEZE-policy classification with deny-by-default behavior; added WebAuthn and authenticated persistence design contracts; and added a value-suppressing bounded credential sweep to CI. Hosted run 49225771038 passed 13/13 jobs and 721 full-suite tests per Python matrix job for the IPC teardown snapshot. Run 49226523917 exposed two reference-flow fixtures missing the newly required explicit FREEZE policy; fixtures were corrected. The current branch's latest CI run must be checked before claiming the policy change passes. No service installation, privilege grants, local Windows 11 acceptance, protected actions or merge occurred. Guardian remains NOT PRODUCTION-READY.
+Latest Guardian hardening continuation (2026-12-14): branch chatgpt/guardian-production-hardening, draft PR #11 targeting chatgpt-work. Fixed Guardian IPC full-duplex close lifetime race; added concurrent-close and sticky-close-failure tests; added Guardian operation FREEZE-policy classification with deny-by-default behavior; added WebAuthn and authenticated persistence design contracts; and hardened the bounded credential scanner. Hosted run 49246407277 passed 14/14 jobs and 724 full-suite tests per Python matrix job. No service installation, privilege grants, local Windows 11 acceptance, protected actions or merge occurred. Guardian remains NOT PRODUCTION-READY.
 
 
 Phase: Executor reference hardening, canonical action binding, bounded frame parsing and admission control implemented; production worker/IPC/adapters remain gated  
@@ -165,19 +165,16 @@ Contract: `docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md`. This is a design c
 
 ## Remaining Owner Decisions
 
-1. Guardian-owned DISENGAGE confirmation interaction and its pre-shutdown timeout/cancellation behaviour.
-2. Graceful worker shutdown timeout, escalation/retry policy and stalled-shutdown presentation.
-3. Human-led startup procedure after interrupted DISENGAGING; it must remain fail-closed and must not reverse the original runtime's state.
-4. Persistence format, atomic-write strategy and corruption-recovery procedure.
-5. FREEZE resume authentication method and failed-attempt lockout/recovery policy.
-6. Whether to appoint an independent reviewer, and whom/tool to use.
+The Guardian product-policy choices for DISENGAGE confirmation, shutdown timing, interrupted recovery, persistence/key custody, resume authentication, IPC transport, authorization semantics, FREEZE cancellation classes and Session 0 launch prototype were selected under the owner's explicit delegation on 2026-12-14. See DECISIONS.md §12 and OWNER_REVIEW.md §G.
 
-Any proposed monotonic epoch/lease mechanism remains an engineering detail to document and review if introduced; it is not currently a separate owner decision.
+- [ ] The owner may appoint an independent reviewer and select the person/tool. No ongoing independent reviewer is currently appointed.
+
+The selected policy choices do not close their implementation or acceptance gates. Do not reopen them as unanswered owner preferences unless the owner changes scope or explicitly revises a decision. Any proposed monotonic epoch/lease mechanism remains an engineering detail to document and review if introduced.
 
 
 ## Owner Review Queue — Separate From Engineering Work
 
-The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). On 2026-12-08, the owner approved the four harness setup defaults: `spikes/windows_job_object/`, raw results outside Git under `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`, base Python by default, and Windows 11 as the initial target. Optional/race tests and every execution stage remain unapproved. Guardian product-policy decisions remain open. Browser/ERP pilot decisions E1–E6 are also open; the browser contract is design-only and does not authorize a real ERP pilot.
+The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). On 2026-12-08, the owner approved the four harness setup defaults: `spikes/windows_job_object/`, raw results outside Git under `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`, base Python by default, and Windows 11 as the initial target. Optional/race tests and every execution stage remain unapproved. Guardian product-policy choices were selected under owner delegation on 2026-12-14; their implementation/acceptance gates remain open. No ongoing independent reviewer has been appointed. Browser/ERP pilot decisions E1–E6 remain open; the browser contract is design-only and does not authorize a real ERP pilot.
 
 ## Later Milestones
 
@@ -504,9 +501,9 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 
 ### Credential-scan test follow-up
 
-The main bounded scan passed on Windows PowerShell 5.1 (run 49229338443). The synthetic redaction substep failed because the temporary fixture file was not tracked; the scanner and workflow were corrected with explicit repository-root handling and forced fixture tracking. Latest head bd47316f65892e09534e79d859b5d708b6a15eea879ea50fa7286d0e63f2deaf still requires a successful workflow result before this subtask is closed.
+**Closed for the bounded CI scope in run 49246407277.** The scanner runs under Windows PowerShell 5.1 and the synthetic current-file/history detection plus value-redaction tests run under PowerShell 7. A prior global synthetic-value allowlist was removed after review. The only history exceptions are five reviewed immutable commit/path pairs containing old synthetic test fixtures; the same synthetic value is still detected in a different path/current tree and history. The scanner checks six selected credential patterns only and is not a complete secret/privacy audit.
 
 
 ### Latest Guardian validation — 2026-12-14
 
-Run 49229861365 passed 14/14 hosted jobs. The 12 Python matrix jobs each passed 724 tests; standard-user AppContainer isolation passed; and the bounded credential scan plus synthetic redaction/current/history detection tests passed. No selected-pattern matches were found in tracked text files or reachable Git history. This is not a full secret audit or owner Windows 11 acceptance. Production Guardian remains blocked.
+Run [49246407277](https://github.com/thupra0/JARVIS/actions/runs/49246407277) passed 14/14 hosted jobs. The 12 Python matrix jobs each passed 724 tests (8,688 full-suite executions total); standard-user AppContainer isolation passed; and the bounded credential scan plus isolated synthetic current/history detection and redaction tests passed. No selected-pattern matches were found in current tracked text files or reachable Git history after the five exact historical synthetic-fixture commit/path exceptions. This is not a full secret audit or owner Windows 11 acceptance. Production Guardian remains blocked.
