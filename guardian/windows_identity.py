@@ -1005,6 +1005,11 @@ def _current_windows_session_id() -> int:
     return int(session_id.value)
 
 
+def inspect_current_process_session_id() -> int:
+    """Return the caller's session ID for launch-policy enforcement."""
+    return _current_windows_session_id()
+
+
 def _bind_appcontainer_object_path_to_session(
     object_path: str,
     session_id: int,
@@ -1099,8 +1104,13 @@ def _qualify_appcontainer_local_pipe_name(
         object_path = object_path_buffer.value.strip("\\")
         if not object_path:
             raise WindowsPeerIdentityError("APPCONTAINER_OBJECT_PATH_EMPTY")
-        if not object_path.casefold().startswith("sessions\\"):
-            object_path = f"Sessions\\{session_id}\\{object_path}"
+        # GetAppContainerNamedObjectPath resolves the namespace for the
+        # calling process, which is Session 0 when invoked by Guardian's
+        # service. Always rebind the returned base path to the authenticated
+        # Executor session instead of preserving the service's session.
+        object_path = _bind_appcontainer_object_path_to_session(
+            object_path, session_id
+        )
         return "\\\\.\\pipe\\" + object_path + "\\" + unqualified_name
     finally:
         kernel32.LocalFree(package_sid_pointer)
@@ -1903,4 +1913,417 @@ def verify_named_pipe_client(
         raise TypeError("expected must be a WindowsPipePeerExpectation")
     identity = inspect_named_pipe_client(pipe_handle)
     return _verify_expected_pipe_identity(identity, expected)
+
+
+
+# Native CNG boundary. Keep ctypes/NCrypt calls inside this dedicated
+# Windows-native module; policy and record-codec modules consume this API
+# without importing ctypes themselves.
+class WindowsCngApi:
+    """Narrow NCrypt wrapper used by Guardian's high-level CNG signer."""
+
+    _SILENT = 0x00000040
+    _ALGORITHM = "Algorithm Name"
+    _LENGTH = "Length"
+    _IMPL_TYPE = "Impl Type"
+    _IMPL_HARDWARE = 0x00000001
+    _IMPL_SOFTWARE = 0x00000002
+    _ECC_PUBLIC_BLOB = "ECCPUBLICBLOB"
+    _NTE_BAD_SIGNATURE = 0x80090006
+    _SIGNATURE_BYTES = 64
+
+    def __init__(self) -> None:
+        if os.name != "nt":
+            raise OSError("Windows CNG is available only on Windows")
+        self._dll = ctypes.WinDLL("ncrypt.dll")
+        byte_pointer = ctypes.POINTER(ctypes.c_ubyte)
+        dword_pointer = ctypes.POINTER(wintypes.DWORD)
+        handle_pointer = ctypes.POINTER(ctypes.c_void_p)
+
+        self._dll.NCryptOpenStorageProvider.argtypes = [
+            handle_pointer, wintypes.LPCWSTR, wintypes.DWORD
+        ]
+        self._dll.NCryptOpenStorageProvider.restype = ctypes.c_long
+        self._dll.NCryptOpenKey.argtypes = [
+            ctypes.c_void_p, handle_pointer, wintypes.LPCWSTR,
+            wintypes.DWORD, wintypes.DWORD,
+        ]
+        self._dll.NCryptOpenKey.restype = ctypes.c_long
+        self._dll.NCryptGetProperty.argtypes = [
+            ctypes.c_void_p, wintypes.LPCWSTR, byte_pointer, wintypes.DWORD,
+            dword_pointer, wintypes.DWORD,
+        ]
+        self._dll.NCryptGetProperty.restype = ctypes.c_long
+        self._dll.NCryptExportKey.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, wintypes.LPCWSTR,
+            ctypes.c_void_p, byte_pointer, wintypes.DWORD,
+            dword_pointer, wintypes.DWORD,
+        ]
+        self._dll.NCryptExportKey.restype = ctypes.c_long
+        self._dll.NCryptSignHash.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, byte_pointer, wintypes.DWORD,
+            byte_pointer, wintypes.DWORD, dword_pointer, wintypes.DWORD,
+        ]
+        self._dll.NCryptSignHash.restype = ctypes.c_long
+        self._dll.NCryptVerifySignature.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, byte_pointer, wintypes.DWORD,
+            byte_pointer, wintypes.DWORD, wintypes.DWORD,
+        ]
+        self._dll.NCryptVerifySignature.restype = ctypes.c_long
+        self._dll.NCryptFreeObject.argtypes = [ctypes.c_void_p]
+        self._dll.NCryptFreeObject.restype = ctypes.c_long
+
+        self._advapi32 = ctypes.WinDLL("advapi32.dll", use_last_error=True)
+        self._kernel32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
+        self._advapi32.IsValidSecurityDescriptor.argtypes = [ctypes.c_void_p]
+        self._advapi32.IsValidSecurityDescriptor.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorControl.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(wintypes.WORD),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        self._advapi32.GetSecurityDescriptorControl.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorDacl.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(wintypes.BOOL),
+            ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.BOOL),
+        ]
+        self._advapi32.GetSecurityDescriptorDacl.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorOwner.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.BOOL),
+        ]
+        self._advapi32.GetSecurityDescriptorOwner.restype = wintypes.BOOL
+        self._advapi32.GetAclInformation.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_int,
+        ]
+        self._advapi32.GetAclInformation.restype = wintypes.BOOL
+        self._advapi32.GetAce.argtypes = [
+            ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+        ]
+        self._advapi32.GetAce.restype = wintypes.BOOL
+        self._advapi32.GetLengthSid.argtypes = [ctypes.c_void_p]
+        self._advapi32.GetLengthSid.restype = wintypes.DWORD
+        self._advapi32.ConvertSidToStringSidW.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+        ]
+        self._advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+        self._kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        self._kernel32.LocalFree.restype = ctypes.c_void_p
+
+    @staticmethod
+    def _check(status: int, operation: str) -> None:
+        code = int(status) & 0xFFFFFFFF
+        if code:
+            raise OSError(f"{operation} failed with SECURITY_STATUS 0x{code:08X}")
+
+    @staticmethod
+    def _handle(value: int) -> ctypes.c_void_p:
+        if type(value) is not int or value <= 0:
+            raise ValueError("NCrypt handle must be a positive integer")
+        return ctypes.c_void_p(value)
+
+    def open_provider(self, provider_name: str) -> int:
+        handle = ctypes.c_void_p()
+        status = self._dll.NCryptOpenStorageProvider(
+            ctypes.byref(handle), provider_name, 0
+        )
+        self._check(status, "NCryptOpenStorageProvider")
+        if not handle.value:
+            raise OSError("NCryptOpenStorageProvider returned a null handle")
+        return int(handle.value)
+
+    def open_key(self, provider: int, key_name: str) -> int:
+        handle = ctypes.c_void_p()
+        status = self._dll.NCryptOpenKey(
+            self._handle(provider),
+            ctypes.byref(handle),
+            key_name,
+            0,
+            self._SILENT,
+        )
+        self._check(status, "NCryptOpenKey")
+        if not handle.value:
+            raise OSError("NCryptOpenKey returned a null handle")
+        return int(handle.value)
+
+    def get_dword(self, handle: int, property_name: str) -> int:
+        value = wintypes.DWORD()
+        returned = wintypes.DWORD()
+        output = ctypes.cast(
+            ctypes.byref(value), ctypes.POINTER(ctypes.c_ubyte)
+        )
+        status = self._dll.NCryptGetProperty(
+            self._handle(handle),
+            property_name,
+            output,
+            ctypes.sizeof(value),
+            ctypes.byref(returned),
+            self._SILENT,
+        )
+        self._check(status, f"NCryptGetProperty:{property_name}")
+        if returned.value != ctypes.sizeof(value):
+            raise OSError("NCrypt DWORD property had an unexpected size")
+        return int(value.value)
+
+    def get_string(self, handle: int, property_name: str) -> str:
+        value = ctypes.create_unicode_buffer(256)
+        returned = wintypes.DWORD()
+        output = ctypes.cast(value, ctypes.POINTER(ctypes.c_ubyte))
+        status = self._dll.NCryptGetProperty(
+            self._handle(handle),
+            property_name,
+            output,
+            ctypes.sizeof(value),
+            ctypes.byref(returned),
+            self._SILENT,
+        )
+        self._check(status, f"NCryptGetProperty:{property_name}")
+        wchar_size = ctypes.sizeof(ctypes.c_wchar)
+        if (
+            returned.value < wchar_size
+            or returned.value > ctypes.sizeof(value)
+            or returned.value % wchar_size != 0
+        ):
+            raise OSError("NCrypt string property had an unexpected size")
+        return value.value
+
+    def export_public_blob(self, key: int) -> bytes:
+        required = wintypes.DWORD()
+        status = self._dll.NCryptExportKey(
+            self._handle(key), None, self._ECC_PUBLIC_BLOB,
+            None, None, 0, ctypes.byref(required), 0,
+        )
+        self._check(status, "NCryptExportKey:size")
+        if required.value != 72:
+            raise OSError("ECDSA-P256 public key blob must be 72 bytes")
+        buffer = (ctypes.c_ubyte * required.value)()
+        returned = wintypes.DWORD()
+        status = self._dll.NCryptExportKey(
+            self._handle(key), None, self._ECC_PUBLIC_BLOB,
+            None, buffer, required.value, ctypes.byref(returned), 0,
+        )
+        self._check(status, "NCryptExportKey")
+        if returned.value != 72:
+            raise OSError("ECDSA-P256 public key blob size changed")
+        blob = bytes(buffer[:returned.value])
+        magic = int.from_bytes(blob[:4], "little")
+        key_bytes = int.from_bytes(blob[4:8], "little")
+        if magic != 0x31534345 or key_bytes != 32:
+            raise OSError("NCrypt returned a non-P256 public key blob")
+        return blob
+
+    def sign_hash(self, key: int, digest: bytes) -> bytes:
+        if type(digest) is not bytes or len(digest) != 32:
+            raise ValueError("CNG signing requires a 32-byte SHA-256 digest")
+        digest_buffer = (ctypes.c_ubyte * 32).from_buffer_copy(digest)
+        required = wintypes.DWORD()
+        status = self._dll.NCryptSignHash(
+            self._handle(key), None, digest_buffer, 32,
+            None, 0, ctypes.byref(required), 0,
+        )
+        self._check(status, "NCryptSignHash:size")
+        if required.value != self._SIGNATURE_BYTES:
+            raise OSError("ECDSA-P256 signature must be 64 bytes")
+        signature = (ctypes.c_ubyte * required.value)()
+        returned = wintypes.DWORD()
+        status = self._dll.NCryptSignHash(
+            self._handle(key), None, digest_buffer, 32,
+            signature, required.value, ctypes.byref(returned), 0,
+        )
+        self._check(status, "NCryptSignHash")
+        if returned.value != self._SIGNATURE_BYTES:
+            raise OSError("ECDSA-P256 signature size changed")
+        return bytes(signature[:returned.value])
+
+    def verify_hash(self, key: int, digest: bytes, signature: bytes) -> bool:
+        if (
+            type(digest) is not bytes
+            or len(digest) != 32
+            or type(signature) is not bytes
+            or len(signature) != self._SIGNATURE_BYTES
+        ):
+            return False
+        digest_buffer = (ctypes.c_ubyte * 32).from_buffer_copy(digest)
+        signature_buffer = (
+            ctypes.c_ubyte * len(signature)
+        ).from_buffer_copy(signature)
+        status = int(
+            self._dll.NCryptVerifySignature(
+                self._handle(key), None, digest_buffer, 32,
+                signature_buffer, len(signature), 0,
+            )
+        ) & 0xFFFFFFFF
+        if status == self._NTE_BAD_SIGNATURE:
+            return False
+        self._check(status, "NCryptVerifySignature")
+        return True
+
+    def get_key_security_descriptor(self, provider: int, key: int) -> bytes:
+        support = self.get_dword(provider, "Security Descr Support")
+        if support != 1:
+            raise OSError("CNG provider does not support persisted key security descriptors")
+        flags = 0x00000001 | 0x00000004 | self._SILENT
+        required = wintypes.DWORD()
+        status = self._dll.NCryptGetProperty(
+            self._handle(key), "Security Descr", None, 0,
+            ctypes.byref(required), flags,
+        )
+        self._check(status, "NCryptGetProperty:Security Descr:size")
+        if not 20 <= required.value <= 65536:
+            raise OSError("CNG key security descriptor size is outside bounds")
+        buffer = (ctypes.c_ubyte * required.value)()
+        returned = wintypes.DWORD()
+        status = self._dll.NCryptGetProperty(
+            self._handle(key), "Security Descr", buffer, required.value,
+            ctypes.byref(returned), flags,
+        )
+        self._check(status, "NCryptGetProperty:Security Descr")
+        if returned.value != required.value:
+            raise OSError("CNG key security descriptor size changed")
+        return bytes(buffer[:returned.value])
+
+    def inspect_security_descriptor(self, descriptor: bytes) -> tuple[str, tuple[str, ...], bool, int]:
+        owner_sid, allowed_aces, protected, ace_count = (
+            self.inspect_security_descriptor_with_masks(descriptor)
+        )
+        return (
+            owner_sid,
+            tuple(sorted(sid for sid, _mask in allowed_aces)),
+            protected,
+            ace_count,
+        )
+
+    def inspect_security_descriptor_with_masks(
+        self, descriptor: bytes
+    ) -> tuple[str, tuple[tuple[str, int], ...], bool, int]:
+        """Return owner SID, (allow ACE SID, mask) pairs, DACL protection and count.
+
+        This parser returns raw ACE masks but does not interpret them. It
+        rejects deny, inherited, object, callback and unknown ACE types.
+        Callers must apply an object-specific least-privilege mask policy;
+        returned masks alone do not prove provider-specific CNG key rights.
+        """
+        if type(descriptor) is not bytes or not 20 <= len(descriptor) <= 65536:
+            raise ValueError("security descriptor bytes are outside bounds")
+        sd_buffer = ctypes.create_string_buffer(descriptor)
+        sd_ptr = ctypes.cast(sd_buffer, ctypes.c_void_p)
+        if not self._advapi32.IsValidSecurityDescriptor(sd_ptr):
+            raise OSError("key security descriptor is invalid")
+
+        control = wintypes.WORD()
+        revision = wintypes.DWORD()
+        if not self._advapi32.GetSecurityDescriptorControl(
+            sd_ptr, ctypes.byref(control), ctypes.byref(revision)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not (int(control.value) & 0x8000):
+            raise OSError("CNG key security descriptor is not self-relative")
+        dacl_protected = bool(int(control.value) & 0x1000)
+
+        dacl_present = wintypes.BOOL()
+        dacl = ctypes.c_void_p()
+        dacl_defaulted = wintypes.BOOL()
+        if not self._advapi32.GetSecurityDescriptorDacl(
+            sd_ptr, ctypes.byref(dacl_present), ctypes.byref(dacl),
+            ctypes.byref(dacl_defaulted),
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not dacl_present.value or not dacl.value:
+            raise OSError("CNG key has a null or absent DACL")
+        if dacl_defaulted.value:
+            raise OSError("CNG key DACL is defaulted")
+
+        owner = ctypes.c_void_p()
+        owner_defaulted = wintypes.BOOL()
+        if not self._advapi32.GetSecurityDescriptorOwner(
+            sd_ptr, ctypes.byref(owner), ctypes.byref(owner_defaulted)
+        ) or not owner.value:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+        def sid_text(sid_pointer: ctypes.c_void_p) -> str:
+            string_pointer = ctypes.c_void_p()
+            if not self._advapi32.ConvertSidToStringSidW(
+                sid_pointer, ctypes.byref(string_pointer)
+            ):
+                raise ctypes.WinError(ctypes.get_last_error())
+            try:
+                return ctypes.wstring_at(string_pointer)
+            finally:
+                self._kernel32.LocalFree(string_pointer)
+
+        if owner_defaulted.value:
+            raise OSError("CNG key owner is defaulted")
+        owner_sid = sid_text(owner)
+
+        class _AclSizeInformation(ctypes.Structure):
+            _fields_ = [
+                ("AceCount", wintypes.DWORD),
+                ("AclBytesInUse", wintypes.DWORD),
+                ("AclBytesFree", wintypes.DWORD),
+            ]
+
+        class _AceHeader(ctypes.Structure):
+            _fields_ = [
+                ("AceType", ctypes.c_ubyte),
+                ("AceFlags", ctypes.c_ubyte),
+                ("AceSize", wintypes.WORD),
+            ]
+
+        class _AllowedAce(ctypes.Structure):
+            _fields_ = [
+                ("AceType", ctypes.c_ubyte),
+                ("AceFlags", ctypes.c_ubyte),
+                ("AceSize", wintypes.WORD),
+                ("Mask", wintypes.DWORD),
+                ("SidStart", wintypes.DWORD),
+            ]
+
+        size_info = _AclSizeInformation()
+        if not self._advapi32.GetAclInformation(
+            dacl, ctypes.byref(size_info), ctypes.sizeof(size_info), 2
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not 1 <= size_info.AceCount <= 64:
+            raise OSError("CNG key DACL ACE count is outside bounds")
+
+        allowed_aces = []
+        for index in range(int(size_info.AceCount)):
+            ace_pointer = ctypes.c_void_p()
+            if not self._advapi32.GetAce(
+                dacl, index, ctypes.byref(ace_pointer)
+            ) or not ace_pointer.value:
+                raise ctypes.WinError(ctypes.get_last_error())
+            header = ctypes.cast(
+                ace_pointer, ctypes.POINTER(_AceHeader)
+            ).contents
+            if header.AceType != 0:
+                raise OSError("CNG key DACL contains a deny or unsupported ACE")
+            if int(header.AceFlags) != 0:
+                raise OSError("CNG key DACL contains inherited or flagged ACEs")
+            ace = ctypes.cast(
+                ace_pointer, ctypes.POINTER(_AllowedAce)
+            ).contents
+            if ace.Mask == 0 or header.AceSize < 8:
+                raise OSError("CNG key DACL contains an invalid allow ACE")
+            sid_pointer = ctypes.c_void_p(
+                ace_pointer.value + ctypes.sizeof(_AceHeader) + ctypes.sizeof(wintypes.DWORD)
+            )
+            sid_length = int(self._advapi32.GetLengthSid(sid_pointer))
+            if sid_length <= 0 or header.AceSize < 8 + sid_length:
+                raise OSError("CNG key DACL ACE SID is truncated")
+            allowed_aces.append((sid_text(sid_pointer), int(ace.Mask)))
+
+        allowed_sids = [sid for sid, _mask in allowed_aces]
+        if len(set(allowed_sids)) != len(allowed_sids):
+            raise OSError("security descriptor contains duplicate allow principals")
+        return (
+            owner_sid,
+            tuple(sorted(allowed_aces)),
+            dacl_protected,
+            int(size_info.AceCount),
+        )
+
+    def free_object(self, handle: int, operation: str = "NCryptFreeObject") -> None:
+        if type(handle) is not int or handle <= 0:
+            return
+        self._check(self._dll.NCryptFreeObject(self._handle(handle)), operation)
 

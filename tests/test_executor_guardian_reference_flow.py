@@ -94,6 +94,7 @@ def make_fixture():
         parameters=(GuardianParameterRule(
             "record_id", GuardianParameterKind.STRING, min_length=1, max_length=32
         ),),
+        freeze_policy="CANCEL_BEFORE_SIDE_EFFECT",
     ),))
     proposal = OperationProposal(
         "fixture.inspect", 1, {"record_id": "fixture-001"}, 500, 64

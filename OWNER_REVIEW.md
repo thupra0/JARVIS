@@ -1,8 +1,8 @@
 # JARVIS — Owner Review Brief
 
-- Branch: `chatgpt-work`
-- Prepared: 2026-12-08
-- Status: **Partially approved; remaining owner decisions and execution gates remain open**
+- Branch: `chatgpt/guardian-production-hardening`
+- Prepared: 2026-12-14
+- Status: **Guardian policy choices delegated/selected; implementation and acceptance gates remain open**
 - This file contains choices for the human owner. Explicitly approved choices are marked below; all other choices remain open. No unapproved choice is inferred.
 - Engineering documentation and static review may continue without these decisions. Harness implementation, process experiments and GuardianController implementation remain gated as described below.
 
@@ -81,39 +81,29 @@ These are separate from harness setup. The harness choices do not decide Guardia
 
 ### B1. DISENGAGE confirmation
 
-Choose the Guardian-controlled confirmation interaction and its timeout/cancellation behaviour *before* entering DISENGAGING.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Require a fresh Windows WebAuthn assertion with user verification and a separate explicit confirmation before Guardian commits DISENGAGING. The challenge binds the exact transition, runtime and state epoch. No password, voice or AI fallback is permitted. Credential enrollment, assertion verification and trusted display remain implementation/acceptance gates. See DECISIONS.md §12.3 and docs/GUARDIAN_WEBAUTHN_DESIGN.md.
 
-**Constraint already approved:** confirmation is required before shutdown begins; after DISENGAGING starts, the current runtime cannot recover to RUNNING/FROZEN or cancel the shutdown.
+**Constraint retained:** after DISENGAGING starts, the current runtime cannot recover to RUNNING/FROZEN or cancel the shutdown.
 
 ### B2. Graceful shutdown and escalation
 
-Choose how long workers get to stop cooperatively, what escalation is permitted, and how a stalled shutdown is shown.
-
-**Constraint already approved:** a timeout or unresponsive worker must never be treated as successful shutdown. If termination cannot be verified, Guardian remains DISENGAGING.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Use a five-second cooperative shutdown window. Only after the production containment contract is proven may Guardian request termination through the exact retained Job Object/process handles. Use a ten-second initial verification window; if the required stopped/resource predicate is not independently proven, remain DISENGAGING and surface an incomplete/stalled state. Never treat a timeout or API success code as successful shutdown. See DECISIONS.md §12.5.
 
 ### B3. Interrupted-shutdown recovery
 
-Choose the human-led startup procedure after Guardian crashes or Windows restarts during DISENGAGING.
-
-**Constraint already approved:** startup fails closed; it must not silently resume normal automation or pretend the prior shutdown completed.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** A persisted DISENGAGING state remains blocked after restart. Never restore the old runtime. Owner-authorized maintenance may create a new FROZEN runtime only after independent evidence proves required prior processes/resources are safe. Missing, corrupt, rolled-back or ambiguous state blocks recovery. See DECISIONS.md §12.5.
 
 ### B4. Persistence
 
-Choose the state/log format, atomic-write strategy, and corruption-recovery procedure.
-
-**Constraint already approved:** missing, corrupt or ambiguous state fails closed.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Keep SQLite for transactional state/audit, but require ECDSA P-256/SHA-256 record signatures through Windows CNG/KSP, an append-only audit chain and a separate protected HKLM monotonic revision/digest anchor. Any mismatch fails closed; no automatic backup rollback. See DECISIONS.md §12.6 and docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md. This is a design choice, not an implemented adapter.
 
 ### B5. FREEZE resume authentication
 
-Choose the human authentication method and failed-attempt lockout/recovery details.
-
-**Constraint already approved:** FROZEN-to-RUNNING requires explicit human authorization verified by Guardian; Core/AI cannot authorize it.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Use Windows WebAuthn with user verification for FROZEN-to-RUNNING. No password, voice or AI fallback. Credential enrollment, public-key storage, trusted display, rate limiting and recovery remain unimplemented and block resume. See DECISIONS.md §12.3 and docs/GUARDIAN_WEBAUTHN_DESIGN.md.
 
 ### B6. Independent reviewer
 
-Choose whether to appoint an independent reviewer and, if yes, which person/tool.
-
-**Current status:** Gemini supplied a one-off review of the Windows harness plan, but has not been appointed to an ongoing reviewer role.
+**Status: UNCHANGED — no independent reviewer appointed.** Gemini supplied a one-off review of the Windows harness plan, but has not been appointed to an ongoing reviewer role.
 
 ## C. Technical blockers that are not owner preferences
 
@@ -127,12 +117,13 @@ These cannot be solved merely by choosing a folder or approving a test.
 
 Even after harness experiments, the production supervisor must meet the acceptance criteria in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md` and receive security review. No harness result alone makes JARVIS operationally ready.
 
-## D. Current status
+## D. Current status — reconciled 2026-12-14
 
-- Guardian transition-policy foundation exists; the owner reports all 17 transition tests passed on Windows. This is not Windows process-supervision evidence.
-- Windows Job Object research and test plans are documentation only; no harness code or Job Object experiment has run.
-- The process-supervision contract is a design draft, not owner-approved or implemented.
-- `main` remains untouched. No merge is requested by this brief.
+- Guardian transition-policy foundation and reference controller tests exist. Latest hosted run [49246407277](https://github.com/thupra0/JARVIS/actions/runs/49246407277) passed 14/14 jobs: 724 full-suite tests in each of 12 Python matrix jobs, Windows Job Object adapter/failure-path harnesses, the standard-user AppContainer probe, and the bounded credential sweep with isolated synthetic current/history detection and redaction tests.
+- The hosted runner was Windows Server 2025, not the owner's Windows 11 laptop. The owner previously reported successful local harness commands, but those do not establish complete creator-death/descendant accounting or production process containment.
+- Windows Job Object harness and process-supervision contract remain experimental/reference work. The production supervisor is not integrated into a real Guardian service and the complete containment contract is not accepted.
+- PR #11 remains draft/open on chatgpt/guardian-production-hardening. main and chatgpt-work remain untouched; no merge is requested or performed.
+- Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
 
 ## E. Browser and school-ERP pilot decisions — future gate
@@ -194,26 +185,26 @@ These questions must be resolved before a production GuardianController or IPC i
 - After a crash or machine restart, Guardian starts in `FROZEN`. No automation or protected action is enabled until the owner explicitly authorizes recovery through Guardian.
 - Updates and uninstall are owner-authorized maintenance operations. They use a separate, narrowly scoped elevated maintenance process with an audit trail. Uninstall requires explicit owner approval.
 
-**Approval boundary:** this decision approves Guardian's identity and deployment model only. It does not select or approve the Core/Executor identity mechanism, three Windows services, AppContainer, a broker design, a production installer, process DACL implementation, or any protected desktop/ERP operation. These require their own engineering evidence and, where applicable, owner review.
+**Approval boundary:** F2 approves Guardian's identity and deployment model only. F7 separately selects distinct Core/Executor AppContainer identities for offline prototyping; it does not approve production deployment, three Windows services, a broker design, a production installer, process DACL implementation, or any protected desktop/ERP operation. These require their own engineering evidence and Windows 11 acceptance.
 
 ### F3. IPC transport and server identity
 
-**Status: OPEN.** Compare Windows named pipes, local sockets and supported RPC options. The selected design must authenticate both directions: clients verify they are talking to the real Guardian endpoint, and Guardian verifies client identity/role. Endpoint squatting, remote access, stale endpoints and duplicate Guardian instances must be addressed.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Windows local named pipes are the sole v1 transport, with first-instance creation, explicit DACL, remote-client rejection, mutual OS identity authentication and bounded authenticated framing. Endpoint squatting, remote access, stale endpoints, duplicate instances and cross-session operation remain implementation/acceptance gates. See DECISIONS.md §12.1.
 
 ### F4. Authorization capability and retry semantics
 
-**Status: OPEN.** The protocol must bind each one-use authorization to the exact Executor, operation, target, parameters, state epoch and expiry. Consumption must be atomic before the side effect. A lost response must not cause an unsafe automatic retry.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Use exact-action, one-use, short-lived capabilities bound to Executor process/connection, operation, canonical target/parameter digest, request, runtime, epoch and expiry. Consume atomically before STARTED; never retry after an ambiguous acknowledgement. See DECISIONS.md §12.2.
 
 ### F5. Human authentication and emergency UI
 
-**Status: OPEN.** The existing FREEZE/DISENGAGE semantics remain owner-approved. The exact Guardian-controlled UI/authentication mechanism, resume authentication, DISENGAGE confirmation, lockout and recovery remain unresolved as listed in `DECISIONS.md`.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Use Windows WebAuthn with user verification for resume and pre-DISENGAGE confirmation; no password, voice or AI fallback. Credential enrollment, assertion verification, trusted display, lockout and recovery remain unimplemented and block enablement. See DECISIONS.md §12.3 and docs/GUARDIAN_WEBAUTHN_DESIGN.md.
 
 
 ### F6. FREEZE handling for already-started actions
 
 **Question:** Once Guardian atomically closes the action gate and enters FROZEN, what cancellation/containment policy applies to each class of action that had already started?
 
-**Status: OPEN.** The approved immediate FREEZE semantics remain unchanged: close the gate immediately, cancel queued work, and block new actions. The current decisions do not define whether an already-started file operation, application launch, download, browser navigation or command is cooperatively cancelled, terminated, allowed to reach a safe point, or reported as outcome-unknown.
+**Status: DECIDED UNDER OWNER DELEGATION — 2026-12-14.** Every operation must declare CANCEL_BEFORE_SIDE_EFFECT, TERMINATE_AND_VERIFY, FINISH_TO_SAFE_POINT or OUTCOME_UNKNOWN. Current policy code defaults to OUTCOME_UNKNOWN and permits only CANCEL_BEFORE_SIDE_EFFECT; other classes remain disabled until their supervisor/evidence providers exist. See DECISIONS.md §12.4. This does not implement cancellation.
 
 **Safe interim constraint:** issue FREEZE immediately; do not wait for an Executor acknowledgement before closing the authorization gate. Revoke outstanding unused authorizations and classify already-started work separately. Do not claim rollback or successful cancellation without evidence. Do not enable an operation with unbounded or undefined in-flight cancellation behaviour. Record the operation-specific policy and verification evidence before enabling that operation.
 
@@ -245,3 +236,65 @@ Some earlier status text in this brief predates the current source tree. This re
 **Approval boundary:** this authorizes offline design, harmless disposable probes and synthetic tests of distinct AppContainer identities. It does not authorize production deployment, installation of services, elevation, enabling real automation, access to ERP/school accounts, or any test that changes system-wide security settings. No three-service topology or broad broker authority is approved.
 
 **Acceptance gate:** the prototype must demonstrate distinct OS token SIDs and expected integrity levels; deny cross-role process/handle access under a same-user standard-token attacker; authenticate both IPC directions; reject role confusion, endpoint squatting, replay and stale authorization; and fail closed on Guardian loss. Hosted CI is supplemental. Windows 11 local adversarial evidence is required before any production-readiness claim.
+
+
+## F8. Session 0 to interactive-session process launch and binding
+
+**Status: DECIDED FOR OFFLINE PROTOTYPING UNDER OWNER DELEGATION — 2026-12-14.** See DECISIONS.md §12.7.
+
+Selected direction: investigate a dedicated Guardian-owned launch pipe and client-token duplication path, using CreateProcessAsUserW only for fixed, provisioned AppContainer binaries. Guardian must validate the kernel-reported client PID/session, owner SID, logon SID, active nonzero session, integrity/elevation state and token restrictions; revert impersonation immediately; create suspended with no inherited handles; assign the Job Object before resume; verify the exact AppContainer token/session/image; and retain the original process/thread handles.
+
+**Privilege boundary:** do not grant SeImpersonatePrivilege, SeIncreaseQuotaPrivilege or SeAssignPrimaryTokenPrivilege to the Guardian service. Prototype only with privileges already present and enabled. If a required privilege or API precondition is absent, fail closed. LocalSystem, WTSQueryUserToken, Task Scheduler, a privileged broker and an untrusted bootstrap as an authority source are rejected v1 fallbacks.
+
+The current AppContainer launcher correctly refuses Session 0. The pipe namespace resolver rebinds the API-returned path to the expected Executor session, and the server checks the connected client's actual session. These are not real cross-session service acceptance. The CreateProcessAsUserW + AppContainer SECURITY_CAPABILITIES + Job Object combination, desktop ACLs, service token privileges and exact process binding still require a disposable Windows 11 probe and security review.
+
+**Approval boundary:** this decision authorizes offline code/probe development only. It does not authorize service installation, elevation, privilege assignment, Task Scheduler registration, system-wide security changes, real automation or ERP access. No protected operation may be enabled until the real Windows 11 multi-session acceptance and integrated same-user adversarial tests pass.
+
+## G. Delegated security decisions — 2026-12-14
+
+The owner has explicitly delegated the technical choices needed to advance Guardian to the assistant. The selected decisions are recorded in DECISIONS.md §12. This closes the policy-choice portion of F3, F4, F5, F6 and F8, but it does not close implementation or acceptance gates.
+
+- F3 — DECIDED: Windows local named pipes; first-instance creation, explicit DACL, remote-client rejection, mutual OS identity authentication and bounded framing. Existing code remains a prototype.
+- F4 — DECIDED: exact-action, one-use, short-lived capabilities bound to Executor process/connection, operation, canonical digest, request, epoch, runtime and expiry. Ambiguous acknowledgements are never retried.
+- F5 — DECIDED: Windows WebAuthn with user verification for resume and pre-DISENGAGE confirmation; no password, voice or AI fallback. Credential enrollment, trusted display and recovery remain unimplemented and block enablement.
+- F6 — DECIDED: each operation must declare CANCEL_BEFORE_SIDE_EFFECT, TERMINATE_AND_VERIFY, FINISH_TO_SAFE_POINT or OUTCOME_UNKNOWN. The last class is disabled; all unclassified operations are denied.
+- F8 — DECIDED FOR OFFLINE PROTOTYPING: investigate Guardian-owned CreateProcessAsUserW with fixed AppContainer binaries and only already-present service-token privileges. Do not grant new privileges. If required privileges are absent, fail closed; no LocalSystem, Task Scheduler or privileged-broker fallback is authorized.
+- B1/B2/B3/B4 — DECIDED AS DESIGN DEFAULTS: WebAuthn confirmation; five-second cooperative shutdown; bounded ten-second initial verification after an authorized termination request; interrupted DISENGAGING remains blocked; SQLite plus authenticated records and a separate protected monotonic anchor, with mismatch requiring owner-authorized recovery.
+- B6 — UNCHANGED: no independent reviewer has been appointed.
+
+These are assistant-selected choices under the owner's delegation, not implementation claims. No service installation, elevation, privilege change, local process experiment, protected operation or merge is authorized by this record. The full technical acceptance conditions and rationale are in DECISIONS.md §12.
+
+
+### F6 implementation checkpoint — 2026-12-14
+
+The policy choice is selected in DECISIONS.md §12.4. GuardianOperationSpec now has an explicit freeze_policy field, defaults to OUTCOME_UNKNOWN, and rejects invalid values. GuardianActionPolicy denies unclassified and every policy other than CANCEL_BEFORE_SIDE_EFFECT; GuardianActionGateway refuses to construct with a registry containing unsupported policies. Synthetic tests cover missing/default classification, invalid policy names and unsupported TERMINATE_AND_VERIFY/FINISH_TO_SAFE_POINT. This is only an authorization-time deny gate. It does not implement cancellation, safe-point completion, Job Object termination or independent terminal evidence. Production operations remain disabled.
+
+
+### F8 technical precondition clarification — 2026-12-14
+
+Microsoft's CreateProcessAsUserW documentation states that the caller typically needs SeIncreaseQuotaPrivilege and may need SeAssignPrimaryTokenPrivilege, and that interactive launch on winsta0\default requires DACL changes to both the window station and desktop for the target user/logon session. These are not granted by the owner's F8 decision. The actual restricted service token privilege inventory and exact minimal desktop ACL design remain open. If the required privileges are absent, F8 requires fail-closed behavior and a new owner architecture decision; no API/broker/LocalSystem fallback is authorized.
+
+
+### F5 challenge lifecycle implementation checkpoint — 2026-12-14
+
+A pure in-memory GuardianWebAuthnChallengeLedger prototype now binds RESUME/DISENGAGE challenges to runtime, epoch, revision, state, request and confirmation-summary digest; enforces 60-second expiry, one outstanding challenge per purpose, one-use consumption, live snapshot rechecks and the selected five-attempt cooldown. Twenty-one synthetic tests are added to the focused Guardian smoke. This is not a native WebAuthn assertion verifier or trusted UI, is not wired into GuardianController, and does not authorize either transition. Windows Hello/FIDO2 integration, credential storage, trusted display and Windows 11 same-user spoof testing remain blocking.
+
+
+### F5 challenge lifecycle hosted validation — 2026-12-14
+
+Hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed 17/17 jobs. The focused Guardian smoke passed 152 tests, including 21 challenge-ledger tests; the Python 3.15 full suite passed 797 tests. Native WebAuthn, credential storage, trusted display, durable attempt guard and Windows 11 acceptance remain unimplemented and blocking.
+
+
+### Authenticated persistence key ACL checkpoint — 2026-12-14
+
+CNG key ACL principal checks now require exactly the Guardian service SID and an explicitly configured distinct maintenance SID; SYSTEM is not implicitly trusted. The code only verifies protected DACL structure/principals, not ACE access masks or provider-specific KSP permissions. The field is deliberately named key_acl_principals_verified. Do not treat it as proof of signing-only access or production key custody. Windows 11 access-mask validation and key provisioning remain blocking.
+
+
+### Authenticated SQLite prototype hosted validation — 2026-12-14
+
+Hosted Windows run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed 17/17 jobs. Focused Guardian smoke passed 212 tests; Python 3.15 full suite passed 859 tests. The repository prototype uses a synthetic HMAC signer and in-memory anchor interface only. Protected HKLM anchor, CNG key provisioning/access-mask acceptance, crash/power-loss and backup recovery, GuardianController wiring and owner Windows 11 acceptance remain blocking.
+
+
+### HKLM anchor adapter checkpoint — 2026-12-14
+
+A reference WindowsRegistryAnchorStore now opens an already-provisioned HKLM key, serializes anchor CAS through a random Global mutex, flushes the hive and reads back the written value. It does not create keys or modify ACLs. Both Guardian and maintenance identities must be distinct NT SERVICE SIDs; interactive user SIDs are rejected. Current security-descriptor validation checks principals/owner/protection only, not registry/mutex ACE masks. Owner-approved provisioning, exact ACL rights, real Windows 11 service-token tests and crash/recovery acceptance remain blocking. No machine changes were performed.

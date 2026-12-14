@@ -12,6 +12,7 @@ on:
       - "tests/**"
       - "tools/windows_job_harness/**"
       - "tools/windows_identity_harness/**"
+      - "tools/Scan-JARVIS-Secrets.ps1"
       - ".github/workflows/guardian-policy-tests.yml"
   pull_request:
     branches:
@@ -25,6 +26,7 @@ on:
       - "tests/**"
       - "tools/windows_job_harness/**"
       - "tools/windows_identity_harness/**"
+      - "tools/Scan-JARVIS-Secrets.ps1"
       - ".github/workflows/guardian-policy-tests.yml"
   workflow_dispatch:
 
@@ -36,6 +38,89 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  repository-secret-sweep:
+    name: Bounded repository credential sweep
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out full reachable history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Run value-suppressing credential sweep (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./tools/Scan-JARVIS-Secrets.ps1 -ScanReachableHistory
+      - name: Verify synthetic findings are redacted
+        shell: pwsh
+        run: |
+          $temp = Join-Path $env:RUNNER_TEMP "jarvis-secret-scan-fixture"
+          if (Test-Path $temp) { Remove-Item -Recurse -Force $temp }
+          New-Item -ItemType Directory -Path $temp | Out-Null
+          git -C $temp init | Out-Null
+          Copy-Item "tools/Scan-JARVIS-Secrets.ps1" (Join-Path $temp "Scan-JARVIS-Secrets.ps1")
+          # This was the former scanner allowlist value. It must now be detected.
+          $positive = "AKIA" + (("0" * 16) -join '')
+          $fixturePath = Join-Path $temp "fixture.md"
+          Set-Content -Path $fixturePath -Value "clean" -NoNewline
+          if (-not (Test-Path -LiteralPath $fixturePath -PathType Leaf)) { throw "Initial fixture file was not created" }
+          git -C $temp add -- Scan-JARVIS-Secrets.ps1
+          git -C $temp add -f -- fixture.md
+          git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "clean initial fixture" | Out-Null
+
+          if ($positive.Length -ne 20 -or $positive -notmatch '^(AKIA|ASIA)[0-9A-Z]{16}$') { throw "Positive synthetic fixture did not match the test pattern" }
+          Set-Content -Path $fixturePath -Value $positive -NoNewline
+          if (-not (Test-Path -LiteralPath $fixturePath -PathType Leaf)) { throw "Positive fixture file was not created" }
+          git -C $temp add -f -- fixture.md
+          git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "add positive synthetic finding" | Out-Null
+          $trackedFixture = git -C $temp ls-files
+          $fileLength = (Get-Content -Raw (Join-Path $temp "fixture.md")).Length
+          Write-Output "Synthetic fixture diagnostic: tracked=$($trackedFixture -contains 'fixture.md'), length=$fileLength"
+          $currentOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -RepositoryRoot $temp 2>&1 | Out-String)
+          $currentExit = $LASTEXITCODE
+          $global:LASTEXITCODE = 0
+          if ($currentExit -ne 1) { Write-Output $currentOutput; throw "Current-file fixture expected exit 1, got $currentExit" }
+          if ($currentOutput.Contains($positive)) { throw "Scanner leaked a synthetic credential value" }
+          if (-not $currentOutput.Contains("fixture.md:1")) { throw "Scanner omitted the synthetic file/line location" }
+
+          Set-Content -Path $fixturePath -Value "clean" -NoNewline
+          git -C $temp add -f -- fixture.md
+          git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove positive synthetic finding" | Out-Null
+          $historyOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -RepositoryRoot $temp -ScanReachableHistory 2>&1 | Out-String)
+          $historyExit = $LASTEXITCODE
+          $global:LASTEXITCODE = 0
+          if ($historyExit -ne 1) { Write-Output $historyOutput; throw "History fixture expected exit 1, got $historyExit" }
+          if ($historyOutput.Contains($positive)) { throw "History scan leaked a synthetic credential value" }
+          if (-not $historyOutput.Contains("fixture.md")) { throw "History scan omitted the synthetic changed path" }
+  standard-user-appcontainer:
+    name: AppContainer isolation probes as a standard user
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Build native AppContainer named-pipe peer probe
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "vswhere.exe was not found." }
+          $installPath = & $vswhere -latest -products "*" -requires "Microsoft.VisualStudio.Component.VC.Tools.x86.x64" -property installationPath
+          if (-not $installPath) { throw "MSVC x64 C++ tools were not found." }
+          $vcvars = Join-Path $installPath "VC\Auxiliary\Build\vcvars64.bat"
+          $source = Join-Path $PWD "tools\windows_identity_harness\appcontainer_pipe_peer_probe.c"
+          $output = Join-Path $env:RUNNER_TEMP "jarvis_appcontainer_pipe_peer_probe_standard_user.exe"
+          if (-not (Test-Path $vcvars)) { throw "vcvars64.bat was not found." }
+          $command = 'call "' + $vcvars + '" >nul && cl.exe /nologo /O2 /MT /W4 "' + $source + '" /Fe:"' + $output + '"'
+          cmd.exe /d /s /c $command
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) { throw "Native peer probe compilation failed." }
+      - name: Run integrated AppContainer and IPC probes under a non-admin token
+        shell: pwsh
+        run: |
+          ./tools/windows_identity_harness/run_standard_user_probe.ps1 -NativeProbePath "$env:RUNNER_TEMP\jarvis_appcontainer_pipe_peer_probe_standard_user.exe"
+
   unit-tests:
     name: Python ${{ matrix.python-version }} on Windows (run ${{ matrix.repetition }}/3)
     runs-on: windows-latest
@@ -43,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         repetition: [1, 2, 3]
 
     steps:
@@ -71,30 +156,36 @@ jobs:
 
       - name: Run Windows pipe peer identity contract tests
         run: python -m unittest tests.test_guardian_windows_identity -v
-      
+
       - name: Run AppContainer launcher security contract tests
         run: python -m unittest tests.test_windows_appcontainer_launch_contract -v
-      
+      - name: Run Session 0 and cross-session launch boundary tests
+        run: python -m unittest tests.test_guardian_session_launch_boundary -v
+
       - name: Run authenticated Guardian Windows IPC handshake tests
         run: python -m unittest tests.test_guardian_windows_ipc -v
-      
+
       - name: Run Guardian Windows IPC service host tests
         run: python -m unittest tests.test_guardian_windows_ipc_service -v
-      
+      - name: Run Guardian IPC connection rate-limit tests
+        run: python -m unittest tests.test_guardian_rate_limit tests.test_guardian_ipc_rate_limit -v
+
       - name: Run Guardian authenticated action gateway tests
         run: python -m unittest tests.test_guardian_action_gateway tests.test_guardian_capability_revoke_connection -v
-      
+      - name: Run Guardian operation FREEZE policy classification tests
+        run: python -m unittest tests.test_guardian_action_policy tests.test_guardian_action_gateway -v
+
       - name: Run Executor authenticated Guardian client tests
         run: python -m unittest tests.test_executor_windows_client -v
-      
+
       - name: Run Guardian-bound Executor dispatcher lifecycle tests
         run: python -m unittest tests.test_executor_guardian_runtime -v
-      
+
       - name: Run authenticated Executor to Guardian action integration tests
         run: python -m unittest tests.test_guardian_executor_end_to_end -v
 
-      - name: Compile all Python source and test modules
-        run: python -m compileall -q guardian core executor ipc protocol tests tools
+      - name: Compile every Python file in the repository
+        run: python -m compileall -q .
 
       - name: Run full JARVIS unit-test suite
         run: python -m unittest discover -s tests -t . -v
@@ -110,7 +201,7 @@ jobs:
 
       - name: Run same-user AppContainer process-object access probe
         run: python -m tools.windows_identity_harness.appcontainer_access_probe
-      
+
       - name: Build native AppContainer named-pipe peer probe
         shell: pwsh
         run: |
@@ -126,6 +217,6 @@ jobs:
           cmd.exe /d /s /c $command
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) { throw "Native peer probe compilation failed." }
           Add-Content -Path $env:GITHUB_ENV -Value "JARVIS_APPCONTAINER_PIPE_PROBE=$output"
-      
+
       - name: Run AppContainer creation-time Job Object and DACL launch probe
         run: python -m tools.windows_identity_harness.guardian_appcontainer_launch_probe

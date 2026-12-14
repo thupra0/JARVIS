@@ -97,7 +97,7 @@ Executor is the only process permitted to perform **user-requested computer acti
 
 Before each protected user-requested action, Executor must obtain fresh authorization directly from Guardian. It must fail closed if Guardian is unavailable, denies the action, or the authorization is stale. Core-supplied approval data is not a substitute for Guardian authorization. Requests and queues must be bounded so flooding cannot exhaust the laptop's memory. The IPC prototype and unresolved Windows identity assumptions are documented in `docs/GUARDIAN_IPC_THREAT_MODEL.md`; the document distinguishes tested same-session prototype evidence from the still-unverified Session 0 service-to-interactive-session production boundary.
 
-Executor-created child processes must be tracked and contained where possible. A Windows Job Object supervisor reference adapter and a disposable AppContainer launch/process-object prototype exist. Their exact production configuration, child-process inheritance, breakaway behaviour, creator-death handling, complete descendant accounting and termination verification remain open. Guardian must not declare DISENGAGED while a required process remains alive or its termination is unverified. A standalone reference adapter now exists in `guardian/windows_job.py`. It creates a process suspended, assigns it to a Job Object before resuming, retains process handles, and exposes membership, wait, termination and close operations. It is not wired into GuardianController and does not close the creator-death window, prove complete descendant accounting, establish authenticated process identity, or provide production shutdown evidence. Separate adapter and failure-path harnesses live under `tools/windows_job_harness/` and are outside normal unit-test discovery. The design acceptance requirements and evidence limits remain in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md`.
+Executor-created child processes must be tracked and contained where possible. A Windows Job Object supervisor reference adapter and a disposable AppContainer launch/process-object prototype exist. Their exact production configuration, child-process inheritance, breakaway behaviour, creator-death handling, complete descendant accounting and termination verification remain open. Guardian must not declare DISENGAGED while a required process remains alive or its termination is unverified. A standalone reference adapter now exists in `guardian/windows_job.py`. It creates a process suspended, assigns it to a Job Object before resuming, retains process handles, and exposes membership, wait, termination and close operations. Its AppContainer launch path now rejects Session 0 and verifies the child remains in the creator's nonzero interactive session before resume; this is a fail-closed guard, not a Session 0-to-user-session launcher. The Guardian pipe service adapter also applies a nonblocking token bucket (five initial connection attempts, then one token per second); this bounds repeated attempts but is not a sustained-flood or service-availability proof. The supervisor is not wired into GuardianController and does not close the creator-death window, prove complete descendant accounting, establish production process identity, or provide production shutdown evidence. Separate adapter and failure-path harnesses live under `tools/windows_job_harness/` and are outside normal unit-test discovery. The design acceptance requirements and evidence limits remain in `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md`.
 
 
 ### Future HUD security scanner (deferred)
@@ -181,3 +181,63 @@ No AI model may override Guardian, authentication, permission enforcement or eme
 ## 10. Guardian completion tracking
 
 The engineering completion order, evidence boundaries and owner acceptance gates are tracked in `docs/GUARDIAN_COMPLETION_WORKLIST.md`. That worklist is authoritative for implementation sequencing; a checked foundation does not imply production readiness.
+
+
+## 11. Guardian Session 0 and interactive-session launch boundary
+
+Guardian's approved restricted Windows service runs in Session 0. Core and Executor require the owner's interactive logon session. The Guardian service must not use its ordinary `CreateProcessW` AppContainer launcher as a desktop launcher: `CreateProcessW` creates the child in the caller's security context/session, and the launcher now rejects Session 0 before side effects.
+
+The existing named-pipe adapter already supports a target session ID: it resolves the AppContainer package object namespace, binds it to `Sessions\\<session-id>`, and verifies the connected client's OS-reported session. Both the Guardian service adapter and Executor pipe factory now reject Session 0 as a desktop-worker session. This is a namespace/session-binding implementation seam, not proof of a real Session 0-to-interactive-session connection. The service currently binds the expected Executor PID and creation FILETIME through a retained supervisor-owned process handle.
+
+The owner selected F8 for offline prototyping: investigate a narrowly typed Guardian-owned client-token path using `CreateProcessAsUserW` only for fixed, provisioned AppContainer binaries. The prototype must derive the client token from a Guardian-owned launch pipe, validate the owner SID, active nonzero session, logon SID, integrity/elevation state and token restrictions, immediately revert impersonation, create suspended with no inherited handles, assign the Job Object before resume, verify the AppContainer token/session/image, and retain the original process/thread handles. It may use only privileges already present and enabled under the approved restricted service token. Do not grant `SeImpersonatePrivilege`, `SeIncreaseQuotaPrivilege` or `SeAssignPrimaryTokenPrivilege`. If a required privilege or API precondition is absent, fail closed. Do not fall back to LocalSystem, `WTSQueryUserToken`, Task Scheduler, a privileged broker or an untrusted bootstrap as an authority source. This remains an offline prototype direction, not a production launcher or permission to install services, elevate, change machine security settings or enable automation. The actual service-token privileges, interactive desktop ACLs and `CreateProcessAsUserW` + AppContainer + Job Object combination remain unproved on Windows 11.
+
+The detailed API analysis, candidate topologies and open owner gate are in `docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md`. This is not a production topology approval. Guardian remains not production-ready and protected operations remain disabled.
+
+## 12. Delegated Guardian security decisions (2026-12-14)
+
+The owner delegated selection of the safest Guardian technical decisions. The selected v1 policy is now recorded in DECISIONS.md §12:
+
+- Local Windows named pipes are the sole v1 Guardian/Executor transport, with mutual OS identity authentication and per-session authenticated framing.
+- Guardian uses exact-action, one-use, short-lived authorization capabilities; ambiguous acknowledgements are never retried.
+- Human resume and pre-DISENGAGE confirmation use Windows WebAuthn with user verification. No password, voice or AI fallback exists. Secure enrollment, trusted display and recovery remain blocking implementation requirements.
+- Every enabled operation needs a tested FREEZE cancellation class. Unclassified and OUTCOME_UNKNOWN operations remain disabled.
+- Guardian's Session 0 launch prototype may investigate CreateProcessAsUserW for fixed AppContainer binaries using only privileges already present. No service privilege grant or fallback to LocalSystem, Task Scheduler or a privileged broker is allowed.
+- SQLite is only a transactional store. Production authority requires authenticated records, protected CNG key custody and a separate HKLM monotonic revision/digest anchor; mismatches fail closed.
+
+These decisions resolve policy ambiguity, not technical acceptance. Guardian remains non-production until the real restricted service, cross-session process binding, protected key/anchor, emergency authentication, process containment, integrated same-user red team, independent review and Windows 11 owner acceptance are complete. All protected operations remain disabled.
+
+
+### Guardian human authorization and persistence design references
+
+- Human resume and pre-DISENGAGE confirmation: see docs/GUARDIAN_WEBAUTHN_DESIGN.md. The WebAuthn credential and trusted display path are not implemented; protected transitions remain disabled.
+- Authenticated persistence and anti-rollback: see docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md. The current SQLite adapter remains a transactional reference only; CNG signing, audit chain, protected HKLM anchor and Windows ACL acceptance are not implemented.
+
+
+### Guardian process-launch containment checkpoint — 2026-12-14
+
+Both the generic WindowsJobSupervisor.launch() reference path and its AppContainer launch path now use PROC_THREAD_ATTRIBUTE_JOB_LIST to associate the suspended child with the supervisor's Job Object during CreateProcessW, verify membership from the retained process handle, and only then resume. The generic path also registers retained process/thread handles before resume and retains unresolved cleanup handles. This removes the deterministic post-return/pre-assignment interval from the generic path. It does not resolve creator termination while CreateProcessW is in progress, establish complete process-creation mediation, or prove non-process resource release. The supervisor remains a reference adapter, not wired into the production Guardian controller/service. See docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md §14.
+
+
+### Guardian WebAuthn challenge lifecycle foundation — 2026-12-14
+
+guardian/webauthn_challenge.py now provides a pure in-memory, fail-closed challenge ledger for RESUME and DISENGAGE. Challenges bind purpose/runtime/epoch/revision/state/request/confirmation digest, expire after 60 seconds, are one-use, recheck the current snapshot before and after an injected verifier, and rate-limit invalid assertions. The ledger is not wired into GuardianController and does not implement the native Windows WebAuthn API, credential enrollment, assertion verification, trusted UI or durable lockout. Protected transitions remain disabled until those gates pass.
+
+
+### Authenticated persistence key ACL status — 2026-12-14
+
+The CNG signer now requires an explicit Guardian service SID plus a distinct maintenance SID for protected principal checks. It verifies a protected DACL, exact two-principal allow-list and owner identity. It does not validate ACE access masks or prove provider-specific KSP signing-only permissions; its status field is key_acl_principals_verified. Key provisioning, protected HKLM anchor, SQLite integration and Windows 11 access-mask acceptance remain open. See docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md.
+
+
+### Authenticated persistence reference adapter — 2026-12-14
+
+guardian/authenticated_sqlite_repository.py provides a reference implementation of signed SQLite state/audit records with an injected external monotonic-anchor CAS interface. It fails closed on tampering, stale writers, anchor mismatch and ambiguous commit. It is not the production repository: protected HKLM anchor, provisioned CNG key custody, Windows ACLs, crash recovery, GuardianController integration and owner Windows 11 acceptance remain mandatory.
+
+
+### Authenticated SQLite prototype validation — 2026-12-14
+
+Hosted run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed 17/17 jobs, including 212 focused Guardian smoke tests and 833 Python 3.15 full-suite tests. The reference adapter is validated against synthetic signer/anchor test doubles only. No protected HKLM anchor, CNG key provisioning/access-mask verification, GuardianController integration or Windows 11 owner acceptance exists.
+
+
+### Windows registry monotonic-anchor adapter — 2026-12-14
+
+guardian/windows_registry_anchor.py provides a fail-closed adapter for an already-provisioned HKLM monotonic anchor. It uses a random Global named mutex for cross-process compare-and-swap, RegFlushKey and readback. It never creates registry keys or changes ACLs. The Guardian and maintenance identities must be distinct NT SERVICE SIDs. Current descriptor checks are principal-only, not access-mask verification. Production provisioning, actual token/ACL validation and Windows 11 crash/recovery acceptance remain open.

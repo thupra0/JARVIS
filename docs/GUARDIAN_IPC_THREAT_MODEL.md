@@ -12,7 +12,7 @@ Define the security properties required for communication between Guardian, Core
 
 The central rule is simple: **Core may request an action, but only Guardian may authorize it; Executor may perform only the exact action Guardian authorized.** A model response, UI event, worker message, Boolean flag or cached approval is never authority.
 
-This document deliberately does not select named pipes, local sockets, RPC, a service model, or a cryptographic token format. Those choices need a technology-specific design and review.
+The owner delegated v1 transport selection on 2026-12-14; DECISIONS.md §12.1 selects Windows local named pipes. This document defines the security requirements and acceptance evidence. The selection is not production approval, and role/process identity, cross-session transport, key provisioning and endpoint security remain unaccepted until the required Windows 11 tests pass.
 
 ## 2. Scope and non-goals
 
@@ -94,7 +94,7 @@ Separate processes reduce accidental coupling but are not automatically a securi
 
 #### Role identity decision gate
 
-The role-binding mechanism is unresolved and must be selected before IPC implementation. Candidate patterns and their limitations are recorded in `docs/IPC_ROLE_IDENTITY_OPTIONS.md`. Token-SID equality must never be described as proof that a connection is specifically Core or Executor. The owner has included malicious same-user code in the threat model. A protocol-only role label or inherited channel is not sufficient unless an OS-enforced boundary prevents that code from opening, injecting into, or impersonating the target process.
+The owner selected distinct stable AppContainer identities for Core and Executor as the first offline prototype direction under F7. Guardian must bind each role to its provisioned package SID after inspecting the actual OS token. Token-SID equality must never be described as proof that a connection is specifically Core or Executor unless the SID is the expected distinct package SID and the rest of the process-instance checks pass. The same-user attacker remains in scope. This prototype direction is not production acceptance; cross-role process/handle denial, endpoint authentication, launch races and Windows 11 evidence remain required.
 
 ### 6.3 Message framing and parsing
 
@@ -212,20 +212,21 @@ A named pipe may be a candidate, but choosing it does not by itself solve same-u
 - [ ] Add adversarial tests from §8 and independent review before production implementation.
 - [ ] Confirm that the chosen Windows process security boundary matches the claimed attacker model.
 
-## 10. Open decisions
+## 10. Historical open decisions — superseded 2026-12-14
 
-These are technical design choices, not owner-approved facts:
-1. IPC transport and endpoint type.
-2. Whether Guardian runs as an ordinary user process, elevated process, or another supported Windows model.
-3. The exact attacker scope for malicious software running under the same user account.
-4. Client identity and role-binding method.
-5. Authorization capability format and key custody.
-6. Canonical action schema, parameter digest and expiry bounds.
-7. Request-rate, message-size and queue limits.
-8. Guardian restart and duplicate-instance policy.
-9. How a human authenticates to resume from FROZEN and confirms DISENGAGE.
+The original list below was written before the owner delegated policy selection. The selected policy is now authoritative in `DECISIONS.md` §12 and reconciled in §14.9. Do not treat these as still-unselected owner decisions.
 
-Do not silently choose any of these in implementation. Record owner policy decisions in `DECISIONS.md`; record technical alternatives and evidence in this document.
+Implementation and acceptance remain open for:
+1. First-instance pipe creation, endpoint DACLs, remote-client rejection, endpoint squatting and duplicate-instance handling.
+2. Mutual OS identity authentication and binding actual Guardian/Executor service/package identities to exact process instances.
+3. Session 0-to-interactive-session transport and launch acceptance on Windows 11.
+4. Production key provisioning, protected custody, rotation/revocation and recovery.
+5. WebAuthn enrollment, assertion verification, trusted confirmation display and credential recovery.
+6. Bounded message/queue/connection-flood handling and emergency-control responsiveness.
+7. Authenticated anti-rollback persistence, crash ordering and owner-authorized recovery.
+8. Integrated same-user adversarial testing, independent review and owner Windows 11 acceptance.
+
+Do not infer production acceptance from the policy decisions or hosted prototype tests.
 
 ## 11. Relationship to project contracts
 
@@ -373,3 +374,26 @@ Residual risk: authentication rejection is not a connection ACL boundary. A mali
 ### 14.7 Repeated same-user connection attempts
 
 Hosted Windows run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906) performed three sequential full-trust same-user pipe-open attempts against fresh disposable pipe instances. All three were rejected before HELLO/session establishment with no HMAC bootstrap, and the subsequent legitimate AppContainer worker connected successfully. This confirms repeatability for three sequential attempts only. It is not a sustained or concurrent connection-flood test and does not validate production service rate limiting or emergency-control responsiveness.
+
+
+### 14.8 Follow-up static review: target-session path and channel handle lifetime
+
+The AppContainer path resolver now passes the result of GetAppContainerNamedObjectPath through _bind_appcontainer_object_path_to_session. This replaces a current-session prefix (for example Sessions\0\...) with the expected Executor session instead of preserving the Guardian service's Session 0 prefix. The regression models a Session 0 path returned by Windows and an interactive target session. Hosted test evidence is tracked in PR #11; real Session 0 service-to-interactive-session validation remains an owner Windows 11 gate.
+
+GuardianExecutorChannel.close() now marks the channel closed before waiting for active send/receive calls, rejects new work, and closes its owned native pipe only after active overlapped I/O helpers return. Regressions cover simultaneous mocked read/write, concurrent close callers, and a sticky native close failure. These tests do not replace native Windows cancellation-race, delayed-completion, or stuck-I/O validation; RT-38's cancellation-completion fail-stop rule remains relevant.
+
+These changes fix prototype path/lifecycle defects only. They do not complete an authenticated service dispatcher, bounded connection-flood policy, production key custody, or any production-readiness gate.
+
+
+## 14.9 Delegated policy reconciliation — 2026-12-14
+
+Historical statements earlier in this document that say transport or role identity is unselected are superseded by DECISIONS.md §12 and OWNER_REVIEW.md §F3–F8:
+
+- v1 transport: Windows local named pipes.
+- Core/Executor prototype identity: distinct stable AppContainer package SIDs, zero optional capabilities by default.
+- Human resume/DISENGAGE proof: Windows WebAuthn with user verification and no fallback.
+- Authorization: exact-action, one-use, short-lived capabilities with no ambiguous retry.
+- FREEZE: explicit per-operation class; current code only admits CANCEL_BEFORE_SIDE_EFFECT.
+- Session 0 launch: offline Guardian-owned CreateProcessAsUserW prototype only with existing service-token privileges; no privilege grants or alternate privileged broker.
+
+These choices do not close production IPC, process launch, cross-session identity, key custody, emergency UI or owner Windows 11 acceptance.

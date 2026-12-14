@@ -20,6 +20,10 @@ MODULES = (
     "tests.test_executor_guardian_reference_flow",
     "tests.test_guardian_windows_job_reference",
     "tests.test_guardian_unavailable",
+    "tests.test_guardian_webauthn_challenge",
+    "tests.test_guardian_windows_cng_policy",
+    "tests.test_guardian_authenticated_sqlite_repository",
+    "tests.test_guardian_windows_registry_anchor",
 )
 
 

@@ -12,6 +12,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from contextlib import contextmanager
 
 if os.name != "nt":
     raise unittest.SkipTest("WindowsJobSupervisor contract tests require Windows.")
@@ -20,7 +21,105 @@ from guardian import windows_job
 from guardian.windows_job import ManagedProcess, WAIT_OBJECT_0, WAIT_TIMEOUT, WindowsJobSupervisor
 
 
+@contextmanager
+def _patch_creation_job_api(*, member_result: bool = True):
+    def initialize(attributes, count, flags, required):
+        if not attributes:
+            required._obj.value = 256
+            return 0
+        return 1
+
+    def is_member(process, job, member):
+        member._obj.value = 1 if member_result else 0
+        return 1
+
+    with patch.object(
+        windows_job.kernel32,
+        "InitializeProcThreadAttributeList",
+        side_effect=initialize,
+    ), patch.object(
+        windows_job.kernel32, "UpdateProcThreadAttribute", return_value=1
+    ), patch.object(
+        windows_job.kernel32, "IsProcessInJob", side_effect=is_member
+    ):
+        yield
+
+
 class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
+    def test_generic_launch_uses_creation_time_job_list_before_resume(self):
+        supervisor = self.make_supervisor()
+        captured = {}
+
+        def initialize(attributes, count, flags, required):
+            if not attributes:
+                required._obj.value = 256
+                return 0
+            return 1
+
+        def update(attributes, flags, attribute, value, size, previous, returned):
+            captured["attribute"] = attribute
+            pointer = value if not isinstance(value, int) else ctypes.c_void_p(value)
+            captured["job_handle"] = ctypes.cast(
+                pointer, ctypes.POINTER(ctypes.c_void_p)
+            )[0]
+            return 1
+
+        def create_process(*args):
+            captured["flags"] = args[5]
+            startup = ctypes.cast(
+                args[-2], ctypes.POINTER(windows_job.STARTUPINFOEX)
+            ).contents
+            captured["startup_cb"] = startup.StartupInfo.cb
+            info = args[-1]._obj
+            info.hProcess = 222
+            info.hThread = 1222
+            info.dwProcessId = 4222
+            info.dwThreadId = 5222
+            return 1
+
+        def is_member(process, job, member):
+            member._obj.value = 1
+            return 1
+
+        def resume(thread_handle):
+            self.assertIn(222, supervisor._processes)
+            self.assertIn(222, supervisor._suspended_thread_handles)
+            return 1
+
+        try:
+            with patch.object(
+                windows_job.kernel32, "InitializeProcThreadAttributeList",
+                side_effect=initialize,
+            ), patch.object(
+                windows_job.kernel32, "UpdateProcThreadAttribute",
+                side_effect=update,
+            ), patch.object(
+                windows_job.kernel32, "CreateProcessW",
+                side_effect=create_process,
+            ), patch.object(
+                windows_job.kernel32, "IsProcessInJob",
+                side_effect=is_member,
+            ), patch.object(
+                windows_job.kernel32, "ResumeThread", side_effect=resume
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ):
+                process = supervisor.launch(sys.executable, ["-c", "pass"])
+
+            self.assertEqual(captured["attribute"], windows_job.PROC_THREAD_ATTRIBUTE_JOB_LIST)
+            self.assertEqual(captured["job_handle"], 101)
+            self.assertTrue(captured["flags"] & windows_job.EXTENDED_STARTUPINFO_PRESENT)
+            self.assertEqual(captured["startup_cb"], ctypes.sizeof(windows_job.STARTUPINFOEX))
+            self.assertEqual(process.process_id, 4222)
+        finally:
+            with patch.object(
+                windows_job.kernel32, "WaitForSingleObject",
+                return_value=WAIT_OBJECT_0,
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ):
+                supervisor.close()
+
     def test_environment_block_is_explicit_sorted_and_double_nul_terminated(self):
         block = windows_job._build_environment_block({"zVar": "last", "A_VAR": "first"})
         self.assertEqual(block, "A_VAR=first\x00zVar=last\x00\x00")
@@ -70,9 +169,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         try:
             with patch.object(
                 windows_job.kernel32, "CreateProcessW", side_effect=fake_create_process
-            ), patch.object(
-                windows_job.kernel32, "AssignProcessToJobObject", return_value=1
-            ), patch.object(
+            ), _patch_creation_job_api(), patch.object(
                 windows_job.kernel32, "ResumeThread", return_value=1
             ), patch.object(
                 windows_job.kernel32, "CloseHandle", return_value=1
@@ -115,9 +212,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         with patch.object(
             windows_job.kernel32, "CreateProcessW",
             side_effect=fake_create_process,
-        ), patch.object(
-            windows_job.kernel32, "AssignProcessToJobObject", return_value=1
-        ), patch.object(
+        ), _patch_creation_job_api(), patch.object(
             windows_job.kernel32, "ResumeThread", return_value=1
         ), patch.object(
             windows_job.kernel32, "CloseHandle", return_value=1
@@ -256,10 +351,23 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             self.assertEqual(close_handle.call_count, 3)
 
 
-    def test_terminate_all_includes_unassigned_pending_launch_cleanup(self):
+    def test_terminate_all_includes_unassigned_pending_launch_cleanup_and_verifies_drain(self):
         supervisor = self.make_supervisor()
         pending = ManagedProcess(707, 707)
         supervisor._pending_cleanup[pending._handle] = pending
+
+        def get_exit_code(_handle, pointer):
+            pointer._obj.value = 0xBEEF
+            return 1
+
+        def query_empty_job(_job, _info_class, pointer, _size, _returned):
+            info = ctypes.cast(
+                pointer,
+                ctypes.POINTER(windows_job.BASIC_ACCOUNTING_INFORMATION),
+            ).contents
+            info.ActiveProcesses = 0
+            return 1
+
         try:
             with patch.object(
                 windows_job.kernel32, "TerminateJobObject", return_value=1
@@ -268,7 +376,14 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             ) as terminate_process, patch.object(
                 windows_job.kernel32, "WaitForSingleObject",
                 side_effect=[WAIT_TIMEOUT, WAIT_OBJECT_0],
-            ) as wait:
+            ) as wait, patch.object(
+                windows_job.kernel32, "GetExitCodeProcess", side_effect=get_exit_code
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ), patch.object(
+                windows_job.kernel32, "QueryInformationJobObject",
+                side_effect=query_empty_job,
+            ) as query:
                 self.assertFalse(supervisor.terminate_all(timeout_ms=0))
                 self.assertTrue(supervisor.terminate_all(timeout_ms=0))
                 terminate_job.assert_has_calls([
@@ -280,16 +395,95 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                     unittest.mock.call(707, 0),
                     unittest.mock.call(707, 0),
                 ])
-            self.assertIn(pending._handle, supervisor._pending_cleanup)
+                query.assert_called_once()
+                self.assertNotIn(pending._handle, supervisor._pending_cleanup)
+                self.assertEqual(supervisor.wait(pending, timeout_ms=0), 0xBEEF)
         finally:
             with patch.object(
-                windows_job.kernel32, "TerminateProcess", return_value=1
-            ), patch.object(
-                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
-            ), patch.object(
                 windows_job.kernel32, "CloseHandle", return_value=1
             ):
                 supervisor.close()
+
+    def test_terminate_all_and_verify_waits_for_kernel_job_drain(self):
+        supervisor = self.make_supervisor()
+        processes = self.launch_mocked_processes(supervisor, 2)
+        observed_counts = []
+
+        def query_job(_job, info_class, pointer, size, _returned):
+            self.assertEqual(
+                info_class, windows_job.JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION
+            )
+            self.assertEqual(
+                size, ctypes.sizeof(windows_job.BASIC_ACCOUNTING_INFORMATION)
+            )
+            self.assertEqual(supervisor._processes, {})
+            info = ctypes.cast(
+                pointer,
+                ctypes.POINTER(windows_job.BASIC_ACCOUNTING_INFORMATION),
+            ).contents
+            info.ActiveProcesses = 1 if not observed_counts else 0
+            observed_counts.append(int(info.ActiveProcesses))
+            return 1
+
+        def get_exit_code(_handle, pointer):
+            pointer._obj.value = 0xBEEF
+            return 1
+
+        with patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "GetExitCodeProcess", side_effect=get_exit_code
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "QueryInformationJobObject", side_effect=query_job
+        ):
+            self.assertTrue(
+                supervisor.terminate_all_and_verify(exit_code=0xBEEF, timeout_ms=1000)
+            )
+            self.assertEqual(observed_counts, [1, 0])
+            for process in processes:
+                self.assertEqual(supervisor.wait(process, timeout_ms=0), 0xBEEF)
+                self.assertFalse(supervisor.is_member(process))
+            with self.assertRaisesRegex(RuntimeError, "shutting down"):
+                supervisor.launch(sys.executable, ["-c", "pass"])
+            supervisor.close()
+
+    def test_terminate_all_and_verify_never_claims_a_nonempty_job_is_drained(self):
+        supervisor = self.make_supervisor()
+        process = self.launch_mocked_processes(supervisor, 1)[0]
+
+        def query_job(_job, _info_class, pointer, _size, _returned):
+            info = ctypes.cast(
+                pointer,
+                ctypes.POINTER(windows_job.BASIC_ACCOUNTING_INFORMATION),
+            ).contents
+            info.ActiveProcesses = 1
+            return 1
+
+        def get_exit_code(_handle, pointer):
+            pointer._obj.value = 0xBEEF
+            return 1
+
+        with patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "GetExitCodeProcess", side_effect=get_exit_code
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "QueryInformationJobObject", side_effect=query_job
+        ):
+            self.assertFalse(
+                supervisor.terminate_all_and_verify(exit_code=0xBEEF, timeout_ms=0)
+            )
+            self.assertEqual(supervisor._processes, {})
+            self.assertEqual(supervisor.wait(process, timeout_ms=0), 0xBEEF)
+            supervisor.close()
 
     def test_terminate_all_rejects_invalid_timeout_before_job_termination(self):
         supervisor = self.make_supervisor()
@@ -327,10 +521,27 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             supervisor.close()
             close_finished.set()
 
+        def get_exit_code(_handle, pointer):
+            pointer._obj.value = 0xBEEF
+            return 1
+
+        def query_empty_job(_job, _info_class, pointer, _size, _returned):
+            info = ctypes.cast(
+                pointer,
+                ctypes.POINTER(windows_job.BASIC_ACCOUNTING_INFORMATION),
+            ).contents
+            info.ActiveProcesses = 0
+            return 1
+
         with patch.object(
             windows_job.kernel32, "TerminateJobObject", return_value=1
         ), patch.object(
             windows_job.kernel32, "WaitForSingleObject", side_effect=fake_wait
+        ), patch.object(
+            windows_job.kernel32, "GetExitCodeProcess", side_effect=get_exit_code
+        ), patch.object(
+            windows_job.kernel32, "QueryInformationJobObject",
+            side_effect=query_empty_job,
         ), patch.object(
             windows_job.kernel32, "CloseHandle", return_value=1
         ):
@@ -406,9 +617,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             return 1
         with patch.object(
             windows_job.kernel32, "CreateProcessW", side_effect=fake_create_process
-        ), patch.object(
-            windows_job.kernel32, "AssignProcessToJobObject", return_value=1
-        ), patch.object(
+        ), _patch_creation_job_api(), patch.object(
             windows_job.kernel32, "ResumeThread", return_value=2
         ), patch.object(
             windows_job.kernel32, "TerminateProcess", return_value=1
@@ -419,7 +628,9 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "suspend count"):
                 supervisor.launch(sys.executable, ["-c", "pass"])
-            terminate.assert_called_once_with(710, 1)
+            terminate.assert_called_once()
+            self.assertEqual(terminate.call_args.args[0].value, 710)
+            self.assertEqual(terminate.call_args.args[1], 1)
             self.assertEqual(supervisor._processes, {})
             self.assertEqual(supervisor._pending_cleanup, {})
 
@@ -455,9 +666,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             return 1
         with patch.object(
             windows_job.kernel32, "CreateProcessW", side_effect=fake_create_process
-        ), patch.object(
-            windows_job.kernel32, "AssignProcessToJobObject", return_value=1
-        ), patch.object(
+        ), _patch_creation_job_api(), patch.object(
             windows_job.kernel32, "ResumeThread", return_value=1
         ), patch.object(
             windows_job.kernel32, "CloseHandle", return_value=1
@@ -495,9 +704,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             return 1
         with patch.object(
             windows_job.kernel32, "CreateProcessW", side_effect=fake_create_process
-        ), patch.object(
-            windows_job.kernel32, "AssignProcessToJobObject", return_value=1
-        ), patch.object(
+        ), _patch_creation_job_api(), patch.object(
             windows_job.kernel32, "ResumeThread", return_value=1
         ), patch.object(
             windows_job.kernel32, "CloseHandle", return_value=0
@@ -528,9 +735,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         with patch.object(
             windows_job.kernel32, "CreateProcessW",
             side_effect=fake_create_process,
-        ), patch.object(
-            windows_job.kernel32, "AssignProcessToJobObject", return_value=0
-        ), patch.object(
+        ), _patch_creation_job_api(member_result=False), patch.object(
             windows_job.kernel32, "TerminateProcess", side_effect=[0, 0]
         ) as terminate, patch.object(
             windows_job.kernel32, "WaitForSingleObject",

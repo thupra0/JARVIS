@@ -646,3 +646,24 @@ The transport-neutral frame codec validated a caller-owned mutable dict/list gra
 **Residual:** the codec remains transport-neutral. It does not authenticate a peer, establish keys, validate Guardian capabilities or provide OS process isolation. Operational readiness remains **NOT READY**.
 
 **Operational verdict: NOT READY.**
+
+
+## RT-49 — AppContainer pipe path could retain Guardian's session prefix
+
+**Severity: Medium (availability/integration). Status: Target-session rebinding implemented; regression exists; hosted validation is recorded separately in the PR #11 CI checkpoint.**
+
+Static review found that GetAppContainerNamedObjectPath returns the namespace path for the calling process's session. The earlier resolver retained a Sessions\N prefix if Windows had already supplied one, so a Session 0 Guardian could build a pipe path in Session 0 even when the expected Executor was interactive. This could prevent or misdirect the intended connection; no unauthorized-action bypass was demonstrated.
+
+**Fix/regression:** _qualify_appcontainer_local_pipe_name now always applies _bind_appcontainer_object_path_to_session to the API-returned path. The regression models a Session 0-qualified AppContainer object path while requesting a different target session and asserts that the target session is used.
+
+**Residual:** real Session 0 service-to-interactive-session communication, named-pipe ACL behaviour and client/server authentication still require owner Windows 11 acceptance.
+
+## RT-50 — Channel close could race active overlapped read/write calls
+
+**Severity: Medium/High (native handle and I/O lifetime). Status: Drain-before-close implemented; hosted mocked regression passed; native cancellation and owner Windows 11 validation remain pending.**
+
+GuardianExecutorChannel serialized sends against sends and receives against receives, but allowed one send and one receive concurrently. close() could close the shared pipe handle after an I/O method copied the handle value but before its native overlapped operation returned and released its operation/event/buffer state. This creates unsafe native-handle and I/O cleanup ordering. The review found a lifecycle race; it did not establish remote code execution or a specific attacker-controlled exploit.
+
+**Fix/regression:** channel operations now acquire an active-I/O reference before using the handle. close() marks the channel closed, blocks new I/O, waits for active send/receive operations to return, then closes the native handle. The regression blocks simultaneous read and write calls, begins two concurrent close calls, verifies native close has not happened, verifies new I/O is rejected, releases both operations, and verifies one native close. A second regression verifies a native close failure is retained and never retried against the same handle.
+
+**Residual:** native delayed-cancellation, completion-during-cancel, stuck-I/O and Windows 11 tests remain open. The lifecycle fix does not establish a service-level flood limit, a complete IPC security boundary or production readiness.

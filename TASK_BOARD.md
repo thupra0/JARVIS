@@ -2,6 +2,12 @@
 
 ## Project Status
 
+Latest Guardian hardening checkpoint (2026-12-14): draft PR #11 on chatgpt/guardian-production-hardening. Hosted Windows run 49246407277 passed 14/14 jobs: 12 Python matrix jobs (Python 3.11–3.14, three repetitions each; 724 full-suite tests per job), standard-user AppContainer/process-object/pipe probe, and bounded credential scanner with synthetic current/history detection and redaction. The scanner no longer has a global synthetic-value allowlist; five reviewed immutable commit/path pairs are narrowly exempted for historical synthetic test fixtures only. The scanner is six-pattern coverage, not a complete secret audit. GuardianActionPolicy denies unclassified/unsupported FREEZE classes; only CANCEL_BEFORE_SIDE_EFFECT is accepted by the current gateway. WebAuthn and authenticated CNG/registry persistence remain design-only. No service installation, privilege grants, local Windows 11 acceptance, protected action or merge occurred. Guardian remains NOT PRODUCTION-READY.
+
+
+Latest Guardian hardening continuation (2026-12-14): branch chatgpt/guardian-production-hardening, draft PR #11 targeting chatgpt-work. Fixed Guardian IPC full-duplex close lifetime race; added concurrent-close and sticky-close-failure tests; added Guardian operation FREEZE-policy classification with deny-by-default behavior; added WebAuthn and authenticated persistence design contracts; and hardened the bounded credential scanner. Hosted run 49246407277 passed 14/14 jobs and 724 full-suite tests per Python matrix job. No service installation, privilege grants, local Windows 11 acceptance, protected actions or merge occurred. Guardian remains NOT PRODUCTION-READY.
+
+
 Phase: Executor reference hardening, canonical action binding, bounded frame parsing and admission control implemented; production worker/IPC/adapters remain gated  
 Budget: ₹0  
 Main branch: main  
@@ -159,19 +165,16 @@ Contract: `docs/BROWSER_AUTOMATION_ERP_WORKFLOW_CONTRACT.md`. This is a design c
 
 ## Remaining Owner Decisions
 
-1. Guardian-owned DISENGAGE confirmation interaction and its pre-shutdown timeout/cancellation behaviour.
-2. Graceful worker shutdown timeout, escalation/retry policy and stalled-shutdown presentation.
-3. Human-led startup procedure after interrupted DISENGAGING; it must remain fail-closed and must not reverse the original runtime's state.
-4. Persistence format, atomic-write strategy and corruption-recovery procedure.
-5. FREEZE resume authentication method and failed-attempt lockout/recovery policy.
-6. Whether to appoint an independent reviewer, and whom/tool to use.
+The Guardian product-policy choices for DISENGAGE confirmation, shutdown timing, interrupted recovery, persistence/key custody, resume authentication, IPC transport, authorization semantics, FREEZE cancellation classes and Session 0 launch prototype were selected under the owner's explicit delegation on 2026-12-14. See DECISIONS.md §12 and OWNER_REVIEW.md §G.
 
-Any proposed monotonic epoch/lease mechanism remains an engineering detail to document and review if introduced; it is not currently a separate owner decision.
+- [ ] The owner may appoint an independent reviewer and select the person/tool. No ongoing independent reviewer is currently appointed.
+
+The selected policy choices do not close their implementation or acceptance gates. Do not reopen them as unanswered owner preferences unless the owner changes scope or explicitly revises a decision. Any proposed monotonic epoch/lease mechanism remains an engineering detail to document and review if introduced.
 
 
 ## Owner Review Queue — Separate From Engineering Work
 
-The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). On 2026-12-08, the owner approved the four harness setup defaults: `spikes/windows_job_object/`, raw results outside Git under `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`, base Python by default, and Windows 11 as the initial target. Optional/race tests and every execution stage remain unapproved. Guardian product-policy decisions remain open. Browser/ERP pilot decisions E1–E6 are also open; the browser contract is design-only and does not authorize a real ERP pilot.
+The full decision brief is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md). On 2026-12-08, the owner approved the four harness setup defaults: `spikes/windows_job_object/`, raw results outside Git under `%LOCALAPPDATA%\\JarvisJobHarness\\<run-id>\\`, base Python by default, and Windows 11 as the initial target. Optional/race tests and every execution stage remain unapproved. Guardian product-policy choices were selected under owner delegation on 2026-12-14; their implementation/acceptance gates remain open. No ongoing independent reviewer has been appointed. Browser/ERP pilot decisions E1–E6 remain open; the browser contract is design-only and does not authorize a real ERP pilot.
 
 ## Later Milestones
 
@@ -494,3 +497,174 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Build an isolated, killable worker and hard cancellation/resource controls.
 - [ ] Keep default registry empty and real side effects disabled until owner decisions, local Windows tests and independent review pass.
 
+
+
+### Credential-scan test follow-up
+
+**Closed for the bounded CI scope in run 49246407277.** The scanner runs under Windows PowerShell 5.1 and the synthetic current-file/history detection plus value-redaction tests run under PowerShell 7. A prior global synthetic-value allowlist was removed after review. The only history exceptions are five reviewed immutable commit/path pairs containing old synthetic test fixtures; the same synthetic value is still detected in a different path/current tree and history. The scanner checks six selected credential patterns only and is not a complete secret/privacy audit.
+
+
+### Latest Guardian validation — 2026-12-14
+
+Run [49246407277](https://github.com/thupra0/JARVIS/actions/runs/49246407277) passed 14/14 hosted jobs. The 12 Python matrix jobs each passed 724 tests (8,688 full-suite executions total); standard-user AppContainer isolation passed; and the bounded credential scan plus isolated synthetic current/history detection and redaction tests passed. No selected-pattern matches were found in current tracked text files or reachable Git history after the five exact historical synthetic-fixture commit/path exceptions. This is not a full secret audit or owner Windows 11 acceptance. Production Guardian remains blocked.
+
+
+### Python 3.15 / repository-wide compile CI — 2026-12-14
+
+**Verified green:** GitHub Actions run [49248272984](https://github.com/thupra0/JARVIS/actions/runs/49248272984) completed **17/17 jobs successfully** on PR #11 head commit `598310675df5f655d44da5636e7a66a1a408b5a07b8ae00538fdc6fad4999cf0`. The 15-job matrix covers Python 3.11–3.15, three repetitions each. All three Python 3.15 jobs passed repository-wide `python -m compileall -q .`, the full unit suite, focused Guardian/IPC/Executor checks, Job Object tests and AppContainer probes; run 1/3 logs explicitly report 724 tests and OK. The standard-user AppContainer probe and bounded six-pattern credential sweep also passed.
+
+This is hosted Windows runner evidence only, not owner Windows 11 acceptance or comprehensive secret/privacy scanning. Guardian remains NOT PRODUCTION-READY and protected actions remain disabled.
+
+
+### Guardian descendant-drain and bypass red-team — 2026-12-14
+
+- [x] Harden public `WindowsJobSupervisor.terminate_all()` to require Job Object `ActiveProcesses == 0`, after direct process handles are waited, exit codes captured and retained process/thread handles released.
+- [x] Make supervisor shutdown one-way: reject new process launches/resumes after termination begins.
+- [x] Add mocked timeout, accounting, handle-release and cached-exit-code tests.
+- [x] Add a real Windows parent + four inherited children drain harness; confirm kernel accounting reaches zero.
+- [x] Add Guardian gateway bypass tests for malformed messages, type confusion, channel direction/identity, principal binding and expired grants.
+- [x] Verify hosted CI run [49301735888](https://github.com/thupra0/JARVIS/actions/runs/49301735888), 17/17 jobs; Python 3.15 full suite 747 tests and focused Guardian smoke 131 tests.
+- [ ] Integrate the verified Job Object drain into GuardianController only after complete process-creation coverage and external-resource evidence are available.
+- [ ] Resolve the CreateProcessW/JOB_LIST creator-death window; no full process-coverage claim until resolved.
+- [ ] Complete actual restricted SCM service, Session 0 IPC, WebAuthn, authenticated persistence, emergency-control transport, independent red-team and owner Windows 11 acceptance.
+
+This is a reference-adapter hardening milestone, not production Guardian completion. Protected actions remain disabled.
+
+
+### Real AppContainer Guardian pipe E2E — 2026-12-14
+
+- [x] Build a disposable AppContainer Python runtime/module bundle under LocalState and launch the Executor process suspended with Job Object membership before resume.
+- [x] Exercise real GuardianExecutorPipeService, named pipe, authenticated session handshake, GuardianActionGateway, ExecutorGuardianClient and GuardianBoundExecutor across processes.
+- [x] Verify actual AppContainer peer PID + creation FILETIME + user/session/package identity before accepting the channel.
+- [x] Complete one synthetic READ_ONLY operation; handler called exactly once.
+- [x] Deny unknown operation, no-grant ACTION_EXECUTE, consumed-capability replay and forged ACTION_COMPLETE.
+- [x] Confirm no pending grants or in-flight actions after disconnect.
+- [x] Verify [run 49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808895): 17/17 jobs; Python 3.15 full suite 747, Guardian smoke 131, repository-wide compile and Job Object drain passed.
+- [ ] Replace the standard-user service identity test substitution with real restricted SCM service identity and service-object DACL acceptance.
+- [ ] Run Session 0 to interactive-session E2E with production service identity and real durable repository.
+- [ ] Complete launch coverage, persistence anti-rollback, WebAuthn, cross-process emergency controls, independent red-team and owner Windows 11 acceptance.
+
+Test boundary: service SID verification is intentionally bypassed in this standard-user harness; the client binds to the expected server PID and same user SID. The server-side AppContainer peer authentication is real. This is not production service acceptance. Protected actions remain disabled.
+
+
+## 2026-12-14 — Extended same-user IPC red-team passed
+
+The real AppContainer pipe E2E now also proves:
+- [x] Same-user endpoint squatting: an attacker creates the exact pipe name first; Guardian's first-instance pipe creation fails closed before any authenticated session.
+- [x] Same-package process impersonation: a second AppContainer process has the same user SID, package SID and session as the provisioned Executor but a different PID and creation FILETIME. Guardian rejects its HELLO before session bootstrap.
+- [x] One-use capability replay while the original action is already in-flight is denied.
+- [x] Replay after completion remains denied; execute without a grant and forged completion without a started action remain denied.
+- [x] Only the single authorized read-only handler invocation occurs; pending grants and in-flight action state are empty after disconnect.
+
+Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/49309691999) passed **17/17 jobs**. This remains a hosted standard-user harness with service-SID verification deliberately substituted; it is not SCM service or owner Windows 11 acceptance.
+
+
+## 2026-12-14 — Canonical authenticated persistence codec/verifier prototype
+
+- [x] Add `guardian/authenticated_records.py` with domain-separated canonical binary formats for audit events, state records and monotonic anchors.
+- [x] Add strict bounded decoders that reject unsupported schema versions, unknown state/event values, invalid optional flags, non-ASCII identifiers, truncation, overlong fields and trailing bytes.
+- [x] Add SHA-256 record digests and an ordered audit-chain verifier that checks sequence continuity, previous-digest links, event digests and per-record signatures.
+- [x] Bind the signed state record to the exact audit sequence, previous audit digest and current audit head.
+- [x] Add a monotonic-anchor verifier that requires exact revision, runtime ID, state digest, audit sequence/head and key ID equality. Missing or mismatched anchors fail closed; there is no repair or rollback path.
+- [x] Add tests for key rotation across audit events, tampering, signature failure, sequence gaps/duplicates/reordering, broken digest links, anchor rollback/advance, unknown keys, malformed encodings and empty first-install audit state.
+- [x] Latest code-head run [49312046112](https://github.com/thupra0/JARVIS/actions/runs/49312046112): **17/17 jobs passed**; Python 3.15 full suite **769 tests**, repository-wide compile passed, and the real standard-user AppContainer Guardian/Executor E2E red-team remained green.
+
+### Explicit limits
+The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provider, key ACL/provisioning/rotation, protected HKLM monotonic-anchor DACL, SQLite transaction integration, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
+
+
+### Guardian process containment follow-up — 2026-12-14
+
+- [x] Move generic supervisor launch to PROC_THREAD_ATTRIBUTE_JOB_LIST creation-time Job Object assignment.
+- [x] Register retained process/thread handles before resume and verify membership from the retained process handle.
+- [x] Preserve and report unresolved launch cleanup rather than dropping the process handle.
+- [x] Add mocked JOB_LIST/ordering regression coverage and update native failure injection to the creation-time membership verification boundary.
+- [ ] Resolve the still-uncertain creator-death-while-inside-CreateProcessW case from authoritative API contract/recovery evidence.
+- [ ] Integrate the reference supervisor into the actual Guardian process/service lifecycle with complete process and non-process resource evidence.
+
+No local Windows 11 test or service installation was performed. Hosted CI must pass before treating this checkpoint as validated; Guardian remains NOT PRODUCTION-READY.
+
+
+### Creation-time Job Object launch hardening — hosted validation complete
+
+- [x] Generic supervisor launch now uses PROC_THREAD_ATTRIBUTE_JOB_LIST and verifies membership before resume.
+- [x] Retained process/thread handles are registered before resume; failed cleanup remains tracked and reported.
+- [x] Mocked contract tests and native Windows failure-path harness updated.
+- [x] Hosted Windows run [49327878641](https://github.com/thupra0/JARVIS/actions/runs/49327878641) passed 17/17 jobs; Python 3.15 run 1/3 reports 132 smoke tests and 777 full-suite tests.
+- [ ] Creator death inside CreateProcessW remains unresolved; no production readiness claim.
+- [ ] Actual restricted SCM service integration, complete process/resource evidence and owner Windows 11 acceptance remain open.
+
+
+### F5 WebAuthn challenge lifecycle prototype — 2026-12-14
+
+- [x] Add in-memory one-use challenge ledger with transition/runtime/epoch/revision/state/request/digest binding.
+- [x] Add expiry, one-outstanding-per-purpose, concurrent verification reservation, snapshot recheck, cancellation and invalid-attempt cooldown.
+- [x] Add 21 synthetic tests and include them in Guardian smoke.
+- [ ] Native Windows WebAuthn, credential enrollment/storage, signature/UP/UV/RP-ID/origin verification, trusted display, durable lockout and controller integration remain open.
+- [ ] Do not enable protected transitions from this prototype.
+
+
+### WebAuthn challenge lifecycle — hosted validation complete
+
+- [x] In-memory one-use transition challenge ledger with runtime/epoch/revision/state/request/digest binding.
+- [x] Expiry, replay, concurrency, stale snapshot, cancellation and five-attempt cooldown coverage.
+- [x] 21 synthetic tests included in focused Guardian smoke.
+- [x] Run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed 17/17 jobs; smoke 152 tests; Python 3.15 full suite 797 tests.
+- [ ] Native Windows WebAuthn, credential provisioning, trusted UI, durable lockout and GuardianController integration remain open.
+
+
+### F5 concurrent cooldown race fix — 2026-12-14
+
+- [x] Recheck cooldown atomically at final challenge consumption; an in-flight successful assertion cannot clear a lockout triggered by concurrent invalid assertions.
+- [x] Add deterministic concurrency regression; 21 WebAuthn challenge-ledger tests.
+- [x] Hosted Windows run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011) passed 17/17 jobs across Python 3.11–3.15, three repetitions each; Python 3.15 smoke 153, full suite 798.
+- [ ] Native WebAuthn, credential lifecycle, trusted display, durable lockout and GuardianController integration remain open.
+
+
+### CNG key ACL principal-policy hardening — 2026-12-14
+
+- [x] Require explicit Guardian and maintenance SIDs; remove implicit SYSTEM principal.
+- [x] Require protected DACL, exact two-principal allow-list and trusted owner.
+- [x] Label result principal-only; do not claim access-mask verification.
+- [x] Add 11 pure tests to Guardian smoke.
+- [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17; smoke 164 tests; Python 3.15 full suite 810 tests.
+- [ ] Establish provider-specific ACE access-mask semantics and validate on Windows 11.
+- [ ] Implement CNG key provisioning, authenticated SQLite repository and protected HKLM monotonic anchor.
+
+
+### CNG key ACL principal-policy foundation — 2026-12-14
+
+- [x] Require explicit Guardian service and maintenance SIDs; exact protected DACL principal set and owner allow-list.
+- [x] Remove implicit SYSTEM trust and rename result to key_acl_principals_verified.
+- [x] Add 11 pure policy tests; focused smoke includes them.
+- [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs; Python 3.15 smoke 164, full suite 810.
+- [ ] Validate ACE access masks/provider-specific KSP semantics and real Windows 11 service/maintenance tokens before production key custody.
+
+
+### Authenticated SQLite repository reference adapter — 2026-12-14
+
+- [x] Add signed state/audit SQLite repository and external anchor CAS protocol.
+- [x] Explicit FROZEN first install, full verification, bounded audit history, strict row types and write-lock re-verification.
+- [x] SQLite-first/anchor-second ordering, poisoned failure state and in-transaction readback before SQLite COMMIT.
+- [x] Test trigger tampering, malformed storage types, history bounds and concurrent writers; 23 repository tests.
+- [ ] Concrete protected HKLM anchor, production CNG key provisioning/ACL, crash recovery, backup/restore and Windows 11 acceptance.
+- [ ] GuardianController integration remains blocked; no production persistence claim.
+
+
+### Authenticated SQLite prototype hosted validation complete
+
+- [x] Run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed 17/17 jobs.
+- [x] Focused Guardian smoke passed 212 tests; Python 3.15 full suite passed 859 tests.
+- [x] All 15 Python matrix jobs, repository-wide compile, native Job Object harness, AppContainer/IPC E2E and bounded scanner passed.
+- [ ] Concrete protected HKLM anchor with cross-process CAS, CNG key provisioning/access-mask policy, protected DB ACL and Windows 11 crash/recovery acceptance remain open.
+- [ ] Keep authenticated repository out of GuardianController until production gates pass.
+
+
+### HKLM monotonic-anchor adapter prototype — 2026-12-14
+
+- [x] Pre-provisioned HKLM adapter with random Global mutex, cross-process CAS, RegFlushKey and readback.
+- [x] Fail-closed handling for malformed registry values, mutex timeout/abandon/release, flush/readback and handle cleanup.
+- [x] Dedicated maintenance NT SERVICE SID; interactive user SID is rejected.
+- [x] Fake API tests and authenticated SQLite repository integration test.
+- [ ] Validate registry and mutex ACE access masks; current descriptor inspector is principal-only.
+- [ ] Owner-approved key/DACL provisioning and actual Windows 11 service-token, crash/recovery and power-loss acceptance.

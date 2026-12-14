@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +15,7 @@ from guardian.windows_identity import (
 )
 from guardian.windows_ipc import (
     GuardianIpcHandshakeRejected,
+    GuardianExecutorChannel,
     accept_guardian_executor_channel,
     connect_executor_to_guardian,
 )
@@ -223,6 +225,146 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             channel.close()
             close.assert_called_once_with(456)
 
+
+    def test_close_waits_for_full_duplex_io_before_closing_owned_handle(self):
+        server_session = AuthenticatedSession(
+            key=KEY, session_id=SESSION, local_id="guardian", peer_id="executor"
+        )
+        client_session = AuthenticatedSession(
+            key=KEY, session_id=SESSION, local_id="executor", peer_id="guardian"
+        )
+        incoming_frame = message(
+            client_session, "TEST_MESSAGE", "close-race", {"safe": True}
+        )
+        channel = GuardianExecutorChannel(
+            pipe_handle=789,
+            session=server_session,
+            peer_identity=EXECUTOR_IDENTITY,
+            executor_connection=AuthenticatedExecutorConnection(
+                "executor", CONNECTION
+            ),
+        )
+        send_started = threading.Event()
+        receive_started = threading.Event()
+        release_io = threading.Event()
+        close_called = threading.Event()
+        close_finished = [threading.Event(), threading.Event()]
+        errors = []
+
+        def blocked_write(_handle, _frame, *, timeout_ms):
+            send_started.set()
+            if not release_io.wait(2):
+                raise TimeoutError("test write was not released")
+
+        def blocked_read(_handle, *, timeout_ms):
+            receive_started.set()
+            if not release_io.wait(2):
+                raise TimeoutError("test read was not released")
+            return incoming_frame
+
+        def capture_error(callback):
+            try:
+                callback()
+            except BaseException as error:
+                errors.append(error)
+
+        def close_channel(index):
+            try:
+                channel.close()
+            except BaseException as error:
+                errors.append(error)
+            finally:
+                close_finished[index].set()
+
+        with (
+            patch(
+                "guardian.windows_ipc.write_guardian_pipe_message",
+                side_effect=blocked_write,
+            ),
+            patch(
+                "guardian.windows_ipc.read_guardian_pipe_message",
+                side_effect=blocked_read,
+            ),
+            patch(
+                "guardian.windows_ipc.close_guardian_named_pipe",
+                side_effect=lambda _handle: close_called.set(),
+            ) as close_pipe,
+        ):
+            sender = threading.Thread(
+                target=capture_error,
+                args=(
+                    lambda: channel.send_message(
+                        {
+                            "schema_version": 1,
+                            "message_type": "TEST_MESSAGE",
+                            "request_id": "close-race",
+                            "body": {"safe": True},
+                        }
+                    ),
+                ),
+            )
+            receiver = threading.Thread(
+                target=capture_error,
+                args=(lambda: channel.receive_message(),),
+            )
+            sender.start()
+            receiver.start()
+            self.assertTrue(send_started.wait(1))
+            self.assertTrue(receive_started.wait(1))
+
+            closer = threading.Thread(target=close_channel, args=(0,))
+            second_closer = threading.Thread(target=close_channel, args=(1,))
+            closer.start()
+            with channel._state_condition:
+                self.assertTrue(
+                    channel._state_condition.wait_for(
+                        lambda: channel._closed, timeout=1
+                    )
+                )
+            second_closer.start()
+            self.assertFalse(close_called.is_set())
+            with self.assertRaisesRegex(
+                GuardianIpcHandshakeRejected, "CHANNEL_CLOSED"
+            ):
+                channel._begin_io()
+
+            release_io.set()
+            sender.join(2)
+            receiver.join(2)
+            closer.join(2)
+            second_closer.join(2)
+            self.assertFalse(sender.is_alive())
+            self.assertFalse(receiver.is_alive())
+            self.assertFalse(closer.is_alive())
+            self.assertFalse(second_closer.is_alive())
+            self.assertTrue(all(event.is_set() for event in close_finished))
+            self.assertTrue(close_called.is_set())
+            close_pipe.assert_called_once_with(789)
+            channel.close()
+            close_pipe.assert_called_once_with(789)
+        self.assertEqual(errors, [])
+
+    def test_native_close_failure_is_sticky_and_not_retried(self):
+        channel = GuardianExecutorChannel(
+            pipe_handle=790,
+            session=AuthenticatedSession(
+                key=KEY, session_id=SESSION,
+                local_id="guardian", peer_id="executor"
+            ),
+            peer_identity=EXECUTOR_IDENTITY,
+            executor_connection=AuthenticatedExecutorConnection(
+                "executor", CONNECTION
+            ),
+        )
+        with patch(
+            "guardian.windows_ipc.close_guardian_named_pipe",
+            side_effect=OSError("native close failed"),
+        ) as close_pipe:
+            with self.assertRaisesRegex(OSError, "native close failed"):
+                channel.close()
+            with self.assertRaisesRegex(OSError, "native close failed"):
+                channel.close()
+            close_pipe.assert_called_once_with(790)
 
 if __name__ == "__main__":
     unittest.main()

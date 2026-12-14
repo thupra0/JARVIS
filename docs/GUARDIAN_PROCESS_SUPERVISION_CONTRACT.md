@@ -241,7 +241,94 @@ No production process supervisor may be approved until all applicable items are 
 
 ## 11. Review status
 
-- Static design draft prepared on `chatgpt-work`; no production code changed.
+- Static design draft prepared on `chatgpt-work`; a bounded WindowsJobSupervisor reference adapter now implements Job Object drain verification, but it is not integrated into GuardianController or a production service loop.
 - Not yet reviewed by the owner or an independently assigned reviewer.
-- Not implemented or experimentally validated.
-- The process-creation/assignment crash window in §4.1 is an explicit blocker.
+- Hosted Windows Server harness evidence exists for a benign parent with four inherited child processes; owner Windows 11 acceptance remains open.
+- The process-creation/assignment crash window in §4.1 remains an explicit blocker.
+
+
+## 12. Implementation checkpoint — Job Object descendant drain
+
+**Implemented on the isolated Guardian hardening branch; hosted Windows CI evidence recorded 2026-12-14.**
+
+The supervisor now exposes `terminate_all()` / `terminate_all_and_verify()` with a strict success condition:
+
+1. Latch the supervisor into shutdown-only mode so no new process can be launched or resumed.
+2. Call `TerminateJobObject` and wait on every retained direct process handle, plus explicitly terminate/wait any failed-launch process not assigned to the job.
+3. Capture each direct process exit code and close retained process handles and thread handles. This releases the supervisor's process-object references before the job accounting check.
+4. Call `QueryInformationJobObject(JobObjectBasicAccountingInformation)` and require `ActiveProcesses == 0` before the single bounded deadline expires.
+5. Return `False` on timeout or unresolved handle cleanup; raise on native API/accounting failures. No API failure, timeout, or nonzero active count is converted to success.
+
+Exit codes are retained in a bounded in-memory cache so callers can still query `wait()` after the underlying process handles have been released. The public `terminate_all()` entry point delegates to the verified-drain path; callers must not use a direct-process-only wait as proof of descendant termination.
+
+**Hosted evidence:** mocked ownership/failure-path tests and a real Windows harness launched a harmless parent process with four inherited child processes, verified each child was in the Job Object, terminated the job, and observed `ActiveProcesses == 0`. The same harness verified the parent exit code through the cached result. Python 3.11–3.15 CI passed all 17 jobs in run [49300840050](https://github.com/thupra0/JARVIS/actions/runs/49300840050); the Python 3.15 matrix jobs also passed repository-wide compilation and the full test suite.
+
+**Scope limits:** Job Object accounting covers only processes actually associated with that Job Object. It does not prove coverage of processes created through APIs that do not inherit job membership, external services, non-process resources, or the unresolved creator-death window inside `CreateProcessW`/JOB_LIST setup. It is not a complete shutdown evidence provider and is not wired into GuardianController. Guardian must remain DISENGAGING if process-creation coverage or resource-release evidence is incomplete.
+
+Authoritative API references:
+- [QueryInformationJobObject](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-queryinformationjobobject)
+- [JOBOBJECT_BASIC_ACCOUNTING_INFORMATION](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information)
+- [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+- [TerminateJobObject](https://learn.microsoft.com/en-us/windows/desktop/api/jobapi2/nf-jobapi2-terminatejobobject)
+
+
+## 13. Real AppContainer Guardian pipe integration checkpoint
+
+A standard-user hosted Windows harness now launches a separate Python Executor inside a disposable AppContainer and exercises the real repository components across a process boundary:
+
+- `GuardianExecutorPipeService` creates the local named pipe.
+- The server authenticates the actual AppContainer peer process identity (PID, creation FILETIME, user SID, session and package SID).
+- The client completes the authenticated bootstrap/READY/ACCEPTED session handshake.
+- `GuardianActionGateway` authorizes and starts one synthetic READ_ONLY operation.
+- `GuardianBoundExecutor` invokes exactly one bounded in-memory handler and reports completion.
+- The same channel then attempts unknown operation authorization, execute without a capability, replay of the consumed capability, and completion without a started action. All four are denied; no additional handler invocation occurs.
+- On disconnect, pending grants and in-flight action state are empty.
+
+Hosted run [49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808895) passed 17/17 jobs and includes this standard-user AppContainer integration probe.
+
+**Identity caveat:** the test server is a standard-user process, not the installed restricted Guardian service. The harness patches the server-side current-service-identity check and uses a client connector that binds the pipe to the expected server PID and same user SID but intentionally skips service-SID verification. The server-side AppContainer peer verification and authenticated IPC handshake are real. The controller/repository fixture is in-memory and the handler is a synthetic bounded read-only fixture.
+
+This demonstrates the tested process/pipe/gateway flow; it does not validate `NT SERVICE\\JARVISGuardian`, service-object DACLs, Session 0 to interactive-session IPC, production persistence, or real side effects. Those remain explicit acceptance gates.
+
+
+## 2026-12-14 — Extended same-user IPC red-team passed
+
+The real AppContainer pipe E2E now also proves:
+- [x] Same-user endpoint squatting: an attacker creates the exact pipe name first; Guardian's first-instance pipe creation fails closed before any authenticated session.
+- [x] Same-package process impersonation: a second AppContainer process has the same user SID, package SID and session as the provisioned Executor but a different PID and creation FILETIME. Guardian rejects its HELLO before session bootstrap.
+- [x] One-use capability replay while the original action is already in-flight is denied.
+- [x] Replay after completion remains denied; execute without a grant and forged completion without a started action remain denied.
+- [x] Only the single authorized read-only handler invocation occurs; pending grants and in-flight action state are empty after disconnect.
+
+Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/49309691999) passed **17/17 jobs**. This remains a hosted standard-user harness with service-SID verification deliberately substituted; it is not SCM service or owner Windows 11 acceptance.
+
+
+## 14. Generic launch path moved to creation-time Job Object assignment — 2026-12-14
+
+The standalone reference adapter's generic launch() path previously created a suspended process, returned from CreateProcessW, and only then called AssignProcessToJobObject. That left a deterministic interval in which the newly created process existed outside the Job Object if the Guardian creator died before assignment. The AppContainer path already used PROC_THREAD_ATTRIBUTE_JOB_LIST; the generic path now uses the same creation-time membership mechanism.
+
+- [x] Build a one-entry PROC_THREAD_ATTRIBUTE_JOB_LIST for the supervisor-owned Job Object.
+- [x] Create the child suspended with EXTENDED_STARTUPINFO_PRESENT and the JOB_LIST attribute.
+- [x] Register the original process and thread handles in supervisor-owned registries before any resume.
+- [x] Verify membership with IsProcessInJob using the original retained process handle before resume.
+- [x] Route resume/membership failures through retained-handle cleanup; unresolved termination or handle close remains in pending_cleanup and is surfaced as an error.
+- [x] Add mocked regression coverage asserting the JOB_LIST attribute, exact Job Object handle, extended startup structure, membership check and registry-before-resume ordering.
+- [x] Update the Windows failure-path harness to inject a creation-time membership-verification failure rather than a post-creation assignment failure.
+
+**Important remaining limit:** this removes the known deterministic post-return/pre-assignment gap for the generic path. It does not prove what happens if the creator is terminated while CreateProcessW itself is in progress with PROC_THREAD_ATTRIBUTE_JOB_LIST. The Windows API contract/recovery question in §4.2 remains unresolved; a finite set of clean race trials cannot establish atomic rollback. This reference adapter is still not wired into GuardianController or a real restricted SCM service, and does not provide complete process-creation coverage or non-process resource evidence. No production readiness claim follows from this change.
+
+
+### Validation update — hosted Windows run 49327878641
+
+The final PR-head workflow run 49327878641 completed **17/17 jobs successfully**. Each of the 15 Python matrix jobs (3.11–3.15, three repetitions each) passed the focused Guardian smoke, repository-wide compile, full unit suite, real Windows Job Object supervisor adapter, Windows supervisor failure-path harness, AppContainer identity/process-object probes and AppContainer launch/DACL probe. Python 3.15 run 1/3 explicitly reported 132 focused smoke tests and 777 full-suite tests; the native supervisor adapter reported Job Object ActiveProcesses=0 and the failure-path harness passed.
+
+This hosted evidence validates the updated reference path on Windows Server runners. It does not settle the creator-death-while-inside-CreateProcessW/JOB_LIST API-contract case, prove the production restricted service identity, or replace owner Windows 11 acceptance.
+
+
+### Microsoft API source review for JOB_LIST — 2026-12-14
+
+- Microsoft Learn documents PROC_THREAD_ATTRIBUTE_JOB_LIST as an ordered list of Job Object handles assigned to the child, supported on Windows 10+ / Windows Server 2016+, and requires the attribute storage to remain valid until the attribute list is deleted: [UpdateProcThreadAttribute](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute).
+- Raymond Chen's Microsoft engineering article explains that JOB_LIST assignment occurs before the initial thread is allowed to run, removing the ordinary execute-before-assignment race: [A more direct and mistake-free way of creating a process in a job object](https://devblogs.microsoft.com/oldnewthing/20230209-00/?p=107812).
+- The public CreateProcessW / UpdateProcThreadAttribute API references do not specify all-or-nothing rollback if the creating process is terminated while CreateProcessW is still in progress. A recent Microsoft Q&A answer likewise notes that it could not find a documented guarantee for that interruption case: [JOB_LIST creator-termination contract discussion](https://learn.microsoft.com/en-us/answers/questions/6066036/documented-job-list-guarantees-when-the-createproc).
+
+Therefore the current adapter correctly uses JOB_LIST and keeps the attribute backing memory alive through CreateProcessW, but the in-call creator-termination outcome remains an explicit unresolved contract question. Do not claim the entire creator-death threat is closed.

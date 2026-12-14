@@ -1,5 +1,14 @@
 # JARVIS
 
+## Latest Guardian CI checkpoint — 2026-12-14
+
+Draft PR [#11](https://github.com/thupra0/JARVIS/pull/11) latest code/workflow validation: [run 49229861365](https://github.com/thupra0/JARVIS/actions/runs/49229861365) passed **14/14 hosted Windows jobs**. The 12 Python 3.11–3.14 matrix jobs each passed **724 full-suite tests** (8,688 full-suite executions total); the standard-user AppContainer/process-object/pipe probe passed; and the Windows PowerShell 5.1 credential sweep plus PowerShell 7 synthetic current-file/history detection and redaction checks passed. The six-pattern scan found no matches in tracked text files or reachable Git history. This is limited regex coverage, not a complete secret audit. Hosted Windows Server 2025 is not the owner's Windows 11 acceptance. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+## Guardian hardening status — 2026-12-14
+
+Draft PR [#11](https://github.com/thupra0/JARVIS/pull/11) contains Guardian IPC teardown hardening, explicit FREEZE policy classification, WebAuthn and authenticated-persistence design contracts, a bounded credential sweep, and red-team/documentation updates. Hosted Windows run [49227168549](https://github.com/thupra0/JARVIS/actions/runs/49227168549) passed **14/14 jobs**: 12 Python 3.11–3.14 matrix jobs (three repetitions per version), the standard-user AppContainer probe and the repository credential sweep. Each Python job passed **724 full-suite tests**. The credential sweep found no matches for its six selected patterns in tracked files or reachable Git history. This is hosted CI evidence only, not Windows 11 owner acceptance or production service integration. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+
 Personal AI desktop assistant — human-led collaborative development project.
 
 ## Current development status

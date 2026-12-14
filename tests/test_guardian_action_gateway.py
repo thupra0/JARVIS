@@ -60,6 +60,7 @@ class GuardianActionGatewayTests(unittest.TestCase):
                 requires_human_approval=False,
                 max_timeout_ms=1000,
                 max_output_bytes=1024,
+                freeze_policy="CANCEL_BEFORE_SIDE_EFFECT",
                 parameters=(
                     GuardianParameterRule(
                         "path",
@@ -423,6 +424,208 @@ class GuardianActionGatewayTests(unittest.TestCase):
         second = self.authorize("second-002")
         self.assertEqual(second["message_type"], "ACTION_DENIED")
         self.assertEqual(second["body"]["reason_code"], "CONNECTION_ACTION_ALREADY_ACTIVE")
+
+
+    def test_non_guardian_channel_is_rejected_before_capability_issue(self):
+        response = self.gateway.handle_message(
+            object(),
+            request_message(
+                "attack-no-channel",
+                "ACTION_AUTHORIZE",
+                {
+                    "operation_id": "files.read",
+                    "schema_version": 1,
+                    "timeout_ms": 500,
+                    "max_output_bytes": 512,
+                    "parameters": {"path": r"C:\\safe\\readme.txt"},
+                },
+            ),
+        )
+        self.assertEqual(response["message_type"], "ACTION_DENIED")
+        self.assertEqual(response["body"]["reason_code"], "UNAUTHENTICATED_CHANNEL")
+        self.assertEqual(self.gateway.pending_count, 0)
+        self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
+
+    def test_wrong_direction_channel_is_rejected(self):
+        wrong_direction = GuardianExecutorChannel(
+            pipe_handle=124,
+            session=AuthenticatedSession(
+                key=b"X" * 32,
+                session_id=b"Y" * 16,
+                local_id="executor",
+                peer_id="guardian",
+            ),
+            peer_identity=PEER,
+            executor_connection=self.connection,
+        )
+        response = self.gateway.handle_message(
+            wrong_direction,
+            request_message(
+                "attack-wrong-direction",
+                "ACTION_AUTHORIZE",
+                {
+                    "operation_id": "files.read",
+                    "schema_version": 1,
+                    "timeout_ms": 500,
+                    "max_output_bytes": 512,
+                    "parameters": {"path": r"C:\\safe\\readme.txt"},
+                },
+            ),
+        )
+        self.assertEqual(response["message_type"], "ACTION_DENIED")
+        self.assertEqual(response["body"]["reason_code"], "UNAUTHENTICATED_CHANNEL")
+        self.assertEqual(self.gateway.pending_count, 0)
+
+    def test_forged_peer_identity_object_is_rejected_at_channel_construction(self):
+        with self.assertRaisesRegex(TypeError, "verified Windows pipe identity"):
+            GuardianExecutorChannel(
+                pipe_handle=125,
+                session=AuthenticatedSession(
+                    key=b"X" * 32,
+                    session_id=b"Y" * 16,
+                    local_id="guardian",
+                    peer_id="executor",
+                ),
+                peer_identity=object(),
+                executor_connection=self.connection,
+            )
+        self.assertEqual(self.gateway.pending_count, 0)
+
+    def test_malformed_envelope_matrix_never_creates_a_capability(self):
+        valid = request_message(
+            "attack-envelope",
+            "ACTION_AUTHORIZE",
+            {
+                "operation_id": "files.read",
+                "schema_version": 1,
+                "timeout_ms": 500,
+                "max_output_bytes": 512,
+                "parameters": {"path": r"C:\\safe\\readme.txt"},
+            },
+        )
+        attacks = []
+        extra = dict(valid)
+        extra["unexpected"] = True
+        attacks.append(extra)
+        wrong_version = dict(valid)
+        wrong_version["schema_version"] = True
+        attacks.append(wrong_version)
+        wrong_type = dict(valid)
+        wrong_type["message_type"] = "ACTION_ADMIN_OVERRIDE"
+        attacks.append(wrong_type)
+        invalid_id = dict(valid)
+        invalid_id["request_id"] = "x" * 129
+        attacks.append(invalid_id)
+        missing_body = dict(valid)
+        del missing_body["body"]
+        attacks.append(missing_body)
+
+        for index, attack in enumerate(attacks):
+            with self.subTest(index=index):
+                response = self.gateway.handle_message(self.channel, attack)
+                self.assertEqual(response["message_type"], "ACTION_DENIED")
+                self.assertEqual(self.gateway.pending_count, 0)
+                self.assertEqual(
+                    self.controller._action_registry.in_flight_action_ids(),
+                    frozenset(),
+                )
+
+    def test_authorization_schema_and_type_confusion_matrix_is_fail_closed(self):
+        base = {
+            "operation_id": "files.read",
+            "schema_version": 1,
+            "timeout_ms": 500,
+            "max_output_bytes": 512,
+            "parameters": {"path": r"C:\\safe\\readme.txt"},
+        }
+        attacks = []
+        extra = dict(base)
+        extra["approved"] = True
+        attacks.append(extra)
+        bool_timeout = dict(base)
+        bool_timeout["timeout_ms"] = True
+        attacks.append(bool_timeout)
+        bool_output = dict(base)
+        bool_output["max_output_bytes"] = True
+        attacks.append(bool_output)
+        list_parameters = dict(base)
+        list_parameters["parameters"] = [("path", r"C:\\safe\\readme.txt")]
+        attacks.append(list_parameters)
+        float_parameter = dict(base)
+        float_parameter["parameters"] = {"path": 1.5}
+        attacks.append(float_parameter)
+        unknown_parameter = dict(base)
+        unknown_parameter["parameters"] = {
+            "path": r"C:\\safe\\readme.txt",
+            "execute": "whoami",
+        }
+        attacks.append(unknown_parameter)
+
+        for index, body in enumerate(attacks):
+            with self.subTest(index=index):
+                response = self.gateway.handle_message(
+                    self.channel,
+                    request_message(f"attack-body-{index:02d}", "ACTION_AUTHORIZE", body),
+                )
+                self.assertEqual(response["message_type"], "ACTION_DENIED")
+                self.assertEqual(self.gateway.pending_count, 0)
+                self.assertEqual(
+                    self.controller._action_registry.in_flight_action_ids(),
+                    frozenset(),
+                )
+
+    def test_capability_cannot_be_transferred_to_same_connection_id_with_different_principal(self):
+        authorization = self.authorize("attack-principal-binding")
+        self.assertEqual(authorization["message_type"], "ACTION_AUTHORIZED")
+        forged_connection = AuthenticatedExecutorConnection(
+            principal_id="core",
+            connection_id=self.connection.connection_id,
+        )
+        forged_channel = GuardianExecutorChannel(
+            pipe_handle=126,
+            session=AuthenticatedSession(
+                key=b"Z" * 32,
+                session_id=b"W" * 16,
+                local_id="guardian",
+                peer_id="executor",
+            ),
+            peer_identity=PEER,
+            executor_connection=forged_connection,
+        )
+        response = self.gateway.handle_message(
+            forged_channel,
+            request_message(
+                "attack-principal-binding",
+                "ACTION_EXECUTE",
+                {"capability": authorization["body"]["capability"]},
+            ),
+        )
+        self.assertEqual(response["message_type"], "ACTION_DENIED")
+        self.assertEqual(response["body"]["reason_code"], "CAPABILITY_MISMATCH")
+        self.assertEqual(
+            self.gateway.in_flight_request_ids,
+            frozenset(),
+        )
+        self.assertEqual(
+            self.controller._action_registry.in_flight_action_ids(),
+            frozenset(),
+        )
+
+    def test_expired_gateway_grant_cannot_cross_started_boundary(self):
+        authorization = self.authorize("attack-expired-grant")
+        self.assertEqual(authorization["message_type"], "ACTION_AUTHORIZED")
+        self.gateway._clock = lambda: float("inf")
+        response = self.execute(
+            "attack-expired-grant",
+            authorization["body"]["capability"],
+        )
+        self.assertEqual(response["message_type"], "ACTION_DENIED")
+        self.assertEqual(response["body"]["reason_code"], "UNKNOWN_OR_REPLAYED_REQUEST")
+        self.assertEqual(self.gateway.pending_count, 0)
+        self.assertEqual(
+            self.controller._action_registry.in_flight_action_ids(),
+            frozenset(),
+        )
 
 
 if __name__ == "__main__":

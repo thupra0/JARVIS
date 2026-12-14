@@ -462,9 +462,15 @@ def main() -> int:
             "to interactive-session service IPC, service-object DACLs, creator "
             "termination inside CreateProcessW, and production handle theft remain untested."
         )
-        return 0
     finally:
         supervisor.close()
+
+    # Run the real cross-process Guardian pipe + Executor runtime probe only
+    # after this first harness has closed its own Job Object and handles.
+    if os.environ.get("JARVIS_REQUIRE_STANDARD_USER") == "1":
+        from tools.windows_identity_harness.guardian_pipe_e2e_probe import main as guardian_pipe_e2e_main
+        return guardian_pipe_e2e_main()
+    return 0
 
 
 if __name__ == "__main__":
