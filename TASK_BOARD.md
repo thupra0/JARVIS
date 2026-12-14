@@ -571,3 +571,15 @@ Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/
 
 ### Explicit limits
 The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provider, key ACL/provisioning/rotation, protected HKLM monotonic-anchor DACL, SQLite transaction integration, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
+
+
+### Guardian process containment follow-up — 2026-12-14
+
+- [x] Move generic supervisor launch to PROC_THREAD_ATTRIBUTE_JOB_LIST creation-time Job Object assignment.
+- [x] Register retained process/thread handles before resume and verify membership from the retained process handle.
+- [x] Preserve and report unresolved launch cleanup rather than dropping the process handle.
+- [x] Add mocked JOB_LIST/ordering regression coverage and update native failure injection to the creation-time membership verification boundary.
+- [ ] Resolve the still-uncertain creator-death-while-inside-CreateProcessW case from authoritative API contract/recovery evidence.
+- [ ] Integrate the reference supervisor into the actual Guardian process/service lifecycle with complete process and non-process resource evidence.
+
+No local Windows 11 test or service installation was performed. Hosted CI must pass before treating this checkpoint as validated; Guardian remains NOT PRODUCTION-READY.
