@@ -17,7 +17,7 @@ The current pipe implementation already contains a session-qualified AppContaine
 1. `WindowsJobSupervisor.launch_appcontainer()` uses `CreateProcessW`, checks that its creator is in a nonzero session before profile/temp/process work, and verifies the child session before resuming the primary thread.
 2. `create_guardian_named_pipe()` accepts the expected client session ID and passes it into `_qualify_appcontainer_local_pipe_name()`.
 3. `_qualify_appcontainer_local_pipe_name()` resolves the AppContainer package namespace and binds the final object path to `Sessions\\<expected-session>\\AppContainerNamedObjects\\<package-SID>\\...`.
-4. `GuardianExecutorPipeService.serve_next_connection()` supplies the provisioned expected Executor session when creating the pipe.
+4. `GuardianExecutorPipeService.serve_next_connection()` supplies the provisioned expected Executor session when creating the pipe. Its constructor now rejects Session 0, and the `create_guardian_executor_pipe()` factory independently rejects Session 0 before creating a pipe.
 5. The pipe preflight reads the actual client PID from the connected pipe, opens that process, inspects its token and creation time, reads `GetNamedPipeClientSessionId`, checks the expected session, and rechecks the pipe PID before HELLO.
 6. The service composition helper currently derives its expected process instance from a retained supervisor handle. There is no approved cross-session handle-transfer or authenticated process-registration mechanism in the production service composition.
 
