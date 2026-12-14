@@ -11,8 +11,9 @@ if ($LASTEXITCODE -ne 0 -or -not $repoRootText) {
 }
 $repoRoot = [System.IO.Path]::GetFullPath($repoRootText.Trim())
 
-# This is a small, dependency-free sweep for common credential encodings. It
-# is not a replacement for a maintained secret scanner or manual review.
+# This bounded sweep is not a replacement for a maintained secret scanner.
+# One exact synthetic fixture is allowlisted so its historical test commit is
+# not reported as a credential. The fixture value is constructed, not stored.
 $knownSyntheticValues = @('AKIA' + ('0' * 16))
 
 $patterns = @(
@@ -46,12 +47,12 @@ try {
             $lineNumber = 0
             foreach ($line in [System.IO.File]::ReadLines($absolutePath)) {
                 $lineNumber++
-                $matches = [regex]::Matches($line, $pattern.Regex)
+                $lineMatches = [regex]::Matches($line, $pattern.Regex)
                 $unexpectedMatches = @(
-                    $matches | Where-Object { $knownSyntheticValues -notcontains $_.Value }
+                    $lineMatches | Where-Object { $knownSyntheticValues -notcontains $_.Value }
                 )
                 if ($unexpectedMatches.Count -gt 0) {
-                    $locations += "${relativePath}:$lineNumber"
+                    $locations += "$($relativePath):$lineNumber"
                 }
             }
         }
@@ -66,39 +67,36 @@ try {
     }
 
     if ($ScanReachableHistory) {
-        # Inspect changed lines rather than only changed paths so the exact
-        # synthetic fixture can be excluded without allowlisting a whole file.
+        # Inspect changed lines so the exact synthetic fixture can be excluded
+        # without allowlisting an entire file path.
         $historyLines = @(& git log --all --format= --no-ext-diff --unified=0 -p)
         if ($LASTEXITCODE -ne 0) {
             throw 'Git history scan failed.'
         }
+
         $historyPaths = [System.Collections.Generic.HashSet[string]]::new(
             [System.StringComparer]::OrdinalIgnoreCase
         )
         $currentPath = ''
         foreach ($historyLine in $historyLines) {
-            if ($historyLine -match '^diff --git a/(.+) b/(.+)
-
-    if ($findingCount -gt 0) {
-        Write-Output 'Review matching files and commits locally without pasting credential values into logs or chat.'
-        exit 1
-    }
-    Write-Output 'No matches for the selected credential patterns. This is not a complete secret/privacy audit.'
-} finally {
-    Pop-Location
-}
-) {
-                $currentPath = $Matches[1]
+            if ($historyLine.StartsWith('diff --git a/')) {
+                $header = $historyLine.Substring('diff --git '.Length)
+                $separator = $header.LastIndexOf(' b/')
+                if ($separator -gt 2) {
+                    $currentPath = $header.Substring(2, $separator - 2)
+                } else {
+                    $currentPath = ''
+                }
                 continue
             }
-            if (
-                ($historyLine.StartsWith('+') -and -not $historyLine.StartsWith('+++')) -or
-                ($historyLine.StartsWith('-') -and -not $historyLine.StartsWith('---'))
-            ) {
+
+            $isAdded = $historyLine.StartsWith('+') -and -not $historyLine.StartsWith('+++')
+            $isRemoved = $historyLine.StartsWith('-') -and -not $historyLine.StartsWith('---')
+            if ($isAdded -or $isRemoved) {
                 $changedText = $historyLine.Substring(1)
                 foreach ($pattern in $patterns) {
-                    $matches = [regex]::Matches($changedText, $pattern.Regex)
-                    foreach ($match in $matches) {
+                    $lineMatches = [regex]::Matches($changedText, $pattern.Regex)
+                    foreach ($match in $lineMatches) {
                         if ($knownSyntheticValues -notcontains $match.Value -and $currentPath) {
                             [void]$historyPaths.Add($currentPath)
                         }
