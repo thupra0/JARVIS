@@ -252,3 +252,12 @@ Hosted Windows run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/
 #### Authenticated SQLite repository prototype — 2026-12-14
 
 An offline AuthenticatedSQLiteGuardianRepository now implements signed SQLite state/audit storage against an injected monotonic-anchor compare-and-swap protocol. It uses explicit FROZEN first-install, complete chain verification, bounded typed rows, full re-verification under the SQLite write lock, SQLite-first/anchor-second ordering, poison-on-ambiguous-anchor-failure and in-transaction readback before SQLite COMMIT. This is a reference adapter only. No protected HKLM anchor, production CNG key custody, key ACL access-mask verification, crash/power-loss recovery, GuardianController wiring or owner Windows 11 acceptance exists. Keep it non-authoritative.
+
+
+#### CNG key ACL implementation caveat — 2026-12-14
+
+The CNG signer requires an explicit, distinct Guardian service SID and owner-authorized maintenance SID when ACL checks are enabled. It verifies a protected DACL, exact two-principal allow-list and trusted owner. The result is named key_acl_principals_verified, not full ACL verification. The descriptor inspector does not validate ACE access masks or prove provider-specific KSP signing-only permissions. Do not claim that the service ACE cannot alter/delete the key. Production key custody remains blocked pending provider-specific access-rights and actual Windows 11 service/maintenance-token verification.
+
+#### Authenticated SQLite prototype validation — 2026-12-14
+
+Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed **17/17 jobs**. The focused Guardian smoke passed **187 tests** and Python 3.15 full suite passed **833 tests**. The authenticated SQLite adapter remains a reference prototype using a synthetic HMAC signer and in-memory anchor; no production HKLM anchor, CNG key provisioning, Windows 11 acceptance or GuardianController integration exists.
