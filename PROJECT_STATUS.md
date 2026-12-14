@@ -128,3 +128,11 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - The six selected patterns (AWS access key, GitHub token, private-key header, Slack token, Google API key, OpenAI-style key) had no matches in tracked text files or reachable Git history. This is a bounded regex sweep, not a complete secret/privacy audit.
 - This run validates code/workflow head 7520e290b6b2eacb1860efc6af12d88957f142d25f16763d8ea5f41bb60b9c60. Commits after that head are documentation-only.
 - No local Windows 11 acceptance, real Guardian service installation, privilege grant, WebAuthn/CNG/registry production adapter, real desktop action or protected operation occurred. Guardian remains NOT PRODUCTION-READY.
+
+## 2026-12-14 — Scanner hardening update
+
+The bounded repository scanner no longer contains a synthetic-value allowlist. The earlier exception could hide one exact AWS-shaped value anywhere in tracked content or reachable history. The CI fixture now tests that exact former exception value as a positive match in both current files and history, and checks that logs redact the value.
+
+Latest scanner commits are `272e427cf4a7e46400a790741e5b2461c3a35966f6cc1b821e1fe8855b76eac1` and `883dfb5d024554e25802b8a646bf83c9d9ac3b78319bafe12dbe29005df689a6`. Validation of these commits is pending: the earlier 14/14 run 49229861365 predates them, and no new workflow run was returned by the queried commit/event lookup. The scanner remains limited to six credential patterns and is not a full secret/privacy audit.
+
+Guardian remains **NOT PRODUCTION-READY**. Protected actions remain disabled pending the production service/identity boundary, cross-session IPC, key custody, human authentication, authenticated anti-rollback persistence, emergency-control transport/recovery, complete process containment, operation-specific cancellation, independent red-team review and owner Windows 11 acceptance.
