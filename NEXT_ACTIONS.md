@@ -411,3 +411,19 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [ ] Perform sustained/concurrent connection-flood, endpoint-squatting and service-responsiveness testing against a real restricted Guardian service.
 - [ ] Implement and verify a separate, narrow Session 0-to-interactive-session launch path; the existing CreateProcessW path intentionally refuses Session 0.
 - [ ] Complete real service installation/DACL, key custody, authenticated persistence, cross-process emergency controls, process containment, operation-specific cancellation and local Windows 11 acceptance before any production-readiness claim.
+
+
+## 2026-12-14 — Session launch feasibility and safe boundary work
+
+- [x] Reinspect current PR #9 source and F2/F7 owner approvals before choosing a session-launch direction.
+- [x] Verify that the pipe namespace already supports an explicit target session and the server checks the actual client session.
+- [x] Correct the earlier overbroad claim: pipe namespace targeting exists; real cross-session service acceptance and process-instance binding do not.
+- [x] Research official Windows API constraints for WTSQueryUserToken, CreateProcessW, CreateProcessAsUser and Session 0 services.
+- [x] Reject LocalSystem/SeTcb or extra Guardian privileges as an unapproved shortcut.
+- [x] Document the low-privilege user-session bootstrap direction and its unresolved exact-process binding in docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md.
+- [x] Add proposed OPEN owner gate F8 without changing DECISIONS.md or any existing owner decision.
+- [x] Add nine synthetic/static session-boundary tests and run them in the Windows CI matrix.
+- [ ] Design an authenticated cross-session process-instance binding that resists same-user impersonation; PID/path/session/role claims alone are insufficient.
+- [ ] Obtain owner decision on the F8 bootstrap/task-scheduler/privileged-broker questions before implementing deployment or privileged launch code.
+- [ ] Run real multi-session Windows 11 acceptance with the restricted Guardian service after the mechanism is reviewed and separately approved.
+- [ ] Keep all protected operations disabled until the production Guardian acceptance matrix passes.
