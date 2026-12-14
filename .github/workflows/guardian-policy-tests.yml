@@ -104,6 +104,8 @@ jobs:
       
       - name: Run AppContainer launcher security contract tests
         run: python -m unittest tests.test_windows_appcontainer_launch_contract -v
+      - name: Run Session 0 and cross-session launch boundary tests
+        run: python -m unittest tests.test_guardian_session_launch_boundary -v
       
       - name: Run authenticated Guardian Windows IPC handshake tests
         run: python -m unittest tests.test_guardian_windows_ipc -v
