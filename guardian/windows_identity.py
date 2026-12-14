@@ -1914,3 +1914,276 @@ def verify_named_pipe_client(
     identity = inspect_named_pipe_client(pipe_handle)
     return _verify_expected_pipe_identity(identity, expected)
 
+
+
+# Native CNG boundary. Keep ctypes/NCrypt calls inside this dedicated
+# Windows-native module; policy and record-codec modules consume this API
+# without importing ctypes themselves.
+class WindowsCngApi:
+    """Narrow NCrypt wrapper used by Guardian's high-level CNG signer."""
+
+    _SILENT = 0x00000040
+    _ECDSA_P256 = "ECDSA_P256"
+    _EXPORT_POLICY = "Export Policy"
+    _KEY_USAGE = "Key Usage"
+    _ALGORITHM = "Algorithm Name"
+    _LENGTH = "Length"
+    _IMPL_TYPE = "Impl Type"
+    _ALLOW_SIGNING = 0x00000002
+    _IMPL_HARDWARE = 0x00000001
+    _IMPL_SOFTWARE = 0x00000002
+    _ECC_PUBLIC_BLOB = "EccPublicBlob"
+    _NTE_BAD_SIGNATURE = 0x80090006
+    _SIGNATURE_BYTES = 64
+
+    def __init__(self) -> None:
+        if os.name != "nt":
+            raise OSError("Windows CNG is available only on Windows")
+        self._dll = ctypes.WinDLL("ncrypt.dll")
+        byte_pointer = ctypes.POINTER(ctypes.c_ubyte)
+        dword_pointer = ctypes.POINTER(wintypes.DWORD)
+        handle_pointer = ctypes.POINTER(ctypes.c_void_p)
+
+        self._dll.NCryptOpenStorageProvider.argtypes = [
+            handle_pointer, wintypes.LPCWSTR, wintypes.DWORD
+        ]
+        self._dll.NCryptOpenStorageProvider.restype = ctypes.c_long
+        self._dll.NCryptOpenKey.argtypes = [
+            ctypes.c_void_p, handle_pointer, wintypes.LPCWSTR,
+            wintypes.DWORD, wintypes.DWORD,
+        ]
+        self._dll.NCryptOpenKey.restype = ctypes.c_long
+        self._dll.NCryptGetProperty.argtypes = [
+            ctypes.c_void_p, wintypes.LPCWSTR, byte_pointer, wintypes.DWORD,
+            dword_pointer, wintypes.DWORD,
+        ]
+        self._dll.NCryptGetProperty.restype = ctypes.c_long
+        self._dll.NCryptExportKey.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, wintypes.LPCWSTR,
+            ctypes.c_void_p, byte_pointer, wintypes.DWORD,
+            dword_pointer, wintypes.DWORD,
+        ]
+        self._dll.NCryptExportKey.restype = ctypes.c_long
+        self._dll.NCryptSignHash.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, byte_pointer, wintypes.DWORD,
+            byte_pointer, wintypes.DWORD, dword_pointer, wintypes.DWORD,
+        ]
+        self._dll.NCryptSignHash.restype = ctypes.c_long
+        self._dll.NCryptVerifySignature.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, byte_pointer, wintypes.DWORD,
+            byte_pointer, wintypes.DWORD, wintypes.DWORD,
+        ]
+        self._dll.NCryptVerifySignature.restype = ctypes.c_long
+        self._dll.NCryptFreeObject.argtypes = [ctypes.c_void_p]
+        self._dll.NCryptFreeObject.restype = ctypes.c_long
+        self._dll.NCryptCreatePersistedKey.argtypes = [
+            ctypes.c_void_p, handle_pointer, wintypes.LPCWSTR,
+            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+        ]
+        self._dll.NCryptCreatePersistedKey.restype = ctypes.c_long
+        self._dll.NCryptSetProperty.argtypes = [
+            ctypes.c_void_p, wintypes.LPCWSTR, byte_pointer,
+            wintypes.DWORD, wintypes.DWORD,
+        ]
+        self._dll.NCryptSetProperty.restype = ctypes.c_long
+        self._dll.NCryptFinalizeKey.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+        self._dll.NCryptFinalizeKey.restype = ctypes.c_long
+        self._dll.NCryptDeleteKey.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+        self._dll.NCryptDeleteKey.restype = ctypes.c_long
+
+    @staticmethod
+    def _check(status: int, operation: str) -> None:
+        code = int(status) & 0xFFFFFFFF
+        if code:
+            raise OSError(f"{operation} failed with SECURITY_STATUS 0x{code:08X}")
+
+    @staticmethod
+    def _handle(value: int) -> ctypes.c_void_p:
+        if type(value) is not int or value <= 0:
+            raise ValueError("NCrypt handle must be a positive integer")
+        return ctypes.c_void_p(value)
+
+    def open_provider(self, provider_name: str) -> int:
+        handle = ctypes.c_void_p()
+        status = self._dll.NCryptOpenStorageProvider(
+            ctypes.byref(handle), provider_name, 0
+        )
+        self._check(status, "NCryptOpenStorageProvider")
+        if not handle.value:
+            raise OSError("NCryptOpenStorageProvider returned a null handle")
+        return int(handle.value)
+
+    def open_key(self, provider: int, key_name: str) -> int:
+        handle = ctypes.c_void_p()
+        status = self._dll.NCryptOpenKey(
+            self._handle(provider),
+            ctypes.byref(handle),
+            key_name,
+            0,
+            self._SILENT,
+        )
+        self._check(status, "NCryptOpenKey")
+        if not handle.value:
+            raise OSError("NCryptOpenKey returned a null handle")
+        return int(handle.value)
+
+    def get_dword(self, handle: int, property_name: str) -> int:
+        value = wintypes.DWORD()
+        returned = wintypes.DWORD()
+        output = ctypes.cast(
+            ctypes.byref(value), ctypes.POINTER(ctypes.c_ubyte)
+        )
+        status = self._dll.NCryptGetProperty(
+            self._handle(handle),
+            property_name,
+            output,
+            ctypes.sizeof(value),
+            ctypes.byref(returned),
+            self._SILENT,
+        )
+        self._check(status, f"NCryptGetProperty:{property_name}")
+        if returned.value != ctypes.sizeof(value):
+            raise OSError("NCrypt DWORD property had an unexpected size")
+        return int(value.value)
+
+    def get_string(self, handle: int, property_name: str) -> str:
+        value = ctypes.create_unicode_buffer(256)
+        returned = wintypes.DWORD()
+        output = ctypes.cast(value, ctypes.POINTER(ctypes.c_ubyte))
+        status = self._dll.NCryptGetProperty(
+            self._handle(handle),
+            property_name,
+            output,
+            ctypes.sizeof(value),
+            ctypes.byref(returned),
+            self._SILENT,
+        )
+        self._check(status, f"NCryptGetProperty:{property_name}")
+        wchar_size = ctypes.sizeof(ctypes.c_wchar)
+        if (
+            returned.value < wchar_size
+            or returned.value > ctypes.sizeof(value)
+            or returned.value % wchar_size != 0
+        ):
+            raise OSError("NCrypt string property had an unexpected size")
+        return value.value
+
+    def export_public_blob(self, key: int) -> bytes:
+        required = wintypes.DWORD()
+        status = self._dll.NCryptExportKey(
+            self._handle(key), None, self._ECC_PUBLIC_BLOB,
+            None, None, 0, ctypes.byref(required), self._SILENT,
+        )
+        self._check(status, "NCryptExportKey:size")
+        if required.value != 72:
+            raise OSError("ECDSA-P256 public key blob must be 72 bytes")
+        buffer = (ctypes.c_ubyte * required.value)()
+        returned = wintypes.DWORD()
+        status = self._dll.NCryptExportKey(
+            self._handle(key), None, self._ECC_PUBLIC_BLOB,
+            None, buffer, required.value, ctypes.byref(returned), self._SILENT,
+        )
+        self._check(status, "NCryptExportKey")
+        if returned.value != 72:
+            raise OSError("ECDSA-P256 public key blob size changed")
+        blob = bytes(buffer[:returned.value])
+        magic = int.from_bytes(blob[:4], "little")
+        key_bytes = int.from_bytes(blob[4:8], "little")
+        if magic != 0x31534345 or key_bytes != 32:
+            raise OSError("NCrypt returned a non-P256 public key blob")
+        return blob
+
+    def sign_hash(self, key: int, digest: bytes) -> bytes:
+        if type(digest) is not bytes or len(digest) != 32:
+            raise ValueError("CNG signing requires a 32-byte SHA-256 digest")
+        digest_buffer = (ctypes.c_ubyte * 32).from_buffer_copy(digest)
+        required = wintypes.DWORD()
+        status = self._dll.NCryptSignHash(
+            self._handle(key), None, digest_buffer, 32,
+            None, 0, ctypes.byref(required), self._SILENT,
+        )
+        self._check(status, "NCryptSignHash:size")
+        if required.value != self._SIGNATURE_BYTES:
+            raise OSError("ECDSA-P256 signature must be 64 bytes")
+        signature = (ctypes.c_ubyte * required.value)()
+        returned = wintypes.DWORD()
+        status = self._dll.NCryptSignHash(
+            self._handle(key), None, digest_buffer, 32,
+            signature, required.value, ctypes.byref(returned), self._SILENT,
+        )
+        self._check(status, "NCryptSignHash")
+        if returned.value != self._SIGNATURE_BYTES:
+            raise OSError("ECDSA-P256 signature size changed")
+        return bytes(signature[:returned.value])
+
+    def verify_hash(self, key: int, digest: bytes, signature: bytes) -> bool:
+        if (
+            type(digest) is not bytes
+            or len(digest) != 32
+            or type(signature) is not bytes
+            or len(signature) != self._SIGNATURE_BYTES
+        ):
+            return False
+        digest_buffer = (ctypes.c_ubyte * 32).from_buffer_copy(digest)
+        signature_buffer = (
+            ctypes.c_ubyte * len(signature)
+        ).from_buffer_copy(signature)
+        status = int(
+            self._dll.NCryptVerifySignature(
+                self._handle(key), None, digest_buffer, 32,
+                signature_buffer, len(signature), 0,
+            )
+        ) & 0xFFFFFFFF
+        if status == self._NTE_BAD_SIGNATURE:
+            return False
+        self._check(status, "NCryptVerifySignature")
+        return True
+
+    def free_object(self, handle: int, operation: str = "NCryptFreeObject") -> None:
+        if type(handle) is not int or handle <= 0:
+            return
+        self._check(self._dll.NCryptFreeObject(self._handle(handle)), operation)
+
+    def create_software_test_key(self, provider: int, key_name: str) -> None:
+        """Create a disposable user-scoped Software KSP key for CI tests only."""
+        key = ctypes.c_void_p()
+        status = self._dll.NCryptCreatePersistedKey(
+            self._handle(provider), ctypes.byref(key), self._ECDSA_P256,
+            key_name, 0, 0,
+        )
+        self._check(status, "NCryptCreatePersistedKey:test")
+        try:
+            export_policy = wintypes.DWORD(0)
+            export_ptr = ctypes.cast(
+                ctypes.byref(export_policy), ctypes.POINTER(ctypes.c_ubyte)
+            )
+            status = self._dll.NCryptSetProperty(
+                key, self._EXPORT_POLICY, export_ptr,
+                ctypes.sizeof(export_policy), 0,
+            )
+            self._check(status, "NCryptSetProperty:Export Policy:test")
+            usage = wintypes.DWORD(self._ALLOW_SIGNING)
+            usage_ptr = ctypes.cast(
+                ctypes.byref(usage), ctypes.POINTER(ctypes.c_ubyte)
+            )
+            status = self._dll.NCryptSetProperty(
+                key, self._KEY_USAGE, usage_ptr, ctypes.sizeof(usage), 0
+            )
+            self._check(status, "NCryptSetProperty:Key Usage:test")
+            self._check(
+                self._dll.NCryptFinalizeKey(key, 0), "NCryptFinalizeKey:test"
+            )
+        except Exception:
+            try:
+                self._dll.NCryptDeleteKey(key, 0)
+            except Exception:
+                pass
+            raise
+        else:
+            self._check(
+                self._dll.NCryptFreeObject(key), "NCryptFreeObject:test-key"
+            )
+
+    def delete_software_test_key(self, provider: int, key_name: str) -> None:
+        key = self.open_key(provider, key_name)
+        self._check(self._dll.NCryptDeleteKey(self._handle(key), 0), "NCryptDeleteKey:test")
