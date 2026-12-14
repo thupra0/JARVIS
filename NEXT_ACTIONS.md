@@ -675,3 +675,12 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] On Windows 11, inspect the real key descriptor and verify actual access for the restricted Guardian service token and explicit maintenance token, including denial of same-user user SID access and no unauthorized DACL/owner/delete rights.
 - [ ] Implement key provisioning with non-exportable ECDSA P-256 signing-only properties and a protected DACL only after the access-mask policy is authoritative.
 - [ ] Integrate signed SQLite state/audit records and HKLM monotonic anchor with crash-consistency/recovery tests. Keep the current SQLite repository non-authoritative.
+
+
+## 2026-12-14 — Latest verified code state
+
+- [x] CNG key ACL principal-policy hardening: hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294), 17/17 jobs passed.
+- [x] Python 3.11–3.15 matrix, three repetitions each; Python 3.15 focused smoke 164 and full suite 810; repository-wide compile and Windows harnesses passed.
+- [ ] Determine and test provider-specific CNG key ACE access-mask semantics; verify actual service/maintenance token rights on Windows 11.
+- [ ] Native WebAuthn assertion verifier, credential lifecycle, trusted transaction display and durable lockout.
+- [ ] Integrate reviewed production components with GuardianController/service and complete owner Windows 11 same-user acceptance.
