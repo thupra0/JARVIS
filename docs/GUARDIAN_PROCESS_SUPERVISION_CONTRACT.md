@@ -270,3 +270,22 @@ Authoritative API references:
 - [JOBOBJECT_BASIC_ACCOUNTING_INFORMATION](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information)
 - [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
 - [TerminateJobObject](https://learn.microsoft.com/en-us/windows/desktop/api/jobapi2/nf-jobapi2-terminatejobobject)
+
+
+## 13. Real AppContainer Guardian pipe integration checkpoint
+
+A standard-user hosted Windows harness now launches a separate Python Executor inside a disposable AppContainer and exercises the real repository components across a process boundary:
+
+- `GuardianExecutorPipeService` creates the local named pipe.
+- The server authenticates the actual AppContainer peer process identity (PID, creation FILETIME, user SID, session and package SID).
+- The client completes the authenticated bootstrap/READY/ACCEPTED session handshake.
+- `GuardianActionGateway` authorizes and starts one synthetic READ_ONLY operation.
+- `GuardianBoundExecutor` invokes exactly one bounded in-memory handler and reports completion.
+- The same channel then attempts unknown operation authorization, execute without a capability, replay of the consumed capability, and completion without a started action. All four are denied; no additional handler invocation occurs.
+- On disconnect, pending grants and in-flight action state are empty.
+
+Hosted run [49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808895) passed 17/17 jobs and includes this standard-user AppContainer integration probe.
+
+**Identity caveat:** the test server is a standard-user process, not the installed restricted Guardian service. The harness patches the server-side current-service-identity check and uses a client connector that binds the pipe to the expected server PID and same user SID but intentionally skips service-SID verification. The server-side AppContainer peer verification and authenticated IPC handshake are real. The controller/repository fixture is in-memory and the handler is a synthetic bounded read-only fixture.
+
+This demonstrates the tested process/pipe/gateway flow; it does not validate `NT SERVICE\\JARVISGuardian`, service-object DACLs, Session 0 to interactive-session IPC, production persistence, or real side effects. Those remain explicit acceptance gates.
