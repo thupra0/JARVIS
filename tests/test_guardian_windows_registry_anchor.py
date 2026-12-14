@@ -16,6 +16,8 @@ from guardian.windows_registry_anchor import (
     WAIT_OBJECT_0,
     WAIT_TIMEOUT,
     WindowsRegistryAnchorStore,
+    pending_anchor_handle_cleanup_count,
+    retry_pending_anchor_handle_cleanup,
 )
 
 
@@ -342,6 +344,21 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
         with self.assertRaises(AuthenticatedPersistenceError):
             make_store(api)
         self.assertEqual(closed, ["mutex", "key"])
+
+    def test_constructor_cleanup_failure_retains_handle_for_explicit_retry(self):
+        api = FakeRegistryApi()
+        api.mutex_descriptor = b"bad-mutex"
+        api.close_mutex_result = False
+        before = pending_anchor_handle_cleanup_count()
+        with self.assertRaises(AuthenticatedPersistenceError) as caught:
+            make_store(api)
+        self.assertEqual(
+            caught.exception.code, "ANCHOR_CONSTRUCTOR_CLEANUP_FAILED"
+        )
+        self.assertEqual(pending_anchor_handle_cleanup_count(), before + 1)
+        api.close_mutex_result = True
+        self.assertEqual(retry_pending_anchor_handle_cleanup(), 1)
+        self.assertEqual(pending_anchor_handle_cleanup_count(), before)
 
     def test_invalid_subkey_and_sid_configuration_is_rejected_before_open(self):
         invalid_subkeys = (
