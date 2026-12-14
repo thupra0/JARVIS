@@ -316,3 +316,29 @@ Hosted runners are Windows Server, not the owner's Windows 11 laptop. The six-pa
 
 ### Readiness and limits
 This closes a specific process-supervisor evidence gap in the reference adapter and adds gateway-level bypass regression tests. It does **not** close the full Guardian completion goals. The supervisor is not wired into GuardianController's complete shutdown evidence, and Job Object accounting cannot prove processes created outside the Job Object or non-process resource release. The CreateProcessW/JOB_LIST creator-death window, real restricted SCM service, service DACL, cross-session service IPC, CNG/TPM + HKLM persistence, WebAuthn, cross-process emergency controls, independent review and owner Windows 11 acceptance remain open. No service installation, privilege grant, elevation, protected action, real desktop/ERP action or merge occurred; `main` remains untouched.
+
+
+## 2026-12-14 — Real AppContainer Guardian/Executor pipe E2E
+
+### Integration work
+- Added `tools/windows_identity_harness/guardian_pipe_e2e_probe.py` and `guardian_pipe_e2e_client.py`. The parent creates a disposable AppContainer profile, packages a minimal Python runtime and JARVIS modules into that profile's LocalState, launches a separate AppContainer Executor suspended and Job Object-assigned, then starts the real Guardian pipe service adapter.
+- The integration uses the actual `GuardianExecutorPipeService`, named-pipe creation/connection, authenticated session bootstrap/READY/ACCEPTED handshake, `GuardianActionGateway`, `ExecutorGuardianClient` and `GuardianBoundExecutor`.
+- The server binds to the exact managed AppContainer process and verifies the real client PID, creation FILETIME, user SID, session and package SID before accepting the channel.
+- A bounded synthetic `files.read` operation completed through the real pipe. The Executor handler ran exactly once.
+- Over the same authenticated channel, four attacks were attempted and denied: unknown `process.launch`, execute with no capability, replay of a consumed capability, and forged completion without a started action.
+- After client disconnect, the Guardian gateway had no pending grants or in-flight request IDs, and the controller action registry had no in-flight actions.
+- The standard-user probe also rejected same-user non-AppContainer pipe connections before HELLO/session establishment.
+
+### Test-only identity boundary
+This is deliberately not represented as a production service test. The server host is a standard-user process; the harness patches `verify_current_process_service_identity` and substitutes the client-side service-SID verification. The client connector binds the pipe to the expected server PID and same user SID; it does not prove the server is running as `NT SERVICE\\JARVISGuardian`. The server-side AppContainer peer authentication and HMAC session protocol are real. The controller repository is an in-memory test fixture and the handler is a synthetic read-only fixture, not real filesystem access.
+
+### Latest validation
+- Latest PR-head commit: `781733add3535b27b552b99a440bddd600103cdb72d2425358d77bfe1aa23287`.
+- GitHub Actions run [49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808895): **17/17 jobs passed**.
+- Standard-user job logs explicitly report the real AppContainer Executor → named pipe → Guardian service adapter → GuardianActionGateway → Executor runtime flow, one handler invocation, all four attack denials, exact AppContainer peer authentication, and empty Guardian pending/in-flight state after disconnect.
+- Python 3.15 run 1/3: repository-wide `python -m compileall -q .` passed, full suite **747 tests**, focused Guardian smoke **131 tests**.
+- Job Object parent/four-child harness verified `ActiveProcesses=0`; cached parent exit code remained available after handle release.
+- The credential scanner remains a six-pattern bounded sweep, not a comprehensive secret/privacy audit.
+
+### Remaining blockers
+Actual restricted SCM service identity, service-object DACL, Session 0 to interactive IPC, production persistent repository/key custody, WebAuthn, cross-process emergency controls, launch-coverage/creator-death closure, independent same-user review and owner Windows 11 acceptance remain open. No service installation, elevation, privilege change, protected action, real desktop/ERP action or merge occurred; `main` remains untouched.
