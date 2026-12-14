@@ -695,3 +695,13 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Implement a real protected HKLM anchor store with DACL and atomic compare-and-swap.
 - [ ] Integrate production CNG signer only after provider-specific access-mask policy and Windows 11 service/maintenance token tests.
 - [ ] Add crash/power-loss, backup/restore and recovery acceptance; keep adapter out of GuardianController until those pass.
+
+
+## 2026-12-14 — Authenticated SQLite validation complete; production persistence remains blocked
+
+- [x] Validate latest repository code head in hosted run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937): 17/17 jobs passed.
+- [x] Focused Guardian smoke 187 tests; Python 3.15 full suite 833 tests; all Python 3.11–3.15 matrix repetitions passed.
+- [ ] Implement a protected HKLM monotonic anchor with an actual cross-process atomic CAS primitive and exact service/maintenance DACL.
+- [ ] Establish provider-specific CNG key ACE access-mask semantics; provision non-exportable signing key only after Windows 11 service/maintenance token validation.
+- [ ] Add Windows 11 process-crash, power-loss, backup/restore and first-install/recovery acceptance.
+- [ ] Integrate authenticated repository into GuardianController only after the above gates; current SQLite and authenticated reference adapters remain non-authoritative.
