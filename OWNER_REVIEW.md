@@ -293,3 +293,8 @@ CNG key ACL principal checks now require exactly the Guardian service SID and an
 ### Authenticated SQLite prototype hosted validation — 2026-12-14
 
 Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed 17/17 jobs. Focused Guardian smoke passed 187 tests; Python 3.15 full suite passed 833 tests. The repository prototype uses a synthetic HMAC signer and in-memory anchor interface only. Protected HKLM anchor, CNG key provisioning/access-mask acceptance, crash/power-loss and backup recovery, GuardianController wiring and owner Windows 11 acceptance remain blocking.
+
+
+### HKLM anchor adapter checkpoint — 2026-12-14
+
+A reference WindowsRegistryAnchorStore now opens an already-provisioned HKLM key, serializes anchor CAS through a random Global mutex, flushes the hive and reads back the written value. It does not create keys or modify ACLs. Both Guardian and maintenance identities must be distinct NT SERVICE SIDs; interactive user SIDs are rejected. Current security-descriptor validation checks principals/owner/protection only, not registry/mutex ACE masks. Owner-approved provisioning, exact ACL rights, real Windows 11 service-token tests and crash/recovery acceptance remain blocking. No machine changes were performed.
