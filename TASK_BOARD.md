@@ -507,3 +507,10 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 ### Latest Guardian validation — 2026-12-14
 
 Run [49246407277](https://github.com/thupra0/JARVIS/actions/runs/49246407277) passed 14/14 hosted jobs. The 12 Python matrix jobs each passed 724 tests (8,688 full-suite executions total); standard-user AppContainer isolation passed; and the bounded credential scan plus isolated synthetic current/history detection and redaction tests passed. No selected-pattern matches were found in current tracked text files or reachable Git history after the five exact historical synthetic-fixture commit/path exceptions. This is not a full secret audit or owner Windows 11 acceptance. Production Guardian remains blocked.
+
+
+### Python 3.15 / repository-wide compile CI — 2026-12-14
+
+**Verified green:** GitHub Actions run [49248272984](https://github.com/thupra0/JARVIS/actions/runs/49248272984) completed **17/17 jobs successfully** on PR #11 head commit `598310675df5f655d44da5636e7a66a1a408b5a07b8ae00538fdc6fad4999cf0`. The 15-job matrix covers Python 3.11–3.15, three repetitions each. All three Python 3.15 jobs passed repository-wide `python -m compileall -q .`, the full unit suite, focused Guardian/IPC/Executor checks, Job Object tests and AppContainer probes; run 1/3 logs explicitly report 724 tests and OK. The standard-user AppContainer probe and bounded six-pattern credential sweep also passed.
+
+This is hosted Windows runner evidence only, not owner Windows 11 acceptance or comprehensive secret/privacy scanning. Guardian remains NOT PRODUCTION-READY and protected actions remain disabled.
