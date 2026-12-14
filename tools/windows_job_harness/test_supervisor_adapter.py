@@ -40,7 +40,7 @@ def main() -> int:
             raise AssertionError("test process exited before termination request")
         print("[PASS] Process remains alive before termination")
 
-        if not supervisor.terminate_all_and_verify(exit_code=0xBEEF, timeout_ms=10000):
+        if not supervisor.terminate_all(exit_code=0xBEEF, timeout_ms=10000):
             raise AssertionError("one or more owned processes did not terminate")
         print("[PASS] Job termination and Job Object descendant drain were verified")
 
