@@ -58,8 +58,8 @@ jobs:
           New-Item -ItemType Directory -Path $temp | Out-Null
           git -C $temp init | Out-Null
           Copy-Item "tools/Scan-JARVIS-Secrets.ps1" (Join-Path $temp "Scan-JARVIS-Secrets.ps1")
-          $allowlisted = "AKIA" + ("0" * 16)
-          $positive = "AKIA" + ("A" * 16)
+          $allowlisted = "AKIA" + (("0" * 16) -join '')
+          $positive = "AKIA" + (("A" * 16) -join '')
           Set-Content -NoNewline (Join-Path $temp "fixture.txt") $allowlisted
           git -C $temp add .
           git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "allowlisted synthetic fixture" | Out-Null
