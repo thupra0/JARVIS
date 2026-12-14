@@ -705,3 +705,14 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Establish provider-specific CNG key ACE access-mask semantics; provision non-exportable signing key only after Windows 11 service/maintenance token validation.
 - [ ] Add Windows 11 process-crash, power-loss, backup/restore and first-install/recovery acceptance.
 - [ ] Integrate authenticated repository into GuardianController only after the above gates; current SQLite and authenticated reference adapters remain non-authoritative.
+
+
+## 2026-12-14 — HKLM anchor adapter follow-up
+
+- [x] Add pre-provisioned HKLM anchor adapter with random Global mutex and cross-process CAS.
+- [x] Flush and read back anchor writes; fail closed on mutex, registry and cleanup errors.
+- [x] Require dedicated maintenance NT SERVICE SID, excluding interactive user SID.
+- [x] Add fake API and authenticated repository composition tests.
+- [ ] Verify latest CI for registry anchor adapter, Python 3.11–3.15 and focused smoke.
+- [ ] Define exact registry/mutex ACE masks and add mask-aware descriptor verification.
+- [ ] Owner-approved provisioning and Windows 11 acceptance with real Guardian/maintenance service tokens, crash/power-loss and recovery. No machine changes without explicit approval.
