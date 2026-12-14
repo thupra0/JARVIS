@@ -10,6 +10,8 @@ from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianStat
 from guardian.state import GuardianState
 from guardian.windows_registry_anchor import (
     HKEY_READ_ANCHOR,
+    MUTEX_ACCESS_REQUIRED,
+    REGISTRY_KEY_ACCESS_REQUIRED,
     REG_BINARY,
     REG_SZ,
     WAIT_ABANDONED,
@@ -97,11 +99,29 @@ class FakeRegistryApi:
         return self.close_mutex_result
 
 
-def make_inspector(api):
+def make_inspector(
+    api,
+    *,
+    key_owner=MAINTENANCE_SID,
+    key_mask=REGISTRY_KEY_ACCESS_REQUIRED,
+    mutex_owner=SERVICE_SID,
+    mutex_mask=MUTEX_ACCESS_REQUIRED,
+):
     def inspect(descriptor):
-        if descriptor in (b"key-descriptor", b"mutex-descriptor"):
-            return SERVICE_SID, (MAINTENANCE_SID, SERVICE_SID), True, 2
-        return "S-1-5-21-99-99-99-1001", (SERVICE_SID,), False, 1
+        principals = tuple(sorted((MAINTENANCE_SID, SERVICE_SID)))
+        if descriptor == b"key-descriptor":
+            masks = tuple(sorted((sid, key_mask) for sid in principals))
+            return key_owner, principals, True, 2, masks
+        if descriptor == b"mutex-descriptor":
+            masks = tuple(sorted((sid, mutex_mask) for sid in principals))
+            return mutex_owner, principals, True, 2, masks
+        return (
+            "S-1-5-21-99-99-99-1001",
+            (SERVICE_SID,),
+            False,
+            1,
+            ((SERVICE_SID, 0),),
+        )
     return inspect
 
 
@@ -207,6 +227,36 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
         self.assertEqual(api.set_calls, [])
         self.assertEqual(api.flush_calls, 0)
         store.close()
+
+    def test_registry_key_owner_must_be_the_maintenance_service_sid(self):
+        api = FakeRegistryApi()
+        with self.assertRaises(AuthenticatedPersistenceError):
+            make_store(
+                api,
+                security_descriptor_inspector=make_inspector(
+                    api, key_owner=SERVICE_SID
+                ),
+            )
+
+    def test_registry_key_access_masks_must_be_exact_and_minimal(self):
+        api = FakeRegistryApi()
+        with self.assertRaises(AuthenticatedPersistenceError):
+            make_store(
+                api,
+                security_descriptor_inspector=make_inspector(
+                    api, key_mask=REGISTRY_KEY_ACCESS_REQUIRED | 0x00000004
+                ),
+            )
+
+    def test_mutex_access_masks_must_include_only_required_rights(self):
+        api = FakeRegistryApi()
+        with self.assertRaises(AuthenticatedPersistenceError):
+            make_store(
+                api,
+                security_descriptor_inspector=make_inspector(
+                    api, mutex_mask=0x001F0001
+                ),
+            )
 
     def test_registry_key_and_mutex_acl_must_match_exact_principals(self):
         for target in ("key", "mutex"):
