@@ -114,3 +114,24 @@ The owner delegated this design choice. The selected offline prototype boundary 
 - This authorizes offline code/probe development only. It does not authorize service installation, elevation, privilege assignment, Task Scheduler registration, system-wide security changes, real automation or ERP access.
 
 Until the prototype and Windows 11 acceptance prove the exact process-instance binding, the production launch boundary remains BLOCKED.
+
+
+## 2026-12-14 — Microsoft API contract review: privilege and desktop blockers
+
+The selected F8 route is still only an offline prototype. Review of the Microsoft CreateProcessAsUserW contract adds two hard preconditions that must be treated as blockers, not worked around:
+
+1. **Service-token privileges.** Microsoft documents that the caller typically needs SE_INCREASE_QUOTA_NAME and may need SE_ASSIGNPRIMARYTOKEN_NAME when the client primary token is not assignable. The supplied primary token must have TOKEN_QUERY, TOKEN_DUPLICATE and TOKEN_ASSIGN_PRIMARY access. CreateProcessAsUserW may enable required privileges for the duration of the call only when they are already present in the caller's token. F8 forbids granting these privileges to Guardian. The real restricted service token must be inventoried; if a required privilege is absent or not enabled, fail closed. Do not use CreateProcessWithLogonW or CreateProcessWithTokenW as a fallback: those introduce different logon/privilege paths that F8 did not approve.
+2. **Interactive desktop ACLs.** Microsoft documents that an interactive process must target winsta0\default and that the caller must change the DACLs of both the window station and desktop to grant access to the user/logon session represented by the target token. Merely setting STARTUPINFO.lpDesktop is not sufficient. No service-side ACL mutation or per-session ACL broker is approved yet. Design and review the exact minimal ACL operation before any Windows 11 probe; do not broaden desktop ACLs or alter machine security as an experiment.
+
+Additional documented constraints:
+- The child runs in the session identified by the supplied token; do not try to inherit handles across sessions.
+- bInheritHandles must remain FALSE for this launch path.
+- CreateProcessAsUserW returns before the child has completed initialization; retain the process handle and independently observe startup/exit status.
+- The API permits STARTUPINFOEX, so the AppContainer SECURITY_CAPABILITIES and JOB_LIST attributes can be explored together, but their exact combination remains unproven for this restricted service identity.
+
+Microsoft references:
+- [CreateProcessAsUserW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessasuserw) — privileges, token rights, session selection, window station/desktop DACLs and handle inheritance.
+- [Processes in the Client Security Context](https://learn.microsoft.com/en-us/windows/win32/secauthz/processes-in-the-client-security-context) — client-token duplication context.
+- [CreateProcessWithTokenW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createprocesswithtokenw) — requires SE_IMPERSONATE_NAME; not an approved fallback.
+
+**Current conclusion:** the F8 candidate may be infeasible under the approved restricted service token. Do not add privileges or switch APIs to make it work. First measure the actual token on Windows 11 under the installed service identity. If the required privileges are absent, stop and request a new owner architecture decision; protected operations remain disabled.
