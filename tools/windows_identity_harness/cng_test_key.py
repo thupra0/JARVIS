@@ -146,3 +146,34 @@ def delete_software_ksp_test_key(key_name: str) -> None:
                 dll.NCryptFreeObject(provider),
                 "NCryptFreeObject:test-delete-provider",
             )
+
+
+def security_descriptor_from_sddl(sddl: str) -> bytes:
+    """Create a disposable self-relative descriptor for parser tests."""
+    if type(sddl) is not str or not sddl or len(sddl) > 4096:
+        raise ValueError("SDDL input is invalid")
+    advapi32 = ctypes.WinDLL("advapi32.dll", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+    advapi32.GetSecurityDescriptorLength.argtypes = [ctypes.c_void_p]
+    advapi32.GetSecurityDescriptorLength.restype = wintypes.DWORD
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+
+    descriptor = ctypes.c_void_p()
+    revision = wintypes.DWORD()
+    if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        sddl, 1, ctypes.byref(descriptor), ctypes.byref(revision)
+    ):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        length = int(advapi32.GetSecurityDescriptorLength(descriptor))
+        if not 20 <= length <= 65536:
+            raise ValueError("generated security descriptor length is outside bounds")
+        return ctypes.string_at(descriptor, length)
+    finally:
+        kernel32.LocalFree(descriptor)
