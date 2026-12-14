@@ -201,3 +201,19 @@ References:
 Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed **17/17 jobs**. The focused Guardian smoke passed **187 tests** and the full JARVIS suite passed **833 tests** on Python 3.15 run 3/3. All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
 
 The authenticated SQLite tests use a synthetic HMAC signer and in-memory anchor store. This is not validation of CNG, HKLM, Windows registry ACLs, power-loss behavior or owner Windows 11 acceptance.
+
+
+## 2026-12-14 — Protected HKLM anchor adapter prototype
+
+guardian/windows_registry_anchor.py now provides a WindowsRegistryAnchorStore implementing the anchor-store CAS protocol:
+- Opens only an already-provisioned HKLM subkey below SOFTWARE/JARVIS/Guardian; it never creates the key or changes its ACL.
+- Requires a protected key descriptor with exactly the configured Guardian service SID and a distinct maintenance service SID as principals and a trusted owner.
+- Reads a random Global mutex name from a protected REG_SZ value, creates/opens that named mutex with a DACL limited to those two service SIDs, and rechecks the kernel-object descriptor.
+- Serializes read/CAS operations across processes with WaitForSingleObject; accepts WAIT_ABANDONED only so the repository can reconcile the database/anchor pair and fail closed on mismatch.
+- Writes a bounded REG_BINARY anchor, calls RegFlushKey, and reads the value back before returning success.
+- Retains failed mutex handles for explicit close retry; unexpected wait/release/flush/readback failures poison the store.
+
+The maintenance identity is constrained to a distinct NT SERVICE SID, not an interactive user SID, so same-user malware does not inherit mutex or anchor write access. Tests use a fake Win32/registry API and include repository integration; no real registry key is created or modified.
+
+### Explicit limits
+This remains an adapter prototype, not installed production persistence. The registry and mutex descriptor checks currently validate owner/principal structure but do not validate registry-specific ACE access masks. The installer/provisioning path, exact registry-key and mutex rights, actual service/maintenance tokens, protected key DACL creation, Windows 11 acceptance, power-loss/crash testing and independent review remain open. No HKLM key, registry value, service or privilege was created or changed on an owner machine.
