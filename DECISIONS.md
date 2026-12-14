@@ -242,3 +242,8 @@ The pure challenge ledger and its 21 synthetic tests passed in hosted run [49329
 #### CNG key ACL implementation caveat — 2026-12-14
 
 The CNG signer now requires an explicit, distinct Guardian service SID and owner-authorized maintenance SID when ACL checks are enabled. It verifies a protected DACL, exact two-principal allow-list and trusted owner. The result is named key_acl_principals_verified, not full ACL verification. The current descriptor inspector does not validate ACE access masks, and no authoritative KSP generic mapping has been selected. Do not claim that the service ACE is signing-only or cannot alter/delete the key. Production key custody remains blocked until provider-specific access rights and actual Windows 11 service/maintenance token access are independently verified. See docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md.
+
+
+#### Latest Guardian validation — 2026-12-14
+
+Hosted Windows run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs after the WebAuthn concurrent-cooldown race fix and CNG ACL principal-policy tests. Python 3.11–3.15, three repetitions each; Python 3.15 run 1/3 passed 164 focused Guardian smoke tests and 810 full-suite tests. The CNG principal-policy test module contains 11 tests. This remains hosted Windows Server evidence, not owner Windows 11 acceptance. CNG access masks/provider-specific key rights remain unverified; WebAuthn remains a lifecycle prototype only.
