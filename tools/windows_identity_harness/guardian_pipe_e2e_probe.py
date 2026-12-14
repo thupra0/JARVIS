@@ -197,6 +197,8 @@ def main() -> int:
             raise AssertionError(f"read-only Guardian-authorized dispatch failed: {child_result}")
         if child_result.get("handler_calls") != 1:
             raise AssertionError(f"unauthorized action reached a handler: {child_result}")
+        if child_result.get("server_pid_bound") is not True or child_result.get("server_user_sid_bound") is not True:
+            raise AssertionError(f"client did not bind the test server PID/user SID: {child_result}")
         for key in ("unknown_operation", "no_grant", "replay", "forged_completion"):
             if not child_result.get(key):
                 raise AssertionError(f"missing denial evidence for {key}: {child_result}")
