@@ -69,7 +69,7 @@ foreach ($pattern in $patterns) {
 
 if ($ScanReachableHistory) {
     # Inspect added and removed lines so deleted credentials remain detectable.
-    $historyLines = @(& git -C $repoRoot log --all --format= --no-ext-diff --unified=0 -p)
+    $historyLines = @(& git -C $repoRoot log --all --format='commit %H' --no-ext-diff --unified=0 -p)
     if ($LASTEXITCODE -ne 0) {
         throw 'Git history scan failed.'
     }
