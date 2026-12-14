@@ -23,6 +23,27 @@ if ($RepositoryRoot) {
 # maintained secret scanner. Never allowlist synthetic-looking values:
 # every value matching a selected pattern must be reported.
 
+# These three historical workflow diffs contain the same synthetic AWS-shaped
+# test fixture. Exempt only the exact old line at the exact commit/path; never
+# exempt the value globally, in current files, or in any other commit/path.
+$knownSyntheticHistoryFixtures = @(
+    [pscustomobject]@{
+        Commit = 'f5028d6df8fa98cbd79c7a244b153c45d4b95b413df532dc9a06aacf3f91755d'
+        Path = '.github/workflows/guardian-policy-tests.yml'
+        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA0000000000000000"'
+    },
+    [pscustomobject]@{
+        Commit = 'cc7a0142a9ff926eb8de0a1c12bf74a86e6e9010454405bae414569e020e1855'
+        Path = '.github/workflows/guardian-policy-tests.yml'
+        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA0000000000000000"'
+    },
+    [pscustomobject]@{
+        Commit = '1dac9ed72d10d75940342da8e5da6fb458b57ff74b88986537e2d0398e232cc6'
+        Path = '.github/workflows/guardian-policy-tests.yml'
+        Line = 'Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA0000000000000000"'
+    }
+)
+
 $patterns = @(
     [pscustomobject]@{ Name = 'AWS access key'; Regex = '(AKIA|ASIA)[0-9A-Z]{16}' },
     [pscustomobject]@{ Name = 'GitHub token'; Regex = '(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})' },
@@ -101,7 +122,20 @@ if ($ScanReachableHistory) {
             $changedText = $historyLine.Substring(1)
             foreach ($pattern in $patterns) {
                 if ([regex]::IsMatch($changedText, $pattern.Regex) -and $currentPath) {
-                    [void]$historyFindings.Add("$($pattern.Name):$currentPath@$currentCommit")
+                    $isExactHistoricalFixture = $false
+                    foreach ($fixture in $knownSyntheticHistoryFixtures) {
+                        if (
+                            $currentCommit -ceq $fixture.Commit -and
+                            $currentPath -ceq $fixture.Path -and
+                            $changedText -ceq $fixture.Line
+                        ) {
+                            $isExactHistoricalFixture = $true
+                            break
+                        }
+                    }
+                    if (-not $isExactHistoricalFixture) {
+                        [void]$historyFindings.Add("$($pattern.Name):$currentPath@$currentCommit")
+                    }
                 }
             }
         }
