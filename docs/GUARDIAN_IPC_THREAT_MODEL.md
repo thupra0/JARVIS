@@ -212,20 +212,21 @@ A named pipe may be a candidate, but choosing it does not by itself solve same-u
 - [ ] Add adversarial tests from §8 and independent review before production implementation.
 - [ ] Confirm that the chosen Windows process security boundary matches the claimed attacker model.
 
-## 10. Open decisions
+## 10. Historical open decisions — superseded 2026-12-14
 
-These are technical design choices, not owner-approved facts:
-1. IPC transport and endpoint type.
-2. Whether Guardian runs as an ordinary user process, elevated process, or another supported Windows model.
-3. The exact attacker scope for malicious software running under the same user account.
-4. Client identity and role-binding method.
-5. Authorization capability format and key custody.
-6. Canonical action schema, parameter digest and expiry bounds.
-7. Request-rate, message-size and queue limits.
-8. Guardian restart and duplicate-instance policy.
-9. How a human authenticates to resume from FROZEN and confirms DISENGAGE.
+The original list below was written before the owner delegated policy selection. The selected policy is now authoritative in `DECISIONS.md` §12 and reconciled in §14.9. Do not treat these as still-unselected owner decisions.
 
-Do not silently choose any of these in implementation. Record owner policy decisions in `DECISIONS.md`; record technical alternatives and evidence in this document.
+Implementation and acceptance remain open for:
+1. First-instance pipe creation, endpoint DACLs, remote-client rejection, endpoint squatting and duplicate-instance handling.
+2. Mutual OS identity authentication and binding actual Guardian/Executor service/package identities to exact process instances.
+3. Session 0-to-interactive-session transport and launch acceptance on Windows 11.
+4. Production key provisioning, protected custody, rotation/revocation and recovery.
+5. WebAuthn enrollment, assertion verification, trusted confirmation display and credential recovery.
+6. Bounded message/queue/connection-flood handling and emergency-control responsiveness.
+7. Authenticated anti-rollback persistence, crash ordering and owner-authorized recovery.
+8. Integrated same-user adversarial testing, independent review and owner Windows 11 acceptance.
+
+Do not infer production acceptance from the policy decisions or hosted prototype tests.
 
 ## 11. Relationship to project contracts
 
