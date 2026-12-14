@@ -17,7 +17,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 ## Current evidence baseline
 
 - Repository: `thupra0/JARVIS`, draft PR #11 on `chatgpt/guardian-production-hardening` (base `chatgpt-work`).
-- Latest verified branch snapshot: `0c1f764e0156d4c6fb2d0ed3a9a137b09f4bb9f52f435b0240b62553a6b2e816` on `chatgpt/guardian-production-hardening`.
+- Latest code-validated branch snapshot: `a5b343f1f47136cf945b6e1d79c15774a709ffa20598d16c80afa2c9782ab6bf` on `chatgpt/guardian-production-hardening`; subsequent commits are documentation/continuity updates.
 - Latest hosted Windows CI run [49246407277](https://github.com/thupra0/JARVIS/actions/runs/49246407277): **14/14 jobs passed**, Python 3.11–3.14, three repetitions per version, **724 full-suite tests per job**, plus the standard-user AppContainer/process-object/pipe probe and bounded credential scanner with synthetic current/history redaction tests.
 - Hosted run [48963742011](https://github.com/thupra0/JARVIS/actions/runs/48963742011) also passed 12/12 jobs with 686 tests per job after the FREEZE-versus-STARTED race regression.
 - Hosted run [48963898578](https://github.com/thupra0/JARVIS/actions/runs/48963898578) confirmed that a same-user full-trust process can open the AppContainer-qualified pipe path but is rejected before authenticated session establishment. The pre-HELLO process-token preflight was subsequently validated in run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504).
@@ -214,8 +214,8 @@ The owner must run local Windows 11 acceptance commands and approve separately g
 
 ## 2026-12-14 — Latest CI checkpoint
 
-- [x] 14/14 hosted jobs passed in run 49229861365.
-- [x] 724 full-suite tests passed in each of 12 Python matrix jobs.
+- [x] 14/14 hosted jobs passed in run 49246407277.
+- [x] 724 full-suite tests passed in each of 12 Python matrix jobs (8,688 full-suite executions total).
 - [x] Standard-user AppContainer/process-object/pipe probe passed.
-- [x] Bounded six-pattern credential scan passed under Windows PowerShell 5.1; synthetic allowlist, current-file/history detection and value-redaction tests passed under PowerShell 7.
+- [x] Bounded six-pattern credential scan passed under Windows PowerShell 5.1; isolated synthetic current-file/history detection and value-redaction tests passed under PowerShell 7.
 - [ ] Owner Windows 11 production service and cross-session acceptance remains open.
