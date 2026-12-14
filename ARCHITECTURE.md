@@ -231,3 +231,8 @@ The CNG signer now requires an explicit Guardian service SID plus a distinct mai
 ### Authenticated persistence reference adapter — 2026-12-14
 
 guardian/authenticated_sqlite_repository.py provides a reference implementation of signed SQLite state/audit records with an injected external monotonic-anchor CAS interface. It fails closed on tampering, stale writers, anchor mismatch and ambiguous commit. It is not the production repository: protected HKLM anchor, provisioned CNG key custody, Windows ACLs, crash recovery, GuardianController integration and owner Windows 11 acceptance remain mandatory.
+
+
+### Authenticated SQLite prototype validation — 2026-12-14
+
+Hosted run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed 17/17 jobs, including 187 focused Guardian smoke tests and 833 Python 3.15 full-suite tests. The reference adapter is validated against synthetic signer/anchor test doubles only. No protected HKLM anchor, CNG key provisioning/access-mask verification, GuardianController integration or Windows 11 owner acceptance exists.
