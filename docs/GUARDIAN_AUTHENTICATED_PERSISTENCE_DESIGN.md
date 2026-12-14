@@ -200,7 +200,7 @@ References:
 
 ## 2026-12-14 — Authenticated SQLite prototype hosted validation
 
-Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed **17/17 jobs**. The focused Guardian smoke passed **187 tests** and the full JARVIS suite passed **833 tests** on Python 3.15 run 3/3. All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
+Hosted Windows run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed **17/17 jobs**. The focused Guardian smoke passed **212 tests** and the full JARVIS suite passed **859 tests** on Python 3.15 run 3/3. All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
 
 The authenticated SQLite tests use a synthetic HMAC signer and in-memory anchor store. This is not validation of CNG, HKLM, Windows registry ACLs, power-loss behavior or owner Windows 11 acceptance.
 
