@@ -69,7 +69,7 @@ class GuardianSessionLaunchBoundaryTests(unittest.TestCase):
         resolver = source[start:end]
         self.assertRegex(
             resolver,
-            r"_bind_appcontainer_object_path_to_session\\(\\s*object_path,\\s*session_id\\s*\\)",
+            r"_bind_appcontainer_object_path_to_session\(\s*object_path,\s*session_id\s*\)",
         )
 
     def test_service_supplies_expected_executor_session_and_process_instance(self):
