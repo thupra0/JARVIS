@@ -194,7 +194,7 @@ Every operation must declare one of four explicit policies before it can enter t
 3. FINISH_TO_SAFE_POINT: the operation reaches a narrowly defined, bounded safe point; no new side effects are allowed after FREEZE.
 4. OUTCOME_UNKNOWN: the effect cannot be proven cancelled, terminated or safely completed. Such operations are denied/disabled in v1 and must never be treated as successful cancellation.
 
-FREEZE always closes Guardian's authorization gate immediately, revokes unused capabilities, cancels queued work and blocks new actions without waiting for Executor acknowledgement. It does not roll back an already committed external effect. Until a particular operation has a tested policy and trustworthy evidence provider, it remains disabled.
+FREEZE always closes Guardian's authorization gate immediately, revokes unused capabilities, cancels queued work and blocks new actions without waiting for Executor acknowledgement. It does not roll back an already committed external effect. The current Guardian operation policy now requires an explicit freeze_policy field and the action gateway accepts only CANCEL_BEFORE_SIDE_EFFECT. TERMINATE_AND_VERIFY and FINISH_TO_SAFE_POINT remain reserved until their supervisor/evidence providers are implemented and accepted; OUTCOME_UNKNOWN and unclassified operations are denied. Until a particular operation has a tested policy and trustworthy evidence provider, it remains disabled.
 
 ### 12.5 Process shutdown and interrupted recovery defaults
 
