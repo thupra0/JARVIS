@@ -476,3 +476,10 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [x] Main bounded scan passed on Windows PowerShell 5.1 in run 49229338443.
 - [ ] Get synthetic current-file/history detection and redaction test green on latest workflow head.
 - [ ] Re-run/verify the final full workflow after the scanner harness correction.
+
+
+## Latest scanner validation
+
+- [x] Main bounded scan passed on Windows PowerShell 5.1; no selected-pattern matches in tracked files/reachable history (run 49229544108).
+- [x] Synthetic fixture creation/tracking and exact allowlist were verified; current-file/history detection checks executed. The outer step exit-code handling was corrected.
+- [ ] Verify run 49229861365 passes the entire scanner job and all other CI jobs.
