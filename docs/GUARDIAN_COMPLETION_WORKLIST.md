@@ -291,3 +291,18 @@ Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/
 
 ### Explicit limits
 The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provider, key ACL/provisioning/rotation, protected HKLM monotonic-anchor DACL, SQLite transaction integration, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
+
+
+## 2026-12-14 — Generic process launch containment hardening
+
+- [x] Replace the generic supervisor launch path's post-CreateProcessW AssignProcessToJobObject sequence with PROC_THREAD_ATTRIBUTE_JOB_LIST, so the suspended process is associated with the supervisor Job Object as part of process creation.
+- [x] Retain and register original process/thread handles before attempting resume.
+- [x] Verify Job Object membership through the retained process handle before resume.
+- [x] Preserve unresolved launch cleanup in the supervisor registry and surface timeout/handle-close failures rather than silently dropping ownership.
+- [x] Add mocked regression coverage for JOB_LIST attribute binding, exact Job Object handle, extended startup info, membership verification and registry-before-resume ordering.
+- [x] Update the Windows failure-path harness to exercise failed creation-time membership verification.
+- [ ] Resolve the distinct creator-termination-while-inside-CreateProcessW/JOB_LIST API-contract case. Do not treat finite successful trials as proof.
+- [ ] Wire a reviewed supervisor into the actual Guardian service/controller launch gate and produce complete process/resource shutdown evidence.
+- [ ] Run the approved harness and full adversarial acceptance on the owner's Windows 11 machine; hosted Windows Server results are supplemental only.
+
+The change closes the deterministic return-before-assignment window in the generic reference launch path. It does not close the in-call creator-death uncertainty, prove all process-creation routes are mediated, or authorize service installation/privilege changes/protected actions. Guardian remains NOT PRODUCTION-READY.
