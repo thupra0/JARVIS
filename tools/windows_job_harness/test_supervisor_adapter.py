@@ -40,14 +40,15 @@ def main() -> int:
             raise AssertionError("test process exited before termination request")
         print("[PASS] Process remains alive before termination")
 
-        if not supervisor.terminate_all(exit_code=0xBEEF, timeout_ms=10000):
+        if not supervisor.terminate_all_and_verify(exit_code=0xBEEF, timeout_ms=10000):
             raise AssertionError("one or more owned processes did not terminate")
-        print("[PASS] Job termination signalled all owned process handles")
+        print("[PASS] Job termination and Job Object descendant drain were verified")
 
         exit_code = supervisor.wait(process, timeout_ms=0)
         if exit_code != 0xBEEF:
             raise AssertionError(f"unexpected exit code: {exit_code!r}")
         print(f"[PASS] Exit code verified: 0x{exit_code:04X}")
+        print(f"[PASS] Job Object ActiveProcesses={supervisor._query_active_process_count()}")
         print("WINDOWS SUPERVISOR ADAPTER TEST PASSED")
         return 0
     finally:
