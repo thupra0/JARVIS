@@ -41,6 +41,7 @@ AUTHORITY_MODULES = (
     "guardian/action_policy.py",
     "guardian/sqlite_repository.py",
     "guardian/sqlite_backup.py",
+    "guardian/authenticated_sqlite_repository.py",
     "guardian/unavailable.py",
     "core/task_graph.py",
 )
@@ -103,10 +104,10 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
             findings.extend(_scan_forbidden_operations(path))
         self.assertEqual(findings, [], "\\n".join(findings))
 
-    def test_only_dedicated_windows_supervisor_may_import_ctypes(self):
+    def test_only_dedicated_windows_adapters_may_import_ctypes(self):
         findings = []
         for path in sorted(GUARDIAN_ROOT.glob("*.py")):
-            if path.name in {"windows_job.py", "windows_identity.py"}:
+            if path.name in {"windows_job.py", "windows_identity.py", "windows_registry_anchor.py"}:
                 continue
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             for node in ast.walk(tree):
@@ -120,6 +121,18 @@ class GuardianStaticBoundaryTests(unittest.TestCase):
                     findings.append(f"{path.name}:{node.lineno}: ctypes import")
         self.assertEqual(findings, [], "\\n".join(findings))
 
+
+    def test_registry_anchor_adapter_only_opens_preprovisioned_hklm_key(self):
+        source = (GUARDIAN_ROOT / "windows_registry_anchor.py").read_text(encoding="utf-8")
+        self.assertIn("winreg.OpenKey", source)
+        self.assertIn("RegGetKeySecurity", source)
+        self.assertIn("GetKernelObjectSecurity", source)
+        self.assertIn("RegFlushKey", source)
+        self.assertNotIn("RegCreateKeyEx", source)
+        self.assertNotIn("RegSetKeySecurity", source)
+        self.assertNotIn("RegDeleteKey", source)
+        self.assertIn("ANCHOR_MUTEX_NAME_INVALID", source)
+        self.assertIn("WAIT_ABANDONED", source)
 
     def test_windows_identity_adapter_uses_pipe_token_and_pins_exact_process_instance(self):
         source = (GUARDIAN_ROOT / "windows_identity.py").read_text(encoding="utf-8")
