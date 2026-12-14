@@ -80,9 +80,33 @@ class GuardianWindowsCngTests(unittest.TestCase):
         key_name = self.create_key()
         with self.assertRaises(CngKeyPolicyError) as caught:
             CngEcdsaP256Signer(
-                self.PROVIDER, key_name, require_hardware=True
+                self.PROVIDER,
+                key_name,
+                require_hardware=True,
+                guardian_service_sid="S-1-5-80-1-2-3-4-5",
             )
         self.assertEqual(caught.exception.code, "CNG_PROVIDER_NOT_HARDWARE_BACKED")
+
+    def test_hardware_mode_requires_guardian_service_sid(self):
+        with self.assertRaises(CngKeyPolicyError) as caught:
+            CngEcdsaP256Signer(
+                self.PROVIDER, "JARVIS-MISSING-SERVICE-SID"
+            )
+        self.assertEqual(
+            caught.exception.code, "CNG_GUARDIAN_SERVICE_SID_REQUIRED"
+        )
+
+    def test_hardware_mode_cannot_disable_key_acl_verification(self):
+        with self.assertRaises(CngKeyPolicyError) as caught:
+            CngEcdsaP256Signer(
+                self.PROVIDER,
+                "JARVIS-ACL-BYPASS",
+                guardian_service_sid="S-1-5-80-1-2-3-4-5",
+                require_acl=False,
+            )
+        self.assertEqual(
+            caught.exception.code, "CNG_KEY_ACL_REQUIRED_FOR_HARDWARE_MODE"
+        )
 
     def test_closed_signer_fails_closed(self):
         key_name = self.create_key()
