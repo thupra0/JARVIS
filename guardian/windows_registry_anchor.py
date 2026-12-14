@@ -35,7 +35,7 @@ ERROR_ACCESS_DENIED = 5
 ERROR_INSUFFICIENT_BUFFER = 122
 OWNER_SECURITY_INFORMATION = 0x00000001
 DACL_SECURITY_INFORMATION = 0x00000004
-MUTEX_ACCESS_REQUIRED = 0x00100001  # SYNCHRONIZE | MUTEX_MODIFY_STATE
+MUTEX_ACCESS_REQUIRED = 0x00120001  # READ_CONTROL | SYNCHRONIZE | MUTEX_MODIFY_STATE
 _MAX_ANCHOR_BYTES = 4096
 _PENDING_CLEANUP_LOCK = threading.RLock()
 _PENDING_CLEANUP_STORES = []
@@ -164,15 +164,20 @@ class _WindowsRegistryApi:
                 ctypes.byref(attributes), False, name
             )
             if handle:
-                # CreateMutexW returns an all-access handle. Drop it and reopen
-                # with only SYNCHRONIZE | MUTEX_MODIFY_STATE for the Guardian.
-                if not self._kernel32.CloseHandle(handle):
-                    raise ctypes.WinError(ctypes.get_last_error())
+                # Keep the CreateMutexW handle alive while opening a second,
+                # limited handle. Closing the only handle first would destroy
+                # a newly-created named mutex before OpenMutexW can find it.
                 limited = self._kernel32.OpenMutexW(
                     MUTEX_ACCESS_REQUIRED, False, name
                 )
                 if not limited:
-                    raise ctypes.WinError(ctypes.get_last_error())
+                    error = ctypes.get_last_error()
+                    self._kernel32.CloseHandle(handle)
+                    raise ctypes.WinError(error)
+                if not self._kernel32.CloseHandle(handle):
+                    error = ctypes.get_last_error()
+                    self._kernel32.CloseHandle(limited)
+                    raise ctypes.WinError(error)
                 return limited
 
             error = ctypes.get_last_error()
