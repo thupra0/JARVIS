@@ -78,7 +78,12 @@ if ($ScanReachableHistory) {
         [System.StringComparer]::OrdinalIgnoreCase
     )
     $currentPath = ''
+    $currentCommit = ''
     foreach ($historyLine in $historyLines) {
+        if ($historyLine.StartsWith('commit ')) {
+            $currentCommit = $historyLine.Substring('commit '.Length).Trim()
+            continue
+        }
         if ($historyLine.StartsWith('diff --git a/')) {
             $header = $historyLine.Substring('diff --git '.Length)
             $separator = $header.LastIndexOf(' b/')
@@ -96,7 +101,7 @@ if ($ScanReachableHistory) {
             $changedText = $historyLine.Substring(1)
             foreach ($pattern in $patterns) {
                 if ([regex]::IsMatch($changedText, $pattern.Regex) -and $currentPath) {
-                    [void]$historyFindings.Add("$($pattern.Name):$currentPath")
+                    [void]$historyFindings.Add("$($pattern.Name):$currentPath@$currentCommit")
                 }
             }
         }
