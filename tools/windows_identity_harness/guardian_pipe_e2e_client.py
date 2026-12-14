@@ -1,10 +1,11 @@
 """AppContainer-side Executor client for the real Guardian named-pipe E2E probe.
 
-The test-only connector below deliberately substitutes only the production
+The test-only connector below deliberately substitutes the production
 Guardian service-SID check: this harness server is a standard-user process,
-not the installed NT SERVICE\\JARVISGuardian account. It still binds to the
-expected live server PID and inspects the actual server token over the pipe.
-The server independently authenticates this client's real AppContainer token.
+not the installed NT SERVICE\\JARVISGuardian account. It binds the connected
+pipe to the expected live server PID and same user SID, but does not verify a
+service SID. The server independently authenticates this client's real
+AppContainer token.
 """
 from __future__ import annotations
 
@@ -208,7 +209,6 @@ def main() -> int:
             "replay": replay.get("body", {}).get("reason_code"),
             "forged_completion": forged_completion.get("body", {}).get("reason_code"),
             "server_pid_bound": True,
-            "server_token_inspected": True,
         }
         result_path.write_text(json.dumps(result, sort_keys=True), encoding="utf-8")
         return 0
