@@ -86,3 +86,10 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 - Added WebAuthn design contract in docs/GUARDIAN_WEBAUTHN_DESIGN.md. The Windows native API and user-verification option are researched; no credential enrollment, assertion verifier, trusted display or Guardian adapter exists.
 - Added authenticated persistence design in docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md. ECDSA P-256/SHA-256 through CNG/KSP, a signed audit chain and protected HKLM monotonic anchor are selected; no CNG/registry adapter or authenticated SQLite schema exists.
 - These documents close design ambiguity only. They do not change the NOT PRODUCTION-READY verdict.
+
+
+## 2026-12-14 — FREEZE policy classification gate
+
+- Guardian operation specs now include freeze_policy. Missing classification is OUTCOME_UNKNOWN and cannot be authorized.
+- Current gateway accepts only CANCEL_BEFORE_SIDE_EFFECT. TERMINATE_AND_VERIFY and FINISH_TO_SAFE_POINT are denied until the exact process supervisor and terminal-evidence providers exist.
+- Tests cover invalid, absent and unsupported classifications. This does not implement in-flight cancellation; all protected operation registries remain empty.
