@@ -103,7 +103,9 @@ def create_software_ksp_test_key(key_name: str) -> None:
             _check(dll.NCryptFinalizeKey(key, 0), "NCryptFinalizeKey:test")
         except Exception:
             try:
-                dll.NCryptDeleteKey(key, 0)
+                delete_status = dll.NCryptDeleteKey(key, 0)
+                if (int(delete_status) & 0xFFFFFFFF) == 0:
+                    key = ctypes.c_void_p()
             except Exception:
                 pass
             raise
