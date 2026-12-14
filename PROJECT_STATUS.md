@@ -317,7 +317,7 @@ The CNG change is principal-identity hardening only, not production key custody.
 
 - [x] Add guardian/authenticated_sqlite_repository.py with signed state/audit records and an injected atomic monotonic-anchor CAS interface.
 - [x] Full verification on reads; explicit FROZEN first-install only; no silent adoption/repair.
-- [x] Reverify full snapshot under SQLite write lock; SQLite-first/anchor-second commit; post-anchor full readback before reporting success.
+- [x] Reverify full snapshot under SQLite write lock; SQLite-first/anchor-second commit; in-transaction full readback before reporting success.
 - [x] Bound audit history and reject malformed SQLite column types/lengths.
 - [x] Add trigger-tamper, malformed-column, oversized-history and concurrent-writer tests.
 - [ ] Concrete protected HKLM anchor, production CNG key provisioning/ACL, crash/power-loss and backup recovery, GuardianController integration and owner Windows 11 acceptance remain open. Test anchor and signer are synthetic; this is not authoritative production persistence.
