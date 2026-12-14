@@ -593,3 +593,12 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 - [x] Hosted Windows run [49327878641](https://github.com/thupra0/JARVIS/actions/runs/49327878641) passed 17/17 jobs; Python 3.15 run 1/3 reports 132 smoke tests and 777 full-suite tests.
 - [ ] Creator death inside CreateProcessW remains unresolved; no production readiness claim.
 - [ ] Actual restricted SCM service integration, complete process/resource evidence and owner Windows 11 acceptance remain open.
+
+
+### F5 WebAuthn challenge lifecycle prototype — 2026-12-14
+
+- [x] Add in-memory one-use challenge ledger with transition/runtime/epoch/revision/state/request/digest binding.
+- [x] Add expiry, one-outstanding-per-purpose, concurrent verification reservation, snapshot recheck, cancellation and invalid-attempt cooldown.
+- [x] Add 19 synthetic tests and include them in Guardian smoke.
+- [ ] Native Windows WebAuthn, credential enrollment/storage, signature/UP/UV/RP-ID/origin verification, trusted display, durable lockout and controller integration remain open.
+- [ ] Do not enable protected transitions from this prototype.
