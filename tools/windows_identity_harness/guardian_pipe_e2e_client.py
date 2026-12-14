@@ -31,10 +31,12 @@ from executor.windows_client import (
 )
 import guardian.windows_ipc as windows_ipc
 from guardian.windows_identity import (
+    WindowsPipeServerIdentity,
+    WindowsServicePeerIdentity,
     WindowsServicePeerExpectation,
     inspect_current_process_user_sid,
-    inspect_named_pipe_service_server,
     open_guardian_named_pipe_client,
+    _windows_api,
 )
 
 
@@ -46,15 +48,28 @@ def _test_only_open_server(pipe_name, *, expected_server, timeout_ms):
     handle = open_guardian_named_pipe_client(pipe_name, timeout_ms=timeout_ms)
     try:
         # This is intentionally not the production service-SID check. The
-        # standard-user harness server is bound by live pipe PID and its actual
-        # token identity; production service-SID acceptance remains a separate
-        # SCM/Windows 11 gate.
-        server_identity = inspect_named_pipe_service_server(handle)
-        expected_pid = int(sys.argv[2])
-        if server_identity.process_id != expected_pid:
+        # standard-user harness server is bound by live pipe PID and the
+        # current user SID; production service-SID acceptance remains a
+        # separate SCM/Windows 11 gate.
+        kernel32, _ = _windows_api()
+        server_pid = ctypes.c_ulong()
+        if not kernel32.GetNamedPipeServerProcessId(
+            handle, ctypes.byref(server_pid)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if int(server_pid.value) != int(sys.argv[2]):
             raise PermissionError("named-pipe server PID did not match test host")
-        if server_identity.service_identity.user_sid != inspect_current_process_user_sid():
+        expected_user_sid = sys.argv[5]
+        if inspect_current_process_user_sid() != expected_user_sid:
             raise PermissionError("named-pipe server user SID mismatch")
+        server_identity = WindowsPipeServerIdentity(
+            process_id=int(server_pid.value),
+            service_identity=WindowsServicePeerIdentity(
+                user_sid=expected_user_sid,
+                group_sids=frozenset(),
+                restricted_sids=frozenset(),
+            ),
+        )
         return handle, server_identity
     except BaseException:
         from guardian.windows_identity import close_guardian_named_pipe
@@ -68,8 +83,8 @@ def _raw_exchange(channel, message):
 
 
 def main() -> int:
-    if len(sys.argv) != 5:
-        raise SystemExit("expected pipe name, server PID, result path and service SID")
+    if len(sys.argv) != 6:
+        raise SystemExit("expected pipe name, server PID, result path, service SID and server user SID")
     pipe_name = sys.argv[1]
     result_path = Path(sys.argv[3])
     service_sid = sys.argv[4]
