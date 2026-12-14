@@ -50,3 +50,15 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Intermediate red CI runs exposed two defects in the new fake-clock test timeline and floating-point refill boundary. Corrected the test timeline and added a tiny numerical tolerance to prevent a token from being starved by floating-point rounding. The final run 48984011146 passed 13/13.
 - No Windows 11 local test, production service installation, elevation, Job Object experiment on the owner's laptop, system-wide security change, or protected operation occurred.
 - Remaining production blockers: actual SCM service and service/process DACL validation; real Session 0-to-interactive-session launch and pipe binding; production role/key provisioning; authenticated cross-process FREEZE/RESUME; authenticated anti-rollback persistence; creator-death/descendant/handle containment; operation-specific cancellation and independent terminal evidence; sustained flood/endpoint-squatting/availability tests; independent security review; and owner Windows 11 acceptance. Guardian remains **NOT PRODUCTION-READY**; protected actions remain disabled.
+
+
+## 2026-12-14 — Session launch feasibility work
+
+- Reviewed the current PR branch implementation and owner gates before further changes.
+- Confirmed the pipe namespace implementation is already target-session-aware: `create_guardian_named_pipe` accepts the expected Executor session, maps the AppContainer object path to `Sessions\\<session-id>`, and the server verifies the kernel-reported pipe client session. This corrects the overly broad description that no cross-session-aware pipe path exists.
+- Confirmed the remaining blocker is the exact process-instance binding at the service composition boundary: `GuardianExecutorPipeService.for_managed_executor()` requires a supervisor-retained process handle, while the Session 0 service cannot use the interactive-session `CreateProcessW` launcher.
+- Windows API feasibility review: `WTSQueryUserToken` requires LocalSystem and `SeTcbPrivilege`; `CreateProcessAsUser` requires additional privileges. Both conflict with silently preserving the F2 restricted service identity if used directly by Guardian. The legacy interactive-service model is not an acceptable workaround.
+- Added `docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md` and proposed OPEN owner gate F8. No owner decision was changed.
+- Added nine synthetic/static tests for session-qualified pipe path rewrite, target-session binding, Session 0 launch rejection ordering, service launch API denylist, and exact process/session checks. The existing pipe-path test now asks for Session 9 even though the mocked API base path contains Session 1, proving the rewrite targets the requested session.
+- Hosted validation is pending for the current PR head. No Windows 11 multi-session service test, service installation, elevation, Task Scheduler registration, privileged broker, or real process launch on the owner's laptop occurred.
+- The production session launch boundary remains BLOCKED until a reviewed process-instance binding is available. Protected operations remain disabled.
