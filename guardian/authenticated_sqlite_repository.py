@@ -235,6 +235,43 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
         events = tuple(record.event for record in authenticated_events)
         return verified, events, anchor_payload
 
+    def _verify_committed_snapshot(
+        self,
+        *,
+        expected_state: PersistedGuardianState,
+        expected_sequence: int,
+        expected_audit_head_digest: bytes,
+    ) -> None:
+        """Re-read the database against the newly advanced external anchor.
+
+        This catches trigger-induced or concurrent post-write tampering before
+        the repository reports a successful commit to Guardian. It cannot make
+        SQLite and the external anchor one atomic transaction; any mismatch
+        poisons this instance and requires fail-closed recovery.
+        """
+        try:
+            connection = self._connect()
+            try:
+                verified, _events, _anchor = self._read_verified(connection)
+                if (
+                    verified is None
+                    or verified.state_record.record != expected_state
+                    or verified.audit_chain.sequence != expected_sequence
+                    or verified.audit_chain.head_digest != expected_audit_head_digest
+                ):
+                    raise AuthenticatedPersistenceError(
+                        "POST_COMMIT_SNAPSHOT_MISMATCH"
+                    )
+            finally:
+                connection.close()
+        except Exception as exc:
+            self._poisoned = True
+            if isinstance(exc, AuthenticatedPersistenceError):
+                raise
+            raise AuthenticatedPersistenceError(
+                "POST_COMMIT_VERIFICATION_FAILED"
+            ) from exc
+
     def load_state(self) -> PersistedGuardianState | None:
         with self._lock:
             self._ensure_healthy()
@@ -337,6 +374,11 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             if type(result) is not bool or result is not True:
                 self._poisoned = True
                 raise AuthenticatedPersistenceError("ANCHOR_INITIALIZATION_FAILED")
+            self._verify_committed_snapshot(
+                expected_state=record,
+                expected_sequence=1,
+                expected_audit_head_digest=audit_record.digest,
+            )
             return record
 
     def commit(
@@ -465,6 +507,11 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             if type(anchor_updated) is not bool or anchor_updated is not True:
                 self._poisoned = True
                 raise AuthenticatedPersistenceError("ANCHOR_UPDATE_FAILED")
+            self._verify_committed_snapshot(
+                expected_state=new_state,
+                expected_sequence=sequence,
+                expected_audit_head_digest=audit_record.digest,
+            )
             return new_state
 
     def read_audit_events(self, *, limit: int = 1000) -> tuple[AuditEvent, ...]:
