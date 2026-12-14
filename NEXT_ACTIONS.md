@@ -534,3 +534,32 @@ This validates the tested hosted Windows Server 2025 prototype paths only. It do
 - [ ] Continue Guardian production P0 gates: real restricted SCM service and DACLs; Session 0 to interactive Executor binding; production key custody; WebAuthn; authenticated anti-rollback persistence; cross-process FREEZE/RESUME/DISENGAGE; complete descendant/process evidence; operation-specific cancellation; independent same-user red-team; owner Windows 11 acceptance.
 
 Hosted CI does not equal owner Windows 11 acceptance. The scanner remains a six-pattern bounded sweep, not a comprehensive secret/privacy audit. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+
+## 2026-12-14 — Latest Guardian execution checkpoint: descendant drain + gateway red-team
+
+### Completed
+- [x] Make public Windows supervisor `terminate_all()` require Job Object drain verification via `QueryInformationJobObject(...BasicAccountingInformation)` and `ActiveProcesses == 0`.
+- [x] Release retained process/thread handles before the Job Object accounting check; preserve exit-code results for later waits.
+- [x] Latch shutdown-only mode and block new launches/resumes after termination begins.
+- [x] Exercise a real Windows parent with four inherited child processes and verify the Job Object drains to zero.
+- [x] Expand gateway bypass tests for channel authentication/direction, forged peer identity, malformed envelopes, schema/type confusion, principal binding and expired grants.
+- [x] Verify run [49301735888](https://github.com/thupra0/JARVIS/actions/runs/49301735888): 17/17 hosted jobs passed. Python 3.15 run 1/3 passed repository-wide compile, 747 full-suite tests and 131 focused Guardian smoke tests.
+
+### Next safe engineering work
+1. Build a Guardian-owned launch ledger that captures exact process-instance identity and serializes launch acceptance with shutdown. Do not mark process-creation coverage complete until the CreateProcessW/JOB_LIST creator-death window is resolved.
+2. Design a complete Windows Job Object + external-resource evidence provider, but never translate `ActiveProcesses == 0` into full DISENGAGED evidence by itself.
+3. Continue authenticated persistence and WebAuthn implementation only behind deny-all defaults; do not enable resume/DISENGAGE without credential enrollment, assertion verification, trusted display, CNG key custody, HKLM anchor and Windows 11 acceptance.
+4. Integrate actual restricted SCM service identity, service-object DACLs and cross-session authenticated IPC only after the offline launch/identity acceptance matrix is complete.
+5. Keep the operation registry empty and protected actions disabled. Obtain owner Windows 11 acceptance and an explicitly appointed independent reviewer before any production enablement.
+
+### Hard gates remain
+- Real Guardian SCM service startup under `NT SERVICE\\JARVISGuardian`, restricted service SID and service-object DACL.
+- Session 0 to interactive Executor named-pipe transport and actual authenticated service/client processes.
+- CreateProcessW/JOB_LIST creator-death window, full launch ledger and process identity binding.
+- Production CNG/TPM signing key, authenticated SQLite/audit chain and protected HKLM monotonic anchor.
+- Windows WebAuthn enrollment, assertion parsing/verification, trusted display, cooldown and recovery.
+- Cross-process FREEZE/RESUME/DISENGAGE and operation-specific cancellation/terminal evidence.
+- Integrated same-user red-team, independent review and owner Windows 11 acceptance.
+
+Hosted Windows Server CI is necessary evidence, not owner acceptance. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
