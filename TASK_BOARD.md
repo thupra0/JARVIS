@@ -2,6 +2,9 @@
 
 ## Project Status
 
+Latest Guardian hardening continuation (2026-12-14): branch chatgpt/guardian-production-hardening, draft PR #11 targeting chatgpt-work. Fixed Guardian IPC full-duplex close lifetime race; added concurrent-close and sticky-close-failure tests; added Guardian operation FREEZE-policy classification with deny-by-default behavior; added WebAuthn and authenticated persistence design contracts; and added a value-suppressing bounded credential sweep to CI. Hosted run 49225771038 passed 13/13 jobs and 721 full-suite tests per Python matrix job for the IPC teardown snapshot. Run 49226523917 exposed two reference-flow fixtures missing the newly required explicit FREEZE policy; fixtures were corrected. The current branch's latest CI run must be checked before claiming the policy change passes. No service installation, privilege grants, local Windows 11 acceptance, protected actions or merge occurred. Guardian remains NOT PRODUCTION-READY.
+
+
 Phase: Executor reference hardening, canonical action binding, bounded frame parsing and admission control implemented; production worker/IPC/adapters remain gated  
 Budget: ₹0  
 Main branch: main  
