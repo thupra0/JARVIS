@@ -1923,13 +1923,9 @@ class WindowsCngApi:
     """Narrow NCrypt wrapper used by Guardian's high-level CNG signer."""
 
     _SILENT = 0x00000040
-    _ECDSA_P256 = "ECDSA_P256"
-    _EXPORT_POLICY = "Export Policy"
-    _KEY_USAGE = "Key Usage"
     _ALGORITHM = "Algorithm Name"
     _LENGTH = "Length"
     _IMPL_TYPE = "Impl Type"
-    _ALLOW_SIGNING = 0x00000002
     _IMPL_HARDWARE = 0x00000001
     _IMPL_SOFTWARE = 0x00000002
     _ECC_PUBLIC_BLOB = "EccPublicBlob"
@@ -1976,20 +1972,6 @@ class WindowsCngApi:
         self._dll.NCryptVerifySignature.restype = ctypes.c_long
         self._dll.NCryptFreeObject.argtypes = [ctypes.c_void_p]
         self._dll.NCryptFreeObject.restype = ctypes.c_long
-        self._dll.NCryptCreatePersistedKey.argtypes = [
-            ctypes.c_void_p, handle_pointer, wintypes.LPCWSTR,
-            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
-        ]
-        self._dll.NCryptCreatePersistedKey.restype = ctypes.c_long
-        self._dll.NCryptSetProperty.argtypes = [
-            ctypes.c_void_p, wintypes.LPCWSTR, byte_pointer,
-            wintypes.DWORD, wintypes.DWORD,
-        ]
-        self._dll.NCryptSetProperty.restype = ctypes.c_long
-        self._dll.NCryptFinalizeKey.argtypes = [ctypes.c_void_p, wintypes.DWORD]
-        self._dll.NCryptFinalizeKey.restype = ctypes.c_long
-        self._dll.NCryptDeleteKey.argtypes = [ctypes.c_void_p, wintypes.DWORD]
-        self._dll.NCryptDeleteKey.restype = ctypes.c_long
 
     @staticmethod
     def _check(status: int, operation: str) -> None:
@@ -2144,46 +2126,3 @@ class WindowsCngApi:
             return
         self._check(self._dll.NCryptFreeObject(self._handle(handle)), operation)
 
-    def create_software_test_key(self, provider: int, key_name: str) -> None:
-        """Create a disposable user-scoped Software KSP key for CI tests only."""
-        key = ctypes.c_void_p()
-        status = self._dll.NCryptCreatePersistedKey(
-            self._handle(provider), ctypes.byref(key), self._ECDSA_P256,
-            key_name, 0, 0,
-        )
-        self._check(status, "NCryptCreatePersistedKey:test")
-        try:
-            export_policy = wintypes.DWORD(0)
-            export_ptr = ctypes.cast(
-                ctypes.byref(export_policy), ctypes.POINTER(ctypes.c_ubyte)
-            )
-            status = self._dll.NCryptSetProperty(
-                key, self._EXPORT_POLICY, export_ptr,
-                ctypes.sizeof(export_policy), 0,
-            )
-            self._check(status, "NCryptSetProperty:Export Policy:test")
-            usage = wintypes.DWORD(self._ALLOW_SIGNING)
-            usage_ptr = ctypes.cast(
-                ctypes.byref(usage), ctypes.POINTER(ctypes.c_ubyte)
-            )
-            status = self._dll.NCryptSetProperty(
-                key, self._KEY_USAGE, usage_ptr, ctypes.sizeof(usage), 0
-            )
-            self._check(status, "NCryptSetProperty:Key Usage:test")
-            self._check(
-                self._dll.NCryptFinalizeKey(key, 0), "NCryptFinalizeKey:test"
-            )
-        except Exception:
-            try:
-                self._dll.NCryptDeleteKey(key, 0)
-            except Exception:
-                pass
-            raise
-        else:
-            self._check(
-                self._dll.NCryptFreeObject(key), "NCryptFreeObject:test-key"
-            )
-
-    def delete_software_test_key(self, provider: int, key_name: str) -> None:
-        key = self.open_key(provider, key_name)
-        self._check(self._dll.NCryptDeleteKey(self._handle(key), 0), "NCryptDeleteKey:test")
