@@ -16,9 +16,9 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 ## Current evidence baseline
 
-- Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
-- Latest verified branch snapshot: `56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2` on `chatgpt-work`. The Guardian implementation baseline is `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511`; the later harness change adds three sequential same-user pipe attempts.
-- Latest hosted Windows CI run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906): **12/12 jobs passed**, Python 3.11–3.14, three repetitions per version, **688 full-suite tests per job**, plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes.
+- Repository: `thupra0/JARVIS`, draft PR #11 on `chatgpt/guardian-production-hardening` (base `chatgpt-work`).
+- Latest verified branch snapshot: `0c1f764e0156d4c6fb2d0ed3a9a137b09f4bb9f52f435b0240b62553a6b2e816` on `chatgpt/guardian-production-hardening`.
+- Latest hosted Windows CI run [49246407277](https://github.com/thupra0/JARVIS/actions/runs/49246407277): **14/14 jobs passed**, Python 3.11–3.14, three repetitions per version, **724 full-suite tests per job**, plus the standard-user AppContainer/process-object/pipe probe and bounded credential scanner with synthetic current/history redaction tests.
 - Hosted run [48963742011](https://github.com/thupra0/JARVIS/actions/runs/48963742011) also passed 12/12 jobs with 686 tests per job after the FREEZE-versus-STARTED race regression.
 - Hosted run [48963898578](https://github.com/thupra0/JARVIS/actions/runs/48963898578) confirmed that a same-user full-trust process can open the AppContainer-qualified pipe path but is rejected before authenticated session establishment. The pre-HELLO process-token preflight was subsequently validated in run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504).
 - Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, real Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
@@ -36,7 +36,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [ ] Validate all rules against real running components.
 - [ ] Prove that no unauthorised action can bypass Guardian.
 
-**Evidence / boundary:** Guardian's controller, policy, capability ledger, authenticated named-pipe/HMAC prototype, action gateway and phased Executor client/runtime exist. Hosted end-to-end tests exercise a synthetic read-only operation and verify that the local handler runs only after a valid Guardian `ACTION_STARTED` response. A lost STARTED acknowledgement does not run the handler and leaves authority unresolved. The FREEZE-versus-consumed-capability/STARTED race regression passed in the 688-test hosted suite. The native pipe probe also verifies that a same-user full-trust client is rejected before HELLO and before any HMAC session bootstrap. These are prototypes and test fixtures, not a production deployment. No complete proof exists for every rule against installed, independently running production components or for zero-side-effect rejection across all attack paths.
+**Evidence / boundary:** Guardian's controller, policy, capability ledger, authenticated named-pipe/HMAC prototype, action gateway and phased Executor client/runtime exist. Hosted end-to-end tests exercise a synthetic read-only operation and verify that the local handler runs only after a valid Guardian `ACTION_STARTED` response. A lost STARTED acknowledgement does not run the handler and leaves authority unresolved. The FREEZE-versus-consumed-capability/STARTED race regression passed in the 724-test hosted suite (run 49246407277). The native pipe probe also verifies that a same-user full-trust client is rejected before HELLO and before any HMAC session bootstrap. These are prototypes and test fixtures, not a production deployment. No complete proof exists for every rule against installed, independently running production components or for zero-side-effect rejection across all attack paths.
 
 # 2. Actual Windows service identity
 
