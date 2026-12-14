@@ -204,7 +204,7 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
                     self.assertTrue(windows_job.kernel32.CloseHandle(handle))
 
                 self.assertTrue(
-                    supervisor.terminate_all_and_verify(
+                    supervisor.terminate_all(
                         exit_code=0xBEEF, timeout_ms=10000
                     ),
                     "Job Object did not reach ActiveProcesses == 0",
