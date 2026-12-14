@@ -181,3 +181,16 @@ No AI model may override Guardian, authentication, permission enforcement or eme
 ## 10. Guardian completion tracking
 
 The engineering completion order, evidence boundaries and owner acceptance gates are tracked in `docs/GUARDIAN_COMPLETION_WORKLIST.md`. That worklist is authoritative for implementation sequencing; a checked foundation does not imply production readiness.
+
+
+## 11. Guardian Session 0 and interactive-session launch boundary
+
+Guardian's approved restricted Windows service runs in Session 0. Core and Executor require the owner's interactive logon session. The Guardian service must not use its ordinary `CreateProcessW` AppContainer launcher as a desktop launcher: `CreateProcessW` creates the child in the caller's security context/session, and the launcher now rejects Session 0 before side effects.
+
+The existing named-pipe adapter already supports a target session ID: it resolves the AppContainer package object namespace, binds it to `Sessions\\<session-id>`, and verifies the connected client's OS-reported session. This is a namespace/session-binding implementation seam, not proof of a real Session 0-to-interactive-session connection. The service currently binds the expected Executor PID and creation FILETIME through a retained supervisor-owned process handle.
+
+A user-session bootstrap is the preferred low-privilege prototype direction: it may start only fixed Core/Executor AppContainer binaries in the interactive session, with zero optional capabilities by default. It is not trusted, has no Guardian authority, and must not become a generic command/process/filesystem proxy. A broker-supplied PID, path, parent PID, role string, package SID or session ID is not proof of the exact worker process instance.
+
+The process-instance binding between a user-session-created worker and the Session 0 Guardian service remains unresolved. Do not add LocalSystem, `SeTcbPrivilege`, `SeAssignPrimaryTokenPrivilege`, `SeIncreaseQuotaPrivilege`, `WTSQueryUserToken`, `CreateProcessAsUser` or interactive-service behavior to Guardian as a shortcut. A separate privileged launcher would require a distinct owner decision and review.
+
+The detailed API analysis, candidate topologies and open owner gate are in `docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md`. This is not a production topology approval. Guardian remains not production-ready and protected operations remain disabled.
