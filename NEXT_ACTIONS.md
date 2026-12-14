@@ -699,8 +699,8 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 
 ## 2026-12-14 — Authenticated SQLite validation complete; production persistence remains blocked
 
-- [x] Validate latest repository code head in hosted run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937): 17/17 jobs passed.
-- [x] Focused Guardian smoke 187 tests; Python 3.15 full suite 833 tests; all Python 3.11–3.15 matrix repetitions passed.
+- [x] Validate latest repository code head in hosted run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688): 17/17 jobs passed.
+- [x] Focused Guardian smoke 212 tests; Python 3.15 full suite 859 tests; all Python 3.11–3.15 matrix repetitions passed.
 - [ ] Implement a protected HKLM monotonic anchor with an actual cross-process atomic CAS primitive and exact service/maintenance DACL.
 - [ ] Establish provider-specific CNG key ACE access-mask semantics; provision non-exportable signing key only after Windows 11 service/maintenance token validation.
 - [ ] Add Windows 11 process-crash, power-loss, backup/restore and first-install/recovery acceptance.
@@ -713,6 +713,6 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [x] Flush and read back anchor writes; fail closed on mutex, registry and cleanup errors.
 - [x] Require dedicated maintenance NT SERVICE SID, excluding interactive user SID.
 - [x] Add fake API and authenticated repository composition tests.
-- [ ] Verify latest CI for registry anchor adapter, Python 3.11–3.15 and focused smoke.
+- [ ] Latest registry anchor validation passed in run 49339805688: 17/17 jobs, 212 focused smoke tests, 859 full-suite tests.
 - [ ] Define exact registry/mutex ACE masks and add mask-aware descriptor verification.
 - [ ] Owner-approved provisioning and Windows 11 acceptance with real Guardian/maintenance service tokens, crash/power-loss and recovery. No machine changes without explicit approval.
