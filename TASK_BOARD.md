@@ -2,6 +2,9 @@
 
 ## Project Status
 
+Latest Guardian hardening checkpoint (2026-12-14): draft PR #11 on chatgpt/guardian-production-hardening. Hosted Windows run 49227168549 passed 14/14 jobs, including 12 Python matrix jobs, standard-user AppContainer probe and bounded repository credential sweep. Each Python job passed 724 full-suite tests. The selected-format sweep found no matches in tracked files or reachable Git history; it is not a complete secret audit. GuardianActionPolicy now denies unclassified/unsupported FREEZE classes; only CANCEL_BEFORE_SIDE_EFFECT is accepted by the current gateway. WebAuthn and authenticated CNG/registry persistence remain design-only. Latest workflow includes an additional synthetic redaction test; its result must be checked separately. No service installation, privilege grants, local Windows 11 acceptance, protected action or merge occurred. Guardian remains NOT PRODUCTION-READY.
+
+
 Latest Guardian hardening continuation (2026-12-14): branch chatgpt/guardian-production-hardening, draft PR #11 targeting chatgpt-work. Fixed Guardian IPC full-duplex close lifetime race; added concurrent-close and sticky-close-failure tests; added Guardian operation FREEZE-policy classification with deny-by-default behavior; added WebAuthn and authenticated persistence design contracts; and added a value-suppressing bounded credential sweep to CI. Hosted run 49225771038 passed 13/13 jobs and 721 full-suite tests per Python matrix job for the IPC teardown snapshot. Run 49226523917 exposed two reference-flow fixtures missing the newly required explicit FREEZE policy; fixtures were corrected. The current branch's latest CI run must be checked before claiming the policy change passes. No service installation, privilege grants, local Windows 11 acceptance, protected actions or merge occurred. Guardian remains NOT PRODUCTION-READY.
 
 
