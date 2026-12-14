@@ -439,3 +439,12 @@ Added tests/test_guardian_windows_cng_policy.py with 11 pure policy tests, updat
 Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed **17/17 jobs**. Focused Guardian smoke passed **164 tests**, Python 3.15 full suite passed **810 tests**, and all 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
 
 No key provisioning, registry anchor, SQLite integration, service installation, privilege change, local Windows 11 experiment, protected action or merge occurred.
+
+
+## 2026-12-14 — CNG key ACL principal-policy hardening
+
+The CNG signer now requires an explicit distinct Guardian service SID and maintenance SID when ACL checks are enabled. It requires a protected DACL with exactly those two simple allow principals and owner equal to one of them; SYSTEM is no longer an implicit trusted principal. The result field is deliberately named key_acl_principals_verified. The descriptor inspector rejects deny/inherited/unsupported ACE types and duplicate principals, but does not validate ACE access masks or provider-specific rights. No claim is made that the service ACE is signing-only or cannot alter/delete the key.
+
+Added 11 pure policy tests in tests/test_guardian_windows_cng_policy.py and included them in tools/guardian_smoke_test.py. Hosted Windows run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs. Python 3.15 run 1/3 passed 164 focused Guardian smoke tests and 810 full-suite tests; all 15 Python matrix jobs passed.
+
+Production CNG key custody remains blocked pending authoritative KSP access-mask semantics and owner Windows 11 verification under the actual restricted Guardian service and maintenance identities. No key provisioning, privilege changes or production persistence integration occurred.
