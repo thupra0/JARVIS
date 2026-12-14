@@ -179,3 +179,12 @@
 - Updated DECISIONS.md §12.6 to specify ECDSA P-256/SHA-256 and audit-chain signing.
 - Extended IPC channel teardown tests to cover concurrent close callers and sticky native close failure. Run 49225771038 was in progress when this log entry was written.
 - These are design and test changes only. No WebAuthn/CNG/registry implementation, local service install, elevation, privilege change or owner Windows 11 acceptance occurred.
+
+
+## 2026-12-14 — FREEZE policy and repository hygiene hardening
+
+- Added GuardianOperationSpec.freeze_policy with explicit values CANCEL_BEFORE_SIDE_EFFECT, TERMINATE_AND_VERIFY, FINISH_TO_SAFE_POINT and OUTCOME_UNKNOWN. The default is OUTCOME_UNKNOWN. Guardian policy denies unknown and all currently unsupported classes; the action gateway permits only CANCEL_BEFORE_SIDE_EFFECT until the actual supervisor/evidence providers exist.
+- Added regression coverage for missing classification, invalid values and unsupported policy classes. Hosted runs 49226523917 and 49226683665 failed because older synthetic reference-flow/capability-ledger fixtures did not explicitly declare the new policy. Updated both fixtures; do not hide those failures in the history.
+- Added tools/Scan-JARVIS-Secrets.ps1, a limited value-suppressing pattern scan, and a dedicated Windows CI job using full reachable history. The scanner job passed in 49227168549. Added a synthetic current-file/history fixture that asserts values are suppressed; latest workflow result is pending.
+- Integrated the Session 0 namespace regression fixture, RT-49/RT-50 red-team entries and named-pipe/RPC/AF_UNIX/TCP transport comparison from the separate IPC review branch.
+- No real cancellation mechanism, production service, WebAuthn, CNG/registry anchor or local Windows 11 acceptance was performed.
