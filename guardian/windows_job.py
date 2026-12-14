@@ -863,7 +863,7 @@ class WindowsJobSupervisor:
                 self._abort_failed_launch(process)
                 raise
 
-    def _abort_failed_appcontainer_launch(self, process: ManagedProcess) -> None:
+    def _abort_failed_launch(self, process: ManagedProcess) -> None:
         """Terminate by the retained creation handle and keep unresolved handles owned."""
         with self._lock:
             current = self._processes.pop(process._handle, None)
