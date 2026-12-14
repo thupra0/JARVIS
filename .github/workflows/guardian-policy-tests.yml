@@ -60,9 +60,11 @@ jobs:
           Copy-Item "tools/Scan-JARVIS-Secrets.ps1" (Join-Path $temp "Scan-JARVIS-Secrets.ps1")
           $allowlisted = "AKIA" + (("0" * 16) -join '')
           $positive = "AKIA" + (("A" * 16) -join '')
-          Set-Content -NoNewline (Join-Path $temp "fixture.md") $allowlisted
-          git -C $temp add Scan-JARVIS-Secrets.ps1
-          git -C $temp add -f fixture.md
+          $fixturePath = Join-Path $temp "fixture.md"
+          Set-Content -Path $fixturePath -Value $allowlisted -NoNewline
+          if (-not (Test-Path -LiteralPath $fixturePath -PathType Leaf)) { throw "Allowlisted fixture file was not created" }
+          git -C $temp add -- Scan-JARVIS-Secrets.ps1
+          git -C $temp add -f -- fixture.md
           git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "allowlisted synthetic fixture" | Out-Null
           $allowlistOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -RepositoryRoot $temp -ScanReachableHistory 2>&1 | Out-String)
           $allowlistExit = $LASTEXITCODE
@@ -70,8 +72,9 @@ jobs:
           if ($allowlistOutput.Contains($allowlisted)) { throw "Scanner leaked an allowlisted synthetic value" }
 
           if ($positive.Length -ne 20 -or $positive -notmatch '^(AKIA|ASIA)[0-9A-Z]{16}$') { throw "Positive synthetic fixture did not match the test pattern" }
-          Set-Content -NoNewline (Join-Path $temp "fixture.md") $positive
-          git -C $temp add -f fixture.md
+          Set-Content -Path $fixturePath -Value $positive -NoNewline
+          if (-not (Test-Path -LiteralPath $fixturePath -PathType Leaf)) { throw "Positive fixture file was not created" }
+          git -C $temp add -f -- fixture.md
           git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "add positive synthetic finding" | Out-Null
           $trackedFixture = git -C $temp ls-files
           $fileLength = (Get-Content -Raw (Join-Path $temp "fixture.md")).Length
@@ -82,8 +85,8 @@ jobs:
           if ($currentOutput.Contains($positive)) { throw "Scanner leaked a synthetic credential value" }
           if (-not $currentOutput.Contains("fixture.md:1")) { throw "Scanner omitted the synthetic file/line location" }
 
-          Set-Content -NoNewline (Join-Path $temp "fixture.md") "clean"
-          git -C $temp add -f fixture.md
+          Set-Content -Path $fixturePath -Value "clean" -NoNewline
+          git -C $temp add -f -- fixture.md
           git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove positive synthetic finding" | Out-Null
           $historyOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -RepositoryRoot $temp -ScanReachableHistory 2>&1 | Out-String)
           $historyExit = $LASTEXITCODE
