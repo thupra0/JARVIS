@@ -482,4 +482,4 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 
 - [x] Main bounded scan passed on Windows PowerShell 5.1; no selected-pattern matches in tracked files/reachable history (run 49229544108).
 - [x] Synthetic fixture creation/tracking and exact allowlist were verified; current-file/history detection checks executed. The outer step exit-code handling was corrected.
-- [ ] Verify run 49229861365 passes the entire scanner job and all other CI jobs.
+- [x] Verify run 49229861365: 14/14 hosted jobs passed, including 724 full-suite tests per Python matrix job, standard-user AppContainer probe, Windows PowerShell 5.1 repository scan and PowerShell 7 synthetic detection/redaction tests.
