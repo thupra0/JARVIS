@@ -84,3 +84,13 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Updated DECISIONS.md §12.6 to select ECDSA P-256/SHA-256 with CNG/KSP and a signed audit chain. This is a design decision, not an implementation result.
 - Added further IPC close red-team tests for concurrent close callers and sticky native close failure. Hosted run 49225771038 was in progress at the time of this update; no result is claimed yet.
 - No WebAuthn adapter, CNG key provider, registry anchor, service install, privilege grant or local Windows 11 test has been implemented/performed. Protected actions remain disabled.
+
+
+## 2026-12-14 — FREEZE policy enforcement and repository secret-sweep CI
+
+- GuardianOperationSpec now requires an explicit FREEZE policy classification; omission defaults to OUTCOME_UNKNOWN. GuardianActionPolicy denies unknown and currently unsupported policy classes. GuardianActionGateway admits only CANCEL_BEFORE_SIDE_EFFECT until termination/safe-point evidence adapters are implemented.
+- Added synthetic tests for default/unclassified policy denial, invalid policy rejection and denial of TERMINATE_AND_VERIFY/FINISH_TO_SAFE_POINT even with human approval. One hosted run exposed two old reference fixtures without explicit classification; those fixtures were updated. A later run exposed one additional capability-ledger fixture; that fixture was also updated.
+- Added the limited PowerShell credential scanner from the IPC review branch and a dedicated CI job with full-history checkout. The bounded scan job passed in run 49227168549; this covers selected credential patterns only, not a complete secret/privacy audit.
+- Added a synthetic scanner redaction test to verify current-file and reachable-history findings print only path/line information and never the synthetic credential value. Its new workflow run is pending.
+- Added RT-49 and RT-50 to the Guardian red-team record and updated IPC threat-model and Windows transport comparison documentation.
+- No production cancellation mechanism, WebAuthn adapter, CNG/registry persistence, service install, privilege grant or owner Windows 11 acceptance is complete. Protected actions remain disabled.
