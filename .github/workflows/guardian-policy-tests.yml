@@ -12,6 +12,7 @@ on:
       - "tests/**"
       - "tools/windows_job_harness/**"
       - "tools/windows_identity_harness/**"
+      - "tools/Scan-JARVIS-Secrets.ps1"
       - ".github/workflows/guardian-policy-tests.yml"
   pull_request:
     branches:
@@ -36,6 +37,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  repository-secret-sweep:
+    name: Bounded repository credential sweep
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out full reachable history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Run value-suppressing credential sweep
+        shell: pwsh
+        run: ./tools/Scan-JARVIS-Secrets.ps1 -ScanReachableHistory
+
   standard-user-appcontainer:
     name: AppContainer isolation probes as a standard user
     runs-on: windows-latest
