@@ -216,3 +216,8 @@ These decisions resolve policy ambiguity, not technical acceptance. Guardian rem
 ### Guardian process-launch containment checkpoint — 2026-12-14
 
 Both the generic WindowsJobSupervisor.launch() reference path and its AppContainer launch path now use PROC_THREAD_ATTRIBUTE_JOB_LIST to associate the suspended child with the supervisor's Job Object during CreateProcessW, verify membership from the retained process handle, and only then resume. The generic path also registers retained process/thread handles before resume and retains unresolved cleanup handles. This removes the deterministic post-return/pre-assignment interval from the generic path. It does not resolve creator termination while CreateProcessW is in progress, establish complete process-creation mediation, or prove non-process resource release. The supervisor remains a reference adapter, not wired into the production Guardian controller/service. See docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md §14.
+
+
+### Guardian WebAuthn challenge lifecycle foundation — 2026-12-14
+
+guardian/webauthn_challenge.py now provides a pure in-memory, fail-closed challenge ledger for RESUME and DISENGAGE. Challenges bind purpose/runtime/epoch/revision/state/request/confirmation digest, expire after 60 seconds, are one-use, recheck the current snapshot before and after an injected verifier, and rate-limit invalid assertions. The ledger is not wired into GuardianController and does not implement the native Windows WebAuthn API, credential enrollment, assertion verification, trusted UI or durable lockout. Protected transitions remain disabled until those gates pass.
