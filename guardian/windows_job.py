@@ -4,7 +4,10 @@ This is a Windows process-supervision adapter, not a complete Guardian runtime.
 It includes a bounded AppContainer launch path with explicit process/thread
 DACLs and creation-time Job Object assignment. It is not yet wired into
 GuardianController or a production service loop and does not provide IPC,
-key provisioning or crash-recovery reconciliation.
+key provisioning or crash-recovery reconciliation. Its stronger
+terminate_all_and_verify() method verifies that the Job Object's kernel
+ActiveProcesses count reaches zero; this is not evidence about processes or
+resources outside that Job Object.
 """
 from __future__ import annotations
 
@@ -251,9 +254,12 @@ def _configure_api() -> None:
 class WindowsJobSupervisor:
     """Owns one non-breakaway Job Object and retained process handles.
 
-    Closing the supervisor closes its Job Object. KILL_ON_JOB_CLOSE then asks
-    Windows to terminate remaining assigned processes. Call close() explicitly
-    and treat a failed termination/wait as unresolved, never as success.
+    terminate_all() waits for retained direct process handles only.
+    terminate_all_and_verify() additionally releases those process handles and
+    requires JobObjectBasicAccountingInformation.ActiveProcesses == 0 before
+    reporting a drained Job Object. Neither method proves processes launched
+    outside this Job Object or non-process resource cleanup. Closing the
+    supervisor retains KILL_ON_JOB_CLOSE as a final containment fallback.
     """
 
     def __init__(
