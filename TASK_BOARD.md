@@ -514,3 +514,18 @@ Run [49246407277](https://github.com/thupra0/JARVIS/actions/runs/49246407277) pa
 **Verified green:** GitHub Actions run [49248272984](https://github.com/thupra0/JARVIS/actions/runs/49248272984) completed **17/17 jobs successfully** on PR #11 head commit `598310675df5f655d44da5636e7a66a1a408b5a07b8ae00538fdc6fad4999cf0`. The 15-job matrix covers Python 3.11–3.15, three repetitions each. All three Python 3.15 jobs passed repository-wide `python -m compileall -q .`, the full unit suite, focused Guardian/IPC/Executor checks, Job Object tests and AppContainer probes; run 1/3 logs explicitly report 724 tests and OK. The standard-user AppContainer probe and bounded six-pattern credential sweep also passed.
 
 This is hosted Windows runner evidence only, not owner Windows 11 acceptance or comprehensive secret/privacy scanning. Guardian remains NOT PRODUCTION-READY and protected actions remain disabled.
+
+
+### Guardian descendant-drain and bypass red-team — 2026-12-14
+
+- [x] Harden public `WindowsJobSupervisor.terminate_all()` to require Job Object `ActiveProcesses == 0`, after direct process handles are waited, exit codes captured and retained process/thread handles released.
+- [x] Make supervisor shutdown one-way: reject new process launches/resumes after termination begins.
+- [x] Add mocked timeout, accounting, handle-release and cached-exit-code tests.
+- [x] Add a real Windows parent + four inherited children drain harness; confirm kernel accounting reaches zero.
+- [x] Add Guardian gateway bypass tests for malformed messages, type confusion, channel direction/identity, principal binding and expired grants.
+- [x] Verify hosted CI run [49301735888](https://github.com/thupra0/JARVIS/actions/runs/49301735888), 17/17 jobs; Python 3.15 full suite 747 tests and focused Guardian smoke 131 tests.
+- [ ] Integrate the verified Job Object drain into GuardianController only after complete process-creation coverage and external-resource evidence are available.
+- [ ] Resolve the CreateProcessW/JOB_LIST creator-death window; no full process-coverage claim until resolved.
+- [ ] Complete actual restricted SCM service, Session 0 IPC, WebAuthn, authenticated persistence, emergency-control transport, independent red-team and owner Windows 11 acceptance.
+
+This is a reference-adapter hardening milestone, not production Guardian completion. Protected actions remain disabled.
