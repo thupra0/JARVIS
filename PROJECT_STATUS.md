@@ -94,3 +94,13 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Added a synthetic scanner redaction test to verify current-file and reachable-history findings print only path/line information and never the synthetic credential value. Its new workflow run is pending.
 - Added RT-49 and RT-50 to the Guardian red-team record and updated IPC threat-model and Windows transport comparison documentation.
 - No production cancellation mechanism, WebAuthn adapter, CNG/registry persistence, service install, privilege grant or owner Windows 11 acceptance is complete. Protected actions remain disabled.
+
+
+## 2026-12-14 — Verified FREEZE classification and bounded credential sweep
+
+- Hosted run [49227168549](https://github.com/thupra0/JARVIS/actions/runs/49227168549) passed **14/14 jobs**: 12 Python 3.11–3.14 matrix jobs, the standard-user AppContainer probe and the bounded repository credential sweep. Each Python matrix job passed **724 full-suite tests** (8,688 full-suite executions across the 12 jobs).
+- The credential sweep checked six selected formats (AWS access keys, GitHub tokens, private-key headers, Slack tokens, Google API keys and OpenAI-style keys) in tracked text files and reachable Git history. It reported no matches. This is a limited regex sweep, not a complete secret/privacy audit.
+- Guardian FREEZE policy code now defaults missing operation classification to OUTCOME_UNKNOWN and denies all unsupported classes. The current action gateway only accepts CANCEL_BEFORE_SIDE_EFFECT; TERMINATE_AND_VERIFY and FINISH_TO_SAFE_POINT remain disabled until their actual supervisor/evidence providers exist.
+- Hosted run 492271 validates the code/test snapshot ending at commit 413dbf8786ab24b59ddf8b7eda0dd0f844f17bc3d481d1bf888ca7149e94e869. Subsequent commits add documentation and the synthetic redaction workflow test; run 49227389748 is pending for that latest head.
+- The previous CI failures were not hidden: run 49226523917 exposed two reference-flow fixtures missing the explicit FREEZE classification; run 49226683665 exposed one additional capability-ledger fixture. All three fixtures were updated and the later 492271 run passed.
+- No production cancellation mechanism, WebAuthn adapter, CNG/registry persistence, service install, privilege grant or owner Windows 11 acceptance is complete. Protected operations remain disabled.
