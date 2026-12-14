@@ -342,3 +342,12 @@ This is deliberately not represented as a production service test. The server ho
 
 ### Remaining blockers
 Actual restricted SCM service identity, service-object DACL, Session 0 to interactive IPC, production persistent repository/key custody, WebAuthn, cross-process emergency controls, launch-coverage/creator-death closure, independent same-user review and owner Windows 11 acceptance remain open. No service installation, elevation, privilege change, protected action, real desktop/ERP action or merge occurred; `main` remains untouched.
+
+
+### Additional files for the real AppContainer pipe E2E
+- `tools/windows_identity_harness/guardian_pipe_e2e_probe.py` — disposable AppContainer profile/runtime setup, real Guardian pipe service host, server thread, action gateway assertions and cleanup.
+- `tools/windows_identity_harness/guardian_pipe_e2e_client.py` — AppContainer-side Executor client, test-only server PID/user binding, real authenticated channel, valid dispatch and unauthorized replay/forgery attempts.
+- `tools/windows_identity_harness/guardian_appcontainer_launch_probe.py` — invokes the pipe E2E only when running under the dedicated standard-user probe environment.
+- `tools/windows_identity_harness/run_standard_user_probe.ps1` — captures standard-user stdout/stderr for diagnosis while retaining the short encoded child command.
+- `.github/workflows/guardian-policy-tests.yml` — extends the standard-user AppContainer job timeout for the runtime-copy and real process-boundary probe.
+- `tests/test_executor_dispatcher.py` — replaces a 10 ms wall-clock timing assertion with a deterministic fake monotonic clock after an intermediate CI run exposed scheduling flakiness.
