@@ -304,6 +304,10 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
         api = FakeRegistryApi()
         with self.assertRaises(ValueError):
             make_store(api, guardian_service_sid="S-1-5-18")
+        api = FakeRegistryApi()
+        with self.assertRaises(ValueError):
+            make_store(api, maintenance_sid="S-1-5-21-10-20-30-1001")
+        self.assertIsNone(api.opened_subkey)
         self.assertIsNone(api.opened_subkey)
         api = FakeRegistryApi()
         with self.assertRaises(ValueError):
