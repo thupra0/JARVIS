@@ -260,7 +260,7 @@ The CNG signer requires an explicit, distinct Guardian service SID and owner-aut
 
 #### Authenticated SQLite prototype validation — 2026-12-14
 
-Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed **17/17 jobs**. The focused Guardian smoke passed **187 tests** and Python 3.15 full suite passed **833 tests**. The authenticated SQLite adapter remains a reference prototype using a synthetic HMAC signer and in-memory anchor; no production HKLM anchor, CNG key provisioning, Windows 11 acceptance or GuardianController integration exists.
+Hosted Windows run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed **17/17 jobs**. The focused Guardian smoke passed **212 tests** and Python 3.15 full suite passed **859 tests**. The authenticated SQLite adapter remains a reference prototype using a synthetic HMAC signer and in-memory anchor; no production HKLM anchor, CNG key provisioning, Windows 11 acceptance or GuardianController integration exists.
 
 
 #### HKLM monotonic-anchor adapter prototype — 2026-12-14
