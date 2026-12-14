@@ -411,38 +411,22 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
 
                 connection.execute("BEGIN IMMEDIATE")
                 try:
-                    latest_state = connection.execute(
-                        """
-                        SELECT payload, digest, signature
-                        FROM guardian_authenticated_state WHERE singleton=1
-                        """
-                    ).fetchone()
-                    if latest_state is None or (
-                        bytes(latest_state["payload"]),
-                        bytes(latest_state["digest"]),
-                        bytes(latest_state["signature"]),
-                    ) != (
-                        canonical_state_record_payload(verified.state_record),
-                        verified.state_record.digest,
-                        verified.state_record.signature,
+                    # Re-verify the complete signed chain after taking the
+                    # SQLite write lock. Checking only the latest row would miss
+                    # a concurrent rewrite of an earlier audit record.
+                    verified_again, events_again, anchor_again = self._read_verified(
+                        connection
+                    )
+                    if (
+                        verified_again is None
+                        or verified_again.state_record != verified.state_record
+                        or verified_again.audit_chain != verified.audit_chain
+                        or events_again != events
+                        or anchor_again != old_anchor
                     ):
-                        raise RuntimeError("authenticated Guardian state changed concurrently")
-                    latest_audit = connection.execute(
-                        """
-                        SELECT sequence, digest FROM guardian_authenticated_audit
-                        ORDER BY sequence DESC LIMIT 1
-                        """
-                    ).fetchone()
-                    if latest_audit is None or (
-                        latest_audit["sequence"] != verified.audit_chain.sequence
-                        or not hmac.compare_digest(
-                            bytes(latest_audit["digest"]),
-                            verified.audit_chain.head_digest,
+                        raise AuthenticatedPersistenceError(
+                            "AUTHENTICATED_SNAPSHOT_CHANGED_CONCURRENTLY"
                         )
-                    ):
-                        raise RuntimeError("authenticated Guardian audit changed concurrently")
-                    if self._read_anchor() != old_anchor:
-                        raise AuthenticatedPersistenceError("ANCHOR_CHANGED_CONCURRENTLY")
 
                     connection.execute(
                         """
