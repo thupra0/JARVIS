@@ -292,7 +292,7 @@ CNG key ACL principal checks now require exactly the Guardian service SID and an
 
 ### Authenticated SQLite prototype hosted validation — 2026-12-14
 
-Hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed 17/17 jobs. Focused Guardian smoke passed 187 tests; Python 3.15 full suite passed 833 tests. The repository prototype uses a synthetic HMAC signer and in-memory anchor interface only. Protected HKLM anchor, CNG key provisioning/access-mask acceptance, crash/power-loss and backup recovery, GuardianController wiring and owner Windows 11 acceptance remain blocking.
+Hosted Windows run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed 17/17 jobs. Focused Guardian smoke passed 212 tests; Python 3.15 full suite passed 859 tests. The repository prototype uses a synthetic HMAC signer and in-memory anchor interface only. Protected HKLM anchor, CNG key provisioning/access-mask acceptance, crash/power-loss and backup recovery, GuardianController wiring and owner Windows 11 acceptance remain blocking.
 
 
 ### HKLM anchor adapter checkpoint — 2026-12-14
