@@ -325,8 +325,8 @@ The CNG change is principal-identity hardening only, not production key custody.
 
 ## 2026-12-14 — Authenticated SQLite prototype hosted CI green
 
-- [x] Final repository code-head run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed **17/17 hosted Windows jobs**.
-- [x] Focused Guardian smoke passed **187 tests**; Python 3.15 full suite passed **833 tests**.
+- [x] Final repository code-head run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed **17/17 hosted Windows jobs**.
+- [x] Focused Guardian smoke passed **212 tests**; Python 3.15 full suite passed **859 tests**.
 - [x] All 15 Python matrix jobs (3.11–3.15, three repetitions each), repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
 - [ ] The authenticated SQLite adapter uses a synthetic HMAC signer and in-memory anchor test double. No production HKLM anchor, CNG key provisioning/access-mask verification, controller integration, crash/power-loss acceptance or owner Windows 11 validation exists.
 - [ ] CNG ACL code verifies exact principals only, not access masks. Do not treat it as production key custody.
