@@ -1,7 +1,7 @@
 # JARVIS — Next Actions
 
-Last updated: 2026-12-12
-Working branch: chatgpt-work
+Last updated: 2026-12-14
+Working branch: chatgpt/guardian-production-hardening
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
