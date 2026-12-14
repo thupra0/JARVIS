@@ -23,7 +23,6 @@ _MUTEX_NAME_RE = re.compile(
     r"^Global\\JARVISGuardianAnchor-[0-9a-f]{32}$"
 )
 _SERVICE_SID_RE = re.compile(r"^S-1-5-80-(?:[0-9]+-){4}[0-9]+$")
-_SID_RE = re.compile(r"^S-1-(?:[0-9]+-){1,14}[0-9]+$")
 
 HKEY_READ_ANCHOR = 0x0001 | 0x0002 | 0x00020000 | 0x0100
 REG_SZ = 1
@@ -234,10 +233,10 @@ class WindowsRegistryAnchorStore:
             raise ValueError("guardian_service_sid is invalid")
         if (
             type(maintenance_sid) is not str
-            or _SID_RE.fullmatch(maintenance_sid) is None
+            or _SERVICE_SID_RE.fullmatch(maintenance_sid) is None
             or maintenance_sid == guardian_service_sid
         ):
-            raise ValueError("maintenance_sid must be a distinct valid SID")
+            raise ValueError("maintenance_sid must be a distinct restricted service SID")
         if not callable(security_descriptor_inspector):
             raise ValueError("security_descriptor_inspector is required")
         if type(lock_timeout_ms) is not int or not 100 <= lock_timeout_ms <= 30000:
