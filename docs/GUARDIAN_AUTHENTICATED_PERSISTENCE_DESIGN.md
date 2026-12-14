@@ -142,3 +142,23 @@ The current SQLite repository is only a transactional reference adapter. It has 
 
 ### Explicit limits
 The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provider, key ACL/provisioning/rotation, protected HKLM monotonic-anchor DACL, SQLite transaction integration, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
+
+
+## 2026-12-14 — CNG key ACL principal-policy foundation
+
+The CNG signer now requires an explicit maintenance SID whenever protected ACL verification is enabled. Its principal check requires:
+- a valid, distinct Guardian service SID and maintenance SID;
+- a protected, non-defaulted DACL with exactly two simple allow ACEs;
+- exactly those two SIDs, with the key owner equal to one of them;
+- no implicit SYSTEM/Administrators exception. SYSTEM is accepted only if it is explicitly supplied as the owner-authorized maintenance SID.
+
+The signer reports key_acl_principals_verified, deliberately not key_acl_verified. The Windows descriptor inspector parses ACE type/flags and principal SIDs, but does **not** validate ACE access masks. Microsoft documents NCRYPT_SECURITY_DESCR_PROPERTY and standard Windows access rights, but does not publish an authoritative generic mapping for persisted-key ACE masks across KSPs. We therefore do not assume file-object mapping or claim that this check proves signing-only access, prevents WRITE_DAC/WRITE_OWNER, or prevents key deletion/ACL modification.
+
+The production CNG key-ACL gate remains open until the exact Microsoft Platform Crypto Provider and any permitted Software KSP access-mask behavior is established and tested on Windows 11 with the actual service and maintenance tokens. No key is provisioned or used as authoritative production persistence by this principal-only check.
+
+The pure policy tests are in tests/test_guardian_windows_cng_policy.py and are included in the focused Guardian smoke suite.
+
+References:
+- [Key Storage Property Identifiers](https://learn.microsoft.com/en-us/windows/win32/seccng/key-storage-property-identifiers) — NCRYPT_SECURITY_DESCR_PROPERTY and key usage/export properties.
+- [Standard Access Rights](https://learn.microsoft.com/en-us/windows/win32/secauthz/standard-access-rights) — DELETE, READ_CONTROL, WRITE_DAC and WRITE_OWNER.
+- [CNG Key Storage Providers](https://learn.microsoft.com/en-us/windows/win32/seccertenroll/cng-key-storage-providers) — provider differences and TPM-backed Platform Crypto Provider.
