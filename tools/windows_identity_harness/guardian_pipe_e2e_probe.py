@@ -26,8 +26,12 @@ import zipfile
 
 from guardian.windows_ipc_service import GuardianExecutorPipeService
 import guardian.windows_ipc_service as ipc_service_module
+from guardian.windows_ipc import create_guardian_executor_pipe
 from guardian.windows_job import WindowsJobSupervisor, get_appcontainer_local_data_path
-from guardian.windows_identity import inspect_current_process_user_sid
+from guardian.windows_identity import (
+    close_guardian_named_pipe,
+    inspect_current_process_user_sid,
+)
 from tests.test_guardian_action_gateway import GuardianActionGatewayTests
 from tools.windows_identity_harness import appcontainer_probe as app_probe
 
@@ -127,6 +131,49 @@ def main() -> int:
         # Create the real AppContainer Executor process first. Its exact PID,
         # creation FILETIME, session, user SID and package SID are inspected
         # through the retained supervisor handle by for_managed_executor().
+        expected_executor = supervisor.appcontainer_peer_expectation(
+            executor_process,
+            expected_appcontainer_sid=package_sid,
+        )
+        squat_pipe_name = (
+            rf"\\\\.\\pipe\\LOCAL\\JARVIS.Guardian.Squat-{uuid.uuid4().hex}"
+        )
+        attacker_pipe = create_guardian_executor_pipe(
+            squat_pipe_name,
+            guardian_service_sid=SERVICE_SID_FOR_TEST,
+            executor_user_sid=expected_executor.user_sid,
+            executor_appcontainer_sid=expected_executor.appcontainer_sid,
+            client_session_id=expected_executor.session_id,
+        )
+        ipc_service_module.verify_current_process_service_identity = (
+            lambda _expected: None
+        )
+        try:
+            squat_service = GuardianExecutorPipeService(
+                pipe_name=squat_pipe_name,
+                guardian_service_sid=SERVICE_SID_FOR_TEST,
+                expected_executor=expected_executor,
+                gateway=fixture.gateway,
+            )
+        finally:
+            ipc_service_module.verify_current_process_service_identity = (
+                original_service_identity_check
+            )
+        try:
+            squat_result = squat_service.serve_next_connection(
+                timeout_ms=1000, max_messages=1
+            )
+        finally:
+            close_guardian_named_pipe(attacker_pipe)
+        if squat_result.accepted or squat_result.messages_processed != 0:
+            raise AssertionError(
+                "Guardian accepted a same-user endpoint-squatted pipe instance"
+            )
+        print(
+            "[PASS] Same-user endpoint squatting rejected by first-instance "
+            "Guardian pipe creation before any authenticated session."
+        )
+
         executor_process = supervisor.launch_appcontainer(
             str(runtime_executable),
             args=(
