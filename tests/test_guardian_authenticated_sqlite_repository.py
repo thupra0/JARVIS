@@ -243,13 +243,12 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         finally:
             connection.close()
 
+        old_anchor = self.anchor.value
         with self.assertRaises(AuthenticatedPersistenceError):
             self.commit_event()
-        with self.assertRaises(AuthenticatedPersistenceError):
-            self.repository.load_state()
-        reopened = self.make_repository()
-        with self.assertRaises(AuthenticatedPersistenceError):
-            reopened.load_state()
+        # The transaction is rolled back before the anchor is advanced.
+        self.assertEqual(self.anchor.value, old_anchor)
+        self.assertEqual(self.repository.load_state().revision, 0)
 
     def test_first_install_does_not_report_success_when_insert_trigger_tampers(self):
         connection = sqlite3.connect(self.path)
@@ -271,9 +270,9 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
 
         with self.assertRaises(AuthenticatedPersistenceError):
             self.initialize()
-        self.assertIsNotNone(self.anchor.value)
-        with self.assertRaises(AuthenticatedPersistenceError):
-            self.repository.load_state()
+        # The first-install transaction is rolled back; no anchor is created.
+        self.assertIsNone(self.anchor.value)
+        self.assertIsNone(self.repository.load_state())
 
     def test_missing_anchor_fails_closed(self):
         self.initialize()
