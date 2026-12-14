@@ -397,3 +397,13 @@ Run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) pa
 - [ ] Integrate a provisioned CNG signer with authoritative provider-specific key ACL semantics.
 - [ ] Add actual power-loss/process-crash ordering and backup/restore acceptance on Windows 11.
 - [ ] Wire the adapter into GuardianController only after key custody, anchor and recovery acceptance; keep current repository non-authoritative.
+
+
+### Authenticated SQLite prototype hosted validation
+
+- [x] Validate the repository, tamper, trigger, concurrent-writer and crash-ordering reference tests in hosted Windows run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937): **17/17 jobs passed**.
+- [x] Focused Guardian smoke passed **187 tests**; Python 3.15 full suite passed **833 tests**.
+- [x] All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
+- [ ] Implement a real protected HKLM anchor with atomic cross-process CAS and DACL.
+- [ ] Provision CNG key with provider-specific access-mask verification; current code checks principals only.
+- [ ] Add owner Windows 11 power-loss, process-crash, backup/restore and service-identity acceptance before controller integration.
