@@ -612,3 +612,13 @@ Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/
 
 ### Explicit limits
 The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provider, key ACL/provisioning/rotation, protected HKLM monotonic-anchor DACL, SQLite transaction integration, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
+
+
+## 2026-12-14 — Immediate next Guardian work after generic launch hardening
+
+- [ ] Validate latest branch CI for the generic PROC_THREAD_ATTRIBUTE_JOB_LIST launch change and inspect every failure, including Python 3.15 and the native Windows Job Object harness.
+- [ ] If hosted tests pass, review the process-supervision API contract and decide whether the in-call creator-death uncertainty can be bounded by authoritative Windows documentation. If not, retain the explicit blocker; do not infer atomic rollback from finite trials.
+- [ ] Implement the protected HKLM monotonic anchor and CNG/SQLite integration only as a fail-closed prototype with mocked tests first; production use remains blocked until key provisioning, ACL and Windows 11 acceptance.
+- [ ] Implement Windows WebAuthn challenge/credential verification foundations only with a real trusted-display plan; do not enable RESUME or DISENGAGE until Windows 11 integration and same-user spoof testing pass.
+- [ ] Build a restricted Guardian service host/installer only after the service identity, service DACL, pipe DACL, key/anchor ACL and startup-frozen acceptance matrix is complete. Do not install or elevate on the owner's machine.
+- [ ] Continue integrated same-user bypass tests and maintain empty production operation registry.
