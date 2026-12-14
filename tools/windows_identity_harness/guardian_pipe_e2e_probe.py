@@ -7,10 +7,10 @@ real repository components.
 
 Only the service-account identity gate is substituted: the server host is a
 standard-user process, not an installed NT SERVICE\\JARVISGuardian process.
-The client test connector binds the server PID to the connected pipe and
-inspects its real process token, but intentionally does not assert the
-Guardian service SID. This probe therefore does not replace SCM/service-SID
-acceptance on the owner's Windows 11 machine.
+The client test connector binds the connected pipe to the expected server PID
+and same user SID but does not verify the Guardian service SID. This probe
+therefore does not replace SCM/service-SID acceptance on the owner's Windows
+11 machine.
 """
 from __future__ import annotations
 
