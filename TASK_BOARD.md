@@ -653,8 +653,8 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 
 ### Authenticated SQLite prototype hosted validation complete
 
-- [x] Run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed 17/17 jobs.
-- [x] Focused Guardian smoke passed 187 tests; Python 3.15 full suite passed 833 tests.
+- [x] Run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed 17/17 jobs.
+- [x] Focused Guardian smoke passed 212 tests; Python 3.15 full suite passed 859 tests.
 - [x] All 15 Python matrix jobs, repository-wide compile, native Job Object harness, AppContainer/IPC E2E and bounded scanner passed.
 - [ ] Concrete protected HKLM anchor with cross-process CAS, CNG key provisioning/access-mask policy, protected DB ACL and Windows 11 crash/recovery acceptance remain open.
 - [ ] Keep authenticated repository out of GuardianController until production gates pass.
