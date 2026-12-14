@@ -9,8 +9,9 @@ software KSP is accepted only when a caller explicitly sets
 require_hardware=False (intended for disposable CI keys).
 
 When hardware mode is used, the key DACL must be protected and grant access
-only to SYSTEM and the provisioned Guardian service SID. This adapter verifies
-that policy but does not provision the key or its ACL.
+only to the provisioned Guardian service SID and an explicitly configured
+maintenance SID. The adapter verifies owner/principal structure only; it does
+not prove provider-specific access-mask semantics or provision the key/ACL.
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ _NCRYPT_IMPL_HARDWARE_FLAG = 0x00000001
 _NCRYPT_IMPL_SOFTWARE_FLAG = 0x00000002
 _KEY_NAME_RE = re.compile(r"^[A-Za-z0-9._ -]{1,128}$")
 _SERVICE_SID_RE = re.compile(r"^S-1-5-80-(?:[0-9]+-){4}[0-9]+$")
-_SYSTEM_SID = "S-1-5-18"
+_SID_RE = re.compile(r"^S-1-(?:[0-9]+-){1,14}[0-9]+$")
 
 
 class CngKeyPolicyError(RuntimeError):
@@ -48,7 +49,7 @@ class CngEcdsaP256KeyInfo:
     key_usage: int
     implementation_type: int
     key_id: str
-    key_acl_verified: bool
+    key_acl_principals_verified: bool
 
 
 def validate_guardian_key_acl(
@@ -57,15 +58,25 @@ def validate_guardian_key_acl(
     dacl_protected: bool,
     ace_count: int,
     guardian_service_sid: str,
+    maintenance_sid: str,
 ) -> None:
     if type(guardian_service_sid) is not str or _SERVICE_SID_RE.fullmatch(guardian_service_sid) is None:
         raise CngKeyPolicyError("CNG_GUARDIAN_SERVICE_SID_INVALID")
-    expected = {_SYSTEM_SID, guardian_service_sid}
-    if owner_sid not in expected:
+    if type(maintenance_sid) is not str or _SID_RE.fullmatch(maintenance_sid) is None:
+        raise CngKeyPolicyError("CNG_MAINTENANCE_SID_INVALID")
+    if maintenance_sid == guardian_service_sid:
+        raise CngKeyPolicyError("CNG_MAINTENANCE_SID_MUST_BE_DISTINCT")
+    expected = {guardian_service_sid, maintenance_sid}
+    if type(owner_sid) is not str or owner_sid not in expected:
         raise CngKeyPolicyError("CNG_KEY_OWNER_UNTRUSTED")
     if type(dacl_protected) is not bool or not dacl_protected:
         raise CngKeyPolicyError("CNG_KEY_DACL_NOT_PROTECTED")
-    if type(allowed_sids) is not tuple or set(allowed_sids) != expected or len(allowed_sids) != 2:
+    if (
+        type(allowed_sids) is not tuple
+        or len(allowed_sids) != 2
+        or any(type(sid) is not str for sid in allowed_sids)
+        or set(allowed_sids) != expected
+    ):
         raise CngKeyPolicyError("CNG_KEY_DACL_PRINCIPALS_UNEXPECTED")
     if type(ace_count) is not int or ace_count != 2:
         raise CngKeyPolicyError("CNG_KEY_DACL_ACE_COUNT_INVALID")
@@ -81,6 +92,7 @@ class CngEcdsaP256Signer:
         *,
         require_hardware: bool = True,
         guardian_service_sid: str | None = None,
+        maintenance_sid: str | None = None,
         require_acl: bool | None = None,
     ):
         if type(require_hardware) is not bool:
@@ -96,6 +108,13 @@ class CngEcdsaP256Signer:
             or _SERVICE_SID_RE.fullmatch(guardian_service_sid) is None
         ):
             raise CngKeyPolicyError("CNG_GUARDIAN_SERVICE_SID_REQUIRED")
+        if require_acl and (
+            type(maintenance_sid) is not str
+            or _SID_RE.fullmatch(maintenance_sid) is None
+        ):
+            raise CngKeyPolicyError("CNG_MAINTENANCE_SID_REQUIRED")
+        if require_acl and maintenance_sid == guardian_service_sid:
+            raise CngKeyPolicyError("CNG_MAINTENANCE_SID_MUST_BE_DISTINCT")
         if (
             type(provider_name) is not str
             or not provider_name
@@ -142,7 +161,7 @@ class CngEcdsaP256Signer:
             if key_usage != _NCRYPT_ALLOW_SIGNING_FLAG:
                 raise CngKeyPolicyError("CNG_KEY_USAGE_NOT_SIGNING_ONLY")
 
-            key_acl_verified = False
+            key_acl_principals_verified = False
             if require_acl:
                 try:
                     descriptor = self._api.get_key_security_descriptor(
@@ -159,8 +178,9 @@ class CngEcdsaP256Signer:
                     dacl_protected,
                     ace_count,
                     guardian_service_sid,
+                    maintenance_sid,
                 )
-                key_acl_verified = True
+                key_acl_principals_verified = True
 
             public_blob = self._api.export_public_blob(self._key)
             self.key_id = "p256-" + hashlib.sha256(public_blob).hexdigest()[:32]
@@ -173,7 +193,7 @@ class CngEcdsaP256Signer:
                 key_usage=key_usage,
                 implementation_type=implementation_type,
                 key_id=self.key_id,
-                key_acl_verified=key_acl_verified,
+                key_acl_principals_verified=key_acl_principals_verified,
             )
         except Exception:
             self.close()
