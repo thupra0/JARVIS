@@ -599,6 +599,15 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 
 - [x] Add in-memory one-use challenge ledger with transition/runtime/epoch/revision/state/request/digest binding.
 - [x] Add expiry, one-outstanding-per-purpose, concurrent verification reservation, snapshot recheck, cancellation and invalid-attempt cooldown.
-- [x] Add 19 synthetic tests and include them in Guardian smoke.
+- [x] Add 20 synthetic tests and include them in Guardian smoke.
 - [ ] Native Windows WebAuthn, credential enrollment/storage, signature/UP/UV/RP-ID/origin verification, trusted display, durable lockout and controller integration remain open.
 - [ ] Do not enable protected transitions from this prototype.
+
+
+### WebAuthn challenge lifecycle — hosted validation complete
+
+- [x] In-memory one-use transition challenge ledger with runtime/epoch/revision/state/request/digest binding.
+- [x] Expiry, replay, concurrency, stale snapshot, cancellation and five-attempt cooldown coverage.
+- [x] 20 synthetic tests included in focused Guardian smoke.
+- [x] Run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed 17/17 jobs; smoke 152 tests; Python 3.15 full suite 797 tests.
+- [ ] Native Windows WebAuthn, credential provisioning, trusted UI, durable lockout and GuardianController integration remain open.
