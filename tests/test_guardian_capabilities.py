@@ -348,7 +348,8 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
     def test_guardian_owned_operation_policy_is_used_by_capability_ledger(self):
         policy = GuardianActionPolicy(
             GuardianOperationRegistry((GuardianOperationSpec(
-                "files.read", 1, "READ_ONLY", "IDEMPOTENT", False, 1000, 512
+                "files.read", 1, "READ_ONLY", "IDEMPOTENT", False, 1000, 512,
+                freeze_policy="CANCEL_BEFORE_SIDE_EFFECT",
             ),)),
             allowed_executor_principals=frozenset({"executor-role-1"}),
         )
