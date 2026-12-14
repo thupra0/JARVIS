@@ -417,3 +417,12 @@ Hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994
 Researched Microsoft's CreateProcessAsUserW contract: the caller typically needs SeIncreaseQuotaPrivilege and may need SeAssignPrimaryTokenPrivilege; interactive winsta0\default launch also requires DACL changes to both the window station and desktop. F8 forbids granting those privileges and no desktop ACL mutation path is approved. The route may be infeasible under the restricted service identity; actual token inventory is mandatory, and absent privileges mean fail closed.
 
 Researched native WebAuthNAuthenticatorGetAssertion: its HWND is the window used to display the UI. A Session 0 service cannot assume an interactive HWND, and the HWND parameter does not prove that the exact transition details were shown securely. Trusted interactive display and same-user spoof/overlay acceptance remain blocking. No service installation, elevation, privilege change, owner Windows 11 experiment, protected action or merge occurred.
+
+
+## 2026-12-14 — WebAuthn concurrent cooldown race closure
+
+A review of the in-memory challenge ledger identified a race: a successful assertion could begin verification before the invalid-attempt threshold was reached, then complete after a concurrent set of invalid assertions triggered cooldown. The success path previously cleared the cooldown. The ledger now rechecks cooldown under its lock at final challenge consumption and refuses success if cooldown became active. Added a deterministic concurrency regression test and corrected the verifier-infrastructure-error test name. Challenge-ledger tests: 21.
+
+Hosted Windows validation for final code head: run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011), 17/17 jobs passed. Python 3.11–3.15 matrix, three repetitions per version. Python 3.15 run 1/3 passed 153 focused Guardian smoke tests, 798 full-suite tests, repository-wide compile, Job Object supervisor adapter and failure-path harness. Dedicated AppContainer isolation and bounded credential-sweep jobs passed.
+
+Still not production WebAuthn: verifier remains injected, no native assertion parsing/signature/credential validation, trusted display, protected credential store, durable cross-process lockout or GuardianController integration. Owner Windows 11 acceptance and service identity constraints remain blockers. No protected transitions enabled.
