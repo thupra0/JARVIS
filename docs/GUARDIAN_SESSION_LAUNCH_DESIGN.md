@@ -87,7 +87,7 @@ A separate narrowly scoped privileged broker could potentially use Windows sessi
 ## Explicit non-solutions
 
 - Do not change Guardian to LocalSystem.
-- Do not add `SeTcbPrivilege`, `SeAssignPrimaryTokenPrivilege` or `SeIncreaseQuotaPrivilege` to Guardian as a convenience.
+- Do not grant `SeTcbPrivilege`, `SeImpersonatePrivilege`, `SeAssignPrimaryTokenPrivilege` or `SeIncreaseQuotaPrivilege` to Guardian. The prototype may use only privileges already present and enabled; missing privileges mean fail closed.
 - Do not enable `SERVICE_INTERACTIVE_PROCESS` or interact with the Session 0 desktop.
 - Do not trust a broker-supplied PID, path, parent PID, role string, package SID or session ID as proof of the exact launched process.
 - Do not treat the current same-session named-pipe probe as cross-session acceptance.
@@ -99,31 +99,18 @@ A separate narrowly scoped privileged broker could potentially use Windows sessi
 2. Verify the pure session-qualified namespace transformation for a target session different from the session embedded in the API-returned base path.
 3. Keep the service pipe bound to an explicit expected session and require the connected pipe's OS-reported client session to match.
 4. Preserve exact PID + creation FILETIME checks wherever a trusted retained process handle exists.
-5. Design and review a cross-session process-instance binding mechanism before composing a production user-session bootstrap with the Guardian service.
+5. Prototype and review the Guardian-owned client-token launch route using only existing service-token privileges; if its exact process-instance binding cannot be proven, keep the production boundary blocked and do not substitute a user-session bootstrap.
 6. Run actual multi-session tests on Windows 11 with the real restricted service identity before calling the boundary accepted.
 
 ## Delegated F8 decision and remaining implementation gates (2026-12-14)
 
-The following are not approved by this design note:
-
-1. Whether to authorize a Guardian-owned client-token launch prototype: impersonate a same-user interactive pipe client, duplicate its primary token, and use `CreateProcessAsUserW` to start only a fixed AppContainer Executor. If the required privileges are absent, may the install-time maintenance process grant only the specifically required privileges to the restricted virtual service account?
-2. Whether the installation-time maintenance process may register a protected Task Scheduler logon task, or whether the owner must manually start JARVIS from the desktop.
-3. Which cross-session process-instance binding mechanism is acceptable against the same-user attacker.
-4. Whether a per-user logon-triggered bootstrap is an acceptable fallback if Guardian cannot safely use the client-token route.
-5. Whether a separate narrowly scoped privileged launcher is categorically prohibited or may be researched as a last resort.
-
-Until these questions and the technical binding are resolved, the production launch boundary remains **BLOCKED**. This note does not change F2, F7, or any other owner decision.
-
-
-## Delegated decision update — 2026-12-14
-
-F8 is no longer an unanswered policy question. The owner delegated the choice and the selected boundary is recorded in DECISIONS.md §12.7:
+The owner delegated this design choice. The selected offline prototype boundary is recorded in DECISIONS.md §12.7:
 
 - Prototype only a Guardian-owned, fixed-operation client-token launch route using CreateProcessAsUserW for provisioned AppContainer binaries.
-- Do not grant SeImpersonatePrivilege, SeIncreaseQuotaPrivilege or SeAssignPrimaryTokenPrivilege. If the required privileges are not already present and enabled, fail closed and stop this route.
+- Guardian must derive the client token from its own launch pipe, validate the actual owner/session/logon/integrity/elevation facts, revert impersonation immediately, create the fixed worker suspended with no inherited handles, assign the exact Job Object before resume, verify its AppContainer token/session/image, and retain the original process/thread handles.
+- Do not grant SeImpersonatePrivilege, SeIncreaseQuotaPrivilege, SeAssignPrimaryTokenPrivilege or SeTcbPrivilege. Use only privileges already present and enabled under the approved restricted service token. If any required privilege or API precondition is absent, fail closed.
 - Do not fall back to LocalSystem, WTSQueryUserToken, Task Scheduler, a privileged broker or a user-session bootstrap that claims process identity.
-- No service install, privilege change, elevation or machine-level test is authorized here.
-- The API combination, desktop ACLs and exact process-instance binding still require Windows 11 local acceptance. This document is a prototype design, not proof of a working launcher.
+- Remaining proof: actual service-token privilege inventory; CreateProcessAsUserW + SECURITY_CAPABILITIES + Job Object compatibility; desktop/window-station ACLs; exact PID/creation-time binding; process/thread DACLs; cross-session named-pipe client session; endpoint squatting and same-user impersonation tests.
+- This authorizes offline code/probe development only. It does not authorize service installation, elevation, privilege assignment, Task Scheduler registration, system-wide security changes, real automation or ERP access.
 
-
-Any older sentence in this document describing F8 as OPEN is superseded by the 2026-12-14 delegated decision above. No service privilege grant, service installation, elevation or machine-level change is approved.
+Until the prototype and Windows 11 acceptance prove the exact process-instance binding, the production launch boundary remains BLOCKED.
