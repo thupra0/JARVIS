@@ -1,0 +1,130 @@
+# Guardian Authenticated Persistence and Anti-Rollback Design
+
+**Status:** selected design direction; no production CNG key or registry-anchor adapter exists.  
+**Authority:** owner-delegated decisions in DECISIONS.md §12.6.  
+**Threat model:** same-user standard-user malware is in scope; local administrator and kernel compromise are out of scope.  
+**Budget:** Windows CNG/KSP, SQLite and registry APIs only.
+
+## 1. Security objective
+
+SQLite provides transactional consistency, compare-and-swap and crash recovery mechanics. It does not by itself prove who wrote a row, detect a valid old database restored over a newer one, or protect its path from another same-user process. Production Guardian therefore requires two independent protections:
+
+1. authenticated, ordered state/audit records signed by a Guardian-owned private key protected by Windows CNG/KSP; and
+2. a separate machine-local monotonic revision/digest anchor in an HKLM registry key whose DACL excludes the ordinary user and permits only the Guardian service SID plus the narrowly scoped maintenance identity.
+
+The local administrator/kernel are outside the current threat model and may be able to take ownership or roll back machine state. Do not claim protection against them.
+
+## 2. Selected cryptographic record format
+
+Use ECDSA P-256 with SHA-256 through CNG for the initial record-signing prototype.
+
+Each committed state record contains:
+- record schema version;
+- monotonically increasing database revision;
+- Guardian state, state epoch and runtime ID;
+- canonical timestamp/sequence metadata;
+- previous audit-chain digest;
+- current audit-chain digest;
+- signing-key identifier;
+- signature over the canonical, length-delimited record bytes.
+
+Each audit event contains:
+- monotonically increasing sequence number;
+- event type, Guardian state, state epoch and original action epoch where applicable;
+- request/operation identifiers and bounded reason code;
+- previous event digest;
+- current event digest;
+- signing-key identifier and signature.
+
+Canonical encoding must reject unknown fields, invalid Unicode, duplicate keys, overlong values, invalid enums, negative counters, overflow and trailing bytes. Do not sign JSON whose serialization rules are not fixed. Use a versioned binary or rigorously canonical format.
+
+The private signing key must never be exported to Python or written beside the database. Guardian asks CNG/KSP to sign a digest through the key handle. Public key material and key identifier may be stored in the protected provisioning record.
+
+## 3. Key storage
+
+Preferred provider: Microsoft Platform Crypto Provider backed by TPM, when the target device supports it and Windows 11 tests verify the behaviour. Fallback: Microsoft Software Key Storage Provider with an explicit security descriptor restricting the key container to the Guardian service SID and the owner-authorized maintenance identity.
+
+- Use a non-exportable private signing key where the provider supports that property.
+- Verify provider support for key security descriptors; do not assume every KSP honours the same properties.
+- Query and verify the actual key-container DACL after provisioning.
+- Guardian must be unable to export the private key through the ordinary runtime interface.
+- Maintenance key rotation is an audited operation. Keep old public keys available only for validating historical records; old private keys are retired after the migration/recovery policy is satisfied.
+- If the required KSP, algorithm, ACL or non-exportability property is unavailable, fail closed. Do not fall back to a plaintext file, environment variable, DPAPI machine blob accessible to all users, or key embedded in source.
+
+## 4. Monotonic anchor
+
+Store one bounded binary value under a protected HKLM key, containing:
+- anchor schema version;
+- highest committed Guardian database revision;
+- Guardian runtime ID;
+- state-record digest;
+- audit sequence;
+- audit-chain head digest;
+- key identifier.
+
+The registry key DACL must grant write access only to the Guardian service SID and the owner-authorized maintenance identity. The ordinary interactive user receives no write access. Verify the effective DACL after installation and test standard-user read/write attempts. Do not assume the key is protected merely because it is under HKLM.
+
+The anchor is not a distributed transaction with SQLite. Use this fail-closed commit protocol:
+
+1. Construct and sign the next state record and audit event.
+2. Commit both to SQLite in one transaction using BEGIN IMMEDIATE and revision compare-and-swap.
+3. Atomically replace the single registry anchor value with the new revision and digests.
+4. Only after the anchor update succeeds may the controller treat the commit as durable and continue with any action gate opening.
+
+If Guardian crashes after step 2 but before step 3, SQLite is ahead of the anchor. Startup detects the mismatch and remains unavailable/FROZEN. If the registry update fails, Guardian closes the action gate and refuses further protected work. Never roll the anchor backwards to match the database.
+
+## 5. Startup verification
+
+Before the controller becomes available:
+
+1. Open the protected CNG key and verify its key identifier/provider/ACL expectations.
+2. Read the anchor from HKLM and validate its schema and bounded fields.
+3. Open SQLite read-only first; run SQLite integrity/schema checks.
+4. Verify every record needed to reconstruct current state and the audit chain, including signatures, sequence continuity and previous-digest links.
+5. Compare the database's final revision, runtime ID, state digest, audit sequence and chain head with the registry anchor.
+6. Reject any rollback, gap, duplicate sequence, missing event, invalid signature, stale key ID, anchor mismatch or missing key.
+7. If all checks pass, only then apply the already-approved startup rule: prior RUNNING/FROZEN becomes a new FROZEN runtime; interrupted DISENGAGING remains blocked; DISENGAGED remains terminal for ordinary startup.
+
+A missing database with a nonempty anchor, an empty database with a populated anchor, or a database ahead/behind the anchor is not a first install. It is an integrity failure requiring maintenance review.
+
+## 6. Backup and recovery
+
+- Backups are authenticated snapshots, not authority to lower the current anchor.
+- Restoring an older backup must produce an anchor mismatch and fail closed.
+- Do not automatically restore a backup, reset the anchor, delete records or create a fresh RUNNING state.
+- Owner-authorized maintenance may inspect candidate backups and process state, but it cannot declare old actions completed from worker markers alone.
+- Recovery may create a new FROZEN runtime only after independent evidence establishes that all required prior processes and external resources are safe. If that cannot be established, retain a blocked/incomplete status.
+- Anchor reset or key replacement requires a separately audited owner-authorized maintenance ceremony and explicit evidence that the old state cannot safely be resumed.
+
+## 7. Required tests
+
+### Pure/synthetic
+- canonical record serialization and signature verification;
+- tampered state, event, chain digest, sequence and key identifier;
+- deletion, insertion, reordering and duplication of audit rows;
+- SQLite rollback to a valid older snapshot;
+- database ahead of anchor, anchor ahead of database and missing anchor;
+- crash injection between SQLite commit and registry anchor update;
+- failed signature, unavailable KSP, key rotation and retired-key validation;
+- backup restore and no automatic rollback repair.
+
+### Windows 11 integration
+- TPM Platform Crypto Provider availability and signing;
+- Software KSP fallback, key non-exportability and key-container DACL;
+- service SID access and standard-user denial for the key container;
+- HKLM anchor DACL and standard-user write denial;
+- registry value atomic replacement and crash/reboot consistency;
+- real Guardian service startup fails closed on every mismatch;
+- maintenance recovery audit and new-FROZEN initialization.
+
+## 8. Microsoft references
+
+- CNG Key Storage Providers, including Microsoft Software and Platform Crypto Providers: https://learn.microsoft.com/en-us/windows/win32/seccertenroll/cng-key-storage-providers
+- NCryptCreatePersistedKey: https://learn.microsoft.com/en-us/windows/win32/api/ncrypt/nf-ncrypt-ncryptcreatepersistedkey
+- NCryptFinalizeKey: https://learn.microsoft.com/en-us/windows/win32/api/ncrypt/nf-ncrypt-ncryptfinalizekey
+- CNG key storage architecture and key isolation: https://learn.microsoft.com/en-us/windows/desktop/SecCNG/key-storage-and-retrieval
+- CNG key security descriptor property: https://learn.microsoft.com/en-us/windows/win32/seccng/key-storage-property-identifiers
+
+## 9. Implementation status
+
+The current SQLite repository is only a transactional reference adapter. It has no authenticated record columns, signed audit chain, CNG provider integration, protected registry anchor, ACL verification or crash-ordering implementation. Do not wire it as authoritative production storage or enable protected actions until the complete integration and acceptance matrix passes.
