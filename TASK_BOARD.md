@@ -645,7 +645,7 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 
 - [x] Add signed state/audit SQLite repository and external anchor CAS protocol.
 - [x] Explicit FROZEN first install, full verification, bounded audit history, strict row types and write-lock re-verification.
-- [x] SQLite-first/anchor-second ordering, poisoned failure state and post-anchor readback.
+- [x] SQLite-first/anchor-second ordering, poisoned failure state and in-transaction readback before SQLite COMMIT.
 - [x] Test trigger tampering, malformed storage types, history bounds and concurrent writers; 23 repository tests.
 - [ ] Concrete protected HKLM anchor, production CNG key provisioning/ACL, crash recovery, backup/restore and Windows 11 acceptance.
 - [ ] GuardianController integration remains blocked; no production persistence claim.
