@@ -269,3 +269,15 @@ The scanner is still a bounded six-pattern sweep, not a complete secret/privacy 
 - [x] Verify the Windows PowerShell 5.1 tracked-file/reachable-history sweep passed and the PowerShell 7 synthetic current-file/history detection plus value-redaction checks passed.
 
 This validates the tested hosted Windows Server 2025 prototype paths only. It does not validate the owner's Windows 11 installation, a real restricted SCM Guardian service, real Session 0 to interactive Executor transport, production key custody, WebAuthn enrollment/verification, authenticated anti-rollback persistence, production cross-process emergency controls, full descendant termination evidence, or same-user integrated red-team. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+
+## 2026-12-14 — Python 3.15 CI completion
+
+- Re-fetched PR #11, its workflow, and the project rules/architecture/decisions before reconciling CI status.
+- Confirmed workflow commit `598310675df5f655d44da5636e7a66a1a408b5a07b8ae00538fdc6fad4999cf0` is the current PR #11 head.
+- GitHub Actions run [49248272984](https://github.com/thupra0/JARVIS/actions/runs/49248272984) completed successfully: **17/17 jobs**. This includes 15 Python jobs across 3.11–3.15 (three repetitions per version), the standard-user AppContainer probe and bounded credential sweep.
+- Verified all three Python 3.15 jobs passed repository-wide `python -m compileall -q .`, full unit suite, focused security/IPC/Executor tests, Job Object tests and AppContainer probes. Retrieved the Python 3.15 run 1/3 job log; it explicitly reports **724 tests** and **OK**. The other Python 3.15 repetitions also show successful compile and full-suite steps.
+- The previous commit-specific run lookup had returned an empty list, but the canonical Actions run listing subsequently exposed the completed run. No workflow trigger modification was needed; the run was a `pull_request` event for PR #11.
+- Updated continuity documentation and PR #11 validation summary. No source code or workflow changes were needed beyond the already-committed Python 3.15 matrix and repository-wide compile step.
+
+Hosted runners are Windows Server, not the owner's Windows 11 laptop. The six-pattern scanner is not a comprehensive secret/privacy audit. No service installation, elevation, privilege change, protected action, real desktop/ERP action or merge occurred. `main` remains untouched; Guardian remains **NOT PRODUCTION-READY**.
