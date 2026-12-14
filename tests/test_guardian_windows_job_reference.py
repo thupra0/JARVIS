@@ -58,7 +58,10 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
 
         def update(attributes, flags, attribute, value, size, previous, returned):
             captured["attribute"] = attribute
-            captured["job_handle"] = ctypes.cast(value, ctypes.POINTER(windows_job.HANDLE))[0].value
+            pointer = value if not isinstance(value, int) else ctypes.c_void_p(value)
+            captured["job_handle"] = ctypes.cast(
+                pointer, ctypes.POINTER(windows_job.HANDLE)
+            )[0].value
             return 1
 
         def create_process(*args):
@@ -625,7 +628,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "suspend count"):
                 supervisor.launch(sys.executable, ["-c", "pass"])
-            terminate.assert_called_once_with(710, 1)
+            terminate.assert_called_once_with(windows_job.HANDLE(710), 1)
             self.assertEqual(supervisor._processes, {})
             self.assertEqual(supervisor._pending_cleanup, {})
 
