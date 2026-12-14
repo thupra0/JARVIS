@@ -264,3 +264,17 @@ Owner review is requested on these separate questions before production implemen
 5. May a separate, narrowly scoped privileged session-launch broker be researched as a last resort, or is that category prohibited?
 
 **No authority is granted by this section.** It does not approve service installation, elevation, LocalSystem, new privileges, a Task Scheduler task, a privileged broker, real automation or ERP access. F2 and F7 remain unchanged. See `docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md`.
+
+## G. Delegated security decisions — 2026-12-14
+
+The owner has explicitly delegated the technical choices needed to advance Guardian to the assistant. The selected decisions are recorded in DECISIONS.md §12. This closes the policy-choice portion of F3, F4, F5, F6 and F8, but it does not close implementation or acceptance gates.
+
+- F3 — DECIDED: Windows local named pipes; first-instance creation, explicit DACL, remote-client rejection, mutual OS identity authentication and bounded framing. Existing code remains a prototype.
+- F4 — DECIDED: exact-action, one-use, short-lived capabilities bound to Executor process/connection, operation, canonical digest, request, epoch, runtime and expiry. Ambiguous acknowledgements are never retried.
+- F5 — DECIDED: Windows WebAuthn with user verification for resume and pre-DISENGAGE confirmation; no password, voice or AI fallback. Credential enrollment, trusted display and recovery remain unimplemented and block enablement.
+- F6 — DECIDED: each operation must declare CANCEL_BEFORE_SIDE_EFFECT, TERMINATE_AND_VERIFY, FINISH_TO_SAFE_POINT or OUTCOME_UNKNOWN. The last class is disabled; all unclassified operations are denied.
+- F8 — DECIDED FOR OFFLINE PROTOTYPING: investigate Guardian-owned CreateProcessAsUserW with fixed AppContainer binaries and only already-present service-token privileges. Do not grant new privileges. If required privileges are absent, fail closed; no LocalSystem, Task Scheduler or privileged-broker fallback is authorized.
+- B1/B2/B3/B4 — DECIDED AS DESIGN DEFAULTS: WebAuthn confirmation; five-second cooperative shutdown; bounded ten-second initial verification after an authorized termination request; interrupted DISENGAGING remains blocked; SQLite plus authenticated records and a separate protected monotonic anchor, with mismatch requiring owner-authorized recovery.
+- B6 — UNCHANGED: no independent reviewer has been appointed.
+
+These are assistant-selected choices under the owner's delegation, not implementation claims. No service installation, elevation, privilege change, local process experiment, protected operation or merge is authorized by this record. The full technical acceptance conditions and rationale are in DECISIONS.md §12.
