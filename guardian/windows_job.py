@@ -865,10 +865,11 @@ class WindowsJobSupervisor:
             raise ValueError("exit_code must be an unsigned 32-bit integer")
         if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
             raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
-        # Keep ownership stable through all waits. close(), wait(), and launch()
-        # cannot close/reuse a retained HANDLE while this method is waiting on it.
+        # Keep ownership stable through all waits. No new worker may enter
+        # after a shutdown request, even if this bounded wait is inconclusive.
         with self._lock:
             self._ensure_open()
+            self._termination_requested = True
             _check(
                 kernel32.TerminateJobObject(self._job, exit_code),
                 "TerminateJobObject",
