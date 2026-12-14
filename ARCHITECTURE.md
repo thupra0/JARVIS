@@ -211,3 +211,8 @@ These decisions resolve policy ambiguity, not technical acceptance. Guardian rem
 
 - Human resume and pre-DISENGAGE confirmation: see docs/GUARDIAN_WEBAUTHN_DESIGN.md. The WebAuthn credential and trusted display path are not implemented; protected transitions remain disabled.
 - Authenticated persistence and anti-rollback: see docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md. The current SQLite adapter remains a transactional reference only; CNG signing, audit chain, protected HKLM anchor and Windows ACL acceptance are not implemented.
+
+
+### Guardian process-launch containment checkpoint — 2026-12-14
+
+Both the generic WindowsJobSupervisor.launch() reference path and its AppContainer launch path now use PROC_THREAD_ATTRIBUTE_JOB_LIST to associate the suspended child with the supervisor's Job Object during CreateProcessW, verify membership from the retained process handle, and only then resume. The generic path also registers retained process/thread handles before resume and retains unresolved cleanup handles. This removes the deterministic post-return/pre-assignment interval from the generic path. It does not resolve creator termination while CreateProcessW is in progress, establish complete process-creation mediation, or prove non-process resource release. The supervisor remains a reference adapter, not wired into the production Guardian controller/service. See docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md §14.
