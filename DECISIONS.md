@@ -154,3 +154,68 @@ The 2026-12-11 AppContainer / multi-service direction was an engineering proposa
 4. **Updates and uninstall:** changes and removal require owner-authorized maintenance. Elevated work must run in a separate, narrowly scoped maintenance process, produce an audit trail, and require explicit owner approval for uninstall.
 5. **Separation of decisions:** this approval applies to Guardian only. Core/Executor OS identities, their process topology, interactive broker design, IPC authorization bootstrap, and production installation details beyond the Guardian model remain unresolved.
 6. **Security acceptance:** approval of the deployment model is not evidence that it is implemented or secure. Service/process DACLs, service token restrictions, same-user access denial, pipe authentication, recovery behaviour and maintenance boundaries must be tested before protected actions are enabled.
+
+
+
+## 12. Delegated Guardian security decisions — owner-authorized 2026-12-14
+
+The owner explicitly delegated selection of the safest engineering decisions for JARVIS to the assistant on 2026-12-14, with the instruction to use that trust conservatively. The following decisions are recorded as delegated choices, not as evidence that implementation or acceptance gates have passed. They preserve the same-user standard-user attacker model in §9 and the restricted Guardian service model in §11.
+
+### 12.1 IPC transport and server identity
+
+- Select Windows local named pipes for Guardian-to-Executor IPC on the initial Windows 11 target. Do not add loopback TCP, AF_UNIX or RPC as alternate production transports in v1.
+- Guardian creates the pipe with first-instance semantics, an explicit DACL, local-only/remote-client rejection and a bounded message protocol. The client must authenticate the real Guardian service identity before sending sensitive messages. Guardian must authenticate the actual Executor OS token, AppContainer role SID, session and exact process instance before releasing any session key.
+- Per-session HMAC framing is defense in depth for message integrity, sequence and replay detection. It is not a substitute for OS peer authentication or protected key provisioning.
+- Endpoint creation, client authentication, server authentication, role binding, endpoint squatting, duplicate service instances and cross-session operation all remain acceptance requirements. The existing pipe adapter is still a prototype.
+
+### 12.2 Authorization capability and retry semantics
+
+- Select one-use, short-lived, per-action Guardian capabilities. Bind each grant to the authenticated Executor connection/process instance, unique request ID, exact operation ID, canonical target/parameter digest, schema version, Guardian runtime ID, state epoch and expiry.
+- Guardian consumes the grant and registers the action as in-flight atomically before returning ACTION_STARTED. No handler may run before that authenticated response.
+- FREEZE closes the gate first, revokes every unused grant, cancels queued work and prevents new grants. Disconnect revokes unused grants. Started work remains unresolved until operation-specific terminal evidence is accepted.
+- Never retry a request after an ambiguous authorization, STARTED or completion acknowledgement. The caller must surface outcome-unknown and require reconciliation; a new request ID is not a retry of the old side effect.
+- Keep the production operation registry empty. The reference protocol's READ_ONLY/IDEMPOTENT restriction does not itself make an operation safe or authorize enabling it.
+
+### 12.3 Human authentication and emergency confirmation
+
+- Select the Windows WebAuthn API with Windows Hello or an external FIDO2 authenticator as the required cryptographic human-presence mechanism for FROZEN-to-RUNNING recovery and pre-DISENGAGE confirmation.
+- Guardian issues a fresh, random, one-use challenge bound to the exact transition, runtime ID, state epoch, expiry and confirmation digest. Guardian verifies the returned credential assertion and user-verification requirement against a provisioned public credential. A UI-supplied Boolean, voice command, model output, password typed into an untrusted broker, or cached approval is never proof.
+- No password/voice/AI fallback is permitted. If WebAuthn is unavailable, no credential is enrolled, the assertion is invalid, or the trusted confirmation/display path cannot be established, the operation is denied and Guardian remains in its current safe state. FREEZE remains immediate and requires no authentication.
+- Credential enrollment, public-key storage, recovery/replacement and trusted display of the exact operation are not implemented. Do not enable resume or DISENGAGE until those paths are independently reviewed and tested on Windows 11. The native WebAuthn API is a selected design direction, not a claim that a native application can safely display every transaction detail by itself.
+
+### 12.4 In-flight FREEZE policy
+
+Every operation must declare one of four explicit policies before it can enter the operation registry:
+
+1. CANCEL_BEFORE_SIDE_EFFECT: cancellation is acknowledged before any externally visible effect can begin.
+2. TERMINATE_AND_VERIFY: Guardian terminates the exact supervised process/job and independently verifies the required stopped predicate.
+3. FINISH_TO_SAFE_POINT: the operation reaches a narrowly defined, bounded safe point; no new side effects are allowed after FREEZE.
+4. OUTCOME_UNKNOWN: the effect cannot be proven cancelled, terminated or safely completed. Such operations are denied/disabled in v1 and must never be treated as successful cancellation.
+
+FREEZE always closes Guardian's authorization gate immediately, revokes unused capabilities, cancels queued work and blocks new actions without waiting for Executor acknowledgement. It does not roll back an already committed external effect. Until a particular operation has a tested policy and trustworthy evidence provider, it remains disabled.
+
+### 12.5 Process shutdown and interrupted recovery defaults
+
+- A worker receives a five-second cooperative shutdown window. After that, Guardian may request termination only through the exact retained Job Object/process handles after the production containment contract has been proven. It must wait for bounded termination evidence; a timeout, API success code, worker marker or empty process snapshot alone is not proof.
+- Use a ten-second initial verification window after a permitted termination request. If the required process/resource predicate is not proven, remain DISENGAGING, surface a stalled/incomplete result and preserve evidence. Do not retry by PID or declare DISENGAGED on timeout.
+- On restart after persisted RUNNING/FROZEN, initialize FROZEN with a new runtime/epoch. On persisted DISENGAGING, remain blocked; never restore the prior runtime. A separate owner-authorized maintenance recovery may create a new FROZEN runtime only after independent evidence establishes that all required prior processes and resources are safe. Missing, corrupt, rolled-back or ambiguous state blocks recovery.
+
+### 12.6 Authoritative persistence and key custody design
+
+- Retain SQLite for transactional state-plus-audit compare-and-swap, but do not treat SQLite alone as authoritative or tamper-resistant.
+- The production design must authenticate each state/audit record with a key held by Windows CNG/KSP under an ACL limited to Guardian and the owner-authorized maintenance identity. Prefer a TPM-backed provider when available; a software KSP fallback is acceptable only if its private key is non-exportable where supported and its key-container ACL is verified. Never store raw key material beside the database.
+- Maintain a separate machine-local monotonic revision/digest anchor under an HKLM key whose DACL permits only Guardian's service SID and the narrowly scoped maintenance identity to update it. A mismatch between SQLite and the anchor, a stale revision, a failed MAC, a missing key or a failed anchor update is fail-closed. Local administrator/kernel rollback is outside the initial threat model and must remain an explicit limitation.
+- Database/anchor updates are not a distributed transaction. Any crash between the two writes may produce a detectable mismatch; do not auto-repair or restore from backup. Require owner-authorized maintenance recovery and a new FROZEN runtime after independent reconciliation.
+- This is the selected design, not an implemented Windows key/registry adapter. Windows ACL, CNG provider, TPM availability, crash ordering and backup/restore acceptance remain open engineering work.
+
+### 12.7 Session 0 launch and privilege boundary
+
+- Approve offline prototyping of a Guardian-owned, narrowly typed client-token launch path using CreateProcessAsUserW only for fixed, provisioned AppContainer binaries. The service must derive the client token from a Guardian-owned launch pipe, validate owner SID, active nonzero session, logon SID, integrity/elevation state and expected token restrictions, immediately revert impersonation, and never accept caller-supplied executable paths, commands, environment, arbitrary arguments or handles.
+- Do not grant SeImpersonatePrivilege, SeIncreaseQuotaPrivilege or SeAssignPrimaryTokenPrivilege to the Guardian service as part of this decision. The prototype may use only privileges already present and enabled under the approved service token. If the exact required privileges or API preconditions are absent, it must fail closed; do not switch to LocalSystem, WTSQueryUserToken, Task Scheduler or a privileged broker as a workaround.
+- Create only suspended workers, pass no inherited handles across sessions, assign the exact Job Object before resume, verify the AppContainer token/session/image and retain the original process/thread handles. The AppContainer SECURITY_CAPABILITIES attribute combination with CreateProcessAsUserW must be proven, not assumed.
+- This decision permits offline code/probe development only. It does not approve service installation, privilege assignment, elevation, Task Scheduler registration, system-wide security changes, real automation or ERP access. A real Windows 11 multi-session acceptance test remains mandatory.
+
+### 12.8 Independent review and protected operations
+
+- No independent reviewer is appointed by this delegation. Prepare a complete review bundle, but do not represent any AI or tool as an independent reviewer until the owner explicitly appoints it.
+- Protected operations remain disabled until integrated production components, same-user red-team tests, independent review and owner Windows 11 acceptance all pass. A green hosted CI run is necessary evidence, not production acceptance.
