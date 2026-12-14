@@ -174,7 +174,7 @@ Implemented:
 - Explicit first-install initialization to FROZEN only. Existing state, audit history or anchor is never silently adopted or repaired.
 - Optimistic revision checking, BEGIN IMMEDIATE, then complete re-verification of state, audit chain and anchor after taking the write lock.
 - SQLite commits first, followed by external anchor compare-and-swap. Failed/ambiguous anchor updates poison the repository and leave a mismatch that fails closed.
-- Post-anchor-commit full read verifies exact committed state, audit sequence and head digest before success is returned. Trigger-induced record tampering cannot be reported as a successful commit.
+- in-transaction full read verifies before SQLite COMMIT exact committed state, audit sequence and head digest before success is returned. Trigger-induced record tampering cannot be reported as a successful commit.
 - Audit-tail reads and reconstruction of unresolved action IDs from start/completion/abort events.
 
 The test suite covers first-install, signed commit, stale revision, unresolved-action reconciliation, anchor loss/rollback/CAS failure, state/audit/anchor tampering, malformed SQLite storage types, bounded history, malicious SQLite triggers and concurrent repository writers.
