@@ -666,3 +666,12 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Trusted interactive transaction display and same-user spoof/overlay acceptance.
 - [ ] Durable cross-process attempt guard and GuardianController integration.
 - [ ] Owner Windows 11 acceptance under the exact restricted Guardian service identity, including CreateProcessAsUserW privilege inventory and desktop ACL review.
+
+
+## 2026-12-14 — CNG key ACL follow-up
+
+- [x] Validate 11-test CNG principal-policy suite in all Python matrix jobs and focused Guardian smoke; run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17.
+- [ ] Determine the exact access-mask semantics for the Microsoft Platform Crypto Provider and any permitted Software KSP. Do not use generic file-object mapping as a substitute.
+- [ ] On Windows 11, inspect the real key descriptor and verify actual access for the restricted Guardian service token and explicit maintenance token, including denial of same-user user SID access and no unauthorized DACL/owner/delete rights.
+- [ ] Implement key provisioning with non-exportable ECDSA P-256 signing-only properties and a protected DACL only after the access-mask policy is authoritative.
+- [ ] Integrate signed SQLite state/audit records and HKLM monotonic anchor with crash-consistency/recovery tests. Keep the current SQLite repository non-authoritative.
