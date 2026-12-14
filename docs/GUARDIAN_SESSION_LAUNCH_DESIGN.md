@@ -25,19 +25,50 @@ The pipe implementation has a session-qualified AppContainer namespace path, and
 
 - `CreateProcessW` creates a process in the caller's security context. It does not move a Session 0 service child into the logged-on user's interactive session.
 - `WTSQueryUserToken` obtains a logged-on user's primary token, but Microsoft documents that the caller must run as **LocalSystem** and hold **SeTcbPrivilege**. That is incompatible with the owner-approved normal Guardian identity (`NT SERVICE\\JARVISGuardian`) unless the deployment model is changed.
-- `CreateProcessAsUser` generally requires `SeIncreaseQuotaPrivilege` and may require `SeAssignPrimaryTokenPrivilege`. It is not a free privilege escalation path for the approved restricted service.
+- `CreateProcessAsUser` creates the process in the session specified by its primary token. A server can obtain a primary client token by impersonating a named-pipe client and duplicating the thread token with `DuplicateTokenEx`; this avoids `WTSQueryUserToken`. However, Microsoft documents that the client-token route requires `SeAssignPrimaryTokenPrivilege` and `SeIncreaseQuotaPrivilege`; the API reference says `SeIncreaseQuotaPrivilege` is typically required and `SeAssignPrimaryTokenPrivilege` may be required depending on token assignability. The approved virtual service account's actual token must be inspected; do not assume these privileges are present or add them without owner approval.
+- `CreateProcessAsUser` defaults to a noninteractive window station/desktop. An interactive process requires `winsta0\\default` and appropriate window-station/desktop DACLs. This is another security-sensitive part of the design, not a checkbox.
+- `CreateProcessWithTokenW` is not a substitute: Terminal Services documentation says it always creates in the caller's session, not the token's session.
+- `CreateProcessAsUser` plus `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES` may be a route to an AppContainer worker, but Microsoft's AppContainer sample uses `CreateProcess`; the exact combination with `CreateProcessAsUserW`, Job Object assignment and the current handle/DACL setup needs a real Windows 11 probe. Do not treat API-shape compatibility as acceptance.
 - Windows services run in Session 0 and must not be made interactive to reach the desktop. The legacy interactive-service model is explicitly not recommended for new code.
 
 Microsoft references:
 - [CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)
 - [WTSQueryUserToken](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtsqueryusertoken)
 - [CreateProcessAsUserW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessasuserw)
+- [Processes in the Client Security Context](https://learn.microsoft.com/en-us/windows/win32/secauthz/processes-in-the-client-security-context)
+- [CreateProcessWithTokenW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createprocesswithtokenw)
+- [Launch an AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)
 - [Interactive Services](https://learn.microsoft.com/en-us/windows/win32/services/interactive-services)
 - [Session 0 service changes](https://learn.microsoft.com/en-us/windows/win32/Services/service-changes-for-windows-vista)
 
 ## Candidate launch topologies
 
-### A. Guardian directly launches the interactive Executor
+### A. Guardian-owned launch using an impersonated interactive client token
+
+**Best technical candidate to prototype first, conditional on owner approval and verified service-token privileges.** It may solve the exact-process binding without a user-session broker holding authority:
+
+1. A separate, narrowly typed launch-request pipe is accessible only to the configured owner user SID. It accepts a single operation such as `START_FIXED_EXECUTOR`; no caller-supplied executable path, command line, environment, working directory, token handle or arbitrary arguments.
+2. The client connects from its interactive logon session using an impersonation-capable named-pipe security QoS. Guardian reads the actual pipe PID/session, impersonates the client, opens its thread token, duplicates a primary token, and immediately reverts to itself.
+3. Guardian verifies the duplicated token's user SID equals the provisioned owner SID; token session ID equals the kernel-reported pipe session; session is active and nonzero; logon SID/session binding is expected; integrity is no higher than the approved user level; no enabled Administrators/elevated token is accepted. A same-user caller can request a fixed worker launch, but cannot select what runs.
+4. Guardian creates/resolves the per-user AppContainer profile while operating in the correct user context, constructs the fixed Executor AppContainer identity with zero optional capabilities, and calls `CreateProcessAsUserW` with a fixed absolute image path and fixed arguments. Create suspended, no inherited handles across sessions, apply explicit process/thread DACLs, assign the process to the Guardian-owned Job Object before resume, and verify token SID, integrity, session, image and job membership.
+5. Guardian retains the actual process and thread handles and derives the existing PID + creation FILETIME expectation from those handles. This is the key advantage: the service itself created the worker and does not trust a broker-supplied PID.
+6. Rate-limit launch requests, permit only one worker per owner logon session, and fail closed on missing privileges, impersonation failure, unexpected token facts, desktop ACL failure, profile failure, AppContainer verification failure or Job Object assignment failure.
+
+Security constraints:
+- The launch request is not an authorization request. It cannot register actions, change Guardian state, approve capabilities or enable protected operations.
+- The same-user attacker may ask to start the fixed Executor; that is a bounded availability concern, not permission to execute an action. Guardian still authorizes every action independently.
+- Guardian must never keep impersonating the user while servicing other requests. Revert in a `finally` path and close the duplicated token after process creation.
+- The service must not accept an elevated/administrator token, a different user, a Session 0 token or a caller-selected session.
+- The process must be created with no inherited handles because Windows does not permit inheriting handles across sessions when using `CreateProcessAsUser` for a different session.
+- The current service identity may not hold the required privileges. If absent, adding `SeIncreaseQuotaPrivilege` and/or `SeAssignPrimaryTokenPrivilege` is an owner decision, not an implementation detail.
+- Public documentation does not explicitly demonstrate the exact combination of `CreateProcessAsUserW`, `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`, Job Object assignment and this project's DACL/handle policy. A real Windows 11 acceptance probe is required before production use.
+
+This is not yet implemented. It is the first candidate to validate because it lets Guardian retain the real process handle while avoiding LocalSystem/SeTcb and avoiding a trusted user-session broker.
+
+### B. A user-session bootstrap launches Core and Executor
+
+**Fallback low-privilege prototype direction if the service-token launch route is unavailable.**
+
 
 **Rejected under the current approved service identity.** `CreateProcessW` stays in Session 0. A WTS token route requires LocalSystem plus SeTcb; CreateProcessAsUser has additional privilege requirements. Do not silently add those privileges or change Guardian to LocalSystem.
 
@@ -82,9 +113,10 @@ A separate narrowly scoped privileged broker could potentially use Windows sessi
 
 The following are not approved by this design note:
 
-1. Whether to authorize a per-user logon-triggered bootstrap that starts only fixed Core/Executor AppContainer binaries.
+1. Whether to authorize a Guardian-owned client-token launch prototype: impersonate a same-user interactive pipe client, duplicate its primary token, and use `CreateProcessAsUserW` to start only a fixed AppContainer Executor. If the required privileges are absent, may the install-time maintenance process grant only the specifically required privileges to the restricted virtual service account?
 2. Whether the installation-time maintenance process may register a protected Task Scheduler logon task, or whether the owner must manually start JARVIS from the desktop.
 3. Which cross-session process-instance binding mechanism is acceptable against the same-user attacker.
-4. Whether a separate narrowly scoped privileged launcher is categorically prohibited or may be researched as a last resort.
+4. Whether a per-user logon-triggered bootstrap is an acceptable fallback if Guardian cannot safely use the client-token route.
+5. Whether a separate narrowly scoped privileged launcher is categorically prohibited or may be researched as a last resort.
 
 Until these questions and the technical binding are resolved, the production launch boundary remains **BLOCKED**. This note does not change F2, F7, or any other owner decision.
