@@ -407,3 +407,17 @@ Run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) pa
 - [ ] Implement a real protected HKLM anchor with atomic cross-process CAS and DACL.
 - [ ] Provision CNG key with provider-specific access-mask verification; current code checks principals only.
 - [ ] Add owner Windows 11 power-loss, process-crash, backup/restore and service-identity acceptance before controller integration.
+
+
+## 2026-12-14 — Protected HKLM monotonic-anchor adapter prototype
+
+- [x] Add WindowsRegistryAnchorStore for a pre-provisioned HKLM key and REG_BINARY monotonic anchor.
+- [x] Use a random Global named mutex with service/maintenance service-SID DACL and cross-process CAS serialization.
+- [x] Flush registry hive and read back anchor after writes; accept abandoned mutex only for repository reconciliation.
+- [x] Fail closed on malformed values, invalid descriptors, mutex timeout/wait/release failure, flush/readback failure and close failure; retain failed handles for retry.
+- [x] Require maintenance identity to be a distinct NT SERVICE SID, excluding the interactive user SID from same-user attacker access.
+- [x] Add fake-API unit tests and authenticated SQLite repository integration test.
+- [ ] Define and validate exact registry-key and mutex ACE access masks; current inspector validates principals only.
+- [ ] Implement owner-approved installer/provisioning of HKLM key, protected DACL and random mutex name; do not perform machine changes in this branch.
+- [ ] Validate actual restricted Guardian and maintenance service tokens, registry rights, mutex behavior, crash/power-loss and backup recovery on Windows 11.
+- [ ] Integrate with GuardianController only after production key custody and recovery acceptance.
