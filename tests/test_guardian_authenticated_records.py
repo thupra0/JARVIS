@@ -231,11 +231,20 @@ class GuardianAuthenticatedRecordTests(unittest.TestCase):
         )
 
     def test_state_previous_audit_digest_is_bound_to_chain(self):
-        tampered = replace(self.state_record, previous_audit_digest=ZERO_DIGEST)
+        correctly_signed_wrong_link = create_authenticated_state_record(
+            self.persisted,
+            committed_at_unix_ns=self.state_record.committed_at_unix_ns,
+            audit_sequence=2,
+            previous_audit_digest=ZERO_DIGEST,
+            audit_head_digest=self.events[-1].digest,
+            key_id="test-key-new",
+            signer=self.signer,
+        )
+        anchor = create_monotonic_anchor(correctly_signed_wrong_link)
         self.assert_integrity_error(
-            "STATE_DIGEST_MISMATCH",
+            "STATE_PREVIOUS_AUDIT_DIGEST_MISMATCH",
             lambda: verify_guardian_snapshot(
-                tampered, tuple(self.events), self.anchor, self.signer
+                correctly_signed_wrong_link, tuple(self.events), anchor, self.signer
             ),
         )
 
@@ -275,11 +284,37 @@ class GuardianAuthenticatedRecordTests(unittest.TestCase):
             )
 
     def test_state_audit_sequence_and_head_are_bound(self):
-        wrong_sequence = replace(self.state_record, audit_sequence=1)
+        wrong_sequence = create_authenticated_state_record(
+            self.persisted,
+            committed_at_unix_ns=self.state_record.committed_at_unix_ns,
+            audit_sequence=1,
+            previous_audit_digest=ZERO_DIGEST,
+            audit_head_digest=self.events[-1].digest,
+            key_id="test-key-new",
+            signer=self.signer,
+        )
+        wrong_sequence_anchor = create_monotonic_anchor(wrong_sequence)
         self.assert_integrity_error(
-            "STATE_DIGEST_MISMATCH",
+            "STATE_AUDIT_SEQUENCE_MISMATCH",
             lambda: verify_guardian_snapshot(
-                wrong_sequence, tuple(self.events), self.anchor, self.signer
+                wrong_sequence, tuple(self.events), wrong_sequence_anchor, self.signer
+            ),
+        )
+
+        wrong_head = create_authenticated_state_record(
+            self.persisted,
+            committed_at_unix_ns=self.state_record.committed_at_unix_ns,
+            audit_sequence=2,
+            previous_audit_digest=self.events[-2].digest,
+            audit_head_digest=ZERO_DIGEST,
+            key_id="test-key-new",
+            signer=self.signer,
+        )
+        wrong_head_anchor = create_monotonic_anchor(wrong_head)
+        self.assert_integrity_error(
+            "STATE_AUDIT_HEAD_MISMATCH",
+            lambda: verify_guardian_snapshot(
+                wrong_head, tuple(self.events), wrong_head_anchor, self.signer
             ),
         )
 
@@ -396,7 +431,7 @@ class GuardianAuthenticatedRecordTests(unittest.TestCase):
     def test_malformed_encoded_audit_collection_fails_closed(self):
         payload = canonical_state_record_payload(self.state_record)
         self.assert_integrity_error(
-            "AUDIT_COLLECTION_INVALID",
+            "AUDIT_RECORD_ENVELOPE_INVALID",
             lambda: verify_encoded_snapshot(
                 payload,
                 self.state_record.digest,
