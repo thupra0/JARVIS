@@ -438,7 +438,7 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [x] Fix GuardianExecutorChannel native-handle lifetime race: prevent new I/O, count active send/receive operations, wait for both full-duplex operations to finish, then close the shared handle.
 - [x] Add deterministic concurrent send/receive/close regression test.
 - [x] Record delegated decisions for F3/F4/F5/F6/F8 and B1–B4 in DECISIONS.md §12. These decisions preserve the restricted Guardian service identity, prohibit privilege expansion, require WebAuthn, define operation-specific FREEZE policy, and keep all protected operations disabled.
-- [ ] Verify PR #11 hosted Windows CI for the new channel-close code and full regression suite.
+- [x] Verify PR #11 code-validation run 49225223855: 13/13 hosted Windows jobs passed, including all 12 Python matrix jobs and the standard-user AppContainer probe. This validates code commit 1d6ae32581ea340ca1212ef7bbfe7b9d733909635c666180a5e9734b3cde747d; latest docs-head run 49225582868 was still pending at last check.
 - [ ] Implement and test a Guardian-owned client-token launch prototype only if the existing restricted service token already satisfies all privilege/API preconditions; no privilege grants.
 - [ ] Implement WebAuthn challenge/credential verification, trusted confirmation display and protected credential enrollment; fail closed until complete.
 - [ ] Implement authenticated SQLite records plus protected monotonic anchor and crash-ordering tests; no automatic mismatch repair.
