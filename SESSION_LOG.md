@@ -351,3 +351,15 @@ Actual restricted SCM service identity, service-object DACL, Session 0 to intera
 - `tools/windows_identity_harness/run_standard_user_probe.ps1` — captures standard-user stdout/stderr for diagnosis while retaining the short encoded child command.
 - `.github/workflows/guardian-policy-tests.yml` — extends the standard-user AppContainer job timeout for the runtime-copy and real process-boundary probe.
 - `tests/test_executor_dispatcher.py` — replaces a 10 ms wall-clock timing assertion with a deterministic fake monotonic clock after an intermediate CI run exposed scheduling flakiness.
+
+
+## 2026-12-14 — Extended same-user IPC red-team passed
+
+The real AppContainer pipe E2E now also proves:
+- [x] Same-user endpoint squatting: an attacker creates the exact pipe name first; Guardian's first-instance pipe creation fails closed before any authenticated session.
+- [x] Same-package process impersonation: a second AppContainer process has the same user SID, package SID and session as the provisioned Executor but a different PID and creation FILETIME. Guardian rejects its HELLO before session bootstrap.
+- [x] One-use capability replay while the original action is already in-flight is denied.
+- [x] Replay after completion remains denied; execute without a grant and forged completion without a started action remain denied.
+- [x] Only the single authorized read-only handler invocation occurs; pending grants and in-flight action state are empty after disconnect.
+
+Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/49309691999) passed **17/17 jobs**. This remains a hosted standard-user harness with service-SID verification deliberately substituted; it is not SCM service or owner Windows 11 acceptance.
