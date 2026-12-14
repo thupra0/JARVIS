@@ -210,3 +210,12 @@ The owner must run local Windows 11 acceptance commands and approve separately g
 - [x] Deny TERMINATE_AND_VERIFY and FINISH_TO_SAFE_POINT until the real supervisor/evidence implementations are present.
 - [x] Restrict the current gateway to CANCEL_BEFORE_SIDE_EFFECT.
 - [ ] Implement and prove operation-specific cancellation/termination/safe-point behavior and independent terminal evidence.
+
+
+## 2026-12-14 — Latest CI checkpoint
+
+- [x] 14/14 hosted jobs passed in run 49229861365.
+- [x] 724 full-suite tests passed in each of 12 Python matrix jobs.
+- [x] Standard-user AppContainer/process-object/pipe probe passed.
+- [x] Bounded six-pattern credential scan passed under Windows PowerShell 5.1; synthetic allowlist, current-file/history detection and value-redaction tests passed under PowerShell 7.
+- [ ] Owner Windows 11 production service and cross-session acceptance remains open.
