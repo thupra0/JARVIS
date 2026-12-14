@@ -345,7 +345,7 @@ class GuardianWebAuthnChallengeTests(unittest.TestCase):
             )
         )
 
-    def test_verifier_exception_fails_closed_and_counts_invalid_attempt(self):
+    def test_verifier_exception_fails_closed_without_counting_invalid_attempt(self):
         class BrokenVerifier:
             def verify(self, *args, **kwargs):
                 raise OSError("native WebAuthn API unavailable")
@@ -473,6 +473,64 @@ class GuardianWebAuthnChallengeTests(unittest.TestCase):
         self.assertFalse(worker.is_alive())
         self.assertEqual(len(result), 1)
         self.assertIsNotNone(result[0])
+
+    def test_concurrent_verification_cannot_clear_a_new_cooldown(self):
+        clock = FakeClock()
+        ledger = make_ledger(clock)
+        frozen = make_snapshot()
+        running = make_snapshot(
+            GuardianState.RUNNING, action_gate_open=True, epoch=8, revision=20
+        )
+        resume = ledger.issue(
+            frozen,
+            purpose=WebAuthnPurpose.RESUME,
+            confirmation_summary="Resume",
+        )
+        entered = threading.Event()
+        release = threading.Event()
+        result = []
+
+        def block_successful_verifier():
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError("test release was not signalled")
+
+        worker = threading.Thread(
+            target=lambda: result.append(
+                ledger.verify_and_consume(
+                    resume.challenge,
+                    b"valid assertion",
+                    snapshot_provider=lambda: frozen,
+                    verifier=FakeVerifier(on_verify=block_successful_verifier),
+                )
+            )
+        )
+        worker.start()
+        self.assertTrue(entered.wait(5))
+        try:
+            invalid = FakeVerifier(False)
+            for index in range(5):
+                challenge = ledger.issue(
+                    running,
+                    purpose=WebAuthnPurpose.DISENGAGE,
+                    request_id=f"shutdown-{index}",
+                    confirmation_summary=f"Disengage attempt {index}",
+                )
+                self.assertIsNone(
+                    ledger.verify_and_consume(
+                        challenge.challenge,
+                        b"invalid assertion",
+                        snapshot_provider=lambda: running,
+                        verifier=invalid,
+                    )
+                )
+            self.assertTrue(ledger.is_rate_limited)
+        finally:
+            release.set()
+        worker.join(5)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(result, [None])
+        self.assertTrue(ledger.is_rate_limited)
 
     def test_confirmation_summary_digest_is_bound_to_exact_display_text(self):
         ledger = make_ledger()
