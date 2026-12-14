@@ -102,7 +102,7 @@ A separate narrowly scoped privileged broker could potentially use Windows sessi
 5. Design and review a cross-session process-instance binding mechanism before composing a production user-session bootstrap with the Guardian service.
 6. Run actual multi-session tests on Windows 11 with the real restricted service identity before calling the boundary accepted.
 
-## Owner decision gate (proposed F8; OPEN)
+## Delegated F8 decision and remaining implementation gates (2026-12-14)
 
 The following are not approved by this design note:
 
@@ -124,3 +124,6 @@ F8 is no longer an unanswered policy question. The owner delegated the choice an
 - Do not fall back to LocalSystem, WTSQueryUserToken, Task Scheduler, a privileged broker or a user-session bootstrap that claims process identity.
 - No service install, privilege change, elevation or machine-level test is authorized here.
 - The API combination, desktop ACLs and exact process-instance binding still require Windows 11 local acceptance. This document is a prototype design, not proof of a working launcher.
+
+
+Any older sentence in this document describing F8 as OPEN is superseded by the 2026-12-14 delegated decision above. No service privilege grant, service installation, elevation or machine-level change is approved.
