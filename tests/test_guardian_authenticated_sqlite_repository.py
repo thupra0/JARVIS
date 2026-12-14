@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from guardian.authenticated_records import AuthenticatedPersistenceError
@@ -252,6 +253,47 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         reopened = self.make_repository()
         with self.assertRaises(AuthenticatedPersistenceError):
             reopened.load_state()
+
+    def test_text_state_columns_are_rejected_without_coercion(self):
+        self.initialize()
+        connection = sqlite3.connect(self.path)
+        try:
+            connection.execute(
+                "UPDATE guardian_authenticated_state SET payload = 'tampered' WHERE singleton = 1"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        reopened = self.make_repository()
+        with self.assertRaises(AuthenticatedPersistenceError) as caught:
+            reopened.load_state()
+        self.assertEqual(caught.exception.code, "STATE_RECORD_COLUMNS_INVALID")
+
+    def test_text_audit_columns_are_rejected_without_coercion(self):
+        self.initialize()
+        connection = sqlite3.connect(self.path)
+        try:
+            connection.execute(
+                "UPDATE guardian_authenticated_audit SET signature = 'tampered' WHERE sequence = 1"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        reopened = self.make_repository()
+        with self.assertRaises(AuthenticatedPersistenceError) as caught:
+            reopened.load_state()
+        self.assertEqual(caught.exception.code, "AUDIT_RECORD_COLUMNS_INVALID")
+
+    def test_audit_history_limit_is_checked_before_loading_rows(self):
+        self.initialize()
+        self.commit_event()
+        reopened = self.make_repository()
+        with patch(
+            "guardian.authenticated_sqlite_repository._MAX_AUDIT_EVENTS", 1
+        ):
+            with self.assertRaises(AuthenticatedPersistenceError) as caught:
+                reopened.load_state()
+        self.assertEqual(caught.exception.code, "AUDIT_COLLECTION_TOO_LARGE")
 
     def test_tampered_state_payload_is_rejected(self):
         self.initialize()
