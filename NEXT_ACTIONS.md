@@ -458,3 +458,14 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [ ] Implement and test the HKLM anchor adapter, atomic anchor update and crash-between-stores recovery.
 - [ ] Implement WebAuthn enrollment, assertion verification, trusted UI and Guardian challenge consumption.
 - [ ] Run Windows 11 acceptance on the owner's laptop; hosted CI alone is insufficient.
+
+
+## 2026-12-14 — FREEZE classification enforcement and repository hygiene
+
+- [x] Add an explicit GuardianOperationSpec.freeze_policy field. Missing classification defaults to OUTCOME_UNKNOWN.
+- [x] Deny OUTCOME_UNKNOWN and unsupported cancellation classes at GuardianActionPolicy authorization.
+- [x] Restrict the current GuardianActionGateway to CANCEL_BEFORE_SIDE_EFFECT until a real supervisor/evidence provider exists for the other classes.
+- [x] Add tests for unclassified operations, invalid policy names and unsupported TERMINATE_AND_VERIFY/FINISH_TO_SAFE_POINT.
+- [x] Add bounded value-suppressing credential scan script and a dedicated Windows CI job that scans tracked files and reachable Git history.
+- [x] Add isolated synthetic redaction checks to the workflow; latest-head result must be verified before marking this subtask complete.
+- [ ] Implement actual cancellation and operation-specific terminal evidence; the classification gate is not the cancellation mechanism.
