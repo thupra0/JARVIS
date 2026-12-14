@@ -493,3 +493,14 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [ ] Continue Guardian P0 gates: real restricted SCM service and DACLs; Session 0 to interactive Executor binding; production key custody; WebAuthn; authenticated anti-rollback persistence; cross-process FREEZE/RESUME/DISENGAGE; complete descendant/process evidence; operation-specific cancellation; independent same-user red-team; owner Windows 11 acceptance.
 
 The scanner remains a six-pattern bounded sweep, not a comprehensive secret/privacy audit. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+## 2026-12-14 — Scanner history finding investigation
+
+- [x] Run latest scanner/no-allowlist change in hosted CI: runs 49244685321, 49244874761 and 49245145455 all passed the 12 Python matrix jobs and standard-user AppContainer probe, but the repository-history scanner step failed.
+- [x] Confirm current tracked-file scan reports no matches for the six configured patterns.
+- [x] Confirm the history finding is an AWS-pattern match attributed to `.github/workflows/guardian-policy-tests.yml`; the scanner suppresses values and reports only pattern/path.
+- [x] Add commit provenance to history findings and ensure the Git log format actually includes commit IDs (`--format='commit %H'`).
+- [ ] Inspect the exact historical commit/line behind the AWS-shaped workflow match. Do not restore a global value allowlist. If it is a synthetic test fixture, use a narrowly scoped, auditable exception tied to the exact fixture provenance and add a negative test proving the same value elsewhere is still detected.
+- [ ] Verify run 49245441557 on the latest scanner commit; its jobs were not yet available when this note was written.
+
+The failure is not proof of a live credential. It is an unresolved historical pattern match and must be investigated, not silently suppressed. All other jobs in runs 49244685321, 49244874761 and 49245145455 completed successfully. Guardian remains NOT PRODUCTION-READY.
