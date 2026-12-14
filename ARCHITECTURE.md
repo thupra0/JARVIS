@@ -236,3 +236,8 @@ guardian/authenticated_sqlite_repository.py provides a reference implementation 
 ### Authenticated SQLite prototype validation — 2026-12-14
 
 Hosted run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed 17/17 jobs, including 187 focused Guardian smoke tests and 833 Python 3.15 full-suite tests. The reference adapter is validated against synthetic signer/anchor test doubles only. No protected HKLM anchor, CNG key provisioning/access-mask verification, GuardianController integration or Windows 11 owner acceptance exists.
+
+
+### Windows registry monotonic-anchor adapter — 2026-12-14
+
+guardian/windows_registry_anchor.py provides a fail-closed adapter for an already-provisioned HKLM monotonic anchor. It uses a random Global named mutex for cross-process compare-and-swap, RegFlushKey and readback. It never creates registry keys or changes ACLs. The Guardian and maintenance identities must be distinct NT SERVICE SIDs. Current descriptor checks are principal-only, not access-mask verification. Production provisioning, actual token/ACL validation and Windows 11 crash/recovery acceptance remain open.
