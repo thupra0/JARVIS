@@ -23,7 +23,11 @@ try {
     $childScript = "Set-Location -LiteralPath '$repoLiteral'; `$env:JARVIS_REQUIRE_STANDARD_USER = '1'; `$env:JARVIS_APPCONTAINER_PIPE_PROBE = '$nativeLiteral'; & '$pythonLiteral' -m tools.windows_identity_harness.guardian_appcontainer_launch_probe; exit `$LASTEXITCODE"
     $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript))
     $powerShellPath = (Get-Process -Id $PID).Path
-    $process = Start-Process -FilePath $powerShellPath -Credential $credential -LoadUserProfile -WorkingDirectory $repoRoot -ArgumentList @("-NoProfile", "-EncodedCommand", $encoded) -Wait -PassThru
+    $stdoutPath = Join-Path $env:RUNNER_TEMP "jarvis-standard-user-probe.stdout.txt"
+    $stderrPath = Join-Path $env:RUNNER_TEMP "jarvis-standard-user-probe.stderr.txt"
+    $process = Start-Process -FilePath $powerShellPath -Credential $credential -LoadUserProfile -WorkingDirectory $repoRoot -ArgumentList @("-NoProfile", "-EncodedCommand", $encoded) -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -Wait -PassThru
+    if (Test-Path -LiteralPath $stdoutPath) { Get-Content -LiteralPath $stdoutPath | Write-Host }
+    if (Test-Path -LiteralPath $stderrPath) { Get-Content -LiteralPath $stderrPath | Write-Host }
     if ($process.ExitCode -ne 0) { throw "Standard-user AppContainer probe failed with exit code $($process.ExitCode)." }
     Write-Host "[PASS] AppContainer process/pipe probes completed under a standard-user token."
 }
