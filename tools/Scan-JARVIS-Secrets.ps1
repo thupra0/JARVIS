@@ -137,7 +137,7 @@ if ($ScanReachableHistory) {
                         if (
                             $currentCommit -ceq $fixture.Commit -and
                             $currentPath -ceq $fixture.Path -and
-                            $changedText -ceq $fixture.Line
+                            $changedText.Trim() -ceq $fixture.Line.Trim()
                         ) {
                             $isExactHistoricalFixture = $true
                             break
