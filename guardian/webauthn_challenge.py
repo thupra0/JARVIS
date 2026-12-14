@@ -324,7 +324,10 @@ class GuardianWebAuthnChallengeLedger:
                     verified = False
                     assertion_checked = False
         except Exception:
+            # Verifier/API faults are fail-closed infrastructure errors, not
+            # evidence of a bad user assertion; do not charge the invalid-attempt budget.
             verified = False
+            assertion_checked = False
 
         with self._lock:
             current = self._pending.get(challenge)
