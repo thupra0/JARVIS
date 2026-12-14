@@ -198,6 +198,15 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             FROM guardian_authenticated_state WHERE singleton = 1
             """
         ).fetchone()
+        audit_count_row = connection.execute(
+            "SELECT COUNT(*) FROM guardian_authenticated_audit"
+        ).fetchone()
+        if (
+            audit_count_row is None
+            or type(audit_count_row[0]) is not int
+            or not 0 <= audit_count_row[0] <= _MAX_AUDIT_EVENTS
+        ):
+            raise AuthenticatedPersistenceError("AUDIT_COLLECTION_TOO_LARGE")
         audit_rows = connection.execute(
             """
             SELECT sequence, payload, digest, signature
@@ -213,13 +222,38 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
         if not audit_rows:
             raise AuthenticatedPersistenceError("AUDIT_CHAIN_MISSING")
 
-        state_payload = bytes(state_row["payload"])
-        state_digest = bytes(state_row["digest"])
-        state_signature = bytes(state_row["signature"])
-        audit_payloads = tuple(
-            (bytes(row["payload"]), bytes(row["digest"]), bytes(row["signature"]))
-            for row in audit_rows
-        )
+        state_payload = state_row["payload"]
+        state_digest = state_row["digest"]
+        state_signature = state_row["signature"]
+        if (
+            type(state_payload) is not bytes
+            or not 1 <= len(state_payload) <= 4096
+            or type(state_digest) is not bytes
+            or len(state_digest) != 32
+            or type(state_signature) is not bytes
+            or not 1 <= len(state_signature) <= 512
+        ):
+            raise AuthenticatedPersistenceError("STATE_RECORD_COLUMNS_INVALID")
+
+        audit_payload_list = []
+        for row in audit_rows:
+            sequence = row["sequence"]
+            payload = row["payload"]
+            digest = row["digest"]
+            signature = row["signature"]
+            if (
+                type(sequence) is not int
+                or sequence <= 0
+                or type(payload) is not bytes
+                or not 1 <= len(payload) <= 4096
+                or type(digest) is not bytes
+                or len(digest) != 32
+                or type(signature) is not bytes
+                or not 1 <= len(signature) <= 512
+            ):
+                raise AuthenticatedPersistenceError("AUDIT_RECORD_COLUMNS_INVALID")
+            audit_payload_list.append((payload, digest, signature))
+        audit_payloads = tuple(audit_payload_list)
         verified = verify_encoded_snapshot(
             state_payload,
             state_digest,
