@@ -119,7 +119,7 @@ Even after harness experiments, the production supervisor must meet the acceptan
 
 ## D. Current status — reconciled 2026-12-14
 
-- Guardian transition-policy foundation and reference controller tests exist. Hosted run 49227168549 passed the 724-test full suite in each of 12 Python matrix jobs, plus Windows Job Object adapter/failure-path harnesses and the standard-user AppContainer probe.
+- Guardian transition-policy foundation and reference controller tests exist. Hosted run 49229861365 passed 14/14 jobs: 724 full-suite tests in each of 12 Python matrix jobs, Windows Job Object adapter/failure-path harnesses, the standard-user AppContainer probe, and the bounded credential sweep with synthetic redaction tests.
 - The hosted runner was Windows Server 2025, not the owner's Windows 11 laptop. The owner previously reported successful local harness commands, but those do not establish complete creator-death/descendant accounting or production process containment.
 - Windows Job Object harness and process-supervision contract remain experimental/reference work. The production supervisor is not integrated into a real Guardian service and the complete containment contract is not accepted.
 - PR #11 remains draft/open on chatgpt/guardian-production-hardening. main and chatgpt-work remain untouched; no merge is requested or performed.
