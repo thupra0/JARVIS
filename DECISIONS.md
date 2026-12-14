@@ -232,3 +232,8 @@ Microsoft documents that CreateProcessAsUserW typically requires SE_INCREASE_QUO
 #### F5 challenge lifecycle prototype — 2026-12-14
 
 A pure in-memory challenge ledger has been added as an offline implementation foundation. It binds one-use challenges to the exact transition purpose, runtime, epoch, revision, Guardian state, request ID and canonical confirmation-summary digest; expires them after 60 seconds; permits only one outstanding challenge per transition purpose; rechecks the live snapshot before and after injected assertion verification; and applies the selected five-attempt/60-second cooldown. This does not implement Windows WebAuthn, credential enrollment/storage, native assertion parsing/signature verification, trusted display, persistent lockout or GuardianController integration. It does not close F5 or authorize RESUME/DISENGAGE. See docs/GUARDIAN_WEBAUTHN_DESIGN.md.
+
+
+#### F5 challenge lifecycle prototype validation — 2026-12-14
+
+The pure challenge ledger and its 20 synthetic tests passed in hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438), with 17/17 jobs green. The 152-test focused Guardian smoke and 797-test Python 3.15 full suite passed. This remains an in-memory lifecycle prototype only; no native WebAuthn assertion verification, credential enrollment/storage, trusted display, durable lockout or controller integration is implemented. No RESUME or DISENGAGE transition is authorized by this prototype.
