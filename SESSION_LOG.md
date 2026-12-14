@@ -239,3 +239,14 @@ Commits:
 Validation status: source writes were accepted by GitHub. No new Actions run was returned for either `pull_request` or `push` event when queried by the latest commit SHA. The previous run `49229861365` passed 14/14 jobs but predates this change and is not evidence for the new scanner. New scanner + full matrix validation is PENDING. No local PowerShell runtime was used in this environment.
 
 Security boundary unchanged: no SCM service installation, elevation, privilege changes, protected action, real desktop/ERP action, or merge. No claim of production readiness. `main`, `chatgpt-work`, PR #9 and PR #10 were not intentionally modified.
+
+## 2026-12-14 — Scanner history finding investigation
+
+- [x] Run latest scanner/no-allowlist change in hosted CI: runs 49244685321, 49244874761 and 49245145455 all passed the 12 Python matrix jobs and standard-user AppContainer probe, but the repository-history scanner step failed.
+- [x] Confirm current tracked-file scan reports no matches for the six configured patterns.
+- [x] Confirm the history finding is an AWS-pattern match attributed to `.github/workflows/guardian-policy-tests.yml`; the scanner suppresses values and reports only pattern/path.
+- [x] Add commit provenance to history findings and ensure the Git log format actually includes commit IDs (`--format='commit %H'`).
+- [ ] Inspect the exact historical commit/line behind the AWS-shaped workflow match. Do not restore a global value allowlist. If it is a synthetic test fixture, use a narrowly scoped, auditable exception tied to the exact fixture provenance and add a negative test proving the same value elsewhere is still detected.
+- [ ] Verify run 49245441557 on the latest scanner commit; its jobs were not yet available when this note was written.
+
+The failure is not proof of a live credential. It is an unresolved historical pattern match and must be investigated, not silently suppressed. All other jobs in runs 49244685321, 49244874761 and 49245145455 completed successfully. Guardian remains NOT PRODUCTION-READY.
