@@ -320,9 +320,9 @@ def main() -> int:
         service_result = server_results[0]
         if not service_result.accepted:
             raise AssertionError(f"Guardian rejected the real AppContainer peer: {service_result.reason_code}")
-        if service_result.messages_processed != 7:
+        if service_result.messages_processed != 8:
             raise AssertionError(
-                f"expected 7 authenticated protocol messages, got {service_result.messages_processed}"
+                f"expected 8 authenticated protocol messages, got {service_result.messages_processed}"
             )
         if not result_path.is_file():
             raise AssertionError("AppContainer Executor did not write its result record")
@@ -333,7 +333,7 @@ def main() -> int:
             raise AssertionError(f"unauthorized action reached a handler: {child_result}")
         if child_result.get("server_pid_bound") is not True or child_result.get("server_user_sid_bound") is not True:
             raise AssertionError(f"client did not bind the test server PID/user SID: {child_result}")
-        for key in ("unknown_operation", "no_grant", "replay", "forged_completion"):
+        for key in ("unknown_operation", "no_grant", "inflight_replay", "replay", "forged_completion"):
             if not child_result.get(key):
                 raise AssertionError(f"missing denial evidence for {key}: {child_result}")
 
@@ -356,7 +356,8 @@ def main() -> int:
         )
         print(
             "[PASS] 1 read-only handler invocation; unknown operation, no-grant "
-            "execute, consumed-capability replay and forged completion all denied."
+            "execute, in-flight and post-completion capability replay, and "
+            "forged completion all denied."
         )
         print(
             "[PASS] Exact AppContainer peer process instance authenticated; "
