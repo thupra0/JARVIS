@@ -23,6 +23,7 @@ MODULES = (
     "tests.test_guardian_webauthn_challenge",
     "tests.test_guardian_windows_cng_policy",
     "tests.test_guardian_authenticated_sqlite_repository",
+    "tests.test_guardian_windows_registry_anchor",
 )
 
 
