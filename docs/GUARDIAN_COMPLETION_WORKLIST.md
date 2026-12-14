@@ -391,7 +391,7 @@ Run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) pa
 - [x] Verify signed state, complete ordered audit chain and external anchor on every read.
 - [x] Bound audit history and validate SQLite storage types/lengths before decoding.
 - [x] Re-verify the complete snapshot after taking BEGIN IMMEDIATE to prevent concurrent writers from committing against stale snapshots.
-- [x] Commit SQLite first, CAS the anchor second, poison on ambiguous failure, and re-read/verify after anchor update before returning success.
+- [x] Commit SQLite first, CAS the anchor second, poison on ambiguous failure, and re-read/verify before SQLite COMMIT and before advancing the external anchor.
 - [x] Add trigger-tampering and concurrent-writer regression tests.
 - [ ] Implement protected HKLM monotonic-anchor storage and DACL; no concrete production anchor exists.
 - [ ] Integrate a provisioned CNG signer with authoritative provider-specific key ACL semantics.
