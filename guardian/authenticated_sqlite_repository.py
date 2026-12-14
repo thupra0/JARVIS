@@ -7,8 +7,6 @@ recovery and owner Windows 11 acceptance are implemented.
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
 import sqlite3
 import threading
 import time
