@@ -357,3 +357,18 @@ This is a lifecycle prototype only. It does not close F5, does not authorize RES
 - [x] All 21 WebAuthn challenge-ledger tests passed, including a deterministic regression for concurrent successful verification racing a five-invalid-attempt cooldown.
 - [x] Dedicated AppContainer isolation and bounded credential-sweep jobs passed.
 - [ ] Native Windows WebAuthn verifier, credential lifecycle, trusted display, durable lockout, service/controller integration, owner Windows 11 acceptance and independent red-team review remain open.
+
+
+## 2026-12-14 — CNG key ACL principal policy
+
+- [x] Require explicit Guardian service SID and distinct owner-authorized maintenance SID for CNG protected-ACL checks.
+- [x] Require protected DACL, exactly two simple allow principals and owner equal to one of those principals; SYSTEM is not implicitly accepted.
+- [x] Rename the result to key_acl_principals_verified to avoid claiming full ACL verification.
+- [x] Add 11 pure policy tests and include them in focused Guardian smoke.
+- [ ] Verify ACE access masks and provider-specific CNG KSP permissions on Windows 11. The current descriptor inspector does not validate masks; do not infer a generic mapping.
+- [ ] Provision the non-exportable key with exact DACL, integrate signed records with SQLite and the protected HKLM monotonic anchor, and test crash ordering/recovery.
+- [ ] Keep authenticated persistence unavailable as an authoritative production repository until the complete integration and acceptance matrix passes.
+
+### Hosted validation
+
+Run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs after the CNG principal-policy changes. The focused Guardian smoke passed **164 tests**, including the 11 CNG principal-policy tests; Python 3.15 full suite passed **810 tests**. All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed. This does not validate CNG provider access-mask semantics or owner Windows 11 key provisioning.
