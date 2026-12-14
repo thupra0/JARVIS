@@ -37,6 +37,7 @@ from guardian.state import GuardianState
 _APPLICATION_ID = 0x4A475241  # "JGRA", distinct from the plaintext SQLite adapter.
 _SCHEMA_VERSION = 1
 _MAX_AUDIT_EVENTS = 100_000
+_ANCHOR_UNSET = object()
 
 
 class GuardianMonotonicAnchorStore(Protocol):
@@ -186,7 +187,12 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             raise AuthenticatedPersistenceError("ANCHOR_BYTES_INVALID")
         return value
 
-    def _read_verified(self, connection: sqlite3.Connection):
+    def _read_verified(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        anchor_payload_override: object = _ANCHOR_UNSET,
+    ):
         self._ensure_healthy()
         result = connection.execute("PRAGMA quick_check").fetchone()
         if result is None or result[0] != "ok":
@@ -213,7 +219,15 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             FROM guardian_authenticated_audit ORDER BY sequence ASC
             """
         ).fetchall()
-        anchor_payload = self._read_anchor()
+        if anchor_payload_override is _ANCHOR_UNSET:
+            anchor_payload = self._read_anchor()
+        else:
+            if (
+                type(anchor_payload_override) is not bytes
+                or not 1 <= len(anchor_payload_override) <= 4096
+            ):
+                raise AuthenticatedPersistenceError("ANCHOR_BYTES_INVALID")
+            anchor_payload = anchor_payload_override
 
         if state_row is None:
             if audit_rows or anchor_payload is not None:
@@ -268,43 +282,6 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
         )
         events = tuple(record.event for record in authenticated_events)
         return verified, events, anchor_payload
-
-    def _verify_committed_snapshot(
-        self,
-        *,
-        expected_state: PersistedGuardianState,
-        expected_sequence: int,
-        expected_audit_head_digest: bytes,
-    ) -> None:
-        """Re-read the database against the newly advanced external anchor.
-
-        This catches trigger-induced or concurrent post-write tampering before
-        the repository reports a successful commit to Guardian. It cannot make
-        SQLite and the external anchor one atomic transaction; any mismatch
-        poisons this instance and requires fail-closed recovery.
-        """
-        try:
-            connection = self._connect()
-            try:
-                verified, _events, _anchor = self._read_verified(connection)
-                if (
-                    verified is None
-                    or verified.state_record.record != expected_state
-                    or verified.audit_chain.sequence != expected_sequence
-                    or verified.audit_chain.head_digest != expected_audit_head_digest
-                ):
-                    raise AuthenticatedPersistenceError(
-                        "POST_COMMIT_SNAPSHOT_MISMATCH"
-                    )
-            finally:
-                connection.close()
-        except Exception as exc:
-            self._poisoned = True
-            if isinstance(exc, AuthenticatedPersistenceError):
-                raise
-            raise AuthenticatedPersistenceError(
-                "POST_COMMIT_VERIFICATION_FAILED"
-            ) from exc
 
     def load_state(self) -> PersistedGuardianState | None:
         with self._lock:
@@ -393,6 +370,19 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
                             state_record.signature,
                         ),
                     )
+                    verified_initial = self._read_verified(
+                        connection, anchor_payload_override=anchor
+                    )
+                    if (
+                        verified_initial is None
+                        or verified_initial[0] is None
+                        or verified_initial[0].state_record.record != record
+                        or verified_initial[0].audit_chain.sequence != 1
+                        or verified_initial[0].audit_chain.head_digest != audit_record.digest
+                    ):
+                        raise AuthenticatedPersistenceError(
+                            "FIRST_INSTALL_SNAPSHOT_VERIFICATION_FAILED"
+                        )
                     connection.execute("COMMIT")
                 except Exception:
                     connection.execute("ROLLBACK")
@@ -408,11 +398,6 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             if type(result) is not bool or result is not True:
                 self._poisoned = True
                 raise AuthenticatedPersistenceError("ANCHOR_INITIALIZATION_FAILED")
-            self._verify_committed_snapshot(
-                expected_state=record,
-                expected_sequence=1,
-                expected_audit_head_digest=audit_record.digest,
-            )
             return record
 
     def commit(
@@ -530,6 +515,19 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
                     )
                     if connection.execute("SELECT changes()").fetchone()[0] != 1:
                         raise RuntimeError("authenticated state update failed")
+                    verified_new = self._read_verified(
+                        connection, anchor_payload_override=new_anchor
+                    )
+                    if (
+                        verified_new is None
+                        or verified_new[0] is None
+                        or verified_new[0].state_record.record != new_state
+                        or verified_new[0].audit_chain.sequence != sequence
+                        or verified_new[0].audit_chain.head_digest != audit_record.digest
+                    ):
+                        raise AuthenticatedPersistenceError(
+                            "COMMIT_SNAPSHOT_VERIFICATION_FAILED"
+                        )
                     connection.execute("COMMIT")
                 except Exception as exc:
                     connection.execute("ROLLBACK")
@@ -547,11 +545,6 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             if type(anchor_updated) is not bool or anchor_updated is not True:
                 self._poisoned = True
                 raise AuthenticatedPersistenceError("ANCHOR_UPDATE_FAILED")
-            self._verify_committed_snapshot(
-                expected_state=new_state,
-                expected_sequence=sequence,
-                expected_audit_head_digest=audit_record.digest,
-            )
             return new_state
 
     def read_audit_events(self, *, limit: int = 1000) -> tuple[AuditEvent, ...]:
