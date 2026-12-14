@@ -416,7 +416,8 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 ## 2026-12-14 — Session launch feasibility and safe boundary work
 
 - [x] Reinspect current PR #9 source and F2/F7 owner approvals before choosing a session-launch direction.
-- [x] Verify that the pipe namespace already supports an explicit target session and the server checks the actual client session.
+- [x] Find and fix the AppContainer pipe resolver retaining the service caller's session when the API-returned path already contained a `Sessions\\N` prefix; always rebind to the expected Executor session and test Session 1 -> Session 9.
+- [x] Verify that the pipe server checks the actual client session.
 - [x] Correct the earlier overbroad claim: pipe namespace targeting exists; real cross-session service acceptance and process-instance binding do not.
 - [x] Research official Windows API constraints for WTSQueryUserToken, CreateProcessW, CreateProcessAsUser and Session 0 services.
 - [x] Reject LocalSystem/SeTcb or extra Guardian privileges as an unapproved shortcut.
