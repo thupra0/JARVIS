@@ -54,6 +54,8 @@ Microsoft references:
 
 This direction avoids granting Guardian LocalSystem/SeTcb privileges, but it does **not** yet solve how Session 0 pins the exact worker created in the interactive session.
 
+Task Scheduler may be evaluated as a logon trigger, but it is not itself a process-instance authentication mechanism. Microsoft's `IRunningTask.EnginePID` documentation describes the value as the PID of the task **engine** process; do not assume it is the PID of the executable action or use it as the Executor process handle. A protected task registration and a separately verified action-process binding would still be required ([IRunningTask.EnginePID](https://learn.microsoft.com/en-us/windows/win32/taskschd/runningtask-enginepid)).
+
 ### C. Separate privileged session-launch broker
 
 A separate narrowly scoped privileged broker could potentially use Windows session-token APIs, but its identity, privileges, IPC, binary protection, failure model and abuse resistance are not approved. It would materially expand the trusted computing base. Do not implement or install one without a separate owner decision and security review. Guardian itself must remain under the approved restricted service identity.
