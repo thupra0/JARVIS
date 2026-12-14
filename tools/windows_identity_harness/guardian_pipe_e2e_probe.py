@@ -131,12 +131,39 @@ def main() -> int:
         # Create the real AppContainer Executor process first. Its exact PID,
         # creation FILETIME, session, user SID and package SID are inspected
         # through the retained supervisor handle by for_managed_executor().
+        executor_process = supervisor.launch_appcontainer(
+            str(runtime_executable),
+            args=(
+                "-S",
+                "-m",
+                "tools.windows_identity_harness.guardian_pipe_e2e_client",
+                pipe_name,
+                str(os.getpid()),
+                str(result_path),
+                SERVICE_SID_FOR_TEST,
+                inspect_current_process_user_sid(),
+            ),
+            package_sid=package_sid,
+            environment={
+                "SystemRoot": os.environ["SystemRoot"],
+                "PYTHONHOME": str(runtime_root),
+                "PYTHONPATH": str(module_zip),
+                "PYTHONNOUSERSITE": "1",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONUTF8": "1",
+            },
+            working_directory=str(temp_path),
+            resume_immediately=False,
+        )
+
+        # Simulate a same-user attacker claiming the exact pipe name first.
+        # The Guardian server must fail closed rather than attach to that instance.
         expected_executor = supervisor.appcontainer_peer_expectation(
             executor_process,
             expected_appcontainer_sid=package_sid,
         )
         squat_pipe_name = (
-            rf"\\\\.\\pipe\\LOCAL\\JARVIS.Guardian.Squat-{uuid.uuid4().hex}"
+            rf"\\.\pipe\LOCAL\JARVIS.Guardian.Squat-{uuid.uuid4().hex}"
         )
         attacker_pipe = create_guardian_executor_pipe(
             squat_pipe_name,
@@ -172,31 +199,6 @@ def main() -> int:
         print(
             "[PASS] Same-user endpoint squatting rejected by first-instance "
             "Guardian pipe creation before any authenticated session."
-        )
-
-        executor_process = supervisor.launch_appcontainer(
-            str(runtime_executable),
-            args=(
-                "-S",
-                "-m",
-                "tools.windows_identity_harness.guardian_pipe_e2e_client",
-                pipe_name,
-                str(os.getpid()),
-                str(result_path),
-                SERVICE_SID_FOR_TEST,
-                inspect_current_process_user_sid(),
-            ),
-            package_sid=package_sid,
-            environment={
-                "SystemRoot": os.environ["SystemRoot"],
-                "PYTHONHOME": str(runtime_root),
-                "PYTHONPATH": str(module_zip),
-                "PYTHONNOUSERSITE": "1",
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTHONUTF8": "1",
-            },
-            working_directory=str(temp_path),
-            resume_immediately=False,
         )
 
         ipc_service_module.verify_current_process_service_identity = lambda _expected: None
