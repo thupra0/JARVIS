@@ -75,3 +75,12 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Selected policy: named pipes; exact one-use capabilities; WebAuthn for human resume/DISENGAGE; explicit operation cancellation classes; no new Guardian service privileges; authenticated state records plus protected monotonic anchor. See DECISIONS.md §12. Implementation and Windows 11 acceptance remain open.
 - No local service install, elevation, privilege assignment, AppContainer/Job Object experiment, protected operation, real desktop/browser/ERP action, or main/base merge occurred.
 - Verdict remains NOT PRODUCTION-READY. The current patch is one hardening step, not completion. Protected operation registries remain empty.
+
+
+## 2026-12-14 — WebAuthn and authenticated persistence design work
+
+- Added docs/GUARDIAN_WEBAUTHN_DESIGN.md: Windows WebAuthn API flow, Guardian-generated one-use transition challenges, user-verification-required assertions, credential enrollment/revocation, trusted display requirements, rate limits and synthetic/Windows 11 acceptance matrix.
+- Added docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md: CNG ECDSA P-256/SHA-256 record signing, canonical record format, append-only audit chain, TPM-backed Platform Crypto Provider preference, Software KSP fallback constraints, protected HKLM monotonic anchor, crash-ordering and fail-closed backup recovery.
+- Updated DECISIONS.md §12.6 to select ECDSA P-256/SHA-256 with CNG/KSP and a signed audit chain. This is a design decision, not an implementation result.
+- Added further IPC close red-team tests for concurrent close callers and sticky native close failure. Hosted run 49225771038 was in progress at the time of this update; no result is claimed yet.
+- No WebAuthn adapter, CNG key provider, registry anchor, service install, privilege grant or local Windows 11 test has been implemented/performed. Protected actions remain disabled.
