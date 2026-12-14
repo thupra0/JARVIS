@@ -23,9 +23,10 @@ if ($RepositoryRoot) {
 # maintained secret scanner. Never allowlist synthetic-looking values:
 # every value matching a selected pattern must be reported.
 
-# These three historical workflow diffs contain the same synthetic AWS-shaped
-# test fixture. Exempt only the exact old line at the exact commit/path; never
-# exempt the value globally, in current files, or in any other commit/path.
+# These immutable historical diffs contain only the known synthetic AWS-shaped
+# test fixture at these exact commit/path pairs. Exempt only the AWS-pattern
+# match in those reviewed diffs; never exempt it in current files, other paths,
+# other commits, or any other credential pattern.
 $knownSyntheticHistoryFixtures = @(
     [pscustomobject]@{
         Commit = 'f5028d6df8fa98cbd79c7a244b153c45d4b95b413df532dc9a06aacf3f91755d'
