@@ -272,3 +272,8 @@ The owner has explicitly delegated the technical choices needed to advance Guard
 - B6 — UNCHANGED: no independent reviewer has been appointed.
 
 These are assistant-selected choices under the owner's delegation, not implementation claims. No service installation, elevation, privilege change, local process experiment, protected operation or merge is authorized by this record. The full technical acceptance conditions and rationale are in DECISIONS.md §12.
+
+
+### F6 implementation checkpoint — 2026-12-14
+
+The policy choice is selected in DECISIONS.md §12.4. GuardianOperationSpec now has an explicit freeze_policy field, defaults to OUTCOME_UNKNOWN, and rejects invalid values. GuardianActionPolicy denies unclassified and every policy other than CANCEL_BEFORE_SIDE_EFFECT; GuardianActionGateway refuses to construct with a registry containing unsupported policies. Synthetic tests cover missing/default classification, invalid policy names and unsupported TERMINATE_AND_VERIFY/FINISH_TO_SAFE_POINT. This is only an authorization-time deny gate. It does not implement cancellation, safe-point completion, Job Object termination or independent terminal evidence. Production operations remain disabled.
