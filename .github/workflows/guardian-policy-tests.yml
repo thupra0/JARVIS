@@ -26,6 +26,7 @@ on:
       - "tests/**"
       - "tools/windows_job_harness/**"
       - "tools/windows_identity_harness/**"
+      - "tools/Scan-JARVIS-Secrets.ps1"
       - ".github/workflows/guardian-policy-tests.yml"
   workflow_dispatch:
 
