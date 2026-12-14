@@ -77,5 +77,5 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 
 - Policy decisions F3/F4/F5/F6/F8 and B1–B4 are now selected under the owner's explicit delegation; see DECISIONS.md §12. This closes policy-choice questions only. No implementation acceptance gate is closed by the decision record.
 - GuardianExecutorChannel now prevents close while send/receive operations are active and closes only after the active-I/O reference count reaches zero. A concurrent send/receive/close regression was added to tests/test_guardian_windows_ipc.py.
-- PR #11 is draft/open; hosted run 49225223855 was queued at update time. Validation remains pending.
+- PR #11 is draft/open; code-validation run 49225223855 passed 13/13 hosted Windows jobs (12 Python matrix jobs plus the standard-user AppContainer job). This validates code commit 1d6ae32581ea340ca1212ef7bbfe7b9d733909635c666180a5e9734b3cde747d. Latest docs-only head run 49225582868 was pending at last check.
 - Service installation, cross-session process binding, production key custody, authenticated anti-rollback storage, WebAuthn, process containment and local Windows 11 acceptance remain incomplete. Protected actions remain disabled.
