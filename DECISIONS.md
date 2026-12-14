@@ -222,3 +222,8 @@ FREEZE always closes Guardian's authorization gate immediately, revokes unused c
 
 - No independent reviewer is appointed by this delegation. Prepare a complete review bundle, but do not represent any AI or tool as an independent reviewer until the owner explicitly appoints it.
 - Protected operations remain disabled until integrated production components, same-user red-team tests, independent review and owner Windows 11 acceptance all pass. A green hosted CI run is necessary evidence, not production acceptance.
+
+
+#### F8 implementation caveat — Microsoft API preconditions reviewed 2026-12-14
+
+Microsoft documents that CreateProcessAsUserW typically requires SE_INCREASE_QUOTA_NAME and may require SE_ASSIGNPRIMARYTOKEN_NAME for a non-assignable token; the target primary token must have TOKEN_QUERY, TOKEN_DUPLICATE and TOKEN_ASSIGN_PRIMARY access. Interactive creation on winsta0\default also requires DACL changes to both the window station and desktop for the target user/logon session. These are engineering preconditions, not permission to grant privileges or modify desktop ACLs. F8 remains fail-closed: inspect the actual restricted service token and design the minimal per-session desktop ACL before probing. If a required privilege is absent, do not use CreateProcessWithLogonW, CreateProcessWithTokenW, LocalSystem, WTSQueryUserToken, Task Scheduler or a broker as fallback. A new owner architecture decision is required if the approved token cannot satisfy the API. See docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md.
