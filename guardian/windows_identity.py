@@ -2200,6 +2200,8 @@ class WindowsCngApi:
             sd_ptr, ctypes.byref(control), ctypes.byref(revision)
         ):
             raise ctypes.WinError(ctypes.get_last_error())
+        if not (int(control.value) & 0x8000):
+            raise OSError("CNG key security descriptor is not self-relative")
         dacl_protected = bool(int(control.value) & 0x1000)
 
         dacl_present = wintypes.BOOL()
@@ -2212,6 +2214,8 @@ class WindowsCngApi:
             raise ctypes.WinError(ctypes.get_last_error())
         if not dacl_present.value or not dacl.value:
             raise OSError("CNG key has a null or absent DACL")
+        if dacl_defaulted.value:
+            raise OSError("CNG key DACL is defaulted")
 
         owner = ctypes.c_void_p()
         owner_defaulted = wintypes.BOOL()
@@ -2231,6 +2235,8 @@ class WindowsCngApi:
             finally:
                 self._kernel32.LocalFree(string_pointer)
 
+        if owner_defaulted.value:
+            raise OSError("CNG key owner is defaulted")
         owner_sid = sid_text(owner)
 
         class _AclSizeInformation(ctypes.Structure):
@@ -2276,8 +2282,8 @@ class WindowsCngApi:
             ).contents
             if header.AceType != 0:
                 raise OSError("CNG key DACL contains a deny or unsupported ACE")
-            if int(header.AceFlags) & 0x10:
-                raise OSError("CNG key DACL contains an inherited ACE")
+            if int(header.AceFlags) != 0:
+                raise OSError("CNG key DACL contains inherited or flagged ACEs")
             ace = ctypes.cast(
                 ace_pointer, ctypes.POINTER(_AllowedAce)
             ).contents
