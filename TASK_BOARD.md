@@ -583,3 +583,13 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Integrate the reference supervisor into the actual Guardian process/service lifecycle with complete process and non-process resource evidence.
 
 No local Windows 11 test or service installation was performed. Hosted CI must pass before treating this checkpoint as validated; Guardian remains NOT PRODUCTION-READY.
+
+
+### Creation-time Job Object launch hardening — hosted validation complete
+
+- [x] Generic supervisor launch now uses PROC_THREAD_ATTRIBUTE_JOB_LIST and verifies membership before resume.
+- [x] Retained process/thread handles are registered before resume; failed cleanup remains tracked and reported.
+- [x] Mocked contract tests and native Windows failure-path harness updated.
+- [x] Hosted Windows run [49327878641](https://github.com/thupra0/JARVIS/actions/runs/49327878641) passed 17/17 jobs; Python 3.15 run 1/3 reports 132 smoke tests and 777 full-suite tests.
+- [ ] Creator death inside CreateProcessW remains unresolved; no production readiness claim.
+- [ ] Actual restricted SCM service integration, complete process/resource evidence and owner Windows 11 acceptance remain open.
