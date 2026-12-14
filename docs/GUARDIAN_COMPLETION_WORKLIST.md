@@ -191,3 +191,13 @@ The owner must run local Windows 11 acceptance commands and approve separately g
 - F8 launch: offline Guardian-owned CreateProcessAsUserW prototype only with existing service-token privileges. No new privilege grant or fallback broker/service model.
 - B1–B4: WebAuthn confirmation, five-second cooperative shutdown, ten-second initial termination verification, fail-closed interrupted recovery, authenticated SQLite records plus protected monotonic anchor.
 - These decisions close policy selection only. Guardian is NOT PRODUCTION-READY; both primary acceptance goals remain open. No protected operations are enabled.
+
+
+## 2026-12-14 — Human authorization and authenticated persistence designs
+
+- [x] Research and specify Windows WebAuthn user-verification flow and nonce-bound Guardian transition challenges (design only).
+- [x] Specify CNG ECDSA P-256/SHA-256 signed records, append-only audit chain, TPM-preferred KSP, Software KSP fallback constraints and HKLM monotonic anchor (design only).
+- [ ] Implement credential enrollment, assertion verification, trusted display and recovery.
+- [ ] Implement CNG signing, protected key-container ACL, authenticated SQLite schema and audit-chain verification.
+- [ ] Implement HKLM anchor, crash-ordering and owner-authorized recovery.
+- [ ] Complete Windows 11 local acceptance and integrated same-user red-team.
