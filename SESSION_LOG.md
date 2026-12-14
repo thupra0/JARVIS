@@ -403,6 +403,17 @@ This remains hosted Windows Server evidence. The generic launch path's post-retu
 
 ## 2026-12-14 — WebAuthn challenge lifecycle prototype
 
-Added guardian/webauthn_challenge.py and tests/test_guardian_webauthn_challenge.py. The in-memory ledger issues 32-byte random challenges for RESUME and DISENGAGE, binds them to purpose/runtime/epoch/revision/state/request ID and a canonical confirmation-summary digest, expires them after 60 seconds, allows one outstanding challenge per purpose, reserves concurrent verification, rechecks the current snapshot before and after an injected verifier, and applies the selected five-invalid-attempt/60-second cooldown. Added 19 synthetic tests and included the module in tools/guardian_smoke_test.py.
+Added guardian/webauthn_challenge.py and tests/test_guardian_webauthn_challenge.py. The in-memory ledger issues 32-byte random challenges for RESUME and DISENGAGE, binds them to purpose/runtime/epoch/revision/state/request ID and a canonical confirmation-summary digest, expires them after 60 seconds, allows one outstanding challenge per purpose, reserves concurrent verification, rechecks the current snapshot before and after an injected verifier, and applies the selected five-invalid-attempt/60-second cooldown. Added 20 synthetic tests and included the module in tools/guardian_smoke_test.py.
 
 This does not call Windows WebAuthn, parse or verify native assertions, provision credentials, establish trusted display, persist cooldown state, or integrate with GuardianController. Synthetic RP ID/origin are test-only. It does not close F5 and cannot authorize RESUME/DISENGAGE. CI validation is pending.
+
+
+## 2026-12-14 — WebAuthn challenge lifecycle CI green and API blockers researched
+
+Added the pure in-memory WebAuthn challenge ledger, 20 synthetic tests, and smoke-suite inclusion. The ledger binds one-use challenges to purpose/runtime/epoch/revision/state/request/confirmation digest, enforces 60-second expiry and five-invalid-attempt cooldown, prevents concurrent double consumption, and rechecks the live Guardian snapshot before and after the injected verifier.
+
+Hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed **17/17 jobs**. The focused Guardian smoke passed **152 tests**; Python 3.15 full suite passed **797 tests**. All 15 Python matrix jobs, repository-wide compile, native Job Object harnesses, AppContainer/IPC E2E and bounded credential sweep passed.
+
+Researched Microsoft's CreateProcessAsUserW contract: the caller typically needs SeIncreaseQuotaPrivilege and may need SeAssignPrimaryTokenPrivilege; interactive winsta0\default launch also requires DACL changes to both the window station and desktop. F8 forbids granting those privileges and no desktop ACL mutation path is approved. The route may be infeasible under the restricted service identity; actual token inventory is mandatory, and absent privileges mean fail closed.
+
+Researched native WebAuthNAuthenticatorGetAssertion: its HWND is the window used to display the UI. A Session 0 service cannot assume an interactive HWND, and the HWND parameter does not prove that the exact transition details were shown securely. Trusted interactive display and same-user spoof/overlay acceptance remain blocking. No service installation, elevation, privilege change, owner Windows 11 experiment, protected action or merge occurred.
