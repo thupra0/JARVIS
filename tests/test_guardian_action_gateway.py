@@ -60,6 +60,7 @@ class GuardianActionGatewayTests(unittest.TestCase):
                 requires_human_approval=False,
                 max_timeout_ms=1000,
                 max_output_bytes=1024,
+                freeze_policy="CANCEL_BEFORE_SIDE_EFFECT",
                 parameters=(
                     GuardianParameterRule(
                         "path",
