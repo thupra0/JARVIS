@@ -2182,10 +2182,13 @@ class WindowsCngApi:
         return bytes(buffer[:returned.value])
 
     def inspect_security_descriptor(self, descriptor: bytes) -> tuple[str, tuple[str, ...], bool, int]:
-        """Return owner SID, allowed ACE SIDs, DACL-protected flag and ACE count.
+        """Return owner SID, allowed ACE SIDs, DACL protection and ACE count.
 
-        Only simple ACCESS_ALLOWED_ACE entries are accepted. Deny, inherited,
-        object, callback and unknown ACE types fail closed.
+        This is structural/principal inspection only. It rejects deny,
+        inherited, object, callback and unknown ACE types, but it does not
+        validate ACE access masks or prove provider-specific CNG key rights.
+        Callers must not treat this result as proof that a KSP key is
+        signing-only or that its DACL cannot be modified.
         """
         if type(descriptor) is not bytes or not 20 <= len(descriptor) <= 65536:
             raise ValueError("security descriptor bytes are outside bounds")
