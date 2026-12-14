@@ -270,12 +270,19 @@ class WindowsRegistryAnchorStore:
             self._mutex = self._api.create_mutex(
                 mutex_name, guardian_service_sid, maintenance_sid
             )
+            if self._mutex is None:
+                raise AuthenticatedPersistenceError("ANCHOR_MUTEX_CREATE_FAILED")
             self._verify_descriptor(
                 self._api.get_mutex_security_descriptor(self._mutex),
                 "ANCHOR_MUTEX_DACL_INVALID",
             )
         except Exception:
-            self._cleanup_constructor_failure()
+            try:
+                self._cleanup_constructor_failure()
+            except Exception as cleanup_error:
+                raise AuthenticatedPersistenceError(
+                    "ANCHOR_CONSTRUCTOR_CLEANUP_FAILED"
+                ) from cleanup_error
             raise
 
     def _verify_descriptor(self, descriptor: bytes, error_code: str) -> None:
@@ -308,8 +315,12 @@ class WindowsRegistryAnchorStore:
     def _locked(self):
         with self._lock:
             self._ensure_healthy()
-            result = self._api.wait_mutex(self._mutex, self._lock_timeout_ms)
-            if result not in (WAIT_OBJECT_0, WAIT_ABANDONED):
+            try:
+                result = self._api.wait_mutex(self._mutex, self._lock_timeout_ms)
+            except Exception as exc:
+                self._poisoned = True
+                raise AuthenticatedPersistenceError("ANCHOR_MUTEX_WAIT_FAILED") from exc
+            if type(result) is not int or result not in (WAIT_OBJECT_0, WAIT_ABANDONED):
                 self._poisoned = result == WAIT_FAILED
                 raise AuthenticatedPersistenceError("ANCHOR_MUTEX_WAIT_FAILED")
             try:
@@ -317,7 +328,14 @@ class WindowsRegistryAnchorStore:
                 # anchor to the signed DB snapshot and fails closed on mismatch.
                 yield
             finally:
-                if not self._api.release_mutex(self._mutex):
+                try:
+                    released = self._api.release_mutex(self._mutex)
+                except Exception as exc:
+                    self._poisoned = True
+                    raise AuthenticatedPersistenceError(
+                        "ANCHOR_MUTEX_RELEASE_FAILED"
+                    ) from exc
+                if released is not True:
                     self._poisoned = True
                     raise AuthenticatedPersistenceError("ANCHOR_MUTEX_RELEASE_FAILED")
 
@@ -369,18 +387,22 @@ class WindowsRegistryAnchorStore:
                 raise AuthenticatedPersistenceError("ANCHOR_DURABLE_WRITE_FAILED") from exc
 
     def _cleanup_constructor_failure(self) -> None:
+        failed = False
         if self._mutex is not None:
             try:
-                self._api.close_mutex(self._mutex)
+                if self._api.close_mutex(self._mutex) is not True:
+                    failed = True
             except Exception:
-                pass
+                failed = True
             self._mutex = None
         if self._key is not None:
             try:
                 self._api.close_key(self._key)
             except Exception:
-                pass
+                failed = True
             self._key = None
+        if failed:
+            raise AuthenticatedPersistenceError("ANCHOR_CONSTRUCTOR_HANDLE_CLOSE_FAILED")
 
     def close(self) -> None:
         with self._lock:
