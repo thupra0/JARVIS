@@ -529,3 +529,19 @@ This is hosted Windows runner evidence only, not owner Windows 11 acceptance or 
 - [ ] Complete actual restricted SCM service, Session 0 IPC, WebAuthn, authenticated persistence, emergency-control transport, independent red-team and owner Windows 11 acceptance.
 
 This is a reference-adapter hardening milestone, not production Guardian completion. Protected actions remain disabled.
+
+
+### Real AppContainer Guardian pipe E2E — 2026-12-14
+
+- [x] Build a disposable AppContainer Python runtime/module bundle under LocalState and launch the Executor process suspended with Job Object membership before resume.
+- [x] Exercise real GuardianExecutorPipeService, named pipe, authenticated session handshake, GuardianActionGateway, ExecutorGuardianClient and GuardianBoundExecutor across processes.
+- [x] Verify actual AppContainer peer PID + creation FILETIME + user/session/package identity before accepting the channel.
+- [x] Complete one synthetic READ_ONLY operation; handler called exactly once.
+- [x] Deny unknown operation, no-grant ACTION_EXECUTE, consumed-capability replay and forged ACTION_COMPLETE.
+- [x] Confirm no pending grants or in-flight actions after disconnect.
+- [x] Verify [run 49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808895): 17/17 jobs; Python 3.15 full suite 747, Guardian smoke 131, repository-wide compile and Job Object drain passed.
+- [ ] Replace the standard-user service identity test substitution with real restricted SCM service identity and service-object DACL acceptance.
+- [ ] Run Session 0 to interactive-session E2E with production service identity and real durable repository.
+- [ ] Complete launch coverage, persistence anti-rollback, WebAuthn, cross-process emergency controls, independent red-team and owner Windows 11 acceptance.
+
+Test boundary: service SID verification is intentionally bypassed in this standard-user harness; the client binds to the expected server PID and same user SID. The server-side AppContainer peer authentication is real. This is not production service acceptance. Protected actions remain disabled.
