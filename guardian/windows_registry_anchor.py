@@ -31,6 +31,7 @@ WAIT_OBJECT_0 = 0x00000000
 WAIT_ABANDONED = 0x00000080
 WAIT_TIMEOUT = 0x00000102
 WAIT_FAILED = 0xFFFFFFFF
+ERROR_ACCESS_DENIED = 5
 ERROR_INSUFFICIENT_BUFFER = 122
 OWNER_SECURITY_INFORMATION = 0x00000001
 DACL_SECURITY_INFORMATION = 0x00000004
@@ -90,6 +91,12 @@ class _WindowsRegistryApi:
             wintypes.LPCWSTR,
         ]
         self._kernel32.CreateMutexW.restype = wintypes.HANDLE
+        self._kernel32.OpenMutexW.argtypes = [
+            wintypes.DWORD,
+            wintypes.BOOL,
+            wintypes.LPCWSTR,
+        ]
+        self._kernel32.OpenMutexW.restype = wintypes.HANDLE
         self._kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
         self._kernel32.WaitForSingleObject.restype = wintypes.DWORD
         self._kernel32.ReleaseMutex.argtypes = [wintypes.HANDLE]
@@ -156,9 +163,29 @@ class _WindowsRegistryApi:
             handle = self._kernel32.CreateMutexW(
                 ctypes.byref(attributes), False, name
             )
-            if not handle:
-                raise ctypes.WinError(ctypes.get_last_error())
-            return handle
+            if handle:
+                # CreateMutexW returns an all-access handle. Drop it and reopen
+                # with only SYNCHRONIZE | MUTEX_MODIFY_STATE for the Guardian.
+                if not self._kernel32.CloseHandle(handle):
+                    raise ctypes.WinError(ctypes.get_last_error())
+                limited = self._kernel32.OpenMutexW(
+                    MUTEX_ACCESS_REQUIRED, False, name
+                )
+                if not limited:
+                    raise ctypes.WinError(ctypes.get_last_error())
+                return limited
+
+            error = ctypes.get_last_error()
+            if error == ERROR_ACCESS_DENIED:
+                # Existing object may grant the service only its narrow rights;
+                # CreateMutexW's all-access open can fail while OpenMutexW works.
+                limited = self._kernel32.OpenMutexW(
+                    MUTEX_ACCESS_REQUIRED, False, name
+                )
+                if limited:
+                    return limited
+                error = ctypes.get_last_error()
+            raise ctypes.WinError(error)
         finally:
             self._kernel32.LocalFree(descriptor)
 
