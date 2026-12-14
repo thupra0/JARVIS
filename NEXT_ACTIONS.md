@@ -523,3 +523,14 @@ The scanner is still a bounded six-pattern sweep, not a complete secret/privacy 
 - [x] Verify the Windows PowerShell 5.1 tracked-file/reachable-history sweep passed and the PowerShell 7 synthetic current-file/history detection plus value-redaction checks passed.
 
 This validates the tested hosted Windows Server 2025 prototype paths only. It does not validate the owner's Windows 11 installation, a real restricted SCM Guardian service, real Session 0 to interactive Executor transport, production key custody, WebAuthn enrollment/verification, authenticated anti-rollback persistence, production cross-process emergency controls, full descendant termination evidence, or same-user integrated red-team. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+
+## 2026-12-14 — CI verification checkpoint
+
+- [x] Verify latest Python 3.15 + repository-wide compile workflow head in Actions run [49248272984](https://github.com/thupra0/JARVIS/actions/runs/49248272984): **17/17 jobs passed**.
+- [x] Verify 15 Windows Python matrix jobs cover Python 3.11, 3.12, 3.13, 3.14 and 3.15, three repetitions each.
+- [x] Verify each Python 3.15 repetition passed focused tests, `python -m compileall -q .`, full unit suite, Job Object supervisor tests and AppContainer probes; run 1/3 log confirms 724 full-suite tests and OK.
+- [x] Verify standard-user AppContainer probe and bounded credential sweep passed.
+- [ ] Continue Guardian production P0 gates: real restricted SCM service and DACLs; Session 0 to interactive Executor binding; production key custody; WebAuthn; authenticated anti-rollback persistence; cross-process FREEZE/RESUME/DISENGAGE; complete descendant/process evidence; operation-specific cancellation; independent same-user red-team; owner Windows 11 acceptance.
+
+Hosted CI does not equal owner Windows 11 acceptance. The scanner remains a six-pattern bounded sweep, not a comprehensive secret/privacy audit. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
