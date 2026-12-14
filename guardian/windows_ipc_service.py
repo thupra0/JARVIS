@@ -29,6 +29,7 @@ from guardian.windows_ipc import (
     create_guardian_executor_pipe,
 )
 from guardian.rate_limit import TokenBucket
+from guardian.session_policy import require_interactive_session_id
 
 
 _PIPE_NAME = re.compile(
@@ -86,6 +87,8 @@ class GuardianExecutorPipeService:
             raise ValueError("Guardian service requires the exact launched Executor process instance")
         if expected_executor.session_id is None:
             raise ValueError("Guardian service requires the Executor's verified Windows session ID")
+        # A desktop Executor must never be accepted in the service's Session 0.
+        require_interactive_session_id(expected_executor.session_id)
         if type(gateway) is not GuardianActionGateway:
             raise TypeError("gateway must be an exact GuardianActionGateway")
         for value, label in (
