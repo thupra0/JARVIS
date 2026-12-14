@@ -359,9 +359,14 @@ class GuardianWebAuthnChallengeLedger:
                 self._remove_locked(challenge)
                 return None
             expired = final_now >= pending.expires_at
+            self._refresh_rate_limit_locked(final_now)
+            cooling_down = (
+                self._cooldown_until is not None
+                and final_now < self._cooldown_until
+            )
             self._remove_locked(challenge)
-            if not verified or expired:
-                if assertion_checked and not expired:
+            if not verified or expired or cooling_down:
+                if assertion_checked and not expired and not cooling_down:
                     self._record_invalid_attempt_locked(final_now)
                 return None
             self._invalid_attempts.clear()
