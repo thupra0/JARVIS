@@ -14,7 +14,7 @@ $repoRoot = [System.IO.Path]::GetFullPath($repoRootText.Trim())
 # This bounded sweep is not a replacement for a maintained secret scanner.
 # One exact synthetic fixture is allowlisted so its historical test commit is
 # not reported as a credential. The fixture value is constructed, not stored.
-$knownSyntheticValues = @('AKIA' + ('0' * 16))
+$knownSyntheticValues = @('AKIA' + (('0' * 16) -join ''))
 
 $patterns = @(
     [pscustomobject]@{ Name = 'AWS access key'; Regex = '(AKIA|ASIA)[0-9A-Z]{16}' },
