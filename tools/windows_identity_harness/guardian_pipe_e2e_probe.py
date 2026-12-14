@@ -27,6 +27,7 @@ import zipfile
 from guardian.windows_ipc_service import GuardianExecutorPipeService
 import guardian.windows_ipc_service as ipc_service_module
 from guardian.windows_job import WindowsJobSupervisor, get_appcontainer_local_data_path
+from guardian.windows_identity import inspect_current_process_user_sid
 from tests.test_guardian_action_gateway import GuardianActionGatewayTests
 from tools.windows_identity_harness import appcontainer_probe as app_probe
 
@@ -116,26 +117,6 @@ def main() -> int:
     )
     try:
         pipe_name = rf"\\.\pipe\LOCAL\JARVIS.Guardian.E2E-{uuid.uuid4().hex}"
-        ipc_service_module.verify_current_process_service_identity = lambda _expected: None
-        try:
-            service = GuardianExecutorPipeService.for_managed_executor(
-                pipe_name=pipe_name,
-                guardian_service_sid=SERVICE_SID_FOR_TEST,
-                executor_supervisor=supervisor,
-                executor_process=None,
-                expected_appcontainer_sid=package_sid,
-                gateway=fixture.gateway,
-            )
-        except TypeError as exc:
-            # The exact process object is required by design. Launch a suspended
-            # harmless process first, then construct the service from its handle.
-            if "executor_process" not in str(exc):
-                raise
-            raise
-        finally:
-            ipc_service_module.verify_current_process_service_identity = (
-                original_service_identity_check
-            )
 
         # Create the real AppContainer Executor process first. Its exact PID,
         # creation FILETIME, session, user SID and package SID are inspected
@@ -150,6 +131,7 @@ def main() -> int:
                 str(os.getpid()),
                 str(result_path),
                 SERVICE_SID_FOR_TEST,
+                inspect_current_process_user_sid(),
             ),
             package_sid=package_sid,
             environment={
