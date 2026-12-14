@@ -457,3 +457,12 @@ Added guardian/authenticated_sqlite_repository.py, implementing the GuardianRepo
 A review identified two additional attack surfaces and closed them in the adapter: SQLite triggers can mutate a row during commit, and dynamically typed SQLite columns can return TEXT/other values in nominal BLOB columns. in-transaction readback before SQLite COMMIT now rejects trigger-induced tampering, and row types/lengths are checked before decoding. Added concurrent-writer coverage to prove two repository instances cannot both commit from the same snapshot. The test suite now contains 23 tests.
 
 This is still an offline adapter: the anchor store is an injected protocol with an in-memory test implementation, the signer is a synthetic HMAC test double, and there is no protected HKLM anchor, production CNG key provisioning/ACL, power-loss acceptance, GuardianController integration or Windows 11 owner acceptance. CI validation for the latest persistence hardening is pending.
+
+
+## 2026-12-14 — Authenticated SQLite repository prototype validated
+
+Final repository code-head hosted run [49335777937](https://github.com/thupra0/JARVIS/actions/runs/49335777937) passed **17/17 jobs**. Focused Guardian smoke passed **187 tests**; Python 3.15 full suite passed **833 tests**. All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
+
+The authenticated SQLite adapter now has regression coverage for explicit FROZEN first install, signed state/audit writes, stale revision, unresolved-action reconciliation, anchor loss/rollback/CAS failure, state/audit/anchor tampering, malformed SQLite storage types, bounded history, malicious SQLite triggers, post-commit readback and concurrent writers. The concurrency test confirms one winner and uses a fresh reader to verify the single fully anchored snapshot; a writer that observes the intentional SQLite-first/anchor-second intermediate state may poison itself and fail closed.
+
+This remains a reference adapter. Tests use synthetic HMAC and in-memory anchor; no real HKLM registry anchor, atomic cross-process CAS, CNG key provisioning/access-mask verification, protected DB DACL, power-loss/backup recovery, GuardianController integration or owner Windows 11 acceptance exists. No service installation, elevation, privilege change, protected action or merge occurred.
