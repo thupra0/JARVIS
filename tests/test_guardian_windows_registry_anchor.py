@@ -222,6 +222,14 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
         self.assertEqual(api.set_calls, [])
         store.close()
 
+    def test_unexpected_mutex_wait_result_poisons_store(self):
+        store, api = make_store()
+        api.wait_result = 0xDEADBEEF
+        with self.assertRaises(AuthenticatedPersistenceError):
+            store.read_anchor()
+        with self.assertRaises(AuthenticatedPersistenceError):
+            store.read_anchor()
+
     def test_mutex_api_error_poisons_store(self):
         store, api = make_store()
         api.fail_wait = True
@@ -309,11 +317,16 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
         with self.assertRaises(AuthenticatedPersistenceError):
             store.read_anchor()
 
-    def test_close_failure_is_reported(self):
+    def test_close_failure_is_reported_and_retained_handle_can_be_retried(self):
         store, api = make_store()
         api.close_mutex_result = False
         with self.assertRaises(AuthenticatedPersistenceError):
             store.close()
+        self.assertIsNotNone(store._mutex)
+        api.close_mutex_result = True
+        store.close()
+        self.assertIsNone(store._mutex)
+        self.assertTrue(store._closed)
 
 
 if __name__ == "__main__":
