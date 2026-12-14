@@ -166,3 +166,14 @@ The scanner is still a bounded six-pattern sweep, not a complete secret/privacy 
 - [x] Verify the Windows PowerShell 5.1 tracked-file/reachable-history sweep passed and the PowerShell 7 synthetic current-file/history detection plus value-redaction checks passed.
 
 This validates the tested hosted Windows Server 2025 prototype paths only. It does not validate the owner's Windows 11 installation, a real restricted SCM Guardian service, real Session 0 to interactive Executor transport, production key custody, WebAuthn enrollment/verification, authenticated anti-rollback persistence, production cross-process emergency controls, full descendant termination evidence, or same-user integrated red-team. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+
+## 2026-12-14 — Python 3.15 and repository-wide CI verified
+
+- [x] Verify latest branch-head commit `598310675df5f655d44da5636e7a66a1a408b5a07b8ae00538fdc6fad4999cf0` in GitHub Actions run [49248272984](https://github.com/thupra0/JARVIS/actions/runs/49248272984).
+- [x] Confirm all **17/17 hosted Windows jobs passed**: 15 Python matrix jobs (3.11–3.15, three repetitions each), the standard-user AppContainer isolation probe, and the bounded repository credential sweep.
+- [x] Confirm all three Python 3.15 jobs passed focused Guardian/IPC/Executor checks, `python -m compileall -q .`, the full JARVIS unit suite (**724 tests per run**), Job Object supervisor tests and AppContainer probes.
+- [x] Confirm Python 3.15 run 1/3 job logs explicitly report `Ran 724 tests` and `OK`; the other two Python 3.15 jobs report successful full-suite and compile steps.
+- [x] Correct the previous status note: the earlier SHA/event-specific lookup returned an empty list while the run was not yet visible to that query; the canonical Actions run listing now confirms the completed successful run. No workflow trigger change was necessary.
+
+This is hosted Windows runner evidence, not owner Windows 11 acceptance. The credential sweep remains limited to six selected patterns, not a comprehensive secret/privacy audit. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
