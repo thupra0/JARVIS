@@ -656,3 +656,13 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 
 
 - [ ] Validate the concurrent-verification cooldown race fix on all 3.11–3.15 CI jobs and focused Guardian smoke.
+
+
+## 2026-12-14 — Latest verified state
+
+- [x] Validate WebAuthn challenge ledger and concurrent cooldown race fix: hosted Windows run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011), 17/17 jobs passed.
+- [x] Python 3.11–3.15 matrix, three repetitions each; Python 3.15 focused smoke 153 and full suite 798; repository-wide compile and Windows harnesses passed.
+- [ ] Native WebAuthn assertion verifier and credential lifecycle.
+- [ ] Trusted interactive transaction display and same-user spoof/overlay acceptance.
+- [ ] Durable cross-process attempt guard and GuardianController integration.
+- [ ] Owner Windows 11 acceptance under the exact restricted Guardian service identity, including CreateProcessAsUserW privilege inventory and desktop ACL review.
