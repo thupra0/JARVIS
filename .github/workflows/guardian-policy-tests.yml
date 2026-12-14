@@ -58,19 +58,14 @@ jobs:
           New-Item -ItemType Directory -Path $temp | Out-Null
           git -C $temp init | Out-Null
           Copy-Item "tools/Scan-JARVIS-Secrets.ps1" (Join-Path $temp "Scan-JARVIS-Secrets.ps1")
-          $allowlisted = "AKIA" + (("0" * 16) -join '')
-          $positive = "AKIA" + (("A" * 16) -join '')
+          # This was the former scanner allowlist value. It must now be detected.
+          $positive = "AKIA" + (("0" * 16) -join '')
           $fixturePath = Join-Path $temp "fixture.md"
-          Set-Content -Path $fixturePath -Value $allowlisted -NoNewline
-          if (-not (Test-Path -LiteralPath $fixturePath -PathType Leaf)) { throw "Allowlisted fixture file was not created" }
+          Set-Content -Path $fixturePath -Value "clean" -NoNewline
+          if (-not (Test-Path -LiteralPath $fixturePath -PathType Leaf)) { throw "Initial fixture file was not created" }
           git -C $temp add -- Scan-JARVIS-Secrets.ps1
           git -C $temp add -f -- fixture.md
-          git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "allowlisted synthetic fixture" | Out-Null
-          $allowlistOutput = (& pwsh -NoProfile -File (Join-Path $temp "Scan-JARVIS-Secrets.ps1") -RepositoryRoot $temp -ScanReachableHistory 2>&1 | Out-String)
-          $allowlistExit = $LASTEXITCODE
-          $global:LASTEXITCODE = 0
-          if ($allowlistExit -ne 0) { Write-Output $allowlistOutput; throw "Allowlisted synthetic fixture expected exit 0, got $allowlistExit" }
-          if ($allowlistOutput.Contains($allowlisted)) { throw "Scanner leaked an allowlisted synthetic value" }
+          git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "clean initial fixture" | Out-Null
 
           if ($positive.Length -ne 20 -or $positive -notmatch '^(AKIA|ASIA)[0-9A-Z]{16}$') { throw "Positive synthetic fixture did not match the test pattern" }
           Set-Content -Path $fixturePath -Value $positive -NoNewline
@@ -161,31 +156,31 @@ jobs:
 
       - name: Run Windows pipe peer identity contract tests
         run: python -m unittest tests.test_guardian_windows_identity -v
-      
+
       - name: Run AppContainer launcher security contract tests
         run: python -m unittest tests.test_windows_appcontainer_launch_contract -v
       - name: Run Session 0 and cross-session launch boundary tests
         run: python -m unittest tests.test_guardian_session_launch_boundary -v
-      
+
       - name: Run authenticated Guardian Windows IPC handshake tests
         run: python -m unittest tests.test_guardian_windows_ipc -v
-      
+
       - name: Run Guardian Windows IPC service host tests
         run: python -m unittest tests.test_guardian_windows_ipc_service -v
       - name: Run Guardian IPC connection rate-limit tests
         run: python -m unittest tests.test_guardian_rate_limit tests.test_guardian_ipc_rate_limit -v
-      
+
       - name: Run Guardian authenticated action gateway tests
         run: python -m unittest tests.test_guardian_action_gateway tests.test_guardian_capability_revoke_connection -v
       - name: Run Guardian operation FREEZE policy classification tests
         run: python -m unittest tests.test_guardian_action_policy tests.test_guardian_action_gateway -v
-      
+
       - name: Run Executor authenticated Guardian client tests
         run: python -m unittest tests.test_executor_windows_client -v
-      
+
       - name: Run Guardian-bound Executor dispatcher lifecycle tests
         run: python -m unittest tests.test_executor_guardian_runtime -v
-      
+
       - name: Run authenticated Executor to Guardian action integration tests
         run: python -m unittest tests.test_guardian_executor_end_to_end -v
 
@@ -206,7 +201,7 @@ jobs:
 
       - name: Run same-user AppContainer process-object access probe
         run: python -m tools.windows_identity_harness.appcontainer_access_probe
-      
+
       - name: Build native AppContainer named-pipe peer probe
         shell: pwsh
         run: |
@@ -222,6 +217,6 @@ jobs:
           cmd.exe /d /s /c $command
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) { throw "Native peer probe compilation failed." }
           Add-Content -Path $env:GITHUB_ENV -Value "JARVIS_APPCONTAINER_PIPE_PROBE=$output"
-      
+
       - name: Run AppContainer creation-time Job Object and DACL launch probe
         run: python -m tools.windows_identity_harness.guardian_appcontainer_launch_probe
