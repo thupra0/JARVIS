@@ -476,34 +476,19 @@ class GuardianActionGatewayTests(unittest.TestCase):
         self.assertEqual(response["body"]["reason_code"], "UNAUTHENTICATED_CHANNEL")
         self.assertEqual(self.gateway.pending_count, 0)
 
-    def test_forged_peer_identity_object_is_rejected(self):
-        forged = GuardianExecutorChannel(
-            pipe_handle=125,
-            session=AuthenticatedSession(
-                key=b"X" * 32,
-                session_id=b"Y" * 16,
-                local_id="guardian",
-                peer_id="executor",
-            ),
-            peer_identity=object(),
-            executor_connection=self.connection,
-        )
-        response = self.gateway.handle_message(
-            forged,
-            request_message(
-                "attack-forged-peer",
-                "ACTION_AUTHORIZE",
-                {
-                    "operation_id": "files.read",
-                    "schema_version": 1,
-                    "timeout_ms": 500,
-                    "max_output_bytes": 512,
-                    "parameters": {"path": r"C:\\safe\\readme.txt"},
-                },
-            ),
-        )
-        self.assertEqual(response["message_type"], "ACTION_DENIED")
-        self.assertEqual(response["body"]["reason_code"], "UNAUTHENTICATED_CHANNEL")
+    def test_forged_peer_identity_object_is_rejected_at_channel_construction(self):
+        with self.assertRaisesRegex(TypeError, "verified Windows pipe identity"):
+            GuardianExecutorChannel(
+                pipe_handle=125,
+                session=AuthenticatedSession(
+                    key=b"X" * 32,
+                    session_id=b"Y" * 16,
+                    local_id="guardian",
+                    peer_id="executor",
+                ),
+                peer_identity=object(),
+                executor_connection=self.connection,
+            )
         self.assertEqual(self.gateway.pending_count, 0)
 
     def test_malformed_envelope_matrix_never_creates_a_capability(self):
