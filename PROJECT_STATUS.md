@@ -104,3 +104,10 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Hosted run 492271 validates the code/test snapshot ending at commit 413dbf8786ab24b59ddf8b7eda0dd0f844f17bc3d481d1bf888ca7149e94e869. Subsequent commits add documentation and the synthetic redaction workflow test; run 49227389748 is pending for that latest head.
 - The previous CI failures were not hidden: run 49226523917 exposed two reference-flow fixtures missing the explicit FREEZE classification; run 49226683665 exposed one additional capability-ledger fixture. All three fixtures were updated and the later 492271 run passed.
 - No production cancellation mechanism, WebAuthn adapter, CNG/registry persistence, service install, privilege grant or owner Windows 11 acceptance is complete. Protected operations remain disabled.
+
+
+## 2026-12-14 — Credential scanner synthetic-test correction
+
+- The bounded main-repository credential scan passed under Windows PowerShell 5.1 in run 49229338443: all six selected patterns reported no matches in tracked files and reachable Git history.
+- The synthetic redaction substep in that run failed because the temporary fixture file was not being added to its isolated Git repository. This was a CI harness defect, not a credential finding. The harness now passes an explicit RepositoryRoot, uses explicit Set-Content parameters, force-adds a non-ignored fixture.md, and tests allowlisted, current-file-positive and historical-positive cases.
+- Latest branch commit after this correction: bd47316f65892e09534e79d859b5d708b6a15eea879ea50fa7286d0e63f2deaf. No workflow result for that exact head had been returned at the time of this update. Do not claim synthetic scanner validation passed.
