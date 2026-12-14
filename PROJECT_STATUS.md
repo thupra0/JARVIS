@@ -157,3 +157,12 @@ The failure is not proof of a live credential. It is an unresolved historical pa
 - [ ] Finish the remaining 12-Python-matrix (3.11–3.14, three repetitions each) and standard-user AppContainer jobs in run 49246407277 before recording the whole workflow green.
 
 The scanner is still a bounded six-pattern sweep, not a complete secret/privacy audit. Guardian remains NOT PRODUCTION-READY pending the production Guardian and Windows 11 acceptance gates.
+
+## 2026-12-14 — Scanner and Guardian prototype CI green
+
+- [x] Verify GitHub Actions run 49246407277 completed **14/14 jobs successfully** on the PR head containing the scanner allowlist removal and narrowly scoped historical-fixture exception.
+- [x] Verify all 12 Windows Python matrix jobs (Python 3.11–3.14, three repetitions each) passed; each full suite passed **724 tests** (8,688 full-suite executions total).
+- [x] Verify the dedicated standard-user AppContainer/process-object/pipe probe passed.
+- [x] Verify the Windows PowerShell 5.1 tracked-file/reachable-history sweep passed and the PowerShell 7 synthetic current-file/history detection plus value-redaction checks passed.
+
+This validates the tested hosted Windows Server 2025 prototype paths only. It does not validate the owner's Windows 11 installation, a real restricted SCM Guardian service, real Session 0 to interactive Executor transport, production key custody, WebAuthn enrollment/verification, authenticated anti-rollback persistence, production cross-process emergency controls, full descendant termination evidence, or same-user integrated red-team. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
