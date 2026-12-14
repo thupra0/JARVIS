@@ -30,7 +30,6 @@ _NCRYPT_IMPL_HARDWARE_FLAG = 0x00000001
 _NCRYPT_IMPL_SOFTWARE_FLAG = 0x00000002
 _KEY_NAME_RE = re.compile(r"^[A-Za-z0-9._ -]{1,128}$")
 _SERVICE_SID_RE = re.compile(r"^S-1-5-80-(?:[0-9]+-){4}[0-9]+$")
-_SID_RE = re.compile(r"^S-1-(?:[0-9]+-){1,14}[0-9]+$")
 
 
 class CngKeyPolicyError(RuntimeError):
@@ -62,7 +61,7 @@ def validate_guardian_key_acl(
 ) -> None:
     if type(guardian_service_sid) is not str or _SERVICE_SID_RE.fullmatch(guardian_service_sid) is None:
         raise CngKeyPolicyError("CNG_GUARDIAN_SERVICE_SID_INVALID")
-    if type(maintenance_sid) is not str or _SID_RE.fullmatch(maintenance_sid) is None:
+    if type(maintenance_sid) is not str or _SERVICE_SID_RE.fullmatch(maintenance_sid) is None:
         raise CngKeyPolicyError("CNG_MAINTENANCE_SID_INVALID")
     if maintenance_sid == guardian_service_sid:
         raise CngKeyPolicyError("CNG_MAINTENANCE_SID_MUST_BE_DISTINCT")
