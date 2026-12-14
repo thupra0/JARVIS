@@ -237,3 +237,8 @@ A pure in-memory challenge ledger has been added as an offline implementation fo
 #### F5 challenge lifecycle prototype validation — 2026-12-14
 
 The pure challenge ledger and its 21 synthetic tests passed in hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438), with 17/17 jobs green. The 152-test focused Guardian smoke and 797-test Python 3.15 full suite passed. This remains an in-memory lifecycle prototype only; no native WebAuthn assertion verification, credential enrollment/storage, trusted display, durable lockout or controller integration is implemented. No RESUME or DISENGAGE transition is authorized by this prototype.
+
+
+#### CNG key ACL implementation caveat — 2026-12-14
+
+The CNG signer now requires an explicit, distinct Guardian service SID and owner-authorized maintenance SID when ACL checks are enabled. It verifies a protected DACL, exact two-principal allow-list and trusted owner. The result is named key_acl_principals_verified, not full ACL verification. The current descriptor inspector does not validate ACE access masks, and no authoritative KSP generic mapping has been selected. Do not claim that the service ACE is signing-only or cannot alter/delete the key. Production key custody remains blocked until provider-specific access rights and actual Windows 11 service/maintenance token access are independently verified. See docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md.
