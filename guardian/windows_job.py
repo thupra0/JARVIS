@@ -872,10 +872,17 @@ class WindowsJobSupervisor:
             thread_handle = self._suspended_thread_handles.pop(process._handle, None)
             kernel32.TerminateProcess(HANDLE(process._handle), 1)
             waited = kernel32.WaitForSingleObject(HANDLE(process._handle), 5000)
-            if waited == WAIT_OBJECT_0 and kernel32.CloseHandle(HANDLE(process._handle)):
-                self._pending_cleanup.pop(process._handle, None)
-            else:
+            if waited != WAIT_OBJECT_0:
                 self._pending_cleanup[process._handle] = current
+                raise RuntimeError(
+                    f"launch cleanup remains unresolved for PID {process.process_id}"
+                )
+            if not kernel32.CloseHandle(HANDLE(process._handle)):
+                self._pending_cleanup[process._handle] = current
+                raise RuntimeError(
+                    f"launch process handle cleanup remains unresolved for PID {process.process_id}"
+                )
+            self._pending_cleanup.pop(process._handle, None)
             if thread_handle is not None and not kernel32.CloseHandle(HANDLE(thread_handle)):
                 self._pending_thread_handles.add(thread_handle)
 
