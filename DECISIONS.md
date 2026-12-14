@@ -247,3 +247,8 @@ The CNG signer now requires an explicit, distinct Guardian service SID and owner
 #### Latest Guardian validation — 2026-12-14
 
 Hosted Windows run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs after the WebAuthn concurrent-cooldown race fix and CNG ACL principal-policy tests. Python 3.11–3.15, three repetitions each; Python 3.15 run 1/3 passed 164 focused Guardian smoke tests and 810 full-suite tests. The CNG principal-policy test module contains 11 tests. This remains hosted Windows Server evidence, not owner Windows 11 acceptance. CNG access masks/provider-specific key rights remain unverified; WebAuthn remains a lifecycle prototype only.
+
+
+#### Authenticated SQLite repository prototype — 2026-12-14
+
+An offline AuthenticatedSQLiteGuardianRepository now implements signed SQLite state/audit storage against an injected monotonic-anchor compare-and-swap protocol. It uses explicit FROZEN first-install, complete chain verification, bounded typed rows, full re-verification under the SQLite write lock, SQLite-first/anchor-second ordering, poison-on-ambiguous-anchor-failure and post-anchor readback. This is a reference adapter only. No protected HKLM anchor, production CNG key custody, key ACL access-mask verification, crash/power-loss recovery, GuardianController wiring or owner Windows 11 acceptance exists. Keep it non-authoritative.
