@@ -2082,7 +2082,7 @@ class WindowsCngApi:
         required = wintypes.DWORD()
         status = self._dll.NCryptSignHash(
             self._handle(key), None, digest_buffer, 32,
-            None, 0, ctypes.byref(required), self._SILENT,
+            None, 0, ctypes.byref(required), 0,
         )
         self._check(status, "NCryptSignHash:size")
         if required.value != self._SIGNATURE_BYTES:
@@ -2091,7 +2091,7 @@ class WindowsCngApi:
         returned = wintypes.DWORD()
         status = self._dll.NCryptSignHash(
             self._handle(key), None, digest_buffer, 32,
-            signature, required.value, ctypes.byref(returned), self._SILENT,
+            signature, required.value, ctypes.byref(returned), 0,
         )
         self._check(status, "NCryptSignHash")
         if returned.value != self._SIGNATURE_BYTES:
