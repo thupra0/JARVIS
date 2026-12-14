@@ -60,14 +60,14 @@ Security constraints:
 - Guardian must never keep impersonating the user while servicing other requests. Revert in a `finally` path and close the duplicated token after process creation.
 - The service must not accept an elevated/administrator token, a different user, a Session 0 token or a caller-selected session.
 - The process must be created with no inherited handles because Windows does not permit inheriting handles across sessions when using `CreateProcessAsUser` for a different session.
-- The current service identity may not hold the required privileges. If absent, adding `SeImpersonatePrivilege`, `SeIncreaseQuotaPrivilege` and/or `SeAssignPrimaryTokenPrivilege` is an owner decision, not an implementation detail.
+- The current service identity may not hold the required privileges. F8 explicitly forbids granting `SeImpersonatePrivilege`, `SeIncreaseQuotaPrivilege` or `SeAssignPrimaryTokenPrivilege` to make this route work. If a required privilege or API precondition is absent, the prototype must fail closed; revisit the architecture only through a new owner decision.
 - Public documentation does not explicitly demonstrate the exact combination of `CreateProcessAsUserW`, `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`, Job Object assignment and this project's DACL/handle policy. A real Windows 11 acceptance probe is required before production use.
 
 This is not yet implemented. It is the first candidate to validate because it lets Guardian retain the real process handle while avoiding LocalSystem/SeTcb and avoiding a trusted user-session broker.
 
 ### B. A user-session bootstrap launches Core and Executor
 
-**Fallback low-privilege prototype direction if the service-token launch route is unavailable.**
+**Rejected as a v1 fallback by delegated F8 (2026-12-14). Do not implement as an alternate authority path.**
 
 - The bootstrap runs only after the owner logs into the interactive desktop.
 - It uses the existing interactive-session AppContainer/Job Object launcher to start fixed Core and Executor binaries with distinct provisioned AppContainer identities and zero optional capabilities by default.
@@ -76,13 +76,13 @@ This is not yet implemented. It is the first candidate to validate because it le
 - Guardian remains the only authorization authority and must fail closed if the exact worker process instance cannot be authenticated.
 - The bootstrap cannot pass a raw process handle or its own PID to Guardian and call that proof. A protected cross-session process-instance registration/handle-binding mechanism must be designed and adversarially reviewed first.
 
-This direction avoids granting Guardian LocalSystem/SeTcb privileges, but it does **not** yet solve how Session 0 pins the exact worker created in the interactive session.
+This approach does not solve how Session 0 pins the exact worker created in the interactive session. F8 therefore rejects it as a fallback; a bootstrap may not assert its own PID or report another process identity as proof.
 
 Task Scheduler may be evaluated as a logon trigger, but it is not itself a process-instance authentication mechanism. Microsoft's `IRunningTask.EnginePID` documentation describes the value as the PID of the task **engine** process; do not assume it is the PID of the executable action or use it as the Executor process handle. A protected task registration and a separately verified action-process binding would still be required ([IRunningTask.EnginePID](https://learn.microsoft.com/en-us/windows/win32/taskschd/runningtask-enginepid)).
 
 ### C. Separate privileged session-launch broker
 
-A separate narrowly scoped privileged broker could potentially use Windows session-token APIs, but its identity, privileges, IPC, binary protection, failure model and abuse resistance are not approved. It would materially expand the trusted computing base. Do not implement or install one without a separate owner decision and security review. Guardian itself must remain under the approved restricted service identity.
+A separate privileged broker is rejected as a v1 fallback by F8. It would materially expand the trusted computing base and is not authorized for implementation or installation. Guardian must remain under the approved restricted service identity.
 
 ## Explicit non-solutions
 
