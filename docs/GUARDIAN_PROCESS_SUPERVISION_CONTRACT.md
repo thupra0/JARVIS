@@ -323,3 +323,12 @@ The standalone reference adapter's generic launch() path previously created a su
 The final PR-head workflow run 49327878641 completed **17/17 jobs successfully**. Each of the 15 Python matrix jobs (3.11–3.15, three repetitions each) passed the focused Guardian smoke, repository-wide compile, full unit suite, real Windows Job Object supervisor adapter, Windows supervisor failure-path harness, AppContainer identity/process-object probes and AppContainer launch/DACL probe. Python 3.15 run 1/3 explicitly reported 132 focused smoke tests and 777 full-suite tests; the native supervisor adapter reported Job Object ActiveProcesses=0 and the failure-path harness passed.
 
 This hosted evidence validates the updated reference path on Windows Server runners. It does not settle the creator-death-while-inside-CreateProcessW/JOB_LIST API-contract case, prove the production restricted service identity, or replace owner Windows 11 acceptance.
+
+
+### Microsoft API source review for JOB_LIST — 2026-12-14
+
+- Microsoft Learn documents PROC_THREAD_ATTRIBUTE_JOB_LIST as an ordered list of Job Object handles assigned to the child, supported on Windows 10+ / Windows Server 2016+, and requires the attribute storage to remain valid until the attribute list is deleted: [UpdateProcThreadAttribute](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute).
+- Raymond Chen's Microsoft engineering article explains that JOB_LIST assignment occurs before the initial thread is allowed to run, removing the ordinary execute-before-assignment race: [A more direct and mistake-free way of creating a process in a job object](https://devblogs.microsoft.com/oldnewthing/20230209-00/?p=107812).
+- The public CreateProcessW / UpdateProcThreadAttribute API references do not specify all-or-nothing rollback if the creating process is terminated while CreateProcessW is still in progress. A recent Microsoft Q&A answer likewise notes that it could not find a documented guarantee for that interruption case: [JOB_LIST creator-termination contract discussion](https://learn.microsoft.com/en-us/answers/questions/6066036/documented-job-list-guarantees-when-the-createproc).
+
+Therefore the current adapter correctly uses JOB_LIST and keeps the attribute backing memory alive through CreateProcessW, but the in-call creator-termination outcome remains an explicit unresolved contract question. Do not claim the entire creator-death threat is closed.
