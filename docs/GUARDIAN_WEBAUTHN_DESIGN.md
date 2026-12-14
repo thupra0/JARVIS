@@ -148,7 +148,7 @@ Microsoft references:
 
 ## 2026-12-14 — Pure challenge lifecycle prototype added
 
-A pure, in-memory challenge ledger now exists in guardian/webauthn_challenge.py, with 19 synthetic tests in tests/test_guardian_webauthn_challenge.py and inclusion in tools/guardian_smoke_test.py.
+A pure, in-memory challenge ledger now exists in guardian/webauthn_challenge.py, with 20 synthetic tests in tests/test_guardian_webauthn_challenge.py and inclusion in tools/guardian_smoke_test.py.
 
 Implemented prototype properties:
 - one-use 32-byte random challenge, encoded for the native WebAuthn client;
@@ -160,3 +160,10 @@ Implemented prototype properties:
 - strict bounded assertion input and exact-True verifier result; exceptions, stale snapshots, expiry, replay and clock rollback fail closed.
 
 The verifier is an injected protocol/test double only. The ledger does not call WebAuthNAuthenticatorGetAssertion, parse clientDataJSON/authenticator data, verify signatures, enroll/store credentials, establish a trusted display, persist cooldown state, or integrate with GuardianController. The RP ID/origin values used by tests are synthetic and are not production values. The native WebAuthn adapter and trusted display remain mandatory blockers; keep RESUME and DISENGAGE unavailable in production.
+
+
+### Validation — hosted Windows run 49329994438
+
+The WebAuthn challenge lifecycle prototype passed as part of the final code-head hosted Windows run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438), which completed **17/17 jobs**. The focused Guardian smoke passed **152 tests**, including all **20** challenge-ledger tests; the full JARVIS suite passed **797 tests** on Python 3.15 run 1/3. All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
+
+This validates only the pure in-memory challenge lifecycle and existing hosted prototypes. It does not validate a native WebAuthn assertion, credential enrollment, trusted display, durable lockout, or Windows 11 user interaction. RESUME and DISENGAGE remain disabled in production.
