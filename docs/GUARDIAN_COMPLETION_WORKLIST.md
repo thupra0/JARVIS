@@ -242,3 +242,26 @@ The owner must run local Windows 11 acceptance commands and approve separately g
 - [ ] Complete cross-process FREEZE/RESUME/DISENGAGE, operation-specific cancellation evidence, same-user integrated red-team, independent review and owner Windows 11 acceptance.
 
 The new bypass tests are unit-level Guardian gateway tests; they strengthen the authorization boundary evidence but do not prove the real SCM service/IPC/Executor integration. Hosted Windows Server results do not replace the owner's Windows 11 acceptance. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+
+## 2026-12-14 — Real process-boundary Guardian/Executor integration evidence
+
+### Completed in hosted standard-user Windows harness
+- [x] Launch the Executor as a separate AppContainer process, suspended and Job Object-assigned before resume.
+- [x] Create and connect to a real local named pipe through `GuardianExecutorPipeService`.
+- [x] Authenticate the actual AppContainer peer process instance (PID, creation FILETIME, user SID, session and package SID).
+- [x] Complete the real authenticated session handshake and serve messages through `GuardianActionGateway`.
+- [x] Invoke a synthetic bounded READ_ONLY Executor handler exactly once after Guardian STARTED.
+- [x] Deny four authenticated attack attempts: unregistered operation, ACTION_EXECUTE without grant, replay of consumed capability, and forged ACTION_COMPLETE without an in-flight action.
+- [x] Verify no extra handler invocation and no pending grants/in-flight actions after disconnect.
+- [x] Verify latest run [49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808895): 17/17 hosted jobs passed.
+
+### Explicitly not proven by this harness
+- [ ] Real Guardian service execution as `NT SERVICE\\JARVISGuardian` with restricted service SID and service-object DACL. The harness deliberately patches the service identity check and the client-side service-SID verification; it binds the server PID and same user SID only.
+- [ ] Session 0 Guardian service to interactive-session Executor named-pipe transport and restart/reconnect lifecycle.
+- [ ] Production durable repository, authenticated CNG/TPM key custody, anti-rollback anchor, WebAuthn enrollment/assertion and trusted display.
+- [ ] Real filesystem or desktop side effects; the handler is an in-memory read-only fixture.
+- [ ] Complete process creation coverage, creator-death window, out-of-job process prevention and non-process resource evidence.
+- [ ] Owner Windows 11 acceptance and independent same-user integrated red-team.
+
+The new E2E is meaningful evidence that the actual AppContainer peer, named pipe, authenticated channel, Guardian gateway and Executor runtime cooperate correctly for the tested operation and attack set. It is not a proof that every possible unauthorized action is impossible across the production service boundary. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
