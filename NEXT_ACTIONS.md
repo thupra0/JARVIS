@@ -421,11 +421,12 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [x] Correct the earlier overbroad claim: pipe namespace targeting exists; real cross-session service acceptance and process-instance binding do not.
 - [x] Research official Windows API constraints for WTSQueryUserToken, CreateProcessW, CreateProcessAsUser and Session 0 services.
 - [x] Reject LocalSystem/SeTcb or extra Guardian privileges as an unapproved shortcut.
-- [x] Document the low-privilege user-session bootstrap direction and its unresolved exact-process binding in docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md.
+- [x] Document the Guardian-owned client-token `CreateProcessAsUserW` candidate, exact token checks, privilege requirements, desktop ACL implications, and unverified AppContainer attribute combination in docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md.
+- [x] Retain the user-session bootstrap only as a fallback; do not treat a broker-supplied PID or role claim as process identity.
 - [x] Add proposed OPEN owner gate F8 without changing DECISIONS.md or any existing owner decision.
 - [x] Add twelve synthetic/static/session-zero rejection tests and run them in the Windows CI matrix.
 - [x] Verify hosted run 49186748208: 13/13 jobs passed; 719 full-suite tests per Python matrix job; standard-user AppContainer probe passed.
 - [ ] Design an authenticated cross-session process-instance binding that resists same-user impersonation; PID/path/session/role claims alone are insufficient.
-- [ ] Obtain owner decision on the F8 bootstrap/task-scheduler/privileged-broker questions before implementing deployment or privileged launch code.
+- [ ] Obtain owner decision on the F8 client-token launch privilege, task-scheduler/bootstrap fallback, and privileged-broker questions before implementing deployment or privileged launch code.
 - [ ] Run real multi-session Windows 11 acceptance with the restricted Guardian service after the mechanism is reviewed and separately approved.
 - [ ] Keep all protected operations disabled until the production Guardian acceptance matrix passes.
