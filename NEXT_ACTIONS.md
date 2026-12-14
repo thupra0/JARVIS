@@ -563,3 +563,26 @@ Hosted CI does not equal owner Windows 11 acceptance. The scanner remains a six-
 - Integrated same-user red-team, independent review and owner Windows 11 acceptance.
 
 Hosted Windows Server CI is necessary evidence, not owner acceptance. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+
+## 2026-12-14 — Real AppContainer Guardian pipe E2E passed
+
+### Completed
+- [x] Launch a separate Python Executor inside a disposable AppContainer under a standard-user token.
+- [x] Run the actual Guardian named-pipe service adapter, authenticated handshake, GuardianActionGateway, ExecutorGuardianClient and GuardianBoundExecutor across the process boundary.
+- [x] Authenticate the actual AppContainer peer process instance before channel acceptance.
+- [x] Complete one synthetic READ_ONLY operation exactly once.
+- [x] Deny unknown operation, execute-without-grant, consumed-capability replay and forged completion; verify no extra handler invocation.
+- [x] Verify pending grants and in-flight action state are empty after disconnect.
+- [x] Latest run [49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808895): 17/17 jobs passed; Python 3.15 full suite 747 tests, Guardian smoke 131 tests and repository-wide compile passed.
+
+### Remaining next work
+1. Replace the test-only service identity substitution with a real restricted SCM Guardian service, service SID and service-object DACL. No service installation is authorized yet.
+2. Run the same E2E across Session 0 Guardian service to interactive AppContainer Executor; prove the cross-session pipe DACL, peer identity, server identity and reconnect lifecycle.
+3. Replace the in-memory controller fixture with the production durable repository and authenticated anti-rollback/key custody path.
+4. Add WebAuthn enrollment/assertion verification and trusted display; retain deny-all behavior until acceptance.
+5. Wire the verified Job Object drain to a complete Guardian process-creation ledger and shutdown evidence. The creator-death window and out-of-job process coverage remain blockers.
+6. Extend red-team to malicious same-user process behavior, endpoint squatting/races, handle duplication/theft, disconnect/restart, persistence rollback and resource exhaustion.
+7. Obtain owner Windows 11 acceptance and independent security review.
+
+This E2E proves the tested real-process/pipe/gateway flow only. It does not prove every possible unauthorized action is impossible across the production service boundary. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
