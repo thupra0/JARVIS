@@ -62,3 +62,13 @@ A follow-up hosted Windows run [48964626110](https://github.com/thupra0/JARVIS/a
 ### Repeated same-user connection attempts
 
 Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906) repeated the same-user full-trust pipe-open probe three times sequentially. All three connections were rejected before HELLO/session establishment; the legitimate AppContainer client then connected successfully. This does not constitute a sustained/concurrent flood test or a rate-limit/availability proof. Those remain open.
+
+
+## 2026-12-14 — Session 0 / interactive-session launch feasibility correction
+
+- The pipe namespace code is already target-session-aware: Guardian resolves the AppContainer package namespace and rewrites its session segment to the expected Executor session. The server verifies the actual pipe client's session using `GetNamedPipeClientSessionId`. This is source-level and synthetic-test evidence; hosted native runs have not demonstrated a real Session 0 service connecting to a different interactive session.
+- The remaining gap is not merely the pipe path. `GuardianExecutorPipeService.for_managed_executor()` requires the exact worker process instance from a retained supervisor handle. A user-session bootstrap cannot replace this with a caller-supplied PID, image path, parent PID, role label, package SID or session ID.
+- Direct Guardian launch is incompatible with the current F2 privilege model: `CreateProcessW` remains in Session 0; `WTSQueryUserToken` requires LocalSystem plus `SeTcbPrivilege`; `CreateProcessAsUser` requires additional privileges. No such privilege expansion is approved.
+- The safest low-privilege prototype direction is a user-session bootstrap with a fixed launch table and no Guardian authority or generic proxy surface. It is not production-ready until exact process-instance binding across sessions is designed and adversarially reviewed.
+- Proposed F8 owner questions are OPEN in `OWNER_REVIEW.md`. No owner decision was changed.
+- Nine synthetic/static tests added; current PR CI is pending. Local Windows 11 multi-session service acceptance remains unrun. Protected operations remain disabled.
