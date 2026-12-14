@@ -343,6 +343,7 @@ class GuardianWebAuthnChallengeTests(unittest.TestCase):
             )
         )
         self.assertEqual(ledger.outstanding_count, 0)
+        self.assertFalse(ledger.is_rate_limited)
 
     def test_five_invalid_assertions_trigger_sixty_second_cooldown(self):
         clock = FakeClock()
