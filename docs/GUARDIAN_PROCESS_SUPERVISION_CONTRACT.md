@@ -289,3 +289,15 @@ Hosted run [49306808895](https://github.com/thupra0/JARVIS/actions/runs/49306808
 **Identity caveat:** the test server is a standard-user process, not the installed restricted Guardian service. The harness patches the server-side current-service-identity check and uses a client connector that binds the pipe to the expected server PID and same user SID but intentionally skips service-SID verification. The server-side AppContainer peer verification and authenticated IPC handshake are real. The controller/repository fixture is in-memory and the handler is a synthetic bounded read-only fixture.
 
 This demonstrates the tested process/pipe/gateway flow; it does not validate `NT SERVICE\\JARVISGuardian`, service-object DACLs, Session 0 to interactive-session IPC, production persistence, or real side effects. Those remain explicit acceptance gates.
+
+
+## 2026-12-14 — Extended same-user IPC red-team passed
+
+The real AppContainer pipe E2E now also proves:
+- [x] Same-user endpoint squatting: an attacker creates the exact pipe name first; Guardian's first-instance pipe creation fails closed before any authenticated session.
+- [x] Same-package process impersonation: a second AppContainer process has the same user SID, package SID and session as the provisioned Executor but a different PID and creation FILETIME. Guardian rejects its HELLO before session bootstrap.
+- [x] One-use capability replay while the original action is already in-flight is denied.
+- [x] Replay after completion remains denied; execute without a grant and forged completion without a started action remain denied.
+- [x] Only the single authorized read-only handler invocation occurs; pending grants and in-flight action state are empty after disconnect.
+
+Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/49309691999) passed **17/17 jobs**. This remains a hosted standard-user harness with service-SID verification deliberately substituted; it is not SCM service or owner Windows 11 acceptance.
