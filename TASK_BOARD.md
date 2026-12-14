@@ -505,3 +505,8 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 ### Credential-scan test follow-up
 
 The main bounded scan passed on Windows PowerShell 5.1 (run 49229338443). The synthetic redaction substep failed because the temporary fixture file was not tracked; the scanner and workflow were corrected with explicit repository-root handling and forced fixture tracking. Latest head bd47316f65892e09534e79d859b5d708b6a15eea879ea50fa7286d0e63f2deaf still requires a successful workflow result before this subtask is closed.
+
+
+### Latest Guardian validation — 2026-12-14
+
+Run 49229861365 passed 14/14 hosted jobs. The 12 Python matrix jobs each passed 724 tests; standard-user AppContainer isolation passed; and the bounded credential scan plus synthetic redaction/current/history detection tests passed. No selected-pattern matches were found in tracked text files or reachable Git history. This is not a full secret audit or owner Windows 11 acceptance. Production Guardian remains blocked.
