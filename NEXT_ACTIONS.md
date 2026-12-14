@@ -483,3 +483,13 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [x] Main bounded scan passed on Windows PowerShell 5.1; no selected-pattern matches in tracked files/reachable history (run 49229544108).
 - [x] Synthetic fixture creation/tracking and exact allowlist were verified; current-file/history detection checks executed. The outer step exit-code handling was corrected.
 - [x] Verify run 49229861365: 14/14 hosted jobs passed, including 724 full-suite tests per Python matrix job, standard-user AppContainer probe, Windows PowerShell 5.1 repository scan and PowerShell 7 synthetic detection/redaction tests.
+
+## 2026-12-14 — Scanner allowlist removal follow-up
+
+- [x] Re-review the scanner's synthetic-fixture exception after the earlier CI green run.
+- [x] Remove the global synthetic-value allowlist: it could suppress a real occurrence of the exact allowlisted value in any tracked file or reachable commit.
+- [x] Change the synthetic workflow fixture to start clean, then use the former allowlisted value as the positive test credential. The scanner must now flag it in the current tree and in history while suppressing the value itself.
+- [ ] Verify a new hosted run for the scanner and full Guardian matrix on the exact latest branch head. Previous run 49229861365 predates this hardening and does not validate it.
+- [ ] Continue Guardian P0 gates: real restricted SCM service and DACLs; Session 0 to interactive Executor binding; production key custody; WebAuthn; authenticated anti-rollback persistence; cross-process FREEZE/RESUME/DISENGAGE; complete descendant/process evidence; operation-specific cancellation; independent same-user red-team; owner Windows 11 acceptance.
+
+The scanner remains a six-pattern bounded sweep, not a comprehensive secret/privacy audit. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
