@@ -111,3 +111,10 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - The bounded main-repository credential scan passed under Windows PowerShell 5.1 in run 49229338443: all six selected patterns reported no matches in tracked files and reachable Git history.
 - The synthetic redaction substep in that run failed because the temporary fixture file was not being added to its isolated Git repository. This was a CI harness defect, not a credential finding. The harness now passes an explicit RepositoryRoot, uses explicit Set-Content parameters, force-adds a non-ignored fixture.md, and tests allowlisted, current-file-positive and historical-positive cases.
 - Latest branch commit after this correction: bd47316f65892e09534e79d859b5d708b6a15eea879ea50fa7286d0e63f2deaf. No workflow result for that exact head had been returned at the time of this update. Do not claim synthetic scanner validation passed.
+
+
+## 2026-12-14 — Latest credential-sweep harness correction
+
+- Run 49229544108 passed all 12 Python matrix jobs and the standard-user AppContainer job; each Python job passed the full 724-test suite. The bounded main-repository credential scan also passed under Windows PowerShell 5.1 and reported no matches for its six selected patterns in tracked files or reachable Git history.
+- The synthetic test then failed only because the outer PowerShell step retained the expected child scanner exit code of 1 after validating it. The harness now explicitly resets LASTEXITCODE after capturing each expected child exit code.
+- Latest full workflow run 49229861365 is queued/running for the corrected scanner harness and current branch head. Its result is not yet known.
