@@ -446,3 +446,15 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [ ] Assemble independent review bundle; no reviewer appointed yet.
 
 **Current verdict: NOT PRODUCTION-READY.** Hosted CI is supplemental. No service install, elevation, privilege grant, local Windows 11 process experiment, protected action, real desktop/ERP action or merge occurred.
+
+
+## 2026-12-14 — WebAuthn and authenticated persistence design
+
+- [x] Research the Windows native WebAuthn API, assertion options, user-verification requirement and native assertion lifecycle against Microsoft documentation.
+- [x] Specify nonce-bound RESUME/DISENGAGE challenges, exact transition/runtime/epoch binding, assertion verification, credential enrollment/revocation, no fallback and Windows 11 acceptance in docs/GUARDIAN_WEBAUTHN_DESIGN.md.
+- [x] Research CNG/KSP provider options, TPM-backed Platform Crypto Provider, key security descriptors and persisted-key APIs.
+- [x] Specify ECDSA P-256/SHA-256 record signatures, canonical record encoding, append-only audit chain, HKLM monotonic anchor, crash-ordering and fail-closed backup/recovery in docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md.
+- [ ] Implement and test the CNG signing adapter, protected key ACL and authenticated SQLite schema.
+- [ ] Implement and test the HKLM anchor adapter, atomic anchor update and crash-between-stores recovery.
+- [ ] Implement WebAuthn enrollment, assertion verification, trusted UI and Guardian challenge consumption.
+- [ ] Run Windows 11 acceptance on the owner's laptop; hosted CI alone is insufficient.
