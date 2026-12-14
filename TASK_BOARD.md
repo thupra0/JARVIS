@@ -500,3 +500,8 @@ The new CI workflow is a narrow pure-policy regression check, not a Guardian sys
 - [ ] Build an isolated, killable worker and hard cancellation/resource controls.
 - [ ] Keep default registry empty and real side effects disabled until owner decisions, local Windows tests and independent review pass.
 
+
+
+### Credential-scan test follow-up
+
+The main bounded scan passed on Windows PowerShell 5.1 (run 49229338443). The synthetic redaction substep failed because the temporary fixture file was not tracked; the scanner and workflow were corrected with explicit repository-root handling and forced fixture tracking. Latest head bd47316f65892e09534e79d859b5d708b6a15eea879ea50fa7286d0e63f2deaf still requires a successful workflow result before this subtask is closed.
