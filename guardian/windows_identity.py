@@ -2054,7 +2054,7 @@ class WindowsCngApi:
         required = wintypes.DWORD()
         status = self._dll.NCryptExportKey(
             self._handle(key), None, self._ECC_PUBLIC_BLOB,
-            None, None, 0, ctypes.byref(required), self._SILENT,
+            None, None, 0, ctypes.byref(required), 0,
         )
         self._check(status, "NCryptExportKey:size")
         if required.value != 72:
@@ -2063,7 +2063,7 @@ class WindowsCngApi:
         returned = wintypes.DWORD()
         status = self._dll.NCryptExportKey(
             self._handle(key), None, self._ECC_PUBLIC_BLOB,
-            None, buffer, required.value, ctypes.byref(returned), self._SILENT,
+            None, buffer, required.value, ctypes.byref(returned), 0,
         )
         self._check(status, "NCryptExportKey")
         if returned.value != 72:
