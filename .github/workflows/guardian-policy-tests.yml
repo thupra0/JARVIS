@@ -117,6 +117,8 @@ jobs:
       
       - name: Run Guardian authenticated action gateway tests
         run: python -m unittest tests.test_guardian_action_gateway tests.test_guardian_capability_revoke_connection -v
+      - name: Run Guardian operation FREEZE policy classification tests
+        run: python -m unittest tests.test_guardian_action_policy tests.test_guardian_action_gateway -v
       
       - name: Run Executor authenticated Guardian client tests
         run: python -m unittest tests.test_executor_windows_client -v
