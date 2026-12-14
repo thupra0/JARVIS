@@ -199,8 +199,12 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             worker.join(10)
         self.assertTrue(all(not worker.is_alive() for worker in workers))
         self.assertEqual(sum(type(item) is PersistedGuardianState for item in results), 1)
-        self.assertEqual(self.repository.load_state().revision, 1)
-        self.assertEqual(len(self.repository.read_audit_events()), 2)
+        # Either writer instance may have observed the SQLite-first/anchor-second
+        # intermediate state and conservatively poisoned itself. A fresh reader
+        # must nevertheless see the single committed, fully anchored snapshot.
+        fresh_reader = self.make_repository()
+        self.assertEqual(fresh_reader.load_state().revision, 1)
+        self.assertEqual(len(fresh_reader.read_audit_events()), 2)
 
     def test_unresolved_action_start_survives_and_completion_reconciles(self):
         self.initialize()
