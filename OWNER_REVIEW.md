@@ -273,3 +273,8 @@ The policy choice is selected in DECISIONS.md §12.4. GuardianOperationSpec now 
 ### F8 technical precondition clarification — 2026-12-14
 
 Microsoft's CreateProcessAsUserW documentation states that the caller typically needs SeIncreaseQuotaPrivilege and may need SeAssignPrimaryTokenPrivilege, and that interactive launch on winsta0\default requires DACL changes to both the window station and desktop for the target user/logon session. These are not granted by the owner's F8 decision. The actual restricted service token privilege inventory and exact minimal desktop ACL design remain open. If the required privileges are absent, F8 requires fail-closed behavior and a new owner architecture decision; no API/broker/LocalSystem fallback is authorized.
+
+
+### F5 challenge lifecycle implementation checkpoint — 2026-12-14
+
+A pure in-memory GuardianWebAuthnChallengeLedger prototype now binds RESUME/DISENGAGE challenges to runtime, epoch, revision, state, request and confirmation-summary digest; enforces 60-second expiry, one outstanding challenge per purpose, one-use consumption, live snapshot rechecks and the selected five-attempt cooldown. Nineteen synthetic tests are added to the focused Guardian smoke. This is not a native WebAuthn assertion verifier or trusted UI, is not wired into GuardianController, and does not authorize either transition. Windows Hello/FIDO2 integration, credential storage, trusted display and Windows 11 same-user spoof testing remain blocking.
