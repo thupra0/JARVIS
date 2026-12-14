@@ -173,6 +173,57 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         )
         self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
 
+    def test_commit_does_not_report_success_when_sqlite_trigger_tampers_with_state(self):
+        self.initialize()
+        connection = sqlite3.connect(self.path)
+        try:
+            connection.execute(
+                """
+                CREATE TRIGGER tamper_state_after_update
+                AFTER UPDATE ON guardian_authenticated_state
+                BEGIN
+                    UPDATE guardian_authenticated_state
+                    SET payload = X'74616d7065726564'
+                    WHERE singleton = 1;
+                END
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with self.assertRaises(AuthenticatedPersistenceError):
+            self.commit_event()
+        with self.assertRaises(AuthenticatedPersistenceError):
+            self.repository.load_state()
+        reopened = self.make_repository()
+        with self.assertRaises(AuthenticatedPersistenceError):
+            reopened.load_state()
+
+    def test_first_install_does_not_report_success_when_insert_trigger_tampers(self):
+        connection = sqlite3.connect(self.path)
+        try:
+            connection.execute(
+                """
+                CREATE TRIGGER tamper_state_after_insert
+                AFTER INSERT ON guardian_authenticated_state
+                BEGIN
+                    UPDATE guardian_authenticated_state
+                    SET payload = X'74616d7065726564'
+                    WHERE singleton = 1;
+                END
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with self.assertRaises(AuthenticatedPersistenceError):
+            self.initialize()
+        self.assertIsNotNone(self.anchor.value)
+        with self.assertRaises(AuthenticatedPersistenceError):
+            self.repository.load_state()
+
     def test_missing_anchor_fails_closed(self):
         self.initialize()
         self.anchor.value = None
