@@ -205,3 +205,9 @@ The owner delegated selection of the safest Guardian technical decisions. The se
 - SQLite is only a transactional store. Production authority requires authenticated records, protected CNG key custody and a separate HKLM monotonic revision/digest anchor; mismatches fail closed.
 
 These decisions resolve policy ambiguity, not technical acceptance. Guardian remains non-production until the real restricted service, cross-session process binding, protected key/anchor, emergency authentication, process containment, integrated same-user red team, independent review and Windows 11 owner acceptance are complete. All protected operations remain disabled.
+
+
+### Guardian human authorization and persistence design references
+
+- Human resume and pre-DISENGAGE confirmation: see docs/GUARDIAN_WEBAUTHN_DESIGN.md. The WebAuthn credential and trusted display path are not implemented; protected transitions remain disabled.
+- Authenticated persistence and anti-rollback: see docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md. The current SQLite adapter remains a transactional reference only; CNG signing, audit chain, protected HKLM anchor and Windows ACL acceptance are not implemented.
