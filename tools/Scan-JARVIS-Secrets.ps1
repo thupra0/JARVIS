@@ -19,10 +19,9 @@ if ($RepositoryRoot) {
     $repoRoot = [System.IO.Path]::GetFullPath($repoRootText.Trim())
 }
 
-# This bounded sweep is not a replacement for a maintained secret scanner.
-# One exact synthetic fixture is allowlisted so its historical test commit is
-# not reported as a credential. The fixture value is constructed, not stored.
-$knownSyntheticValues = @('AKIA' + (('0' * 16) -join ''))
+# This is a deliberately bounded pattern sweep, not a replacement for a
+# maintained secret scanner. Never allowlist synthetic-looking values:
+# every value matching a selected pattern must be reported.
 
 $patterns = @(
     [pscustomobject]@{ Name = 'AWS access key'; Regex = '(AKIA|ASIA)[0-9A-Z]{16}' },
@@ -53,11 +52,7 @@ foreach ($pattern in $patterns) {
         $lineNumber = 0
         foreach ($line in [System.IO.File]::ReadLines($absolutePath)) {
             $lineNumber++
-            $lineMatches = [regex]::Matches($line, $pattern.Regex)
-            $unexpectedMatches = @(
-                $lineMatches | Where-Object { $knownSyntheticValues -notcontains $_.Value }
-            )
-            if ($unexpectedMatches.Count -gt 0) {
+            if ([regex]::IsMatch($line, $pattern.Regex)) {
                 $locations += "$($relativePath):$lineNumber"
             }
         }
@@ -73,8 +68,7 @@ foreach ($pattern in $patterns) {
 }
 
 if ($ScanReachableHistory) {
-    # Inspect changed lines so the exact synthetic fixture can be excluded
-    # without allowlisting an entire file path.
+    # Inspect added and removed lines so deleted credentials remain detectable.
     $historyLines = @(& git -C $repoRoot log --all --format= --no-ext-diff --unified=0 -p)
     if ($LASTEXITCODE -ne 0) {
         throw 'Git history scan failed.'
@@ -101,11 +95,8 @@ if ($ScanReachableHistory) {
         if ($isAdded -or $isRemoved) {
             $changedText = $historyLine.Substring(1)
             foreach ($pattern in $patterns) {
-                $lineMatches = [regex]::Matches($changedText, $pattern.Regex)
-                foreach ($match in $lineMatches) {
-                    if ($knownSyntheticValues -notcontains $match.Value -and $currentPath) {
-                        [void]$historyPaths.Add($currentPath)
-                    }
+                if ([regex]::IsMatch($changedText, $pattern.Regex) -and $currentPath) {
+                    [void]$historyPaths.Add($currentPath)
                 }
             }
         }
