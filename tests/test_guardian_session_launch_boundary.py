@@ -62,6 +62,16 @@ class GuardianSessionLaunchBoundaryTests(unittest.TestCase):
         self.assertIn("session_id=client_session_id", creator)
         self.assertIn("_qualify_appcontainer_local_pipe_name(", creator)
 
+    def test_pipe_namespace_resolver_rebinds_api_path_to_target_session(self):
+        source = self._source("guardian/windows_identity.py")
+        start = source.index("def _qualify_appcontainer_local_pipe_name(")
+        end = source.index("def _validate_appcontainer_pipe_sid(", start)
+        resolver = source[start:end]
+        self.assertIn(
+            "_bind_appcontainer_object_path_to_session(object_path, session_id)",
+            resolver.replace("\\n", ""),
+        )
+
     def test_service_supplies_expected_executor_session_and_process_instance(self):
         source = self._source("guardian/windows_ipc_service.py")
         self.assertIn("appcontainer_peer_expectation", source)
