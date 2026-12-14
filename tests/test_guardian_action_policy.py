@@ -54,6 +54,7 @@ def write_spec():
         parameters=(GuardianParameterRule(
             "target", GuardianParameterKind.STRING, min_length=1, max_length=32
         ),),
+        freeze_policy="TERMINATE_AND_VERIFY",
     )
 
 
