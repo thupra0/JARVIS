@@ -2197,11 +2197,10 @@ class WindowsCngApi:
     ) -> tuple[str, tuple[tuple[str, int], ...], bool, int]:
         """Return owner SID, (allow ACE SID, mask) pairs, DACL protection and count.
 
-        This is structural/principal inspection only. It rejects deny,
-        inherited, object, callback and unknown ACE types, but it does not
-        validate ACE access masks or prove provider-specific CNG key rights.
-        Callers must not treat this result as proof that a KSP key is
-        signing-only or that its DACL cannot be modified.
+        This parser returns raw ACE masks but does not interpret them. It
+        rejects deny, inherited, object, callback and unknown ACE types.
+        Callers must apply an object-specific least-privilege mask policy;
+        returned masks alone do not prove provider-specific CNG key rights.
         """
         if type(descriptor) is not bytes or not 20 <= len(descriptor) <= 65536:
             raise ValueError("security descriptor bytes are outside bounds")
