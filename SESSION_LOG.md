@@ -377,3 +377,16 @@ Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/
 
 ### Explicit limits
 The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provider, key ACL/provisioning/rotation, protected HKLM monotonic-anchor DACL, SQLite transaction integration, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
+
+
+## 2026-12-14 — Generic Job Object launch containment hardening
+
+Inspected the current PR #11 branch implementation and process-supervision contract. The generic WindowsJobSupervisor.launch() still used CreateProcessW(CREATE_SUSPENDED) followed by AssignProcessToJobObject, unlike the AppContainer path which already used PROC_THREAD_ATTRIBUTE_JOB_LIST. This left a deterministic creator-death interval after process creation returned and before assignment.
+
+Changed guardian/windows_job.py so generic launch uses PROC_THREAD_ATTRIBUTE_JOB_LIST, creates suspended with extended startup info, registers retained process/thread handles before resume, verifies IsProcessInJob through the retained process handle, and uses the existing fail-closed retained-handle cleanup path. Cleanup wait/handle-close failure now remains recorded and raises rather than silently returning from the abort path.
+
+Updated tests/test_guardian_windows_job_reference.py with a mocked contract test for exact JOB_LIST binding, the supervisor's Job Object handle, extended startup info, membership check and registry-before-resume ordering. Updated tools/windows_job_harness/test_supervisor_failure_paths.py to inject a failed creation-time membership verification instead of a now-removed post-creation assignment failure.
+
+Files modified in this checkpoint: guardian/windows_job.py, tests/test_guardian_windows_job_reference.py, tools/windows_job_harness/test_supervisor_failure_paths.py, docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md, docs/GUARDIAN_COMPLETION_WORKLIST.md, ARCHITECTURE.md, PROJECT_STATUS.md, NEXT_ACTIONS.md, TASK_BOARD.md.
+
+Validation is pending on the updated PR head. No Windows runtime was available in this environment. The existing AppContainer path already used JOB_LIST; this change brings the generic reference path into alignment. It does not resolve creator death while inside CreateProcessW, does not wire the supervisor into GuardianController/SCM, and does not prove process-creation coverage or resource release. No local Windows 11 execution, service installation, elevation, privilege change, protected action or merge occurred.
