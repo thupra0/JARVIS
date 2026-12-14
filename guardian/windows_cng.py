@@ -8,8 +8,9 @@ exports or changes a key. By default it requires a hardware-backed provider;
 software KSP is accepted only when a caller explicitly sets
 require_hardware=False (intended for disposable CI keys).
 
-Key ACL inspection/provisioning and service-SID ownership are separate
-acceptance requirements and are NOT implemented here.
+When hardware mode is used, the key DACL must be protected and grant access
+only to SYSTEM and the provisioned Guardian service SID. This adapter verifies
+that policy but does not provision the key or its ACL.
 """
 from __future__ import annotations
 
@@ -88,6 +89,8 @@ class CngEcdsaP256Signer:
             require_acl = require_hardware
         if type(require_acl) is not bool:
             raise TypeError("require_acl must be an exact bool or None")
+        if require_hardware and not require_acl:
+            raise CngKeyPolicyError("CNG_KEY_ACL_REQUIRED_FOR_HARDWARE_MODE")
         if require_acl and (
             type(guardian_service_sid) is not str
             or _SERVICE_SID_RE.fullmatch(guardian_service_sid) is None
