@@ -209,3 +209,15 @@ The supervisor drain adapter is still not wired into GuardianController's comple
 
 ### Explicit limits of this integration evidence
 The E2E server runs as a standard-user test process, not the installed `NT SERVICE\\JARVISGuardian` account. The harness deliberately substitutes the server's service-SID verification and the client-side service-SID check; the test client binds to the expected live server PID and same user SID. The server-side AppContainer client identity verification and authenticated IPC handshake are real. The controller/repository fixture is in-memory and the handler is a synthetic bounded read-only fixture, not real filesystem automation. This does not validate the restricted SCM service identity, service-object DACL, Session 0 to interactive-session IPC, production persistence, owner Windows 11, or real side effects. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+
+## 2026-12-14 — Extended same-user IPC red-team passed
+
+The real AppContainer pipe E2E now also proves:
+- [x] Same-user endpoint squatting: an attacker creates the exact pipe name first; Guardian's first-instance pipe creation fails closed before any authenticated session.
+- [x] Same-package process impersonation: a second AppContainer process has the same user SID, package SID and session as the provisioned Executor but a different PID and creation FILETIME. Guardian rejects its HELLO before session bootstrap.
+- [x] One-use capability replay while the original action is already in-flight is denied.
+- [x] Replay after completion remains denied; execute without a grant and forged completion without a started action remain denied.
+- [x] Only the single authorized read-only handler invocation occurs; pending grants and in-flight action state are empty after disconnect.
+
+Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/49309691999) passed **17/17 jobs**. This remains a hosted standard-user harness with service-SID verification deliberately substituted; it is not SCM service or owner Windows 11 acceptance.
