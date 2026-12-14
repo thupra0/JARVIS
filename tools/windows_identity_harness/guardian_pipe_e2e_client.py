@@ -8,6 +8,7 @@ The server independently authenticates this client's real AppContainer token.
 """
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import sys
@@ -30,12 +31,10 @@ from executor.windows_client import (
 )
 import guardian.windows_ipc as windows_ipc
 from guardian.windows_identity import (
-    WindowsPipeServerIdentity,
     WindowsServicePeerExpectation,
     inspect_current_process_user_sid,
     inspect_named_pipe_service_server,
     open_guardian_named_pipe_client,
-    _windows_api,
 )
 
 
@@ -46,23 +45,17 @@ def _test_only_open_server(pipe_name, *, expected_server, timeout_ms):
     del expected_server
     handle = open_guardian_named_pipe_client(pipe_name, timeout_ms=timeout_ms)
     try:
-        kernel32, _ = _windows_api()
-        server_pid = __import__("ctypes").c_ulong()
-        ctypes = __import__("ctypes")
-        if not kernel32.GetNamedPipeServerProcessId(
-            handle, ctypes.byref(server_pid)
-        ):
-            raise ctypes.WinError(ctypes.get_last_error())
-        expected_pid = int(sys.argv[2])
-        if int(server_pid.value) != expected_pid:
-            raise PermissionError("named-pipe server PID did not match test host")
+        # This is intentionally not the production service-SID check. The
+        # standard-user harness server is bound by live pipe PID and its actual
+        # token identity; production service-SID acceptance remains a separate
+        # SCM/Windows 11 gate.
         server_identity = inspect_named_pipe_service_server(handle)
-        if server_identity.user_sid != inspect_current_process_user_sid():
+        expected_pid = int(sys.argv[2])
+        if server_identity.process_id != expected_pid:
+            raise PermissionError("named-pipe server PID did not match test host")
+        if server_identity.service_identity.user_sid != inspect_current_process_user_sid():
             raise PermissionError("named-pipe server user SID mismatch")
-        return handle, WindowsPipeServerIdentity(
-            process_id=int(server_pid.value),
-            service_identity=server_identity,
-        )
+        return handle, server_identity
     except BaseException:
         from guardian.windows_identity import close_guardian_named_pipe
         close_guardian_named_pipe(handle)
