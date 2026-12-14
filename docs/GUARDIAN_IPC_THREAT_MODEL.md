@@ -12,7 +12,7 @@ Define the security properties required for communication between Guardian, Core
 
 The central rule is simple: **Core may request an action, but only Guardian may authorize it; Executor may perform only the exact action Guardian authorized.** A model response, UI event, worker message, Boolean flag or cached approval is never authority.
 
-This document deliberately does not select named pipes, local sockets, RPC, a service model, or a cryptographic token format. Those choices need a technology-specific design and review.
+The owner delegated v1 transport selection on 2026-12-14; DECISIONS.md §12.1 selects Windows local named pipes. This document defines the security requirements and acceptance evidence. The selection is not production approval, and role/process identity, cross-session transport, key provisioning and endpoint security remain unaccepted until the required Windows 11 tests pass.
 
 ## 2. Scope and non-goals
 
@@ -94,7 +94,7 @@ Separate processes reduce accidental coupling but are not automatically a securi
 
 #### Role identity decision gate
 
-The role-binding mechanism is unresolved and must be selected before IPC implementation. Candidate patterns and their limitations are recorded in `docs/IPC_ROLE_IDENTITY_OPTIONS.md`. Token-SID equality must never be described as proof that a connection is specifically Core or Executor. The owner has included malicious same-user code in the threat model. A protocol-only role label or inherited channel is not sufficient unless an OS-enforced boundary prevents that code from opening, injecting into, or impersonating the target process.
+The owner selected distinct stable AppContainer identities for Core and Executor as the first offline prototype direction under F7. Guardian must bind each role to its provisioned package SID after inspecting the actual OS token. Token-SID equality must never be described as proof that a connection is specifically Core or Executor unless the SID is the expected distinct package SID and the rest of the process-instance checks pass. The same-user attacker remains in scope. This prototype direction is not production acceptance; cross-role process/handle denial, endpoint authentication, launch races and Windows 11 evidence remain required.
 
 ### 6.3 Message framing and parsing
 
@@ -382,3 +382,17 @@ The AppContainer path resolver now passes the result of GetAppContainerNamedObje
 GuardianExecutorChannel.close() now marks the channel closed before waiting for active send/receive calls, rejects new work, and closes its owned native pipe only after active overlapped I/O helpers return. Regressions cover simultaneous mocked read/write, concurrent close callers, and a sticky native close failure. These tests do not replace native Windows cancellation-race, delayed-completion, or stuck-I/O validation; RT-38's cancellation-completion fail-stop rule remains relevant.
 
 These changes fix prototype path/lifecycle defects only. They do not complete an authenticated service dispatcher, bounded connection-flood policy, production key custody, or any production-readiness gate.
+
+
+## 14.9 Delegated policy reconciliation — 2026-12-14
+
+Historical statements earlier in this document that say transport or role identity is unselected are superseded by DECISIONS.md §12 and OWNER_REVIEW.md §F3–F8:
+
+- v1 transport: Windows local named pipes.
+- Core/Executor prototype identity: distinct stable AppContainer package SIDs, zero optional capabilities by default.
+- Human resume/DISENGAGE proof: Windows WebAuthn with user verification and no fallback.
+- Authorization: exact-action, one-use, short-lived capabilities with no ambiguous retry.
+- FREEZE: explicit per-operation class; current code only admits CANCEL_BEFORE_SIDE_EFFECT.
+- Session 0 launch: offline Guardian-owned CreateProcessAsUserW prototype only with existing service-token privileges; no privilege grants or alternate privileged broker.
+
+These choices do not close production IPC, process launch, cross-session identity, key custody, emergency UI or owner Windows 11 acceptance.
