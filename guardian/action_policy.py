@@ -29,6 +29,10 @@ _PARAMETER_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _RISKS = frozenset({"READ_ONLY", "MUTATING", "EXTERNAL_SIDE_EFFECT"})
 _RETRIES = frozenset({"NEVER", "IDEMPOTENT", "RECONCILE_BEFORE_RETRY"})
+_FREEZE_POLICIES = frozenset({
+    "CANCEL_BEFORE_SIDE_EFFECT", "TERMINATE_AND_VERIFY",
+    "FINISH_TO_SAFE_POINT", "OUTCOME_UNKNOWN",
+})
 
 
 class GuardianParameterKind(Enum):
@@ -79,6 +83,8 @@ class GuardianOperationSpec:
     max_output_bytes: int
     parameters: tuple[GuardianParameterRule, ...] = ()
     max_parameter_bytes: int = 65_536
+    # Unclassified is the default and is deliberately not authorizable.
+    freeze_policy: str = "OUTCOME_UNKNOWN"
 
     def __post_init__(self) -> None:
         if type(self.operation_id) is not str or not _OPERATION_ID.fullmatch(self.operation_id):
@@ -101,6 +107,8 @@ class GuardianOperationSpec:
             raise ValueError("max_output_bytes is out of range")
         if type(self.max_parameter_bytes) is not int or not 0 <= self.max_parameter_bytes <= 1_048_576:
             raise ValueError("max_parameter_bytes is out of range")
+        if type(self.freeze_policy) is not str or self.freeze_policy not in _FREEZE_POLICIES:
+            raise ValueError("invalid Guardian FREEZE policy")
         if type(self.parameters) is not tuple or len(self.parameters) > 64:
             raise TypeError("parameters must be a tuple of at most 64 rules")
         if any(type(rule) is not GuardianParameterRule for rule in self.parameters):
@@ -221,7 +229,7 @@ class GuardianActionPolicy:
                 return AuthorizationDecision.DENIED
 
             spec = self._registry.get(action.operation_id)
-            if spec is None:
+            if spec is None or spec.freeze_policy == "OUTCOME_UNKNOWN":
                 return AuthorizationDecision.DENIED
             if (
                 action.schema_version != spec.schema_version
