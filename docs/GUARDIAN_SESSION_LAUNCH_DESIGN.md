@@ -1,7 +1,7 @@
 # Guardian Session-0 to Interactive-Session Launch Design
 
-**Status:** feasibility result and prototype boundary; no production launch topology approved.  
-**Owner authority:** `OWNER_REVIEW.md` §F2 and §F7; `DECISIONS.md` remains authoritative.  
+**Status:** selected offline prototype direction; no production launch topology approved.  
+**Owner authority:** `OWNER_REVIEW.md` §F2, §F7 and delegated §F8; `DECISIONS.md` §12 remains authoritative.  
 **Scope:** Guardian service in Session 0; Core and Executor in the owner's interactive logon session.
 
 ## Executive result
@@ -45,7 +45,7 @@ Microsoft references:
 
 ### A. Guardian-owned launch using an impersonated interactive client token
 
-**Best technical candidate to prototype first, conditional on owner approval and verified service-token privileges.** It may solve the exact-process binding without a user-session broker holding authority:
+**Selected offline prototype direction under delegated owner authority, conditional on the actual restricted service token already having the required privileges. No new privileges may be granted.** It may solve exact-process binding without a user-session broker holding authority:
 
 1. A separate, narrowly typed launch-request pipe is accessible only to the configured owner user SID. It accepts a single operation such as `START_FIXED_EXECUTOR`; no caller-supplied executable path, command line, environment, working directory, token handle or arbitrary arguments.
 2. The client connects from its interactive logon session using an impersonation-capable named-pipe security QoS. Guardian reads the actual pipe PID/session, impersonates the client, opens its thread token, duplicates a primary token, and immediately reverts to itself.
@@ -113,3 +113,14 @@ The following are not approved by this design note:
 5. Whether a separate narrowly scoped privileged launcher is categorically prohibited or may be researched as a last resort.
 
 Until these questions and the technical binding are resolved, the production launch boundary remains **BLOCKED**. This note does not change F2, F7, or any other owner decision.
+
+
+## Delegated decision update — 2026-12-14
+
+F8 is no longer an unanswered policy question. The owner delegated the choice and the selected boundary is recorded in DECISIONS.md §12.7:
+
+- Prototype only a Guardian-owned, fixed-operation client-token launch route using CreateProcessAsUserW for provisioned AppContainer binaries.
+- Do not grant SeImpersonatePrivilege, SeIncreaseQuotaPrivilege or SeAssignPrimaryTokenPrivilege. If the required privileges are not already present and enabled, fail closed and stop this route.
+- Do not fall back to LocalSystem, WTSQueryUserToken, Task Scheduler, a privileged broker or a user-session bootstrap that claims process identity.
+- No service install, privilege change, elevation or machine-level test is authorized here.
+- The API combination, desktop ACLs and exact process-instance binding still require Windows 11 local acceptance. This document is a prototype design, not proof of a working launcher.
