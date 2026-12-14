@@ -622,3 +622,13 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Implement Windows WebAuthn challenge/credential verification foundations only with a real trusted-display plan; do not enable RESUME or DISENGAGE until Windows 11 integration and same-user spoof testing pass.
 - [ ] Build a restricted Guardian service host/installer only after the service identity, service DACL, pipe DACL, key/anchor ACL and startup-frozen acceptance matrix is complete. Do not install or elevate on the owner's machine.
 - [ ] Continue integrated same-user bypass tests and maintain empty production operation registry.
+
+
+## 2026-12-14 — CI result for creation-time Job Object launch hardening
+
+- [x] Validate exact PR head in hosted run [49327878641](https://github.com/thupra0/JARVIS/actions/runs/49327878641): **17/17 jobs passed**.
+- [x] Confirm all 15 Python matrix jobs (3.11–3.15, three repetitions each) passed the full suite (777 tests/job), focused Guardian smoke (132 tests/job), repository-wide compile, native Job Object adapter and failure-path harness.
+- [x] Confirm Python 3.15 and all other matrix versions green; standard-user AppContainer E2E and bounded credential scan passed.
+- [ ] Keep the unresolved in-call CreateProcessW creator-death case explicitly blocking production use until authoritative contract/recovery evidence exists.
+- [ ] Continue with a separate offline prototype for the owner-selected CNG/SQLite/HKLM authenticated persistence integration and WebAuthn challenge/credential verification; do not activate any protected operation.
+- [ ] Production service, cross-session process launch, independent review and owner Windows 11 acceptance remain mandatory.
