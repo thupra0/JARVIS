@@ -630,3 +630,12 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 - [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17; smoke 164 tests; Python 3.15 full suite 810 tests.
 - [ ] Establish provider-specific ACE access-mask semantics and validate on Windows 11.
 - [ ] Implement CNG key provisioning, authenticated SQLite repository and protected HKLM monotonic anchor.
+
+
+### CNG key ACL principal-policy foundation — 2026-12-14
+
+- [x] Require explicit Guardian service and maintenance SIDs; exact protected DACL principal set and owner allow-list.
+- [x] Remove implicit SYSTEM trust and rename result to key_acl_principals_verified.
+- [x] Add 11 pure policy tests; focused smoke includes them.
+- [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs; Python 3.15 smoke 164, full suite 810.
+- [ ] Validate ACE access masks/provider-specific KSP semantics and real Windows 11 service/maintenance tokens before production key custody.
