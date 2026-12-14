@@ -804,7 +804,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                     ).contents.value = 64
                     return False
                 buffer.value = (
-                    r"\Sessions\1\AppContainerNamedObjects\S-1-15-2-123"
+                    r"\Sessions\0\AppContainerNamedObjects\S-1-15-2-123"
                 )
                 ctypes.cast(
                     required, ctypes.POINTER(ctypes.c_uint32)
