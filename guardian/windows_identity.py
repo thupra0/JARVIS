@@ -1973,6 +1973,42 @@ class WindowsCngApi:
         self._dll.NCryptFreeObject.argtypes = [ctypes.c_void_p]
         self._dll.NCryptFreeObject.restype = ctypes.c_long
 
+        self._advapi32 = ctypes.WinDLL("advapi32.dll", use_last_error=True)
+        self._kernel32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
+        self._advapi32.IsValidSecurityDescriptor.argtypes = [ctypes.c_void_p]
+        self._advapi32.IsValidSecurityDescriptor.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorControl.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(wintypes.WORD),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        self._advapi32.GetSecurityDescriptorControl.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorDacl.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(wintypes.BOOL),
+            ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.BOOL),
+        ]
+        self._advapi32.GetSecurityDescriptorDacl.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorOwner.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.BOOL),
+        ]
+        self._advapi32.GetSecurityDescriptorOwner.restype = wintypes.BOOL
+        self._advapi32.GetAclInformation.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_int,
+        ]
+        self._advapi32.GetAclInformation.restype = wintypes.BOOL
+        self._advapi32.GetAce.argtypes = [
+            ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+        ]
+        self._advapi32.GetAce.restype = wintypes.BOOL
+        self._advapi32.GetLengthSid.argtypes = [ctypes.c_void_p]
+        self._advapi32.GetLengthSid.restype = wintypes.DWORD
+        self._advapi32.ConvertSidToStringSidW.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+        ]
+        self._advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+        self._kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        self._kernel32.LocalFree.restype = ctypes.c_void_p
+
     @staticmethod
     def _check(status: int, operation: str) -> None:
         code = int(status) & 0xFFFFFFFF
@@ -2120,6 +2156,144 @@ class WindowsCngApi:
             return False
         self._check(status, "NCryptVerifySignature")
         return True
+
+    def get_key_security_descriptor(self, provider: int, key: int) -> bytes:
+        support = self.get_dword(provider, "Security Descr Support")
+        if support != 1:
+            raise OSError("CNG provider does not support persisted key security descriptors")
+        flags = 0x00000001 | 0x00000004 | self._SILENT
+        required = wintypes.DWORD()
+        status = self._dll.NCryptGetProperty(
+            self._handle(key), "Security Descr", None, 0,
+            ctypes.byref(required), flags,
+        )
+        self._check(status, "NCryptGetProperty:Security Descr:size")
+        if not 20 <= required.value <= 65536:
+            raise OSError("CNG key security descriptor size is outside bounds")
+        buffer = (ctypes.c_ubyte * required.value)()
+        returned = wintypes.DWORD()
+        status = self._dll.NCryptGetProperty(
+            self._handle(key), "Security Descr", buffer, required.value,
+            ctypes.byref(returned), flags,
+        )
+        self._check(status, "NCryptGetProperty:Security Descr")
+        if returned.value != required.value:
+            raise OSError("CNG key security descriptor size changed")
+        return bytes(buffer[:returned.value])
+
+    def inspect_security_descriptor(self, descriptor: bytes) -> tuple[str, tuple[str, ...], bool, int]:
+        """Return owner SID, allowed ACE SIDs, DACL-protected flag and ACE count.
+
+        Only simple ACCESS_ALLOWED_ACE entries are accepted. Deny, inherited,
+        object, callback and unknown ACE types fail closed.
+        """
+        if type(descriptor) is not bytes or not 20 <= len(descriptor) <= 65536:
+            raise ValueError("security descriptor bytes are outside bounds")
+        sd_buffer = ctypes.create_string_buffer(descriptor)
+        sd_ptr = ctypes.cast(sd_buffer, ctypes.c_void_p)
+        if not self._advapi32.IsValidSecurityDescriptor(sd_ptr):
+            raise OSError("key security descriptor is invalid")
+
+        control = wintypes.WORD()
+        revision = wintypes.DWORD()
+        if not self._advapi32.GetSecurityDescriptorControl(
+            sd_ptr, ctypes.byref(control), ctypes.byref(revision)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        dacl_protected = bool(int(control.value) & 0x1000)
+
+        dacl_present = wintypes.BOOL()
+        dacl = ctypes.c_void_p()
+        dacl_defaulted = wintypes.BOOL()
+        if not self._advapi32.GetSecurityDescriptorDacl(
+            sd_ptr, ctypes.byref(dacl_present), ctypes.byref(dacl),
+            ctypes.byref(dacl_defaulted),
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not dacl_present.value or not dacl.value:
+            raise OSError("CNG key has a null or absent DACL")
+
+        owner = ctypes.c_void_p()
+        owner_defaulted = wintypes.BOOL()
+        if not self._advapi32.GetSecurityDescriptorOwner(
+            sd_ptr, ctypes.byref(owner), ctypes.byref(owner_defaulted)
+        ) or not owner.value:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+        def sid_text(sid_pointer: ctypes.c_void_p) -> str:
+            string_pointer = ctypes.c_void_p()
+            if not self._advapi32.ConvertSidToStringSidW(
+                sid_pointer, ctypes.byref(string_pointer)
+            ):
+                raise ctypes.WinError(ctypes.get_last_error())
+            try:
+                return ctypes.wstring_at(string_pointer)
+            finally:
+                self._kernel32.LocalFree(string_pointer)
+
+        owner_sid = sid_text(owner)
+
+        class _AclSizeInformation(ctypes.Structure):
+            _fields_ = [
+                ("AceCount", wintypes.DWORD),
+                ("AclBytesInUse", wintypes.DWORD),
+                ("AclBytesFree", wintypes.DWORD),
+            ]
+
+        class _AceHeader(ctypes.Structure):
+            _fields_ = [
+                ("AceType", ctypes.c_ubyte),
+                ("AceFlags", ctypes.c_ubyte),
+                ("AceSize", wintypes.WORD),
+            ]
+
+        class _AllowedAce(ctypes.Structure):
+            _fields_ = [
+                ("AceType", ctypes.c_ubyte),
+                ("AceFlags", ctypes.c_ubyte),
+                ("AceSize", wintypes.WORD),
+                ("Mask", wintypes.DWORD),
+                ("SidStart", wintypes.DWORD),
+            ]
+
+        size_info = _AclSizeInformation()
+        if not self._advapi32.GetAclInformation(
+            dacl, ctypes.byref(size_info), ctypes.sizeof(size_info), 2
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not 1 <= size_info.AceCount <= 64:
+            raise OSError("CNG key DACL ACE count is outside bounds")
+
+        allowed_sids = []
+        for index in range(int(size_info.AceCount)):
+            ace_pointer = ctypes.c_void_p()
+            if not self._advapi32.GetAce(
+                dacl, index, ctypes.byref(ace_pointer)
+            ) or not ace_pointer.value:
+                raise ctypes.WinError(ctypes.get_last_error())
+            header = ctypes.cast(
+                ace_pointer, ctypes.POINTER(_AceHeader)
+            ).contents
+            if header.AceType != 0:
+                raise OSError("CNG key DACL contains a deny or unsupported ACE")
+            if int(header.AceFlags) & 0x10:
+                raise OSError("CNG key DACL contains an inherited ACE")
+            ace = ctypes.cast(
+                ace_pointer, ctypes.POINTER(_AllowedAce)
+            ).contents
+            if ace.Mask == 0 or header.AceSize < 8:
+                raise OSError("CNG key DACL contains an invalid allow ACE")
+            sid_pointer = ctypes.c_void_p(
+                ace_pointer.value + ctypes.sizeof(_AceHeader) + ctypes.sizeof(wintypes.DWORD)
+            )
+            sid_length = int(self._advapi32.GetLengthSid(sid_pointer))
+            if sid_length <= 0 or header.AceSize < 8 + sid_length:
+                raise OSError("CNG key DACL ACE SID is truncated")
+            allowed_sids.append(sid_text(sid_pointer))
+
+        if len(set(allowed_sids)) != len(allowed_sids):
+            raise OSError("CNG key DACL contains duplicate allow principals")
+        return owner_sid, tuple(sorted(allowed_sids)), dacl_protected, int(size_info.AceCount)
 
     def free_object(self, handle: int, operation: str = "NCryptFreeObject") -> None:
         if type(handle) is not int or handle <= 0:
