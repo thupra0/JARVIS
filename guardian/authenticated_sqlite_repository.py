@@ -503,8 +503,8 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
                         or events_again != events
                         or anchor_again != old_anchor
                     ):
-                        raise AuthenticatedPersistenceError(
-                            "AUTHENTICATED_SNAPSHOT_CHANGED_CONCURRENTLY"
+                        raise RuntimeError(
+                            "authenticated Guardian state changed concurrently"
                         )
 
                     connection.execute(
