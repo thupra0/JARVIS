@@ -6,6 +6,7 @@ session-launch path and verify the session-qualified pipe policy.
 """
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from guardian.windows_identity import _bind_appcontainer_object_path_to_session
 
@@ -90,6 +91,22 @@ class GuardianSessionLaunchBoundaryTests(unittest.TestCase):
             _bind_appcontainer_object_path_to_session(
                 r"\Sessions\1\BaseNamedObjects\JARVIS", 9
             )
+
+    def test_executor_pipe_factory_rejects_session_zero_before_pipe_creation(self):
+        from guardian.windows_ipc import create_guardian_executor_pipe
+
+        with patch("guardian.windows_ipc.create_guardian_named_pipe") as create_pipe:
+            with self.assertRaisesRegex(
+                RuntimeError, "INTERACTIVE_SESSION_REQUIRED"
+            ):
+                create_guardian_executor_pipe(
+                    r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+                    guardian_service_sid="S-1-5-80-1-2-3-4-5",
+                    executor_user_sid="S-1-5-21-1-2-3-1001",
+                    executor_appcontainer_sid="S-1-15-2-1-2-3",
+                    client_session_id=0,
+                )
+        create_pipe.assert_not_called()
 
     def test_session_zero_is_not_an_interactive_target(self):
         from guardian.session_policy import require_interactive_session_id
