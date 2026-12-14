@@ -60,6 +60,7 @@ def make_snapshot(
     epoch=7,
     revision=12,
     action_gate_open=False,
+    interrupted_shutdown=False,
 ):
     return GuardianSnapshot(
         state=state,
@@ -68,7 +69,7 @@ def make_snapshot(
         runtime_id=runtime_id,
         action_gate_open=action_gate_open,
         startup_recovery_required=state is GuardianState.FROZEN,
-        interrupted_shutdown=False,
+        interrupted_shutdown=interrupted_shutdown,
         queued_request_ids=(),
     )
 
@@ -169,6 +170,28 @@ class GuardianWebAuthnChallengeTests(unittest.TestCase):
                 make_snapshot(GuardianState.RUNNING, action_gate_open=True),
                 purpose=WebAuthnPurpose.RESUME,
                 confirmation_summary="Resume",
+            )
+
+    def test_interrupted_shutdown_never_issues_resume_or_disengage_challenge(self):
+        ledger = make_ledger()
+        interrupted_frozen = make_snapshot(interrupted_shutdown=True)
+        with self.assertRaises(WebAuthnChallengeError):
+            ledger.issue(
+                interrupted_frozen,
+                purpose=WebAuthnPurpose.RESUME,
+                confirmation_summary="Resume",
+            )
+        interrupted_running = make_snapshot(
+            GuardianState.RUNNING,
+            action_gate_open=True,
+            interrupted_shutdown=True,
+        )
+        with self.assertRaises(WebAuthnChallengeError):
+            ledger.issue(
+                interrupted_running,
+                purpose=WebAuthnPurpose.DISENGAGE,
+                request_id="shutdown-001",
+                confirmation_summary="Disengage",
             )
 
     def test_only_one_outstanding_challenge_per_purpose(self):
