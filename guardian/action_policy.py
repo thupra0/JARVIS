@@ -229,7 +229,7 @@ class GuardianActionPolicy:
                 return AuthorizationDecision.DENIED
 
             spec = self._registry.get(action.operation_id)
-            if spec is None or spec.freeze_policy == "OUTCOME_UNKNOWN":
+            if spec is None or spec.freeze_policy != "CANCEL_BEFORE_SIDE_EFFECT":
                 return AuthorizationDecision.DENIED
             if (
                 action.schema_version != spec.schema_version
