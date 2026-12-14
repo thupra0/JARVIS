@@ -291,6 +291,87 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             ):
                 supervisor.close()
 
+    def test_terminate_all_and_verify_waits_for_kernel_job_drain(self):
+        supervisor = self.make_supervisor()
+        processes = self.launch_mocked_processes(supervisor, 2)
+        observed_counts = []
+
+        def query_job(_job, info_class, pointer, size, _returned):
+            self.assertEqual(
+                info_class, windows_job.JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION
+            )
+            self.assertEqual(
+                size, ctypes.sizeof(windows_job.BASIC_ACCOUNTING_INFORMATION)
+            )
+            self.assertEqual(supervisor._processes, {})
+            info = ctypes.cast(
+                pointer,
+                ctypes.POINTER(windows_job.BASIC_ACCOUNTING_INFORMATION),
+            ).contents
+            info.ActiveProcesses = 1 if not observed_counts else 0
+            observed_counts.append(int(info.ActiveProcesses))
+            return 1
+
+        def get_exit_code(_handle, pointer):
+            pointer._obj.value = 0xBEEF
+            return 1
+
+        with patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "GetExitCodeProcess", side_effect=get_exit_code
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "QueryInformationJobObject", side_effect=query_job
+        ):
+            self.assertTrue(
+                supervisor.terminate_all_and_verify(exit_code=0xBEEF, timeout_ms=1000)
+            )
+            self.assertEqual(observed_counts, [1, 0])
+            for process in processes:
+                self.assertEqual(supervisor.wait(process, timeout_ms=0), 0xBEEF)
+                self.assertFalse(supervisor.is_member(process))
+            with self.assertRaisesRegex(RuntimeError, "shutting down"):
+                supervisor.launch(sys.executable, ["-c", "pass"])
+            supervisor.close()
+
+    def test_terminate_all_and_verify_never_claims_a_nonempty_job_is_drained(self):
+        supervisor = self.make_supervisor()
+        process = self.launch_mocked_processes(supervisor, 1)[0]
+
+        def query_job(_job, _info_class, pointer, _size, _returned):
+            info = ctypes.cast(
+                pointer,
+                ctypes.POINTER(windows_job.BASIC_ACCOUNTING_INFORMATION),
+            ).contents
+            info.ActiveProcesses = 1
+            return 1
+
+        def get_exit_code(_handle, pointer):
+            pointer._obj.value = 0xBEEF
+            return 1
+
+        with patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "GetExitCodeProcess", side_effect=get_exit_code
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "QueryInformationJobObject", side_effect=query_job
+        ):
+            self.assertFalse(
+                supervisor.terminate_all_and_verify(exit_code=0xBEEF, timeout_ms=0)
+            )
+            self.assertEqual(supervisor._processes, {})
+            self.assertEqual(supervisor.wait(process, timeout_ms=0), 0xBEEF)
+            supervisor.close()
+
     def test_terminate_all_rejects_invalid_timeout_before_job_termination(self):
         supervisor = self.make_supervisor()
         try:
