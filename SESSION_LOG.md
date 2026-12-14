@@ -466,3 +466,12 @@ Final repository code-head hosted run [49335777937](https://github.com/thupra0/J
 The authenticated SQLite adapter now has regression coverage for explicit FROZEN first install, signed state/audit writes, stale revision, unresolved-action reconciliation, anchor loss/rollback/CAS failure, state/audit/anchor tampering, malformed SQLite storage types, bounded history, malicious SQLite triggers, post-commit readback and concurrent writers. The concurrency test confirms one winner and uses a fresh reader to verify the single fully anchored snapshot; a writer that observes the intentional SQLite-first/anchor-second intermediate state may poison itself and fail closed.
 
 This remains a reference adapter. Tests use synthetic HMAC and in-memory anchor; no real HKLM registry anchor, atomic cross-process CAS, CNG key provisioning/access-mask verification, protected DB DACL, power-loss/backup recovery, GuardianController integration or owner Windows 11 acceptance exists. No service installation, elevation, privilege change, protected action or merge occurred.
+
+
+## 2026-12-14 — HKLM monotonic-anchor adapter and same-user hardening
+
+Added guardian/windows_registry_anchor.py as a reference Windows adapter for a pre-provisioned HKLM monotonic anchor. It opens but never creates or ACL-modifies the registry key, verifies key and mutex owner/principal structure, reads a random Global mutex name from a protected value, serializes compare-and-swap with a named mutex, flushes the hive and reads back the anchor. It fails closed on malformed values, timeout, unexpected mutex status, release/flush/readback failure and cleanup failure. Failed mutex handles remain retained for explicit close retry.
+
+A same-user threat-model review found that accepting an arbitrary maintenance SID could accidentally grant the interactive user's own SID access to the anchor and mutex. Both CNG and registry anchor prototypes now require a distinct NT SERVICE maintenance SID. This is a deliberate least-privilege constraint; no user SID, admin group or SYSTEM fallback is accepted implicitly.
+
+Added fake Win32/registry tests and a composition test using the authenticated SQLite repository. The ACL inspector currently validates exact principals/owner/protected DACL only, not registry-specific ACE masks. No actual HKLM key, DACL, service, privilege or machine setting was created or changed. Windows 11 service-token and access-mask acceptance remain blocking. CI validation for the latest anchor changes is pending.
