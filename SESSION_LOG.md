@@ -223,3 +223,19 @@
 - No matches for six selected credential patterns in tracked text files or reachable Git history. The scanner explicitly states it is not a complete secret/privacy audit.
 - The code/workflow snapshot tested is 7520e290b6b2eacb1860efc6af12d88957f142d25f16763d8ea5f41bb60b9c60. Later commits are documentation-only.
 - Windows Server 2025 hosted evidence only; owner Windows 11 acceptance and all production Guardian gates remain open.
+
+## 2026-12-14 — Scanner false-negative hardening
+
+Reviewed the latest scanner implementation on `chatgpt/guardian-production-hardening` after the synthetic fixture CI work. Found that the scanner's global `$knownSyntheticValues` exception suppressed one exact AWS-shaped value in every tracked file and every reachable history diff. Even though the value was synthetic, a global exception creates an avoidable false-negative rule.
+
+Changed:
+- `tools/Scan-JARVIS-Secrets.ps1`: removed all value allowlisting. Every match of the six configured patterns is now reported by path/line only, with values suppressed.
+- `.github/workflows/guardian-policy-tests.yml`: the fixture starts clean, commits the former allowlisted AWS-shaped value as the positive sample, verifies current-tree detection and value redaction, then removes it and verifies reachable-history detection and redaction.
+
+Commits:
+- Scanner: `272e427cf4a7e46400a790741e5b2461c3a35966f6cc1b821e1fe8855b76eac1`
+- Workflow fixture: `883dfb5d024554e25802b8a646bf83c9d9ac3b78319bafe12dbe29005df689a6`
+
+Validation status: source writes were accepted by GitHub. No new Actions run was returned for either `pull_request` or `push` event when queried by the latest commit SHA. The previous run `49229861365` passed 14/14 jobs but predates this change and is not evidence for the new scanner. New scanner + full matrix validation is PENDING. No local PowerShell runtime was used in this environment.
+
+Security boundary unchanged: no SCM service installation, elevation, privilege changes, protected action, real desktop/ERP action, or merge. No claim of production readiness. `main`, `chatgpt-work`, PR #9 and PR #10 were not intentionally modified.
