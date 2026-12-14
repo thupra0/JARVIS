@@ -79,3 +79,10 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 - GuardianExecutorChannel now prevents close while send/receive operations are active and closes only after the active-I/O reference count reaches zero. A concurrent send/receive/close regression was added to tests/test_guardian_windows_ipc.py.
 - PR #11 is draft/open; code-validation run 49225223855 passed 13/13 hosted Windows jobs (12 Python matrix jobs plus the standard-user AppContainer job). This validates code commit 1d6ae32581ea340ca1212ef7bbfe7b9d733909635c666180a5e9734b3cde747d. Latest docs-only head run 49225582868 was pending at last check.
 - Service installation, cross-session process binding, production key custody, authenticated anti-rollback storage, WebAuthn, process containment and local Windows 11 acceptance remain incomplete. Protected actions remain disabled.
+
+
+## 2026-12-14 — Human authorization and durable-state design
+
+- Added WebAuthn design contract in docs/GUARDIAN_WEBAUTHN_DESIGN.md. The Windows native API and user-verification option are researched; no credential enrollment, assertion verifier, trusted display or Guardian adapter exists.
+- Added authenticated persistence design in docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md. ECDSA P-256/SHA-256 through CNG/KSP, a signed audit chain and protected HKLM monotonic anchor are selected; no CNG/registry adapter or authenticated SQLite schema exists.
+- These documents close design ambiguity only. They do not change the NOT PRODUCTION-READY verdict.
