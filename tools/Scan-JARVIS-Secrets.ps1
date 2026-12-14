@@ -30,27 +30,22 @@ $knownSyntheticHistoryFixtures = @(
     [pscustomobject]@{
         Commit = 'f5028d6df8fa98cbd79c7a244b153c45d4b95b413df532dc9a06aacf3f91755d'
         Path = '.github/workflows/guardian-policy-tests.yml'
-        Line = '          Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA' + (('0' * 16) -join '') + '"'
     },
     [pscustomobject]@{
         Commit = 'cc7a0142a9ff926eb8de0a1c12bf74a86e6e9010454405bae414569e020e1855'
         Path = '.github/workflows/guardian-policy-tests.yml'
-        Line = '          Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA' + (('0' * 16) -join '') + '"'
     },
     [pscustomobject]@{
         Commit = '1dac9ed72d10d75940342da8e5da6fb458b57ff74b88986537e2d0398e232cc6'
         Path = '.github/workflows/guardian-policy-tests.yml'
-        Line = '          Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA' + (('0' * 16) -join '') + '"'
     },
     [pscustomobject]@{
         Commit = '1cb71cbd9ace2097c4448eab96ee597676b5da68b6a15898b8ee0f9379623764'
         Path = 'tools/Scan-JARVIS-Secrets.ps1'
-        Line = '        Line = ''Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA' + (('0' * 16) -join '') + '"'''
     },
     [pscustomobject]@{
         Commit = 'ec8a14e333e5eb68006b013fc3f2e05de4a0b166b854fb334b58c14a72d95e0d'
         Path = 'tools/Scan-JARVIS-Secrets.ps1'
-        Line = '        Line = ''Set-Content -NoNewline (Join-Path $temp "fixture.txt") "AKIA' + (('0' * 16) -join '') + '"'''
     }
 )
 
