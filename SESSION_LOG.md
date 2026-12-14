@@ -188,3 +188,13 @@
 - Added tools/Scan-JARVIS-Secrets.ps1, a limited value-suppressing pattern scan, and a dedicated Windows CI job using full reachable history. The scanner job passed in 49227168549. Added a synthetic current-file/history fixture that asserts values are suppressed; latest workflow result is pending.
 - Integrated the Session 0 namespace regression fixture, RT-49/RT-50 red-team entries and named-pipe/RPC/AF_UNIX/TCP transport comparison from the separate IPC review branch.
 - No real cancellation mechanism, production service, WebAuthn, CNG/registry anchor or local Windows 11 acceptance was performed.
+
+
+## 2026-12-14 — Hosted FREEZE policy and credential-sweep validation
+
+- Run 49227168549 passed 14/14 hosted jobs: 12 Python matrix jobs, standard-user AppContainer probe and bounded repository credential sweep.
+- Each Python job passed 724 full-suite tests; 8,688 full-suite test executions across the 12 jobs.
+- The bounded scan reported no matches for its six selected credential patterns in tracked text files or reachable Git history. It explicitly states that it is not a complete secret/privacy audit.
+- Freeze policy enforcement is validated: missing classification defaults to OUTCOME_UNKNOWN, unknown/unsupported classes are denied, and current gateway allows only CANCEL_BEFORE_SIDE_EFFECT.
+- The preceding two failed CI runs were caused by synthetic test fixtures missing the new explicit policy. All affected fixtures were updated; no failure was suppressed.
+- The current workflow adds synthetic current-file/history redaction tests; run 49227389748 was pending for the latest head when this entry was added.
