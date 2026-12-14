@@ -241,7 +241,32 @@ No production process supervisor may be approved until all applicable items are 
 
 ## 11. Review status
 
-- Static design draft prepared on `chatgpt-work`; no production code changed.
+- Static design draft prepared on `chatgpt-work`; a bounded WindowsJobSupervisor reference adapter now implements Job Object drain verification, but it is not integrated into GuardianController or a production service loop.
 - Not yet reviewed by the owner or an independently assigned reviewer.
-- Not implemented or experimentally validated.
-- The process-creation/assignment crash window in §4.1 is an explicit blocker.
+- Hosted Windows Server harness evidence exists for a benign parent with four inherited child processes; owner Windows 11 acceptance remains open.
+- The process-creation/assignment crash window in §4.1 remains an explicit blocker.
+
+
+## 12. Implementation checkpoint — Job Object descendant drain
+
+**Implemented on the isolated Guardian hardening branch; hosted Windows CI evidence recorded 2026-12-14.**
+
+The supervisor now exposes `terminate_all()` / `terminate_all_and_verify()` with a strict success condition:
+
+1. Latch the supervisor into shutdown-only mode so no new process can be launched or resumed.
+2. Call `TerminateJobObject` and wait on every retained direct process handle, plus explicitly terminate/wait any failed-launch process not assigned to the job.
+3. Capture each direct process exit code and close retained process handles and thread handles. This releases the supervisor's process-object references before the job accounting check.
+4. Call `QueryInformationJobObject(JobObjectBasicAccountingInformation)` and require `ActiveProcesses == 0` before the single bounded deadline expires.
+5. Return `False` on timeout or unresolved handle cleanup; raise on native API/accounting failures. No API failure, timeout, or nonzero active count is converted to success.
+
+Exit codes are retained in a bounded in-memory cache so callers can still query `wait()` after the underlying process handles have been released. The public `terminate_all()` entry point delegates to the verified-drain path; callers must not use a direct-process-only wait as proof of descendant termination.
+
+**Hosted evidence:** mocked ownership/failure-path tests and a real Windows harness launched a harmless parent process with four inherited child processes, verified each child was in the Job Object, terminated the job, and observed `ActiveProcesses == 0`. The same harness verified the parent exit code through the cached result. Python 3.11–3.15 CI passed all 17 jobs in run [49300840050](https://github.com/thupra0/JARVIS/actions/runs/49300840050); the Python 3.15 matrix jobs also passed repository-wide compilation and the full test suite.
+
+**Scope limits:** Job Object accounting covers only processes actually associated with that Job Object. It does not prove coverage of processes created through APIs that do not inherit job membership, external services, non-process resources, or the unresolved creator-death window inside `CreateProcessW`/JOB_LIST setup. It is not a complete shutdown evidence provider and is not wired into GuardianController. Guardian must remain DISENGAGING if process-creation coverage or resource-release evidence is incomplete.
+
+Authoritative API references:
+- [QueryInformationJobObject](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-queryinformationjobobject)
+- [JOBOBJECT_BASIC_ACCOUNTING_INFORMATION](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information)
+- [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+- [TerminateJobObject](https://learn.microsoft.com/en-us/windows/desktop/api/jobapi2/nf-jobapi2-terminatejobobject)
