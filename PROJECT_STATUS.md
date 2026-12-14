@@ -266,7 +266,16 @@ This is hosted Windows Server evidence for a reference adapter, not production G
 - [x] Add guardian/webauthn_challenge.py with one-use challenge binding for RESUME and DISENGAGE.
 - [x] Bind challenge to purpose, runtime, epoch, revision, state, request ID and canonical confirmation-summary digest.
 - [x] Enforce 60-second expiry, one outstanding challenge per purpose, concurrent verification reservation, live snapshot rechecks and five-invalid-attempt cooldown.
-- [x] Add 19 synthetic tests and include them in the focused Guardian smoke suite.
+- [x] Add 20 synthetic tests and include them in the focused Guardian smoke suite.
 - [ ] Native Windows WebAuthn API, credential enrollment/storage/revocation, assertion signature and origin verification, trusted display, durable lockout and GuardianController integration remain open.
 
 The prototype uses an injected verifier and synthetic RP ID/origin. It is not production authentication and does not authorize RESUME or DISENGAGE. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-14 — WebAuthn challenge lifecycle prototype CI green
+
+- [x] Final code-head run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed **17/17 hosted Windows jobs**.
+- [x] Focused Guardian smoke passed **152 tests**, including 20 WebAuthn challenge lifecycle tests.
+- [x] Python 3.15 full suite passed **797 tests**; all 15 Python matrix jobs passed (11,955 full-suite executions total).
+- [x] Repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
+- [ ] Native WebAuthn assertion verification, protected credential enrollment/storage, trusted display, durable attempt guard and GuardianController integration remain open. RESUME/DISENGAGE remain disabled.
