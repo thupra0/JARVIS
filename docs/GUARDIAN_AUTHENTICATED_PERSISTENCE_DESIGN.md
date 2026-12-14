@@ -127,7 +127,9 @@ A missing database with a nonempty anchor, an empty database with a populated an
 
 ## 9. Implementation status
 
-The current SQLite repository is only a transactional reference adapter. It has no authenticated record columns, signed audit chain, CNG provider integration, protected registry anchor, ACL verification or crash-ordering implementation. Do not wire it as authoritative production storage or enable protected actions until the complete integration and acceptance matrix passes.
+The repository now has three offline foundations: canonical signed-record codecs/verifier, an authenticated SQLite reference repository, and a Windows HKLM anchor adapter for an already-provisioned key. The CNG signer can open an existing key but does not provision it or validate provider-specific ACE access masks. The HKLM adapter verifies descriptor principals but does not validate registry/mutex access masks. These pieces are not yet integrated with GuardianController and do not constitute production persistence.
+
+No owner HKLM key, registry DACL, CNG key, service or privilege has been provisioned or changed. The anchor protocol has a fake in-memory implementation for tests and a Windows registry adapter with fake Win32 tests. Production use remains blocked on owner-approved provisioning, exact ACL rights, real restricted service/maintenance tokens, crash/power-loss and backup recovery, Windows 11 acceptance and independent review. Keep protected actions disabled.
 
 
 ## 2026-12-14 — Canonical authenticated persistence codec/verifier prototype
@@ -141,7 +143,7 @@ The current SQLite repository is only a transactional reference adapter. It has 
 - [x] Latest code-head run [49312046112](https://github.com/thupra0/JARVIS/actions/runs/49312046112): **17/17 jobs passed**; Python 3.15 full suite **769 tests**, repository-wide compile passed, and the real standard-user AppContainer Guardian/Executor E2E red-team remained green.
 
 ### Explicit limits
-The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provider, key ACL/provisioning/rotation, protected HKLM monotonic-anchor DACL, SQLite transaction integration, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
+The test signer is an HMAC test double only. No production CNG ECDSA-P256 key provisioning/rotation, protected HKLM monotonic-anchor DACL, crash-consistency recovery or Windows 11 acceptance is implemented by this codec. The separate reference SQLite repository and registry anchor adapter are documented below. It is a pure canonical-format and verification foundation; it must not be used as authoritative production persistence until those adapters and acceptance tests exist.
 
 
 ## 2026-12-14 — CNG key ACL principal-policy foundation
@@ -208,7 +210,7 @@ The authenticated SQLite tests use a synthetic HMAC signer and in-memory anchor 
 guardian/windows_registry_anchor.py now provides a WindowsRegistryAnchorStore implementing the anchor-store CAS protocol:
 - Opens only an already-provisioned HKLM subkey below SOFTWARE/JARVIS/Guardian; it never creates the key or changes its ACL.
 - Requires a protected key descriptor with exactly the configured Guardian service SID and a distinct maintenance service SID as principals and a trusted owner.
-- Reads a random Global mutex name from a protected REG_SZ value, creates/opens that named mutex with a DACL limited to those two service SIDs, and rechecks the kernel-object descriptor.
+- Reads a random Global mutex name from a protected REG_SZ value, creates/opens that named mutex with only SYNCHRONIZE and MUTEX_MODIFY_STATE rights for those two service SIDs, and rechecks the kernel-object descriptor.
 - Serializes read/CAS operations across processes with WaitForSingleObject; accepts WAIT_ABANDONED only so the repository can reconcile the database/anchor pair and fail closed on mismatch.
 - Writes a bounded REG_BINARY anchor, calls RegFlushKey, and reads the value back before returning success.
 - Retains failed mutex handles for explicit close retry; unexpected wait/release/flush/readback failures poison the store.
@@ -216,4 +218,4 @@ guardian/windows_registry_anchor.py now provides a WindowsRegistryAnchorStore im
 The maintenance identity is constrained to a distinct NT SERVICE SID, not an interactive user SID, so same-user malware does not inherit mutex or anchor write access. Tests use a fake Win32/registry API and include repository integration; no real registry key is created or modified.
 
 ### Explicit limits
-This remains an adapter prototype, not installed production persistence. The registry and mutex descriptor checks currently validate owner/principal structure but do not validate registry-specific ACE access masks. The installer/provisioning path, exact registry-key and mutex rights, actual service/maintenance tokens, protected key DACL creation, Windows 11 acceptance, power-loss/crash testing and independent review remain open. No HKLM key, registry value, service or privilege was created or changed on an owner machine.
+This remains an adapter prototype, not installed production persistence. The registry and mutex descriptor checks currently validate owner/principal structure but do not validate registry-specific ACE access masks. The new mutex SDDL grants only the rights needed to wait and release, but an existing mutex is not mask-verified. The installer/provisioning path, exact registry-key and mutex rights, actual service/maintenance tokens, protected key DACL creation, Windows 11 acceptance, power-loss/crash testing and independent review remain open. No HKLM key, registry value, service or privilege was created or changed on an owner machine.
