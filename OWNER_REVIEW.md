@@ -245,3 +245,21 @@ Some earlier status text in this brief predates the current source tree. This re
 **Approval boundary:** this authorizes offline design, harmless disposable probes and synthetic tests of distinct AppContainer identities. It does not authorize production deployment, installation of services, elevation, enabling real automation, access to ERP/school accounts, or any test that changes system-wide security settings. No three-service topology or broad broker authority is approved.
 
 **Acceptance gate:** the prototype must demonstrate distinct OS token SIDs and expected integrity levels; deny cross-role process/handle access under a same-user standard-token attacker; authenticate both IPC directions; reject role confusion, endpoint squatting, replay and stale authorization; and fail closed on Guardian loss. Hosted CI is supplemental. Windows 11 local adversarial evidence is required before any production-readiness claim.
+
+
+## F8. Session 0 to interactive-session process launch and binding
+
+**Status: OPEN — no owner decision recorded.**
+
+The approved Guardian identity in §F2 is a restricted virtual service account. Windows API review shows that the common service-side user-token route (`WTSQueryUserToken`) requires LocalSystem plus `SeTcbPrivilege`; `CreateProcessAsUser` has additional privilege requirements. The project must not silently expand Guardian's privileges or change its approved identity to solve desktop launch.
+
+The current AppContainer launcher correctly refuses Session 0. The named-pipe implementation has a target-session namespace path and checks the connected client's actual session, but the service composition still expects a process instance derived from a supervisor-retained process handle. A user-session bootstrap cannot prove a worker's identity by sending Guardian a PID, path, parent PID, role label, package SID or session ID.
+
+Owner review is requested on these separate questions before production implementation:
+
+1. May a per-user logon-triggered bootstrap start only fixed Core and Executor AppContainer binaries in the interactive session, with no Guardian authority and no generic proxy surface?
+2. May the installation-time maintenance process register a protected Task Scheduler logon task, or must the owner manually start JARVIS from the desktop?
+3. Which cross-session process-instance binding mechanism is acceptable against the same-user attacker?
+4. May a separate, narrowly scoped privileged session-launch broker be researched as a last resort, or is that category prohibited?
+
+**No authority is granted by this section.** It does not approve service installation, elevation, LocalSystem, new privileges, a Task Scheduler task, a privileged broker, real automation or ERP access. F2 and F7 remain unchanged. See `docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md`.
