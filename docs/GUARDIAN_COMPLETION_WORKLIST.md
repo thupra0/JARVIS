@@ -335,9 +335,9 @@ This is a lifecycle prototype only. It does not close F5, does not authorize RES
 
 ### F5 challenge ledger hosted validation
 
-- [x] Latest code-head run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed **17/17 jobs**.
+- [x] Previous code-head run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438) passed **17/17 jobs**.
 - [x] Focused Guardian smoke passed **152 tests**, including 21 challenge-ledger tests.
-- [x] Python 3.15 full suite passed **797 tests**; all 15 Python matrix jobs passed repository-wide compile and full suite.
+- [x] Python 3.15 full suite passed **797 tests**; all 15 Python matrix jobs passed repository-wide compile and full suite (superseded by the latest validation below).
 - [ ] Native Windows WebAuthn, credential enrollment/storage, trusted display, durable attempt guard and owner Windows 11 same-user acceptance remain open. No protected transition enabled.
 
 
@@ -346,3 +346,14 @@ This is a lifecycle prototype only. It does not close F5, does not authorize RES
 - [x] Recheck active cooldown while atomically consuming a verified challenge, preventing an assertion that began before lockout from clearing a cooldown triggered by concurrent invalid assertions.
 - [x] Add a deterministic concurrency regression test for successful RESUME verification racing five invalid DISENGAGE assertions.
 - [ ] Native verifier, persistent cross-process attempt guard and trusted display remain open.
+
+
+
+### F5 concurrent cooldown race validation — 2026-12-14
+
+- [x] Latest code-head hosted Windows run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011) passed **17/17 jobs**.
+- [x] All 15 Python matrix jobs (3.11–3.15, three repetitions each) passed focused Guardian smoke, full suite, repository-wide compile, Job Object supervisor adapter and supervisor failure-path harness.
+- [x] Python 3.15 run 1/3 passed **153 focused smoke tests** and **798 full-suite tests**.
+- [x] All 21 WebAuthn challenge-ledger tests passed, including a deterministic regression for concurrent successful verification racing a five-invalid-attempt cooldown.
+- [x] Dedicated AppContainer isolation and bounded credential-sweep jobs passed.
+- [ ] Native Windows WebAuthn verifier, credential lifecycle, trusted display, durable lockout, service/controller integration, owner Windows 11 acceptance and independent red-team review remain open.
