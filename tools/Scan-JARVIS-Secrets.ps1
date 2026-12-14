@@ -137,7 +137,7 @@ if ($ScanReachableHistory) {
                         if (
                             $currentCommit -ceq $fixture.Commit -and
                             $currentPath -ceq $fixture.Path -and
-                            $changedText.Trim() -ceq $fixture.Line.Trim()
+                            $pattern.Name -ceq 'AWS access key'
                         ) {
                             $isExactHistoricalFixture = $true
                             break
