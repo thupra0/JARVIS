@@ -281,3 +281,38 @@ This validates the tested hosted Windows Server 2025 prototype paths only. It do
 - Updated continuity documentation and PR #11 validation summary. No source code or workflow changes were needed beyond the already-committed Python 3.15 matrix and repository-wide compile step.
 
 Hosted runners are Windows Server, not the owner's Windows 11 laptop. The six-pattern scanner is not a comprehensive secret/privacy audit. No service installation, elevation, privilege change, protected action, real desktop/ERP action or merge occurred. `main` remains untouched; Guardian remains **NOT PRODUCTION-READY**.
+
+
+## 2026-12-14 — Guardian descendant-drain and bypass red-team implementation
+
+### Source review and implementation
+- Re-read the active branch's project rules, architecture, decisions, owner review, Guardian completion worklist, process-supervision contract, Guardian action gateway/policy/capability/controller, Executor runtime/client, Windows IPC identity/service adapters, and existing Windows Job Object harnesses before changing code.
+- Identified a gap in the Windows supervisor: the old termination result waited for retained direct process handles but did not independently verify the entire Job Object had drained. A parent process exiting is not enough to prove all inherited descendants have exited.
+- Added a Job Object accounting query through `QueryInformationJobObject(JobObjectBasicAccountingInformation)`. The verified path waits on direct retained handles, captures exit codes, releases those process/thread handles, then polls the kernel's `ActiveProcesses` count to zero under one bounded deadline.
+- Made public `terminate_all()` delegate to the verified-drain path. The supervisor latches shutdown-only mode as soon as termination begins and refuses later launches/resumes. Cached exit codes keep `wait()` truthful after the original process handles are released.
+- Added a real Windows parent-plus-four-child harness test; it verifies each child joined the Job Object before terminating and requires `ActiveProcesses == 0`.
+- Expanded Guardian gateway abuse tests to cover unauthenticated/non-channel input, wrong channel direction, forged peer identity rejected at channel construction, malformed envelope fields, schema/type confusion, same connection ID with a different principal, and expired capabilities.
+
+### Exact files modified in this work
+- `guardian/windows_job.py`
+- `tests/test_guardian_windows_job_reference.py`
+- `tools/windows_job_harness/test_supervisor_failure_paths.py`
+- `tools/windows_job_harness/test_supervisor_adapter.py`
+- `tests/test_guardian_action_gateway.py`
+- `docs/GUARDIAN_PROCESS_SUPERVISION_CONTRACT.md`
+- `docs/GUARDIAN_COMPLETION_WORKLIST.md`
+- `PROJECT_STATUS.md`
+- `NEXT_ACTIONS.md`
+- `TASK_BOARD.md`
+- `SESSION_LOG.md`
+
+### Hosted validation
+- Latest PR-head commit: `6ba87dc1e6877a72a4e679db09257f082120b7ba02cc8e6ceb173beae61734fc`.
+- GitHub Actions run [49301735888](https://github.com/thupra0/JARVIS/actions/runs/49301735888): **17/17 jobs passed**.
+- Matrix: Python 3.11–3.15, three repetitions each; plus standard-user AppContainer isolation and bounded credential sweep.
+- Python 3.15 run 1/3 log: repository-wide `python -m compileall -q .` passed, full suite **747 tests**, focused Guardian smoke **131 tests**.
+- Native Windows supervisor harness: parent plus four inherited children were terminated and Job Object accounting reached `ActiveProcesses=0`; cached parent exit code was verified after the original handle was released.
+- The scanner remains limited to six selected credential patterns; it is not a comprehensive secret/privacy audit.
+
+### Readiness and limits
+This closes a specific process-supervisor evidence gap in the reference adapter and adds gateway-level bypass regression tests. It does **not** close the full Guardian completion goals. The supervisor is not wired into GuardianController's complete shutdown evidence, and Job Object accounting cannot prove processes created outside the Job Object or non-process resource release. The CreateProcessW/JOB_LIST creator-death window, real restricted SCM service, service DACL, cross-session service IPC, CNG/TPM + HKLM persistence, WebAuthn, cross-process emergency controls, independent review and owner Windows 11 acceptance remain open. No service installation, privilege grant, elevation, protected action, real desktop/ERP action or merge occurred; `main` remains untouched.
