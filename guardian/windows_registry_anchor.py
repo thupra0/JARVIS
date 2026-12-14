@@ -233,9 +233,13 @@ class WindowsRegistryAnchorStore:
     """Protected HKLM anchor with named-mutex cross-process serialization.
 
     The registry key must already exist and have a protected DACL containing
-    exactly the Guardian service SID and maintenance SID. Its AnchorMutexName
+    exactly the Guardian service SID and maintenance SID, with the maintenance
+    service SID as owner and exact least-privilege registry ACE masks. Its
+    AnchorMutexName
     REG_SZ value must contain a random Global\\JARVISGuardianAnchor-<32 hex>
-    name. This class never creates the key or modifies its ACL.
+    name. This class never creates the key or modifies its ACL. The supplied
+    descriptor inspector must return owner, principals, protection, ACE count
+    and raw (SID, mask) pairs; this adapter enforces exact registry/mutex masks.
 
     RegFlushKey is called after each anchor write. This is intentionally
     expensive because the monotonic anchor must be durable before a repository
