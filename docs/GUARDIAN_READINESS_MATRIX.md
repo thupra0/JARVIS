@@ -93,3 +93,8 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 - Guardian operation specs now include freeze_policy. Missing classification is OUTCOME_UNKNOWN and cannot be authorized.
 - Current gateway accepts only CANCEL_BEFORE_SIDE_EFFECT. TERMINATE_AND_VERIFY and FINISH_TO_SAFE_POINT are denied until the exact process supervisor and terminal-evidence providers exist.
 - Tests cover invalid, absent and unsupported classifications. This does not implement in-flight cancellation; all protected operation registries remain empty.
+
+
+## 2026-12-14 — Latest hosted validation checkpoint
+
+Run 49229861365 passed 14/14 hosted Windows jobs. The 12 Python matrix jobs each passed 724 full-suite tests; the standard-user AppContainer probe passed; and the bounded credential sweep plus synthetic current/history detection and value-redaction tests passed. This does not close real Windows 11 service, cross-session, production key custody, human authorization, complete process containment or integrated same-user red-team gates.
