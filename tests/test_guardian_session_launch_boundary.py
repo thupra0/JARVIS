@@ -78,16 +78,16 @@ class GuardianSessionLaunchBoundaryTests(unittest.TestCase):
         self.assertIn("GetNamedPipeClientProcessId", verifier)
 
     def test_session_namespace_rewrite_targets_requested_interactive_session(self):
-        base = r"\\Sessions\\1\\AppContainerNamedObjects\\S-1-15-2-123"
+        base = r"\Sessions\1\AppContainerNamedObjects\S-1-15-2-123"
         self.assertEqual(
             _bind_appcontainer_object_path_to_session(base, 9),
-            r"Sessions\\9\\AppContainerNamedObjects\\S-1-15-2-123",
+            r"Sessions\9\AppContainerNamedObjects\S-1-15-2-123",
         )
 
     def test_session_namespace_rewrite_rejects_wrong_object_namespace(self):
         with self.assertRaisesRegex(RuntimeError, "APPCONTAINER_OBJECT_PATH_INVALID"):
             _bind_appcontainer_object_path_to_session(
-                r"\\Sessions\\1\\BaseNamedObjects\\JARVIS", 9
+                r"\Sessions\1\BaseNamedObjects\JARVIS", 9
             )
 
     def test_session_zero_is_not_an_interactive_target(self):
