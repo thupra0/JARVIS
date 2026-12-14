@@ -147,7 +147,7 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
                     member = windows_job.BOOL()
                     self.assertTrue(
                         windows_job.kernel32.IsProcessInJob(
-                            handle, supervisor._job, windows_job.ctypes.byref(member)
+                            handle, supervisor._job, windows_job.windows_job.ctypes.byref(member)
                         )
                     )
                     self.assertTrue(
