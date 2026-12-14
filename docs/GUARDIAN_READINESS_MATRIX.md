@@ -72,3 +72,10 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 - The first candidate to investigate is a Guardian-owned client-token launch: impersonate a same-user interactive launch-pipe client, duplicate its primary token, validate owner SID/session/integrity, and use `CreateProcessAsUserW` only for fixed AppContainer binaries. It could let Guardian retain the exact worker handle, but depends on actual service-token privileges, interactive desktop DACL review, and Windows 11 proof of AppContainer creation via `CreateProcessAsUserW`. This is not approved or implemented. A narrow user-session bootstrap remains a fallback, with its own process-instance binding gap.
 - Proposed F8 owner questions are OPEN in `OWNER_REVIEW.md`. No owner decision was changed.
 - Twelve synthetic/static/session-zero rejection tests passed in hosted run [49186748208](https://github.com/thupra0/JARVIS/actions/runs/49186748208). The run passed 13/13 jobs, with 719 full-suite tests per Python matrix job and the standard-user AppContainer probe passing. This is Windows Server 2025 hosted evidence only. Local Windows 11 multi-session service acceptance remains unrun. Protected operations remain disabled.
+
+## 2026-12-14 — Delegated decisions and new IPC teardown regression
+
+- Policy decisions F3/F4/F5/F6/F8 and B1–B4 are now selected under the owner's explicit delegation; see DECISIONS.md §12. This closes policy-choice questions only. No implementation acceptance gate is closed by the decision record.
+- GuardianExecutorChannel now prevents close while send/receive operations are active and closes only after the active-I/O reference count reaches zero. A concurrent send/receive/close regression was added to tests/test_guardian_windows_ipc.py.
+- PR #11 is draft/open; hosted run 49225223855 was queued at update time. Validation remains pending.
+- Service installation, cross-session process binding, production key custody, authenticated anti-rollback storage, WebAuthn, process containment and local Windows 11 acceptance remain incomplete. Protected actions remain disabled.
