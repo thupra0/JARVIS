@@ -221,3 +221,8 @@ Both the generic WindowsJobSupervisor.launch() reference path and its AppContain
 ### Guardian WebAuthn challenge lifecycle foundation — 2026-12-14
 
 guardian/webauthn_challenge.py now provides a pure in-memory, fail-closed challenge ledger for RESUME and DISENGAGE. Challenges bind purpose/runtime/epoch/revision/state/request/confirmation digest, expire after 60 seconds, are one-use, recheck the current snapshot before and after an injected verifier, and rate-limit invalid assertions. The ledger is not wired into GuardianController and does not implement the native Windows WebAuthn API, credential enrollment, assertion verification, trusted UI or durable lockout. Protected transitions remain disabled until those gates pass.
+
+
+### Authenticated persistence key ACL status — 2026-12-14
+
+The CNG signer now requires an explicit Guardian service SID plus a distinct maintenance SID for protected principal checks. It verifies a protected DACL, exact two-principal allow-list and owner identity. It does not validate ACE access masks or prove provider-specific KSP signing-only permissions; its status field is key_acl_principals_verified. Key provisioning, protected HKLM anchor, SQLite integration and Windows 11 access-mask acceptance remain open. See docs/GUARDIAN_AUTHENTICATED_PERSISTENCE_DESIGN.md.
