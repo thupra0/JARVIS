@@ -279,3 +279,12 @@ The prototype uses an injected verifier and synthetic RP ID/origin. It is not pr
 - [x] Python 3.15 full suite passed **797 tests**; all 15 Python matrix jobs passed (11,955 full-suite executions total).
 - [x] Repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed.
 - [ ] Native WebAuthn assertion verification, protected credential enrollment/storage, trusted display, durable attempt guard and GuardianController integration remain open. RESUME/DISENGAGE remain disabled.
+
+
+### F5 concurrent cooldown race fix — 2026-12-14
+
+- [x] Atomic final-consumption cooldown recheck prevents a successful assertion that began before lockout from clearing a cooldown triggered by concurrent invalid assertions.
+- [x] Added deterministic concurrency regression coverage; challenge-ledger suite now has 21 tests.
+- [x] Latest hosted Windows run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011) passed 17/17 jobs across Python 3.11–3.15 (three repetitions per version), including focused smoke, full suite, repository-wide compile and Windows harnesses.
+- [x] Python 3.15 run 1/3 reports 153 focused smoke tests and 798 full-suite tests.
+- [ ] Native WebAuthn, credential enrollment/storage/revocation, trusted confirmation display, durable lockout, GuardianController integration and owner Windows 11 same-user acceptance remain open. No protected transition enabled.
