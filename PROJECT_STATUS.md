@@ -180,3 +180,17 @@ This is hosted Windows runner evidence, not owner Windows 11 acceptance. The cre
 
 
 - Final PR-head CI confirmation: documentation-updated head `f30deda42ac8c8acfdb921f3a155bdb015a7cf2e4624d3e0afa05a4b4325a3f6` passed **17/17 jobs** in run [49293660803](https://github.com/thupra0/JARVIS/actions/runs/49293660803). All three Python 3.15 matrix jobs, repository-wide compile, full suites, standard-user AppContainer probe and bounded credential sweep passed.
+
+
+## 2026-12-14 — Guardian descendant-drain and authorization red-team hardening
+
+- [x] Add `WindowsJobSupervisor.terminate_all_and_verify()` and make public `terminate_all()` delegate to it. The shutdown path latches the supervisor against new launches/resumes, terminates the Job Object, waits for retained direct process handles, records exit codes, releases retained process/thread handles, and requires `QueryInformationJobObject(JobObjectBasicAccountingInformation).ActiveProcesses == 0` before returning success.
+- [x] Preserve truthful `wait()` results after process handles are released using a bounded cache of captured exit codes.
+- [x] Add mocked tests for nonzero active-process timeout, zero-count drain, retained-handle release, cached exit-code reads, one-way shutdown and unassigned failed-launch cleanup.
+- [x] Add a real Windows harness case with one harmless parent and four inherited child processes. Verify all children joined the Job Object, terminate, and require kernel accounting to report `ActiveProcesses=0`.
+- [x] Expand authenticated action-gateway red-team tests for non-channel input, wrong channel direction, forged peer-identity construction, malformed envelopes, schema/type confusion, same connection ID with a different principal, and expired grants.
+- [x] Verify latest PR-head hosted run [49301735888](https://github.com/thupra0/JARVIS/actions/runs/49301735888): **17/17 jobs passed** across Python 3.11–3.15 (three repetitions each), standard-user AppContainer isolation and bounded credential sweep.
+- [x] Verify Python 3.15 run 1/3 passed repository-wide `python -m compileall -q .`, **747 full-suite tests**, and 131 focused Guardian smoke tests. The native Windows harness explicitly reported parent/descendant drain with `ActiveProcesses=0`.
+
+### Remaining production gates
+The supervisor drain adapter is still not wired into GuardianController's complete shutdown-evidence provider. Job accounting covers only processes associated with that Job Object; it does not resolve the CreateProcessW/JOB_LIST creator-death window, processes created outside the Job Object, or non-process resource release. Real restricted SCM service startup, service-object DACLs, Session 0 to interactive IPC, production key custody, WebAuthn, authenticated anti-rollback persistence, cross-process emergency controls, independent same-user review and owner Windows 11 acceptance remain open. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
