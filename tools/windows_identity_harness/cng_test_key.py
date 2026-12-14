@@ -13,6 +13,7 @@ _EXPORT_POLICY = "Export Policy"
 _KEY_USAGE = "Key Usage"
 _ALLOW_SIGNING = 0x00000002
 _SILENT = 0x00000040
+_PERSIST = 0x80000000
 _KEY_NAME_RE = re.compile(r"^[A-Za-z0-9._ -]{1,128}$")
 
 
@@ -82,7 +83,7 @@ def create_software_ksp_test_key(key_name: str) -> None:
                         ctypes.POINTER(ctypes.c_ubyte),
                     ),
                     ctypes.sizeof(export_policy),
-                    0,
+                    _PERSIST,
                 ),
                 "NCryptSetProperty:Export Policy:test",
             )
@@ -96,7 +97,7 @@ def create_software_ksp_test_key(key_name: str) -> None:
                         ctypes.POINTER(ctypes.c_ubyte),
                     ),
                     ctypes.sizeof(usage),
-                    0,
+                    _PERSIST,
                 ),
                 "NCryptSetProperty:Key Usage:test",
             )
