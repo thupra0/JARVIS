@@ -875,7 +875,7 @@ class WindowsJobSupervisor:
             if waited != WAIT_OBJECT_0:
                 self._pending_cleanup[process._handle] = current
                 raise RuntimeError(
-                    f"launch cleanup remains unresolved for PID {process.process_id}"
+                    f"launch failed and process cleanup is unresolved for PID {process.process_id}"
                 )
             if not kernel32.CloseHandle(HANDLE(process._handle)):
                 self._pending_cleanup[process._handle] = current
