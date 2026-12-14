@@ -301,3 +301,18 @@ The real AppContainer pipe E2E now also proves:
 - [x] Only the single authorized read-only handler invocation occurs; pending grants and in-flight action state are empty after disconnect.
 
 Latest PR-head run [49309691999](https://github.com/thupra0/JARVIS/actions/runs/49309691999) passed **17/17 jobs**. This remains a hosted standard-user harness with service-SID verification deliberately substituted; it is not SCM service or owner Windows 11 acceptance.
+
+
+## 14. Generic launch path moved to creation-time Job Object assignment — 2026-12-14
+
+The standalone reference adapter's generic launch() path previously created a suspended process, returned from CreateProcessW, and only then called AssignProcessToJobObject. That left a deterministic interval in which the newly created process existed outside the Job Object if the Guardian creator died before assignment. The AppContainer path already used PROC_THREAD_ATTRIBUTE_JOB_LIST; the generic path now uses the same creation-time membership mechanism.
+
+- [x] Build a one-entry PROC_THREAD_ATTRIBUTE_JOB_LIST for the supervisor-owned Job Object.
+- [x] Create the child suspended with EXTENDED_STARTUPINFO_PRESENT and the JOB_LIST attribute.
+- [x] Register the original process and thread handles in supervisor-owned registries before any resume.
+- [x] Verify membership with IsProcessInJob using the original retained process handle before resume.
+- [x] Route resume/membership failures through retained-handle cleanup; unresolved termination or handle close remains in pending_cleanup and is surfaced as an error.
+- [x] Add mocked regression coverage asserting the JOB_LIST attribute, exact Job Object handle, extended startup structure, membership check and registry-before-resume ordering.
+- [x] Update the Windows failure-path harness to inject a creation-time membership-verification failure rather than a post-creation assignment failure.
+
+**Important remaining limit:** this removes the known deterministic post-return/pre-assignment gap for the generic path. It does not prove what happens if the creator is terminated while CreateProcessW itself is in progress with PROC_THREAD_ATTRIBUTE_JOB_LIST. The Windows API contract/recovery question in §4.2 remains unresolved; a finite set of clean race trials cannot establish atomic rollback. This reference adapter is still not wired into GuardianController or a real restricted SCM service, and does not provide complete process-creation coverage or non-process resource evidence. No production readiness claim follows from this change.
