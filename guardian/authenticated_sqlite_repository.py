@@ -228,10 +228,11 @@ class AuthenticatedSQLiteGuardianRepository(GuardianRepository):
             anchor_payload,
             self._signer,
         )
-        events = tuple(
+        authenticated_events = tuple(
             decode_authenticated_audit_event(payload, digest=digest, signature=signature)
             for payload, digest, signature in audit_payloads
         )
+        events = tuple(record.event for record in authenticated_events)
         return verified, events, anchor_payload
 
     def load_state(self) -> PersistedGuardianState | None:
