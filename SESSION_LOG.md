@@ -448,3 +448,12 @@ The CNG signer now requires an explicit distinct Guardian service SID and mainte
 Added 11 pure policy tests in tests/test_guardian_windows_cng_policy.py and included them in tools/guardian_smoke_test.py. Hosted Windows run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs. Python 3.15 run 1/3 passed 164 focused Guardian smoke tests and 810 full-suite tests; all 15 Python matrix jobs passed.
 
 Production CNG key custody remains blocked pending authoritative KSP access-mask semantics and owner Windows 11 verification under the actual restricted Guardian service and maintenance identities. No key provisioning, privilege changes or production persistence integration occurred.
+
+
+## 2026-12-14 — Authenticated SQLite reference repository and red-team review
+
+Added guardian/authenticated_sqlite_repository.py, implementing the GuardianRepository contract over signed state/audit rows and an injected monotonic-anchor CAS protocol. It requires explicit FROZEN first-install, verifies the complete signed chain and anchor on reads, bounds history and column types, re-verifies under BEGIN IMMEDIATE, commits SQLite before advancing the external anchor, poisons on ambiguous anchor failure, and re-reads the exact snapshot after anchor update before reporting success.
+
+A review identified two additional attack surfaces and closed them in the adapter: SQLite triggers can mutate a row during commit, and dynamically typed SQLite columns can return TEXT/other values in nominal BLOB columns. Post-anchor readback now rejects trigger-induced tampering, and row types/lengths are checked before decoding. Added concurrent-writer coverage to prove two repository instances cannot both commit from the same snapshot. The test suite now contains 23 tests.
+
+This is still an offline adapter: the anchor store is an injected protocol with an in-memory test implementation, the signer is a synthetic HMAC test double, and there is no protected HKLM anchor, production CNG key provisioning/ACL, power-loss acceptance, GuardianController integration or Windows 11 owner acceptance. CI validation for the latest persistence hardening is pending.
