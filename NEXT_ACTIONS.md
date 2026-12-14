@@ -641,3 +641,15 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Design and prove a trusted interactive confirmation display; WebAuthn's HWND UI parameter is not itself proof the user saw the exact transition details.
 - [ ] Add protected credential enrollment/storage/revocation/recovery and durable cross-process attempt guard.
 - [ ] Keep RESUME and DISENGAGE unavailable until native Windows 11 and same-user spoof/overlay acceptance passes.
+
+
+## 2026-12-14 — Latest Guardian validation and remaining blockers
+
+- [x] Verify challenge ledger and all current code in hosted run [49329994438](https://github.com/thupra0/JARVIS/actions/runs/49329994438): 17/17 jobs passed.
+- [x] Focused Guardian smoke: 152 tests passed; Python 3.15 full suite: 797 tests; all Python 3.11–3.15 matrix repetitions passed.
+- [ ] Implement native Windows WebAuthn assertion verifier and trusted confirmation display; no transition enablement until Windows 11 same-user spoof tests pass.
+- [ ] Inspect actual restricted Guardian service token privileges for F8. CreateProcessAsUserW may require SeIncreaseQuotaPrivilege and SeAssignPrimaryTokenPrivilege; do not grant them. If absent, fail closed and seek a new owner architecture decision.
+- [ ] Design the narrow per-session winsta0\default desktop/window-station DACL required for interactive launch; no ACL changes without a separate reviewed acceptance plan.
+- [ ] Implement CNG ECDSA key provisioning, protected key ACL, authenticated SQLite integration and HKLM monotonic anchor with crash-ordering/recovery tests.
+- [ ] Integrate process supervisor into GuardianController/service and prove complete process-creation coverage plus non-process resource evidence.
+- [ ] Complete restricted SCM service DACL/startup/recovery, cross-session IPC, independent same-user review and owner Windows 11 acceptance.
