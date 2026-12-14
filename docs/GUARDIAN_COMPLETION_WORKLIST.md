@@ -201,3 +201,12 @@ The owner must run local Windows 11 acceptance commands and approve separately g
 - [ ] Implement CNG signing, protected key-container ACL, authenticated SQLite schema and audit-chain verification.
 - [ ] Implement HKLM anchor, crash-ordering and owner-authorized recovery.
 - [ ] Complete Windows 11 local acceptance and integrated same-user red-team.
+
+
+## 2026-12-14 — FREEZE policy implementation checkpoint
+
+- [x] Require explicit FREEZE policy metadata in Guardian operation specs.
+- [x] Default unclassified operations to OUTCOME_UNKNOWN and deny them.
+- [x] Deny TERMINATE_AND_VERIFY and FINISH_TO_SAFE_POINT until the real supervisor/evidence implementations are present.
+- [x] Restrict the current gateway to CANCEL_BEFORE_SIDE_EFFECT.
+- [ ] Implement and prove operation-specific cancellation/termination/safe-point behavior and independent terminal evidence.
