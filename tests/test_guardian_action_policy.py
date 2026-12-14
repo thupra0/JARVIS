@@ -54,7 +54,7 @@ def write_spec():
         parameters=(GuardianParameterRule(
             "target", GuardianParameterKind.STRING, min_length=1, max_length=32
         ),),
-        freeze_policy="TERMINATE_AND_VERIFY",
+        freeze_policy="CANCEL_BEFORE_SIDE_EFFECT",
     )
 
 
@@ -226,6 +226,33 @@ class GuardianActionPolicyTests(unittest.TestCase):
             policy.authorize_action(self.snapshot, self.executor, action),
             AuthorizationDecision.DENIED,
         )
+
+    def test_unsupported_freeze_policies_are_denied_even_with_human_approval(self):
+        for freeze_policy in ("TERMINATE_AND_VERIFY", "FINISH_TO_SAFE_POINT"):
+            spec = GuardianOperationSpec(
+                operation_id="fixture.write", schema_version=1, risk="MUTATING",
+                retry_policy="NEVER", requires_human_approval=True,
+                max_timeout_ms=1000, max_output_bytes=64,
+                parameters=(GuardianParameterRule(
+                    "target", GuardianParameterKind.STRING, min_length=1, max_length=32
+                ),),
+                freeze_policy=freeze_policy,
+            )
+            registry = GuardianOperationRegistry((spec,))
+            policy = GuardianActionPolicy(
+                registry,
+                allowed_executor_principals=frozenset({"executor-role"}),
+                approval_verifier=lambda *_: AuthorizationDecision.APPROVED,
+            )
+            action = make_request(
+                operation_id="fixture.write", risk="MUTATING", retry="NEVER",
+                approval=True, parameters=(("target", "fixture-file"),),
+            )
+            self.assertEqual(
+                policy.authorize_action(self.snapshot, self.executor, action),
+                AuthorizationDecision.DENIED,
+                freeze_policy,
+            )
 
     def test_invalid_freeze_policy_is_rejected_at_registry_construction(self):
         with self.assertRaisesRegex(ValueError, "FREEZE policy"):
