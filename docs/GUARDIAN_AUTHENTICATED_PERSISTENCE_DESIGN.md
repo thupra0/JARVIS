@@ -162,3 +162,22 @@ References:
 - [Key Storage Property Identifiers](https://learn.microsoft.com/en-us/windows/win32/seccng/key-storage-property-identifiers) — NCRYPT_SECURITY_DESCR_PROPERTY and key usage/export properties.
 - [Standard Access Rights](https://learn.microsoft.com/en-us/windows/win32/secauthz/standard-access-rights) — DELETE, READ_CONTROL, WRITE_DAC and WRITE_OWNER.
 - [CNG Key Storage Providers](https://learn.microsoft.com/en-us/windows/win32/seccertenroll/cng-key-storage-providers) — provider differences and TPM-backed Platform Crypto Provider.
+
+
+## 2026-12-14 — Authenticated SQLite repository reference adapter
+
+guardian/authenticated_sqlite_repository.py now implements the GuardianRepository contract using the authenticated record codec and an injected GuardianMonotonicAnchorStore compare-and-swap interface.
+
+Implemented:
+- Dedicated SQLite application ID/schema version and bounded tables for one state record and ordered audit records.
+- Full signed state/audit-chain/anchor verification on reads; bounded audit history; strict SQLite column-type and length checks.
+- Explicit first-install initialization to FROZEN only. Existing state, audit history or anchor is never silently adopted or repaired.
+- Optimistic revision checking, BEGIN IMMEDIATE, then complete re-verification of state, audit chain and anchor after taking the write lock.
+- SQLite commits first, followed by external anchor compare-and-swap. Failed/ambiguous anchor updates poison the repository and leave a mismatch that fails closed.
+- Post-anchor-commit full read verifies exact committed state, audit sequence and head digest before success is returned. Trigger-induced record tampering cannot be reported as a successful commit.
+- Audit-tail reads and reconstruction of unresolved action IDs from start/completion/abort events.
+
+The test suite covers first-install, signed commit, stale revision, unresolved-action reconciliation, anchor loss/rollback/CAS failure, state/audit/anchor tampering, malformed SQLite storage types, bounded history, malicious SQLite triggers and concurrent repository writers.
+
+### Explicit limits
+This remains an offline reference adapter. GuardianMonotonicAnchorStore is only a protocol; tests use an in-memory anchor. No protected HKLM anchor implementation, Windows registry ACL, atomic durable anchor CAS, production CNG key provisioning, key access-mask verification, protected database-file DACL, backup/restore acceptance, crash/power-loss testing, GuardianController wiring or owner Windows 11 acceptance exists. The test signer is synthetic HMAC. Do not treat this adapter as authoritative production persistence.
