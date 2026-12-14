@@ -306,3 +306,13 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Run the approved harness and full adversarial acceptance on the owner's Windows 11 machine; hosted Windows Server results are supplemental only.
 
 The change closes the deterministic return-before-assignment window in the generic reference launch path. It does not close the in-call creator-death uncertainty, prove all process-creation routes are mediated, or authorize service installation/privilege changes/protected actions. Guardian remains NOT PRODUCTION-READY.
+
+
+### Validation — creation-time Job Object launch hardening
+
+- [x] Final PR-head hosted Windows run [49327878641](https://github.com/thupra0/JARVIS/actions/runs/49327878641) passed **17/17 jobs**.
+- [x] All 15 Python matrix jobs (3.11–3.15, three repetitions each) passed the focused Guardian smoke, full suite, repository-wide compile, real Job Object supervisor adapter and supervisor failure-path harness.
+- [x] Python 3.15 run 1/3 logs report **132 focused smoke tests** and **777 full-suite tests**.
+- [x] Native supervisor harness reported Job Object ActiveProcesses=0; the creation-time membership failure-path harness passed.
+- [x] AppContainer identity, process-object, pipe and launch/DACL probes passed; standard-user E2E and bounded credential sweep passed.
+- [ ] Owner Windows 11 acceptance, production SCM/service integration, and the in-call CreateProcessW creator-death contract remain open.
