@@ -114,12 +114,15 @@ def main() -> int:
     runtime_executable = _copy_python_runtime(runtime_root)
     module_zip = temp_path / "jarvis-e2e-modules.zip"
     result_path = temp_path / "guardian-e2e-result.json"
+    attacker_result_path = temp_path / "guardian-e2e-attacker.json"
     _build_module_zip(repo_root, module_zip)
 
     fixture = GuardianActionGatewayTests()
     fixture.setUp()
     supervisor = WindowsJobSupervisor(max_processes=2, max_job_processes=4)
     executor_process = None
+    attacker_process = None
+    attacker_exit_code = None
     server_thread = None
     server_results = []
     original_service_identity_check = (
@@ -221,6 +224,65 @@ def main() -> int:
                 service.serve_next_connection(timeout_ms=15000, max_messages=16)
             )
 
+        # A second process with the same user SID and AppContainer package SID
+        # attempts to impersonate the provisioned Executor. The Guardian must
+        # reject it because PID + creation FILETIME do not match the retained
+        # expected process handle.
+        attacker_process = supervisor.launch_appcontainer(
+            str(runtime_executable),
+            args=(
+                "-S",
+                "-m",
+                "tools.windows_identity_harness.guardian_pipe_e2e_attacker",
+                pipe_name,
+                str(attacker_result_path),
+            ),
+            package_sid=package_sid,
+            environment={
+                "SystemRoot": os.environ["SystemRoot"],
+                "PYTHONHOME": str(runtime_root),
+                "PYTHONPATH": str(module_zip),
+                "PYTHONNOUSERSITE": "1",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONUTF8": "1",
+            },
+            working_directory=str(temp_path),
+            resume_immediately=False,
+        )
+        server_thread = threading.Thread(
+            target=serve, name="guardian-peer-impersonation-e2e", daemon=True
+        )
+        server_thread.start()
+        supervisor.resume(attacker_process)
+        attacker_exit_code = supervisor.wait(attacker_process, timeout_ms=15000)
+        server_thread.join(timeout=20000)
+        if server_thread.is_alive() or not server_results:
+            raise TimeoutError("Guardian did not finish the same-package peer rejection")
+        rejected_peer_result = server_results.pop(0)
+        if (
+            rejected_peer_result.accepted
+            or rejected_peer_result.reason_code != "PEER_OR_HANDSHAKE_REJECTED"
+            or rejected_peer_result.messages_processed != 0
+        ):
+            raise AssertionError(
+                f"same-package wrong-process peer was not rejected: {rejected_peer_result}"
+            )
+        if not attacker_result_path.is_file():
+            raise AssertionError("same-package attacker did not write its result")
+        attacker_result = json.loads(
+            attacker_result_path.read_text(encoding="utf-8")
+        )
+        if attacker_exit_code != 0 or attacker_result.get("server_rejected") is not True:
+            raise AssertionError(
+                f"same-package attacker was not rejected before bootstrap: {attacker_result}"
+            )
+        print(
+            "[PASS] Same-user, same-package AppContainer impostor rejected by "
+            "exact process-instance binding before session bootstrap."
+        )
+
+        # Now accept the exact provisioned Executor process on a fresh pipe
+        # instance using the same Guardian service and expected process handle.
         server_thread = threading.Thread(
             target=serve, name="guardian-real-pipe-e2e", daemon=True
         )
@@ -269,6 +331,8 @@ def main() -> int:
             raise AssertionError("AppContainer Job Object did not drain to ActiveProcesses=0")
         if supervisor.wait(executor_process, timeout_ms=0) != exit_code:
             raise AssertionError("cached process exit code changed after handle release")
+        if attacker_process is not None and supervisor.wait(attacker_process, timeout_ms=0) != attacker_exit_code:
+            raise AssertionError("cached attacker process exit code changed after handle release")
         print(
             "[PASS] Real AppContainer Executor -> named pipe -> Guardian service "
             "adapter -> GuardianActionGateway -> Executor runtime flow."
