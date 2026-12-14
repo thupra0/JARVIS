@@ -684,3 +684,14 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Determine and test provider-specific CNG key ACE access-mask semantics; verify actual service/maintenance token rights on Windows 11.
 - [ ] Native WebAuthn assertion verifier, credential lifecycle, trusted transaction display and durable lockout.
 - [ ] Integrate reviewed production components with GuardianController/service and complete owner Windows 11 same-user acceptance.
+
+
+## 2026-12-14 — Authenticated SQLite adapter follow-up
+
+- [x] Add signed SQLite state/audit repository with external monotonic-anchor CAS protocol and fail-closed startup/commit.
+- [x] Add under-write-lock full snapshot re-verification, post-anchor readback, trigger-tamper detection, strict column types and bounded audit history.
+- [x] Add concurrent-writer regression test.
+- [ ] Validate latest persistence changes across Python 3.11–3.15 and focused Guardian smoke.
+- [ ] Implement a real protected HKLM anchor store with DACL and atomic compare-and-swap.
+- [ ] Integrate production CNG signer only after provider-specific access-mask policy and Windows 11 service/maintenance token tests.
+- [ ] Add crash/power-loss, backup/restore and recovery acceptance; keep adapter out of GuardianController until those pass.
