@@ -469,3 +469,10 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [x] Add bounded value-suppressing credential scan script and a dedicated Windows CI job that scans tracked files and reachable Git history.
 - [x] Add isolated synthetic redaction checks to the workflow; latest-head result must be verified before marking this subtask complete.
 - [ ] Implement actual cancellation and operation-specific terminal evidence; the classification gate is not the cancellation mechanism.
+
+
+## Scanner CI follow-up — still pending
+
+- [x] Main bounded scan passed on Windows PowerShell 5.1 in run 49229338443.
+- [ ] Get synthetic current-file/history detection and redaction test green on latest workflow head.
+- [ ] Re-run/verify the final full workflow after the scanner harness correction.
