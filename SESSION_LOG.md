@@ -213,3 +213,13 @@
 - Run 49229544108: 12/12 Python matrix jobs and the standard-user AppContainer job passed; each Python job passed 724 tests. The main repository scanner passed under Windows PowerShell 5.1 and reported no selected-pattern matches.
 - Synthetic redaction assertions reached the end of their checks, but the outer PowerShell workflow step exited 1 because the expected child scanner exit code remained in LASTEXITCODE. The harness now captures and resets LASTEXITCODE after each expected child result.
 - Run 49229861365 is queued/running against the corrected workflow head. No pass is claimed yet.
+
+
+## 2026-12-14 — Complete latest hosted Guardian validation
+
+- Run 49229861365 passed 14/14 hosted Windows jobs: 12 Python matrix jobs, standard-user AppContainer probe and bounded credential sweep.
+- Each Python job passed 724 full-suite tests (8,688 full-suite executions across the matrix).
+- Secret-sweep job passed under Windows PowerShell 5.1. Synthetic tests under PowerShell 7 passed: exact synthetic allowlist, current-file positive detection, historical positive detection and value redaction.
+- No matches for six selected credential patterns in tracked text files or reachable Git history. The scanner explicitly states it is not a complete secret/privacy audit.
+- The code/workflow snapshot tested is 7520e290b6b2eacb1860efc6af12d88957f142d25f16763d8ea5f41bb60b9c60. Later commits are documentation-only.
+- Windows Server 2025 hosted evidence only; owner Windows 11 acceptance and all production Guardian gates remain open.
