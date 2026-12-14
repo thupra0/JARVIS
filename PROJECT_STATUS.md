@@ -301,3 +301,13 @@ The prototype uses an injected verifier and synthetic RP ID/origin. It is not pr
 - [ ] Key provisioning, authenticated SQLite integration, HKLM monotonic anchor and crash/recovery acceptance remain open.
 
 The CNG change is principal-identity hardening only, not production key custody. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+
+### CNG key ACL principal-policy foundation — 2026-12-14
+
+- [x] Require explicit, distinct Guardian service and owner-authorized maintenance SIDs when ACL inspection is enabled.
+- [x] Require protected DACL, exact two-principal allow-list and trusted owner; SYSTEM is not implicitly trusted.
+- [x] Expose only key_acl_principals_verified. ACE access masks and provider-specific KSP generic mapping are not verified.
+- [x] Add 11 pure policy tests and include them in focused Guardian smoke.
+- [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs; Python 3.15 smoke 164, full suite 810.
+- [ ] Establish Microsoft Platform Crypto Provider/Software KSP access-mask behavior and validate actual service/maintenance tokens on owner Windows 11. No production key provisioned or used.
