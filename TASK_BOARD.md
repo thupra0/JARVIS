@@ -619,3 +619,14 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 - [x] Add deterministic concurrency regression; 21 WebAuthn challenge-ledger tests.
 - [x] Hosted Windows run [49331947011](https://github.com/thupra0/JARVIS/actions/runs/49331947011) passed 17/17 jobs across Python 3.11–3.15, three repetitions each; Python 3.15 smoke 153, full suite 798.
 - [ ] Native WebAuthn, credential lifecycle, trusted display, durable lockout and GuardianController integration remain open.
+
+
+### CNG key ACL principal-policy hardening — 2026-12-14
+
+- [x] Require explicit Guardian and maintenance SIDs; remove implicit SYSTEM principal.
+- [x] Require protected DACL, exact two-principal allow-list and trusted owner.
+- [x] Label result principal-only; do not claim access-mask verification.
+- [x] Add 11 pure tests to Guardian smoke.
+- [x] Hosted run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17; smoke 164 tests; Python 3.15 full suite 810 tests.
+- [ ] Establish provider-specific ACE access-mask semantics and validate on Windows 11.
+- [ ] Implement CNG key provisioning, authenticated SQLite repository and protected HKLM monotonic anchor.
