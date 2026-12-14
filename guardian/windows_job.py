@@ -43,6 +43,7 @@ EXTENDED_STARTUPINFO_PRESENT = 0x00080000
 PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x00020009
 PROC_THREAD_ATTRIBUTE_JOB_LIST = 0x0002000D
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
+JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION = 1
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
 JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x00000400
 JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 0x00000008
@@ -62,6 +63,19 @@ class IO_COUNTERS(ctypes.Structure):
         ("ReadTransferCount", ctypes.c_ulonglong),
         ("WriteTransferCount", ctypes.c_ulonglong),
         ("OtherTransferCount", ctypes.c_ulonglong),
+    ]
+
+
+class BASIC_ACCOUNTING_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("TotalUserTime", ctypes.c_longlong),
+        ("TotalKernelTime", ctypes.c_longlong),
+        ("ThisPeriodTotalUserTime", ctypes.c_longlong),
+        ("ThisPeriodTotalKernelTime", ctypes.c_longlong),
+        ("TotalPageFaultCount", DWORD),
+        ("TotalProcesses", DWORD),
+        ("ActiveProcesses", DWORD),
+        ("TotalTerminatedProcesses", DWORD),
     ]
 
 
@@ -192,6 +206,10 @@ def _configure_api() -> None:
     kernel32.SetInformationJobObject.argtypes = [
         HANDLE, ctypes.c_int, ctypes.c_void_p, DWORD
     ]
+    kernel32.QueryInformationJobObject.restype = BOOL
+    kernel32.QueryInformationJobObject.argtypes = [
+        HANDLE, ctypes.c_int, ctypes.c_void_p, DWORD, ctypes.c_void_p
+    ]
     kernel32.CreateProcessW.restype = BOOL
     kernel32.CreateProcessW.argtypes = [
         wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p, ctypes.c_void_p,
@@ -259,7 +277,9 @@ class WindowsJobSupervisor:
         self._pending_cleanup: dict[int, ManagedProcess] = {}
         self._pending_thread_handles: set[int] = set()
         self._suspended_thread_handles: dict[int, int] = {}
+        self._completed_exit_codes: dict[ManagedProcess, int] = {}
         self._max_processes = max_processes
+        self._termination_requested = False
         self._closed = False
         self._job = _check_handle(
             kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
@@ -297,7 +317,7 @@ class WindowsJobSupervisor:
         the supervisor never inherits the caller's full environment.
         """
         with self._lock:
-            self._ensure_open()
+            self._ensure_launchable()
             if len(self._processes) + len(self._pending_cleanup) >= self._max_processes:
                 raise RuntimeError("supervisor process capacity is exhausted")
             executable_path = validate_windows_path_syntax(
@@ -464,7 +484,7 @@ class WindowsJobSupervisor:
         )
 
         with self._lock:
-            self._ensure_open()
+            self._ensure_launchable()
             if len(self._processes) + len(self._pending_cleanup) >= self._max_processes:
                 raise RuntimeError("supervisor process capacity is exhausted")
 
@@ -767,6 +787,7 @@ class WindowsJobSupervisor:
     def resume(self, process: ManagedProcess) -> None:
         """Resume only a still-owned AppContainer worker created by this supervisor."""
         with self._lock:
+            self._ensure_launchable()
             self._require_owned(process)
             thread_handle = self._suspended_thread_handles.get(process._handle)
             if thread_handle is None:
@@ -806,6 +827,9 @@ class WindowsJobSupervisor:
 
     def is_member(self, process: ManagedProcess) -> bool:
         with self._lock:
+            self._ensure_open()
+            if type(process) is ManagedProcess and process in self._completed_exit_codes:
+                return False
             self._require_owned(process)
             member = BOOL()
             _check(
@@ -820,6 +844,9 @@ class WindowsJobSupervisor:
         if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
             raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
         with self._lock:
+            self._ensure_open()
+            if type(process) is ManagedProcess and process in self._completed_exit_codes:
+                return self._completed_exit_codes[process]
             self._require_owned(process)
             result = kernel32.WaitForSingleObject(process._handle, timeout_ms)
             if result == WAIT_TIMEOUT:
@@ -864,6 +891,97 @@ class WindowsJobSupervisor:
                 if result != WAIT_OBJECT_0:
                     all_exited = False
             return all_exited
+
+    def _query_active_process_count(self) -> int:
+        """Read the kernel's current Job Object membership count."""
+        if not self._job:
+            raise RuntimeError("Job Object handle is unavailable")
+        info = BASIC_ACCOUNTING_INFORMATION()
+        _check(
+            kernel32.QueryInformationJobObject(
+                HANDLE(self._job),
+                JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION,
+                ctypes.byref(info),
+                ctypes.sizeof(info),
+                None,
+            ),
+            "QueryInformationJobObject(BasicAccountingInformation)",
+        )
+        return int(info.ActiveProcesses)
+
+    def terminate_all_and_verify(
+        self, exit_code: int = 1, timeout_ms: int = 10000
+    ) -> bool:
+        """Terminate owned work and verify the entire Job Object has drained.
+
+        terminate_all() waits for the retained direct-process handles only.
+        This stronger method then releases those process-object references and
+        polls the documented Job Object ActiveProcesses accounting field until
+        it reaches zero. A timeout or accounting/API failure is never success.
+        The supervisor becomes one-way shutdown-only after this method starts.
+        """
+        if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
+            raise ValueError("exit_code must be an unsigned 32-bit integer")
+        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
+            raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
+
+        deadline = time.monotonic() + timeout_ms / 1000
+        with self._lock:
+            self._ensure_open()
+            self._termination_requested = True
+            remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
+            if not self.terminate_all(exit_code=exit_code, timeout_ms=remaining_ms):
+                return False
+
+            # Direct process handles are now signaled. Capture exit codes before
+            # closing them, because their references can delay ActiveProcesses
+            # from reaching zero. Keep the results so wait() remains truthful.
+            for mapping in (self._processes, self._pending_cleanup):
+                for handle, process in tuple(mapping.items()):
+                    code = DWORD()
+                    _check(
+                        kernel32.GetExitCodeProcess(
+                            HANDLE(handle), ctypes.byref(code)
+                        ),
+                        "GetExitCodeProcess(terminated worker)",
+                    )
+                    _check(
+                        kernel32.CloseHandle(HANDLE(handle)),
+                        "CloseHandle(terminated worker)",
+                    )
+                    del mapping[handle]
+                    self._completed_exit_codes[process] = int(code.value)
+
+                    thread_handle = self._suspended_thread_handles.pop(handle, None)
+                    if thread_handle is not None and not kernel32.CloseHandle(
+                        HANDLE(thread_handle)
+                    ):
+                        self._pending_thread_handles.add(thread_handle)
+
+            for process_handle, thread_handle in tuple(
+                self._suspended_thread_handles.items()
+            ):
+                if kernel32.CloseHandle(HANDLE(thread_handle)):
+                    del self._suspended_thread_handles[process_handle]
+                else:
+                    self._pending_thread_handles.add(thread_handle)
+                    del self._suspended_thread_handles[process_handle]
+
+            for thread_handle in tuple(self._pending_thread_handles):
+                if kernel32.CloseHandle(HANDLE(thread_handle)):
+                    self._pending_thread_handles.discard(thread_handle)
+
+            if self._pending_thread_handles:
+                return False
+
+            while True:
+                active = self._query_active_process_count()
+                if active == 0:
+                    return True
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                time.sleep(min(0.01, remaining))
 
     def close(self) -> None:
         # Serialize the entire close/retry sequence. Two concurrent close()
@@ -941,6 +1059,11 @@ class WindowsJobSupervisor:
             raise TypeError("managed process identity fields must be exact integers")
         if self._processes.get(process._handle) != process:
             raise ValueError("process handle is not owned by this supervisor")
+
+    def _ensure_launchable(self) -> None:
+        self._ensure_open()
+        if self._termination_requested:
+            raise RuntimeError("supervisor is shutting down; new process launches are disabled")
 
     def _ensure_open(self) -> None:
         if self._closed or not self._job:
