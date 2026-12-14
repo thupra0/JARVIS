@@ -64,7 +64,7 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
         finally:
             supervisor.close()
 
-    def test_assignment_failure_terminates_and_reaps_suspended_process(self):
+    def test_creation_time_membership_failure_terminates_and_reaps_suspended_process(self):
         supervisor = WindowsJobSupervisor()
         original_create = windows_job.kernel32.CreateProcessW
         created_pids: list[int] = []
@@ -81,7 +81,7 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
             with patch.object(
                 windows_job.kernel32, "CreateProcessW", side_effect=create_and_record
             ), patch.object(
-                windows_job.kernel32, "AssignProcessToJobObject", return_value=0
+                windows_job.kernel32, "IsProcessInJob", return_value=0
             ), patch.object(
                 windows_job.kernel32, "TerminateProcess", wraps=original_terminate
             ) as terminate, patch.object(
