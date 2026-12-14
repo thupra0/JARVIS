@@ -629,8 +629,8 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "suspend count"):
                 supervisor.launch(sys.executable, ["-c", "pass"])
             terminate.assert_called_once()
-        self.assertEqual(terminate.call_args.args[0].value, 710)
-        self.assertEqual(terminate.call_args.args[1], 1)
+            self.assertEqual(terminate.call_args.args[0].value, 710)
+            self.assertEqual(terminate.call_args.args[1], 1)
             self.assertEqual(supervisor._processes, {})
             self.assertEqual(supervisor._pending_cleanup, {})
 
