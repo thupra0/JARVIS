@@ -632,3 +632,12 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Keep the unresolved in-call CreateProcessW creator-death case explicitly blocking production use until authoritative contract/recovery evidence exists.
 - [ ] Continue with a separate offline prototype for the owner-selected CNG/SQLite/HKLM authenticated persistence integration and WebAuthn challenge/credential verification; do not activate any protected operation.
 - [ ] Production service, cross-session process launch, independent review and owner Windows 11 acceptance remain mandatory.
+
+
+## 2026-12-14 — WebAuthn challenge ledger follow-up
+
+- [ ] Validate the new challenge ledger's 19 tests on all Python versions and in the focused Guardian smoke.
+- [ ] Implement a native Windows WebAuthn API adapter with strict version/structure bounds, cancellation, memory cleanup, assertion parsing, credential allow-list, RP ID/origin and UP/UV/signature verification.
+- [ ] Design and prove a trusted interactive confirmation display; WebAuthn's HWND UI parameter is not itself proof the user saw the exact transition details.
+- [ ] Add protected credential enrollment/storage/revocation/recovery and durable cross-process attempt guard.
+- [ ] Keep RESUME and DISENGAGE unavailable until native Windows 11 and same-user spoof/overlay acceptance passes.
