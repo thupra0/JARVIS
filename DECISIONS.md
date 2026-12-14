@@ -131,7 +131,7 @@ The owner has not appointed an ongoing independent reviewer. A prior one-off Gem
 
 - **Owner decision:** JARVIS must defend against malicious software already running under the same standard Windows user account.
 - A shared user SID, logon SID, session ID, process ID, executable path, command line, protocol role label, or shared secret known to Core is not sufficient to distinguish trusted Core, Guardian and Executor roles.
-- The architecture must use demonstrated OS-enforced identity/isolation boundaries and least privilege. Candidate directions include distinct AppContainer identities or a separate restricted account/service identity with a narrowly scoped interactive broker. The final mechanism is not yet selected.
+- The architecture must use demonstrated OS-enforced identity/isolation boundaries and least privilege. F7 selects distinct stable AppContainer identities for Core and Executor as the first prototype direction, with zero optional capabilities by default. This is a prototype selection, not proof of isolation; see §11.7 and the Windows 11 acceptance gate.
 - Role-specific inherited handles may be used as an additional capability channel, but are not sufficient alone against same-user malware if that malware can open, debug, inject into, or duplicate handles from the target process.
 - Guardian must not receive broad administrator privileges by default. Any elevated broker, if proven necessary, must be narrow, separately authenticated, and incapable of becoming a general-purpose command proxy.
 - Same-user malware operating with an ordinary standard-user token is in scope. Local administrator compromise, kernel compromise, and arbitrary code execution inside Guardian itself remain outside this initial user-mode threat model and must be stated as limitations.
@@ -144,7 +144,7 @@ The owner has not appointed an ongoing independent reviewer. A prior one-off Gem
 The 2026-12-11 AppContainer / multi-service direction was an engineering proposal, not an owner decision. It is superseded by the narrower owner decision in §11:
 
 - Guardian's dedicated restricted service identity and deployment model are approved.
-- The Core/Executor identity mechanism is **not selected**. AppContainer identities, separate virtual service accounts, and role-specific inherited handles remain candidates, not approved architecture.
+- The first Core/Executor identity prototype direction is selected under F7: distinct stable AppContainer identities with zero optional capabilities by default. This does not approve production deployment, three services, a broker, or broad capabilities.
 - A three-service topology for Guardian, Core and Executor is **not approved**.
 - No proposed mechanism may be described as implemented or as satisfying the same-user attacker requirement until the required Windows negative tests pass.
 
@@ -154,8 +154,9 @@ The 2026-12-11 AppContainer / multi-service direction was an engineering proposa
 2. **Installation:** one-time administrator approval is permitted for installing and initially configuring the Guardian service and its required security descriptors. This does not authorize continuous elevation.
 3. **Crash recovery:** after a Guardian crash or machine restart, the new runtime starts in `FROZEN`. No automation or protected action is permitted until the owner explicitly authorizes recovery through Guardian.
 4. **Updates and uninstall:** changes and removal require owner-authorized maintenance. Elevated work must run in a separate, narrowly scoped maintenance process, produce an audit trail, and require explicit owner approval for uninstall.
-5. **Separation of decisions:** this approval applies to Guardian only. Core/Executor OS identities, their process topology, interactive broker design, IPC authorization bootstrap, and production installation details beyond the Guardian model remain unresolved.
+5. **Separation of decisions:** this approval applies to Guardian's service identity only. F7 separately selects distinct Core/Executor AppContainer identities for offline prototyping; process topology, interactive broker design, IPC authorization bootstrap and production installation remain unaccepted.
 6. **Security acceptance:** approval of the deployment model is not evidence that it is implemented or secure. Service/process DACLs, service token restrictions, same-user access denial, pipe authentication, recovery behaviour and maintenance boundaries must be tested before protected actions are enabled.
+7. **Core/Executor identity prototype — owner decision F7 (2026-12-12):** use distinct, stable AppContainer profiles/package SIDs for Core and Executor, with zero optional capabilities by default. Guardian authenticates the actual OS token and binds each role to its provisioned package SID. This authorizes offline design, harmless disposable probes and synthetic tests only. It does not approve production deployment, service installation, elevation, real automation or ERP access. Same-user adversarial tests and owner Windows 11 evidence remain mandatory.
 
 
 
