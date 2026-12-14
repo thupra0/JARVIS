@@ -219,3 +219,26 @@ The owner must run local Windows 11 acceptance commands and approve separately g
 - [x] Standard-user AppContainer/process-object/pipe probe passed.
 - [x] Bounded six-pattern credential scan passed under Windows PowerShell 5.1; isolated synthetic current-file/history detection and value-redaction tests passed under PowerShell 7.
 - [ ] Owner Windows 11 production service and cross-session acceptance remains open.
+
+
+## 2026-12-14 — Descendant drain and authorization bypass red-team expansion
+
+### Completed implementation (hosted evidence available; latest public-API refactor CI pending)
+- [x] Add a bounded Job Object drain verifier using `QueryInformationJobObject(JobObjectBasicAccountingInformation)`; require kernel `ActiveProcesses == 0` before reporting a drained job.
+- [x] Release retained direct-process handles after capturing exit codes so they do not prevent the Job Object accounting count from reaching zero; retain exit-code results for later `wait()` queries.
+- [x] Latch the supervisor into shutdown-only mode as soon as termination begins; reject subsequent process launches and resumes.
+- [x] Add mocked tests for accounting drain, nonzero active-process timeout, handle release, cached exit-code reads and one-way shutdown.
+- [x] Add a real Windows harness case with one harmless parent and four inherited child processes; verify child Job Object membership, terminate the job, and require `ActiveProcesses == 0`.
+- [x] Expand authenticated action-gateway red-team tests for non-channel input, wrong channel direction, forged peer-identity construction, malformed envelopes, schema/type confusion, same connection ID with a different principal, and expired grants.
+- [x] Run prior hosted evidence in Actions run [49300840050](https://github.com/thupra0/JARVIS/actions/runs/49300840050): **17/17 jobs passed**; Python 3.15 jobs passed repository-wide compilation and the full suite. The Windows job harness explicitly reported parent/descendant drain with `ActiveProcesses=0`.
+
+### Still open; do not mark Guardian complete
+- [ ] Verify the latest public `terminate_all()` entry point (now delegates to the verified-drain implementation) in a fresh complete CI run.
+- [ ] Wire a trusted, complete process-creation ledger and verified Job Object drain into a production Guardian shutdown-evidence provider. Current supervisor adapter is not wired into GuardianController.
+- [ ] Resolve the CreateProcessW/JOB_LIST creator-death window or keep that launch path disabled.
+- [ ] Prove every accepted process is covered; Job Object accounting cannot prove processes created outside the Job Object or non-process resource release.
+- [ ] Integrate actual restricted SCM Guardian service, service-object DACLs, cross-session named-pipe transport and production provisioning.
+- [ ] Implement WebAuthn enrollment/assertion verification/trusted display and authenticated CNG/TPM + HKLM monotonic persistence.
+- [ ] Complete cross-process FREEZE/RESUME/DISENGAGE, operation-specific cancellation evidence, same-user integrated red-team, independent review and owner Windows 11 acceptance.
+
+The new bypass tests are unit-level Guardian gateway tests; they strengthen the authorization boundary evidence but do not prove the real SCM service/IPC/Executor integration. Hosted Windows Server results do not replace the owner's Windows 11 acceptance. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
