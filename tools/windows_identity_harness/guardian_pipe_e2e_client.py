@@ -41,9 +41,6 @@ from guardian.windows_identity import (
 )
 
 
-SERVICE_SID_FOR_TEST = "S-1-5-80-1-2-3-4-5"
-
-
 def _test_only_open_server(pipe_name, *, expected_server, timeout_ms):
     del expected_server
     handle = open_guardian_named_pipe_client(pipe_name, timeout_ms=timeout_ms)
@@ -209,6 +206,7 @@ def main() -> int:
             "replay": replay.get("body", {}).get("reason_code"),
             "forged_completion": forged_completion.get("body", {}).get("reason_code"),
             "server_pid_bound": True,
+            "server_user_sid_bound": True,
         }
         result_path.write_text(json.dumps(result, sort_keys=True), encoding="utf-8")
         return 0
