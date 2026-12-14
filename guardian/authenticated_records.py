@@ -30,6 +30,7 @@ _MAX_AUDIT_EVENTS = 1_000_000
 _MAX_TEXT_BYTES = 128
 _MAX_SIGNATURE_BYTES = 512
 _ZERO_DIGEST = bytes(32)
+ZERO_DIGEST = _ZERO_DIGEST
 
 _STATE_TO_CODE = {
     GuardianState.RUNNING: 1,
@@ -701,9 +702,16 @@ def verify_encoded_snapshot(
     )
     if type(audit_payloads) not in (tuple, list) or len(audit_payloads) > _MAX_AUDIT_EVENTS:
         raise AuthenticatedPersistenceError("AUDIT_COLLECTION_INVALID")
-    events = tuple(
-        decode_authenticated_audit_event(payload, digest=digest, signature=signature)
-        for payload, digest, signature in audit_payloads
-    )
+    decoded_events = []
+    for item in audit_payloads:
+        if type(item) is not tuple or len(item) != 3:
+            raise AuthenticatedPersistenceError("AUDIT_RECORD_ENVELOPE_INVALID")
+        payload, digest, signature = item
+        decoded_events.append(
+            decode_authenticated_audit_event(
+                payload, digest=digest, signature=signature
+            )
+        )
+    events = tuple(decoded_events)
     anchor = decode_monotonic_anchor(anchor_payload)
     return verify_guardian_snapshot(state_record, events, anchor, signer)
