@@ -658,3 +658,13 @@ No local Windows 11 test or service installation was performed. Hosted CI must p
 - [x] All 15 Python matrix jobs, repository-wide compile, native Job Object harness, AppContainer/IPC E2E and bounded scanner passed.
 - [ ] Concrete protected HKLM anchor with cross-process CAS, CNG key provisioning/access-mask policy, protected DB ACL and Windows 11 crash/recovery acceptance remain open.
 - [ ] Keep authenticated repository out of GuardianController until production gates pass.
+
+
+### HKLM monotonic-anchor adapter prototype — 2026-12-14
+
+- [x] Pre-provisioned HKLM adapter with random Global mutex, cross-process CAS, RegFlushKey and readback.
+- [x] Fail-closed handling for malformed registry values, mutex timeout/abandon/release, flush/readback and handle cleanup.
+- [x] Dedicated maintenance NT SERVICE SID; interactive user SID is rejected.
+- [x] Fake API tests and authenticated SQLite repository integration test.
+- [ ] Validate registry and mutex ACE access masks; current descriptor inspector is principal-only.
+- [ ] Owner-approved key/DACL provisioning and actual Windows 11 service-token, crash/recovery and power-loss acceptance.
