@@ -148,14 +148,14 @@ Microsoft references:
 
 ## 2026-12-14 — Pure challenge lifecycle prototype added
 
-A pure, in-memory challenge ledger now exists in guardian/webauthn_challenge.py, with 20 synthetic tests in tests/test_guardian_webauthn_challenge.py and inclusion in tools/guardian_smoke_test.py.
+A pure, in-memory challenge ledger now exists in guardian/webauthn_challenge.py, with 21 synthetic tests in tests/test_guardian_webauthn_challenge.py and inclusion in tools/guardian_smoke_test.py.
 
 Implemented prototype properties:
 - one-use 32-byte random challenge, encoded for the native WebAuthn client;
 - binding to purpose (RESUME or DISENGAGE), runtime ID, epoch, revision, exact Guardian state, request ID and SHA-256 digest of the canonical confirmation summary;
 - maximum 60-second lifetime and at most one outstanding challenge per transition purpose;
-- current snapshot rechecked before and after assertion verification;
-- concurrent verification reservation, cancellation and full invalidation hooks;
+- current snapshot rechecked before and after assertion verification; final cooldown is rechecked at atomic consumption to prevent concurrent-verifier bypass;
+- concurrent verification reservation, cancellation and full invalidation hooks; cooldown rechecked at final consumption so a concurrent successful assertion cannot clear a lockout;
 - five invalid assertions in a rolling 60-second window trigger a 60-second cooldown;
 - strict bounded assertion input and exact-True verifier result; exceptions, stale snapshots, expiry, replay and clock rollback fail closed.
 
