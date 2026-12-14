@@ -372,3 +372,13 @@ This is a lifecycle prototype only. It does not close F5, does not authorize RES
 ### Hosted validation
 
 Run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed 17/17 jobs after the CNG principal-policy changes. The focused Guardian smoke passed **164 tests**, including the 11 CNG principal-policy tests; Python 3.15 full suite passed **810 tests**. All 15 Python matrix jobs, repository-wide compile, native Job Object adapter/failure harness, AppContainer probes, standard-user IPC E2E and bounded credential sweep passed. This does not validate CNG provider access-mask semantics or owner Windows 11 key provisioning.
+
+
+### CNG key ACL principal-policy validation — 2026-12-14
+
+- [x] Require explicit distinct Guardian service and maintenance SIDs when ACL inspection is enabled.
+- [x] Require protected DACL, exact two-principal allow-list, owner equal to one of the explicit principals, and reject implicit SYSTEM trust.
+- [x] Rename the result to key_acl_principals_verified so it cannot be mistaken for full access-right verification.
+- [x] Explicitly document that ACE access masks are not validated and provider-specific key rights are unknown.
+- [x] Hosted Windows run [49332742294](https://github.com/thupra0/JARVIS/actions/runs/49332742294) passed **17/17 jobs**. Python 3.15 run 1/3 passed **164 focused Guardian smoke tests** and **810 full-suite tests**; all 15 Python matrix jobs passed.
+- [ ] Establish provider-specific access-mask semantics and validate real service/maintenance token rights on Windows 11 before treating any CNG key as production custody.
