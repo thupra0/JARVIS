@@ -100,8 +100,22 @@ adv.AdjustTokenPrivileges.argtypes = [HANDLE, BOOL, ctypes.POINTER(TOKEN_PRIVILE
 adv.AdjustTokenPrivileges.restype = BOOL
 
 
+def assert_standard_user_context():
+    """Reject elevated/admin CI contexts when a standard-user probe is requested."""
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.IsUserAnAdmin.argtypes = []
+    shell32.IsUserAnAdmin.restype = BOOL
+    if shell32.IsUserAnAdmin():
+        raise AssertionError(
+            "JARVIS_REQUIRE_STANDARD_USER=1 but the probe token is an administrator"
+        )
+    print("[PASS] Probe is running as a non-administrator standard user.")
+
+
 def disable_se_debug_privilege():
     """Ensure this probe does not accidentally bypass DACLs via SeDebugPrivilege."""
+    if os.environ.get("JARVIS_REQUIRE_STANDARD_USER") == "1":
+        assert_standard_user_context()
     token = HANDLE()
     if not adv.OpenProcessToken(k32.GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, ctypes.byref(token)):
         raise ctypes.WinError(ctypes.get_last_error(), "OpenProcessToken")

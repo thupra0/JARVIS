@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from pathlib import Path
 
 
 class WindowsAppContainerLaunchContractTests(unittest.TestCase):
@@ -103,6 +104,27 @@ class WindowsAppContainerLaunchContractTests(unittest.TestCase):
         build = self._builder()
         with self.assertRaises(TypeError):
             build("S-1-15-2-123", thread=1)
+
+
+    def test_appcontainer_launcher_rejects_session_zero_before_launch_side_effects(self):
+        source = Path("guardian/windows_job.py").read_text(encoding="utf-8")
+        start = source.index("    def launch_appcontainer(")
+        end = source.index("    def appcontainer_peer_expectation(", start)
+        launcher = source[start:end]
+        guard = launcher.index("require_interactive_session_id(")
+        profile_lookup = launcher.index("get_appcontainer_local_data_path(")
+        process_creation = launcher.index("CreateProcessW(")
+        self.assertLess(guard, profile_lookup)
+        self.assertLess(guard, process_creation)
+
+    def test_appcontainer_child_session_is_verified_before_resume(self):
+        source = Path("guardian/windows_job.py").read_text(encoding="utf-8")
+        start = source.index("    def launch_appcontainer(")
+        end = source.index("    def appcontainer_peer_expectation(", start)
+        launcher = source[start:end]
+        session_check = launcher.index("require_same_session(")
+        resume = launcher.index("self.resume(managed)")
+        self.assertLess(session_check, resume)
 
 
 if __name__ == "__main__":

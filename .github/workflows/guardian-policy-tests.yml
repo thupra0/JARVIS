@@ -36,6 +36,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  standard-user-appcontainer:
+    name: AppContainer isolation probes as a standard user
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Build native AppContainer named-pipe peer probe
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "vswhere.exe was not found." }
+          $installPath = & $vswhere -latest -products "*" -requires "Microsoft.VisualStudio.Component.VC.Tools.x86.x64" -property installationPath
+          if (-not $installPath) { throw "MSVC x64 C++ tools were not found." }
+          $vcvars = Join-Path $installPath "VC\Auxiliary\Build\vcvars64.bat"
+          $source = Join-Path $PWD "tools\windows_identity_harness\appcontainer_pipe_peer_probe.c"
+          $output = Join-Path $env:RUNNER_TEMP "jarvis_appcontainer_pipe_peer_probe_standard_user.exe"
+          if (-not (Test-Path $vcvars)) { throw "vcvars64.bat was not found." }
+          $command = 'call "' + $vcvars + '" >nul && cl.exe /nologo /O2 /MT /W4 "' + $source + '" /Fe:"' + $output + '"'
+          cmd.exe /d /s /c $command
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) { throw "Native peer probe compilation failed." }
+      - name: Run integrated AppContainer and IPC probes under a non-admin token
+        shell: pwsh
+        run: |
+          ./tools/windows_identity_harness/run_standard_user_probe.ps1 -NativeProbePath "$env:RUNNER_TEMP\jarvis_appcontainer_pipe_peer_probe_standard_user.exe"
+
   unit-tests:
     name: Python ${{ matrix.python-version }} on Windows (run ${{ matrix.repetition }}/3)
     runs-on: windows-latest
@@ -74,12 +104,16 @@ jobs:
       
       - name: Run AppContainer launcher security contract tests
         run: python -m unittest tests.test_windows_appcontainer_launch_contract -v
+      - name: Run Session 0 and cross-session launch boundary tests
+        run: python -m unittest tests.test_guardian_session_launch_boundary -v
       
       - name: Run authenticated Guardian Windows IPC handshake tests
         run: python -m unittest tests.test_guardian_windows_ipc -v
       
       - name: Run Guardian Windows IPC service host tests
         run: python -m unittest tests.test_guardian_windows_ipc_service -v
+      - name: Run Guardian IPC connection rate-limit tests
+        run: python -m unittest tests.test_guardian_rate_limit tests.test_guardian_ipc_rate_limit -v
       
       - name: Run Guardian authenticated action gateway tests
         run: python -m unittest tests.test_guardian_action_gateway tests.test_guardian_capability_revoke_connection -v

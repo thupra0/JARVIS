@@ -1005,6 +1005,11 @@ def _current_windows_session_id() -> int:
     return int(session_id.value)
 
 
+def inspect_current_process_session_id() -> int:
+    """Return the caller's session ID for launch-policy enforcement."""
+    return _current_windows_session_id()
+
+
 def _bind_appcontainer_object_path_to_session(
     object_path: str,
     session_id: int,
@@ -1099,8 +1104,13 @@ def _qualify_appcontainer_local_pipe_name(
         object_path = object_path_buffer.value.strip("\\")
         if not object_path:
             raise WindowsPeerIdentityError("APPCONTAINER_OBJECT_PATH_EMPTY")
-        if not object_path.casefold().startswith("sessions\\"):
-            object_path = f"Sessions\\{session_id}\\{object_path}"
+        # GetAppContainerNamedObjectPath resolves the namespace for the
+        # calling process, which is Session 0 when invoked by Guardian's
+        # service. Always rebind the returned base path to the authenticated
+        # Executor session instead of preserving the service's session.
+        object_path = _bind_appcontainer_object_path_to_session(
+            object_path, session_id
+        )
         return "\\\\.\\pipe\\" + object_path + "\\" + unqualified_name
     finally:
         kernel32.LocalFree(package_sid_pointer)

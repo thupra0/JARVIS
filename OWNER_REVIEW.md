@@ -245,3 +245,22 @@ Some earlier status text in this brief predates the current source tree. This re
 **Approval boundary:** this authorizes offline design, harmless disposable probes and synthetic tests of distinct AppContainer identities. It does not authorize production deployment, installation of services, elevation, enabling real automation, access to ERP/school accounts, or any test that changes system-wide security settings. No three-service topology or broad broker authority is approved.
 
 **Acceptance gate:** the prototype must demonstrate distinct OS token SIDs and expected integrity levels; deny cross-role process/handle access under a same-user standard-token attacker; authenticate both IPC directions; reject role confusion, endpoint squatting, replay and stale authorization; and fail closed on Guardian loss. Hosted CI is supplemental. Windows 11 local adversarial evidence is required before any production-readiness claim.
+
+
+## F8. Session 0 to interactive-session process launch and binding
+
+**Status: OPEN — no owner decision recorded.**
+
+The approved Guardian identity in §F2 is a restricted virtual service account. `WTSQueryUserToken` requires LocalSystem plus `SeTcbPrivilege` and is not compatible with silently preserving F2. A more promising candidate is a dedicated launch pipe where Guardian impersonates a same-user interactive client, duplicates its primary token, validates the real user/session/integrity facts, and calls `CreateProcessAsUserW` for only the fixed AppContainer Executor. This could let Guardian retain the exact process handle without LocalSystem, but it may require `SeImpersonatePrivilege`, `SeIncreaseQuotaPrivilege`, and possibly `SeAssignPrimaryTokenPrivilege`; the actual virtual service token has not been inspected. `CreateProcessAsUserW` also needs interactive desktop ACL review, and its AppContainer attribute combination needs Windows 11 acceptance. No such privilege or API use is approved yet.
+
+The current AppContainer launcher correctly refuses Session 0. The pipe namespace resolver now rewrites the API-returned caller session to the expected Executor session, and the server checks the connected client's actual session. The service constructor and pipe factory reject Session 0. The service composition still expects a process instance derived from a supervisor-retained process handle; a service-owned `CreateProcessAsUserW` launch could preserve that property if approved and proven. A user-session bootstrap cannot prove a worker's identity by sending Guardian a PID, path, parent PID, role label, package SID or session ID.
+
+Owner review is requested on these separate questions before production implementation:
+
+1. May Guardian prototype the client-token launch pipe and `CreateProcessAsUserW` route for only fixed AppContainer Core/Executor binaries? If required privileges are absent, may the install-time maintenance process grant only the reviewed minimum set to the restricted virtual service account?
+2. May the installation-time maintenance process register a protected Task Scheduler logon task, or must the owner manually start JARVIS from the desktop if the service-owned launch route is unavailable?
+3. Which token restrictions, desktop ACL changes, and cross-session process-instance binding tests are required before acceptance?
+4. Is a per-user logon-triggered bootstrap an acceptable fallback if Guardian cannot safely use the client-token route?
+5. May a separate, narrowly scoped privileged session-launch broker be researched as a last resort, or is that category prohibited?
+
+**No authority is granted by this section.** It does not approve service installation, elevation, LocalSystem, new privileges, a Task Scheduler task, a privileged broker, real automation or ERP access. F2 and F7 remain unchanged. See `docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md`.

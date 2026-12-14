@@ -383,3 +383,50 @@ JARVIS remains **NOT READY** for production desktop automation or ERP access. Th
 7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
 
 Three sequential same-user unauthenticated pipe attempts are now rejected before HELLO in the hosted harness; sustained/concurrent flood handling and service rate limiting remain open. The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
+
+
+
+## 2026-12-12 — Session 0 launch boundary hardening
+
+- [x] Reconcile Claude's AppContainer feasibility review against the exact current `chatgpt-work` baseline and owner-approved `DECISIONS.md` §11.
+- [x] Prevent the existing AppContainer `CreateProcessW` launcher from being used by a Session 0 Guardian service as if it created an interactive desktop process.
+- [x] Bind AppContainer launch expectations to the creator's nonzero session and verify the child session before resume.
+- [x] Add seven platform-independent session-policy tests.
+- [ ] Verify hosted CI on `chatgpt/guardian-session-boundary-hardening` and fix any regressions.
+- [ ] Design and review a distinct, narrow Session 0-to-interactive-session launch mechanism; do not assume `CreateProcessW` can do this.
+- [ ] Prove real restricted Guardian service pipe creation and mutual authentication with an interactive-session peer on Windows 11.
+- [ ] Keep all protected operations disabled until the full production acceptance matrix passes.
+
+
+
+## 2026-12-12 — Verified Session 0 and IPC hardening follow-up
+
+- [x] Add a fail-closed Session 0 guard to the AppContainer CreateProcessW launcher and verify the child session before resume.
+- [x] Add standard-user context assertion to the AppContainer identity probe.
+- [x] Add a disposable hosted Windows standard-user job; run the integrated process-object, same-package and pipe probes under a non-administrator account.
+- [x] Add a nonblocking Guardian IPC token bucket: five initial connection attempts, then one token per second; failed authentication consumes budget.
+- [x] Fail closed and release the IPC service lock if rate-limiter evaluation fails.
+- [x] Add seven session-policy tests, seven token-bucket tests, three service integration tests and two static launcher-order tests.
+- [x] Verify final hosted run 48984011146: 13/13 jobs passed; 707 full-suite tests per Python matrix job; 10 explicit rate-limit tests; standard-user AppContainer job passed.
+- [ ] Perform sustained/concurrent connection-flood, endpoint-squatting and service-responsiveness testing against a real restricted Guardian service.
+- [ ] Implement and verify a separate, narrow Session 0-to-interactive-session launch path; the existing CreateProcessW path intentionally refuses Session 0.
+- [ ] Complete real service installation/DACL, key custody, authenticated persistence, cross-process emergency controls, process containment, operation-specific cancellation and local Windows 11 acceptance before any production-readiness claim.
+
+
+## 2026-12-14 — Session launch feasibility and safe boundary work
+
+- [x] Reinspect current PR #9 source and F2/F7 owner approvals before choosing a session-launch direction.
+- [x] Find and fix the AppContainer pipe resolver retaining the service caller's session when the API-returned path already contained a `Sessions\\N` prefix; always rebind to the expected Executor session and test Session 1 -> Session 9.
+- [x] Verify that the pipe server checks the actual client session.
+- [x] Correct the earlier overbroad claim: pipe namespace targeting exists; real cross-session service acceptance and process-instance binding do not.
+- [x] Research official Windows API constraints for WTSQueryUserToken, CreateProcessW, CreateProcessAsUser and Session 0 services.
+- [x] Reject LocalSystem/SeTcb or extra Guardian privileges as an unapproved shortcut.
+- [x] Document the Guardian-owned client-token `CreateProcessAsUserW` candidate, exact token checks, privilege requirements, desktop ACL implications, and unverified AppContainer attribute combination in docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md.
+- [x] Retain the user-session bootstrap only as a fallback; do not treat a broker-supplied PID or role claim as process identity.
+- [x] Add proposed OPEN owner gate F8 without changing DECISIONS.md or any existing owner decision.
+- [x] Add twelve synthetic/static/session-zero rejection tests and run them in the Windows CI matrix.
+- [x] Verify hosted run 49186748208: 13/13 jobs passed; 719 full-suite tests per Python matrix job; standard-user AppContainer probe passed.
+- [ ] Design an authenticated cross-session process-instance binding that resists same-user impersonation; PID/path/session/role claims alone are insufficient.
+- [ ] Obtain owner decision on the F8 client-token launch privilege, task-scheduler/bootstrap fallback, and privileged-broker questions before implementing deployment or privileged launch code.
+- [ ] Run real multi-session Windows 11 acceptance with the restricted Guardian service after the mechanism is reviewed and separately approved.
+- [ ] Keep all protected operations disabled until the production Guardian acceptance matrix passes.

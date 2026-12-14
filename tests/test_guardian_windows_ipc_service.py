@@ -110,6 +110,28 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertEqual(service._expected_executor, expected)
         self.assertEqual(service._expected_executor.process_id, 987)
 
+    def test_service_rejects_session_zero_executor_before_identity_lookup(self):
+        session_zero = WindowsPipePeerExpectation(
+            user_sid=EXPECTED.user_sid,
+            appcontainer_sid=EXPECTED.appcontainer_sid,
+            process_id=EXPECTED.process_id,
+            process_creation_time_100ns=EXPECTED.process_creation_time_100ns,
+            session_id=0,
+        )
+        with patch(
+            "guardian.windows_ipc_service.verify_current_process_service_identity"
+        ) as verify:
+            with self.assertRaisesRegex(
+                RuntimeError, "INTERACTIVE_SESSION_REQUIRED"
+            ):
+                GuardianExecutorPipeService(
+                    pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+                    guardian_service_sid="S-1-5-80-1-2-3-4-5",
+                    expected_executor=session_zero,
+                    gateway=self.gateway,
+                )
+        verify.assert_not_called()
+
     def test_constructor_requires_current_restricted_service_identity(self):
         with patch(
             "guardian.windows_ipc_service.verify_current_process_service_identity",

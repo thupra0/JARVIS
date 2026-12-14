@@ -28,6 +28,8 @@ from guardian.windows_ipc import (
     accept_guardian_executor_channel,
     create_guardian_executor_pipe,
 )
+from guardian.rate_limit import TokenBucket
+from guardian.session_policy import require_interactive_session_id
 
 
 _PIPE_NAME = re.compile(
@@ -76,15 +78,17 @@ class GuardianExecutorPipeService:
             raise ValueError("pipe_name must use the reserved LOCAL Guardian namespace")
         # Reuse strict SID value objects instead of trusting free-form strings.
         expected_guardian = WindowsServicePeerExpectation(guardian_service_sid)
-        # Do not trust the configured service SID string alone. The live host
-        # must actually run as that restricted virtual service account.
-        verify_current_process_service_identity(expected_guardian)
         if type(expected_executor) is not WindowsPipePeerExpectation:
             raise TypeError("expected_executor must be an exact WindowsPipePeerExpectation")
         if expected_executor.process_id is None:
             raise ValueError("Guardian service requires the exact launched Executor process instance")
         if expected_executor.session_id is None:
             raise ValueError("Guardian service requires the Executor's verified Windows session ID")
+        # A desktop Executor must never be accepted in the service's Session 0.
+        require_interactive_session_id(expected_executor.session_id)
+        # Do not trust the configured service SID string alone. The live host
+        # must actually run as that restricted virtual service account.
+        verify_current_process_service_identity(expected_guardian)
         if type(gateway) is not GuardianActionGateway:
             raise TypeError("gateway must be an exact GuardianActionGateway")
         for value, label in (
@@ -100,6 +104,12 @@ class GuardianExecutorPipeService:
         self._gateway = gateway
         self._input_buffer_bytes = input_buffer_bytes
         self._output_buffer_bytes = output_buffer_bytes
+        # Five immediate attempts, then at most one new session per second.
+        # Authentication failures consume tokens too; the service never sleeps
+        # or queues attacker-controlled connection attempts.
+        self._connection_limiter = TokenBucket(
+            capacity=5, refill_interval_seconds=1.0
+        )
         self._serve_lock = threading.Lock()
 
     @classmethod
@@ -166,6 +176,14 @@ class GuardianExecutorPipeService:
 
         if not self._serve_lock.acquire(blocking=False):
             return GuardianIpcServiceResult(False, 0, "SERVICE_SESSION_ALREADY_ACTIVE")
+        try:
+            rate_limit_allowed = self._connection_limiter.try_acquire()
+        except Exception:
+            self._serve_lock.release()
+            return GuardianIpcServiceResult(False, 0, "RATE_LIMITER_UNAVAILABLE")
+        if not rate_limit_allowed:
+            self._serve_lock.release()
+            return GuardianIpcServiceResult(False, 0, "CONNECTION_RATE_LIMITED")
 
         pipe_handle: int | None = None
         channel: GuardianExecutorChannel | None = None
