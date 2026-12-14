@@ -1,0 +1,261 @@
+"""Real AppContainer -> Guardian named-pipe -> Executor runtime integration probe.
+
+This probe runs under a standard-user token in CI. The Executor is a separate
+AppContainer process. The Guardian pipe service, authenticated channel,
+GuardianActionGateway, ExecutorGuardianClient and GuardianBoundExecutor are
+real repository components.
+
+Only the service-account identity gate is substituted: the server host is a
+standard-user process, not an installed NT SERVICE\\JARVISGuardian process.
+The client test connector binds the server PID to the connected pipe and
+inspects its real process token, but intentionally does not assert the
+Guardian service SID. This probe therefore does not replace SCM/service-SID
+acceptance on the owner's Windows 11 machine.
+"""
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import threading
+import uuid
+import zipfile
+
+from guardian.windows_ipc_service import GuardianExecutorPipeService
+import guardian.windows_ipc_service as ipc_service_module
+from guardian.windows_job import WindowsJobSupervisor, get_appcontainer_local_data_path
+from tests.test_guardian_action_gateway import GuardianActionGatewayTests
+from tools.windows_identity_harness import appcontainer_probe as app_probe
+
+
+SERVICE_SID_FOR_TEST = "S-1-5-80-1-2-3-4-5"
+
+
+def _copy_python_runtime(destination: Path) -> Path:
+    source = Path(sys.base_prefix)
+    executable = source / "python.exe"
+    if not executable.is_file():
+        raise RuntimeError(f"base Python executable is missing: {executable}")
+    destination.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(executable, destination / "python.exe")
+    for pattern in ("python*.dll", "vcruntime*.dll"):
+        for library in source.glob(pattern):
+            shutil.copy2(library, destination / library.name)
+
+    ignore = shutil.ignore_patterns(
+        "__pycache__", "*.pyc", "site-packages", "test", "tests",
+        "idlelib", "tkinter", "turtledemo", "ensurepip", "venv",
+    )
+    for folder in ("Lib", "DLLs"):
+        source_folder = source / folder
+        if not source_folder.is_dir():
+            raise RuntimeError(f"Python runtime component is missing: {source_folder}")
+        shutil.copytree(
+            source_folder,
+            destination / folder,
+            dirs_exist_ok=True,
+            ignore=ignore,
+        )
+    return destination / "python.exe"
+
+
+def _build_module_zip(repo_root: Path, destination: Path) -> None:
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for package in ("guardian", "executor", "ipc", "tools"):
+            package_root = repo_root / package
+            for source in package_root.rglob("*.py"):
+                if "__pycache__" in source.parts:
+                    continue
+                archive.write(source, source.relative_to(repo_root).as_posix())
+
+
+def _delete_profile(profile_name: str) -> None:
+    userenv = ctypes.WinDLL("userenv", use_last_error=True)
+    userenv.DeleteAppContainerProfile.argtypes = [ctypes.c_wchar_p]
+    userenv.DeleteAppContainerProfile.restype = ctypes.c_long
+    result = int(userenv.DeleteAppContainerProfile(profile_name))
+    if result < 0:
+        raise RuntimeError(
+            f"DeleteAppContainerProfile failed for disposable profile "
+            f"{profile_name}: HRESULT 0x{result & 0xFFFFFFFF:08X}"
+        )
+
+
+def main() -> int:
+    if os.name != "nt":
+        raise SystemExit("This probe requires Windows.")
+
+    repo_root = Path(__file__).resolve().parents[2]
+    profile_name = f"JARVIS.E2E.{uuid.uuid4().hex[:16]}"
+    sid_pointer = app_probe._profile_sid(profile_name)
+    try:
+        package_sid = app_probe._sid_text(sid_pointer)
+    finally:
+        app_probe.advapi32.FreeSid(sid_pointer)
+
+    local_data = Path(get_appcontainer_local_data_path(package_sid))
+    temp_path = local_data / "Temp"
+    temp_path.mkdir(parents=True, exist_ok=True)
+    runtime_root = temp_path / "PythonRuntime"
+    runtime_executable = _copy_python_runtime(runtime_root)
+    module_zip = temp_path / "jarvis-e2e-modules.zip"
+    result_path = temp_path / "guardian-e2e-result.json"
+    _build_module_zip(repo_root, module_zip)
+
+    fixture = GuardianActionGatewayTests()
+    fixture.setUp()
+    supervisor = WindowsJobSupervisor(max_processes=2, max_job_processes=4)
+    executor_process = None
+    server_thread = None
+    server_results = []
+    original_service_identity_check = (
+        ipc_service_module.verify_current_process_service_identity
+    )
+    try:
+        pipe_name = rf"\\.\pipe\LOCAL\JARVIS.Guardian.E2E-{uuid.uuid4().hex}"
+        ipc_service_module.verify_current_process_service_identity = lambda _expected: None
+        try:
+            service = GuardianExecutorPipeService.for_managed_executor(
+                pipe_name=pipe_name,
+                guardian_service_sid=SERVICE_SID_FOR_TEST,
+                executor_supervisor=supervisor,
+                executor_process=None,
+                expected_appcontainer_sid=package_sid,
+                gateway=fixture.gateway,
+            )
+        except TypeError as exc:
+            # The exact process object is required by design. Launch a suspended
+            # harmless process first, then construct the service from its handle.
+            if "executor_process" not in str(exc):
+                raise
+            raise
+        finally:
+            ipc_service_module.verify_current_process_service_identity = (
+                original_service_identity_check
+            )
+
+        # Create the real AppContainer Executor process first. Its exact PID,
+        # creation FILETIME, session, user SID and package SID are inspected
+        # through the retained supervisor handle by for_managed_executor().
+        executor_process = supervisor.launch_appcontainer(
+            str(runtime_executable),
+            args=(
+                "-S",
+                "-m",
+                "tools.windows_identity_harness.guardian_pipe_e2e_client",
+                pipe_name,
+                str(os.getpid()),
+                str(result_path),
+                SERVICE_SID_FOR_TEST,
+            ),
+            package_sid=package_sid,
+            environment={
+                "SystemRoot": os.environ["SystemRoot"],
+                "PYTHONHOME": str(runtime_root),
+                "PYTHONPATH": str(module_zip),
+                "PYTHONNOUSERSITE": "1",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONUTF8": "1",
+            },
+            working_directory=str(temp_path),
+            resume_immediately=False,
+        )
+
+        ipc_service_module.verify_current_process_service_identity = lambda _expected: None
+        try:
+            service = GuardianExecutorPipeService.for_managed_executor(
+                pipe_name=pipe_name,
+                guardian_service_sid=SERVICE_SID_FOR_TEST,
+                executor_supervisor=supervisor,
+                executor_process=executor_process,
+                expected_appcontainer_sid=package_sid,
+                gateway=fixture.gateway,
+            )
+        finally:
+            ipc_service_module.verify_current_process_service_identity = (
+                original_service_identity_check
+            )
+
+        def serve() -> None:
+            server_results.append(
+                service.serve_next_connection(timeout_ms=15000, max_messages=16)
+            )
+
+        server_thread = threading.Thread(
+            target=serve, name="guardian-real-pipe-e2e", daemon=True
+        )
+        server_thread.start()
+        supervisor.resume(executor_process)
+
+        exit_code = supervisor.wait(executor_process, timeout_ms=25000)
+        if exit_code != 0:
+            detail = result_path.read_text(encoding="utf-8") if result_path.exists() else "no child result"
+            raise AssertionError(f"AppContainer Executor client exited {exit_code}: {detail}")
+
+        server_thread.join(timeout=20000)
+        if server_thread.is_alive():
+            raise TimeoutError("Guardian pipe service did not finish after client disconnect")
+        if not server_results:
+            raise AssertionError("Guardian pipe service returned no session result")
+
+        service_result = server_results[0]
+        if not service_result.accepted:
+            raise AssertionError(f"Guardian rejected the real AppContainer peer: {service_result.reason_code}")
+        if service_result.messages_processed != 7:
+            raise AssertionError(
+                f"expected 7 authenticated protocol messages, got {service_result.messages_processed}"
+            )
+        if not result_path.is_file():
+            raise AssertionError("AppContainer Executor did not write its result record")
+        child_result = json.loads(result_path.read_text(encoding="utf-8"))
+        if child_result.get("dispatch_status") != "SUCCEEDED":
+            raise AssertionError(f"read-only Guardian-authorized dispatch failed: {child_result}")
+        if child_result.get("handler_calls") != 1:
+            raise AssertionError(f"unauthorized action reached a handler: {child_result}")
+        for key in ("unknown_operation", "no_grant", "replay", "forged_completion"):
+            if not child_result.get(key):
+                raise AssertionError(f"missing denial evidence for {key}: {child_result}")
+
+        if fixture.gateway.pending_count != 0:
+            raise AssertionError("Guardian retained pending grants after client disconnect")
+        if fixture.gateway.in_flight_request_ids:
+            raise AssertionError("Guardian retained in-flight actions after client disconnect")
+        if fixture.controller._action_registry.in_flight_action_ids():
+            raise AssertionError("Guardian runtime registry retained in-flight actions")
+
+        if not supervisor.terminate_all(timeout_ms=10000):
+            raise AssertionError("AppContainer Job Object did not drain to ActiveProcesses=0")
+        if supervisor.wait(executor_process, timeout_ms=0) != exit_code:
+            raise AssertionError("cached process exit code changed after handle release")
+        print(
+            "[PASS] Real AppContainer Executor -> named pipe -> Guardian service "
+            "adapter -> GuardianActionGateway -> Executor runtime flow."
+        )
+        print(
+            "[PASS] 1 read-only handler invocation; unknown operation, no-grant "
+            "execute, consumed-capability replay and forged completion all denied."
+        )
+        print(
+            "[PASS] Exact AppContainer peer process instance authenticated; "
+            "Guardian pending/in-flight state empty after disconnect."
+        )
+        print(f"[PASS] Standard-user test host PID bound: {os.getpid()}")
+        return 0
+    finally:
+        ipc_service_module.verify_current_process_service_identity = (
+            original_service_identity_check
+        )
+        try:
+            if not supervisor.terminate_all(timeout_ms=10000):
+                raise RuntimeError("Guardian E2E AppContainer Job Object did not drain")
+            supervisor.close()
+        finally:
+            fixture.tearDown()
+            _delete_profile(profile_name)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
