@@ -20,7 +20,7 @@ try {
     $repoLiteral = $repoRoot.Replace("'", "''")
     $pythonLiteral = $pythonPath.Replace("'", "''")
     $nativeLiteral = $nativePath.Replace("'", "''")
-    $childScript = "Set-Location -LiteralPath '$repoLiteral'; `$env:JARVIS_REQUIRE_STANDARD_USER = '1'; `$env:JARVIS_APPCONTAINER_PIPE_PROBE = '$nativeLiteral'; & '$pythonLiteral' -m tools.windows_identity_harness.guardian_appcontainer_launch_probe; exit `$LASTEXITCODE"
+    $childScript = "Set-Location -LiteralPath '$repoLiteral'; `$env:JARVIS_REQUIRE_STANDARD_USER = '1'; `$env:JARVIS_APPCONTAINER_PIPE_PROBE = '$nativeLiteral'; & '$pythonLiteral' -m tools.windows_identity_harness.guardian_appcontainer_launch_probe; if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }; & '$pythonLiteral' -m tools.windows_identity_harness.guardian_pipe_e2e_probe; exit `$LASTEXITCODE"
     $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($childScript))
     $powerShellPath = (Get-Process -Id $PID).Path
     $process = Start-Process -FilePath $powerShellPath -Credential $credential -LoadUserProfile -WorkingDirectory $repoRoot -ArgumentList @("-NoProfile", "-EncodedCommand", $encoded) -Wait -PassThru
