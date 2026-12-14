@@ -458,7 +458,7 @@ class WindowsJobSupervisor:
                         waited = kernel32.WaitForSingleObject(info.hProcess, 5000)
                         if waited != WAIT_OBJECT_0:
                             raise RuntimeError(
-                                f"launch cleanup remains unresolved for PID {pending.process_id}"
+                                f"launch failed and process cleanup is unresolved for PID {pending.process_id}"
                             )
                         _check(
                             kernel32.CloseHandle(info.hProcess),
