@@ -192,3 +192,16 @@ The existing named-pipe adapter already supports a target session ID: it resolve
 The first launch candidate to investigate is a narrowly typed Guardian-owned client-token path: impersonate a same-user interactive launch request, duplicate its primary token, validate user/session/integrity facts, and use `CreateProcessAsUserW` only for fixed AppContainer binaries. This may let Guardian retain the exact worker process handle. It is conditional on verifying the actual virtual service token privileges, reviewing interactive desktop ACL changes, and proving AppContainer creation under `CreateProcessAsUserW` on Windows 11. Do not add `SeImpersonatePrivilege`, `SeIncreaseQuotaPrivilege` or `SeAssignPrimaryTokenPrivilege`, or call `CreateProcessAsUserW`, without the explicit F8 owner decision. A fixed, untrusted user-session bootstrap remains the fallback if this route is unavailable; it must not become a generic command/process/filesystem proxy, and its process-instance binding must be solved independently.
 
 The detailed API analysis, candidate topologies and open owner gate are in `docs/GUARDIAN_SESSION_LAUNCH_DESIGN.md`. This is not a production topology approval. Guardian remains not production-ready and protected operations remain disabled.
+
+## 12. Delegated Guardian security decisions (2026-12-14)
+
+The owner delegated selection of the safest Guardian technical decisions. The selected v1 policy is now recorded in DECISIONS.md §12:
+
+- Local Windows named pipes are the sole v1 Guardian/Executor transport, with mutual OS identity authentication and per-session authenticated framing.
+- Guardian uses exact-action, one-use, short-lived authorization capabilities; ambiguous acknowledgements are never retried.
+- Human resume and pre-DISENGAGE confirmation use Windows WebAuthn with user verification. No password, voice or AI fallback exists. Secure enrollment, trusted display and recovery remain blocking implementation requirements.
+- Every enabled operation needs a tested FREEZE cancellation class. Unclassified and OUTCOME_UNKNOWN operations remain disabled.
+- Guardian's Session 0 launch prototype may investigate CreateProcessAsUserW for fixed AppContainer binaries using only privileges already present. No service privilege grant or fallback to LocalSystem, Task Scheduler or a privileged broker is allowed.
+- SQLite is only a transactional store. Production authority requires authenticated records, protected CNG key custody and a separate HKLM monotonic revision/digest anchor; mismatches fail closed.
+
+These decisions resolve policy ambiguity, not technical acceptance. Guardian remains non-production until the real restricted service, cross-session process binding, protected key/anchor, emergency authentication, process containment, integrated same-user red team, independent review and Windows 11 owner acceptance are complete. All protected operations remain disabled.
