@@ -71,6 +71,12 @@ def _build_module_zip(repo_root: Path, destination: Path) -> None:
                 if "__pycache__" in source.parts:
                     continue
                 archive.write(source, source.relative_to(repo_root).as_posix())
+        # tools/ is a source namespace package in the repository. zipimport
+        # needs explicit package initializers for this AppContainer-only copy.
+        if not (repo_root / "tools" / "__init__.py").exists():
+            archive.writestr("tools/__init__.py", "")
+        if not (repo_root / "tools" / "windows_identity_harness" / "__init__.py").exists():
+            archive.writestr("tools/windows_identity_harness/__init__.py", "")
 
 
 def _delete_profile(profile_name: str) -> None:
