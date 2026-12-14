@@ -58,7 +58,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
 
         def update(attributes, flags, attribute, value, size, previous, returned):
             captured["attribute"] = attribute
-            captured["job_handle"] = int(ctypes.cast(value, ctypes.POINTER(windows_job.HANDLE))[0])
+            captured["job_handle"] = ctypes.cast(value, ctypes.POINTER(windows_job.HANDLE))[0].value
             return 1
 
         def create_process(*args):
