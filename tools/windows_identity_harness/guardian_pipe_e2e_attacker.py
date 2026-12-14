@@ -20,6 +20,7 @@ def main() -> int:
             read_guardian_pipe_message,
             set_guardian_pipe_message_mode,
             write_guardian_pipe_message,
+            WindowsPeerIdentityError,
         )
         from guardian.windows_ipc import PIPE_HELLO
 
@@ -40,13 +41,14 @@ def main() -> int:
                 encoding="utf-8",
             )
             return 2
-        except (OSError, TimeoutError):
+        except (OSError, TimeoutError, WindowsPeerIdentityError) as exc:
             result_path.write_text(
                 json.dumps(
                     {
                         "hello_sent": True,
                         "server_rejected": True,
                         "bootstrap_received": False,
+                        "disconnect_reason": type(exc).__name__,
                     },
                     sort_keys=True,
                 ),
