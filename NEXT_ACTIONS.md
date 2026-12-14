@@ -430,3 +430,19 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [ ] Obtain owner decision on the F8 client-token launch privilege, task-scheduler/bootstrap fallback, and privileged-broker questions before implementing deployment or privileged launch code.
 - [ ] Run real multi-session Windows 11 acceptance with the restricted Guardian service after the mechanism is reviewed and separately approved.
 - [ ] Keep all protected operations disabled until the production Guardian acceptance matrix passes.
+
+## 2026-12-14 — Delegated Guardian decisions and IPC teardown fix
+
+- [x] Re-fetch PR #9, PR #10, current branch refs and hosted workflow evidence before editing.
+- [x] Create isolated branch chatgpt/guardian-production-hardening from verified PR #9 head; keep PR #9, PR #10, chatgpt-work and main untouched.
+- [x] Fix GuardianExecutorChannel native-handle lifetime race: prevent new I/O, count active send/receive operations, wait for both full-duplex operations to finish, then close the shared handle.
+- [x] Add deterministic concurrent send/receive/close regression test.
+- [x] Record delegated decisions for F3/F4/F5/F6/F8 and B1–B4 in DECISIONS.md §12. These decisions preserve the restricted Guardian service identity, prohibit privilege expansion, require WebAuthn, define operation-specific FREEZE policy, and keep all protected operations disabled.
+- [ ] Verify PR #11 hosted Windows CI for the new channel-close code and full regression suite.
+- [ ] Implement and test a Guardian-owned client-token launch prototype only if the existing restricted service token already satisfies all privilege/API preconditions; no privilege grants.
+- [ ] Implement WebAuthn challenge/credential verification, trusted confirmation display and protected credential enrollment; fail closed until complete.
+- [ ] Implement authenticated SQLite records plus protected monotonic anchor and crash-ordering tests; no automatic mismatch repair.
+- [ ] Complete production service/DACL/SCM integration, real cross-session Windows 11 acceptance, full process/descendant evidence, and integrated same-user red-team.
+- [ ] Assemble independent review bundle; no reviewer appointed yet.
+
+**Current verdict: NOT PRODUCTION-READY.** Hosted CI is supplemental. No service install, elevation, privilege grant, local Windows 11 process experiment, protected action, real desktop/ERP action or merge occurred.
