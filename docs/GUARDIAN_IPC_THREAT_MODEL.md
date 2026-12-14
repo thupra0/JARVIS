@@ -373,3 +373,12 @@ Residual risk: authentication rejection is not a connection ACL boundary. A mali
 ### 14.7 Repeated same-user connection attempts
 
 Hosted Windows run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906) performed three sequential full-trust same-user pipe-open attempts against fresh disposable pipe instances. All three were rejected before HELLO/session establishment with no HMAC bootstrap, and the subsequent legitimate AppContainer worker connected successfully. This confirms repeatability for three sequential attempts only. It is not a sustained or concurrent connection-flood test and does not validate production service rate limiting or emergency-control responsiveness.
+
+
+### 14.8 Follow-up static review: target-session path and channel handle lifetime
+
+The AppContainer path resolver now passes the result of GetAppContainerNamedObjectPath through _bind_appcontainer_object_path_to_session. This replaces a current-session prefix (for example Sessions\0\...) with the expected Executor session instead of preserving the Guardian service's Session 0 prefix. The regression models a Session 0 path returned by Windows and an interactive target session. Hosted test evidence is tracked in PR #11; real Session 0 service-to-interactive-session validation remains an owner Windows 11 gate.
+
+GuardianExecutorChannel.close() now marks the channel closed before waiting for active send/receive calls, rejects new work, and closes its owned native pipe only after active overlapped I/O helpers return. Regressions cover simultaneous mocked read/write, concurrent close callers, and a sticky native close failure. These tests do not replace native Windows cancellation-race, delayed-completion, or stuck-I/O validation; RT-38's cancellation-completion fail-stop rule remains relevant.
+
+These changes fix prototype path/lifecycle defects only. They do not complete an authenticated service dispatcher, bounded connection-flood policy, production key custody, or any production-readiness gate.
