@@ -1,5 +1,10 @@
 # JARVIS
 
+## Guardian hardening status — 2026-12-14
+
+Draft PR [#11](https://github.com/thupra0/JARVIS/pull/11) contains Guardian IPC teardown hardening, explicit FREEZE policy classification, WebAuthn and authenticated-persistence design contracts, a bounded credential sweep, and red-team/documentation updates. Hosted Windows run [49227168549](https://github.com/thupra0/JARVIS/actions/runs/49227168549) passed **14/14 jobs**: 12 Python 3.11–3.14 matrix jobs (three repetitions per version), the standard-user AppContainer probe and the repository credential sweep. Each Python job passed **724 full-suite tests**. The credential sweep found no matches for its six selected patterns in tracked files or reachable Git history. This is hosted CI evidence only, not Windows 11 owner acceptance or production service integration. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+
 Personal AI desktop assistant — human-led collaborative development project.
 
 ## Current development status
