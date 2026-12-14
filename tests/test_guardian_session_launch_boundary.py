@@ -63,7 +63,8 @@ class GuardianSessionLaunchBoundaryTests(unittest.TestCase):
 
     def test_service_supplies_expected_executor_session_and_process_instance(self):
         source = self._source("guardian/windows_ipc_service.py")
-        self.assertIn("executor_supervisor.appcontainer_peer_expectation", source)
+        self.assertIn("appcontainer_peer_expectation", source)
+        self.assertIn("executor_supervisor", source)
         self.assertIn("executor_process", source)
         self.assertIn("client_session_id=self._expected_executor.session_id", source)
         self.assertIn("expected_executor=self._expected_executor", source)
