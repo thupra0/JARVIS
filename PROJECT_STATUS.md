@@ -247,3 +247,15 @@ The test signer is an HMAC test double only. No production CNG ECDSA-P256 key pr
 - [ ] Integrate the reviewed supervisor with GuardianController and the real restricted service, with complete process/resource evidence.
 
 This is reference-adapter hardening only. No local Windows 11 harness was run in this environment. No service installation, privilege grant, machine change, real automation or merge was performed. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+
+## 2026-12-14 — Creation-time Job Object launch hardening CI green
+
+- [x] Final PR-head hosted Windows run [49327878641](https://github.com/thupra0/JARVIS/actions/runs/49327878641) passed **17/17 jobs**.
+- [x] All 15 Python jobs (3.11–3.15, three repetitions each) passed; each full suite passed **777 tests** (11,655 full-suite executions total).
+- [x] Each Python job passed 132 focused Guardian integration smoke tests, repository-wide compile, real Windows Job Object supervisor adapter and failure-path harness.
+- [x] Python 3.15 run 1/3 logs explicitly report 132 focused smoke tests and 777 full-suite tests; native Job Object adapter reports ActiveProcesses=0.
+- [x] Standard-user AppContainer/IPC E2E, process-object checks, launch/DACL probe and bounded credential sweep passed.
+- [ ] Still blocked: creator termination while inside CreateProcessW/JOB_LIST; actual restricted SCM service and Session 0 interactive launch; CNG key provisioning/HKLM anchor; WebAuthn enrollment/verification/trusted display; complete process/resource coverage; owner Windows 11 acceptance and independent review.
+
+This is hosted Windows Server evidence for a reference adapter, not production Guardian acceptance. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
