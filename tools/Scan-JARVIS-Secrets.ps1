@@ -74,7 +74,7 @@ if ($ScanReachableHistory) {
         throw 'Git history scan failed.'
     }
 
-    $historyPaths = [System.Collections.Generic.HashSet[string]]::new(
+    $historyFindings = [System.Collections.Generic.HashSet[string]]::new(
         [System.StringComparer]::OrdinalIgnoreCase
     )
     $currentPath = ''
@@ -96,18 +96,18 @@ if ($ScanReachableHistory) {
             $changedText = $historyLine.Substring(1)
             foreach ($pattern in $patterns) {
                 if ([regex]::IsMatch($changedText, $pattern.Regex) -and $currentPath) {
-                    [void]$historyPaths.Add($currentPath)
+                    [void]$historyFindings.Add("$($pattern.Name):$currentPath")
                 }
             }
         }
     }
 
-    if ($historyPaths.Count -eq 0) {
+    if ($historyFindings.Count -eq 0) {
         Write-Output 'Reachable Git history - selected credential patterns: no matching changed lines'
     } else {
-        $findingCount += $historyPaths.Count
-        Write-Output 'Reachable Git history - selected credential patterns matched these paths; values suppressed:'
-        $historyPaths | Sort-Object | ForEach-Object { Write-Output "  $_" }
+        $findingCount += $historyFindings.Count
+        Write-Output 'Reachable Git history - pattern names and paths only; values suppressed:'
+        $historyFindings | Sort-Object | ForEach-Object { Write-Output "  $_" }
     }
 }
 
