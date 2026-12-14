@@ -860,7 +860,7 @@ class WindowsJobSupervisor:
                 if not kernel32.CloseHandle(HANDLE(thread_handle)):
                     self._pending_thread_handles.add(thread_handle)
             except BaseException:
-                self._abort_failed_appcontainer_launch(process)
+                self._abort_failed_launch(process)
                 raise
 
     def _abort_failed_appcontainer_launch(self, process: ManagedProcess) -> None:
