@@ -818,12 +818,12 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             resolved = _qualify_appcontainer_local_pipe_name(
                 r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
                 "S-1-15-2-123",
-                session_id=1,
+                session_id=9,
             )
 
         self.assertEqual(
             resolved,
-            r"\\.\pipe\Sessions\1\AppContainerNamedObjects\S-1-15-2-123\JARVIS.Guardian.Executor",
+            r"\\.\pipe\Sessions\9\AppContainerNamedObjects\S-1-15-2-123\JARVIS.Guardian.Executor",
         )
         self.assertEqual(len(object_path_calls), 2)
         self.assertEqual(kernel.GetAppContainerNamedObjectPath.call_count, 2)
