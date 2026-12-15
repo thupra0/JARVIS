@@ -13,7 +13,7 @@ This is a provider-neutral in-memory text conversation foundation. It implements
 
 ## Bounds and lifecycle
 
-The initial provider port is synchronous. The default maximum provider context is 21 messages and 32,000 Python characters. User input and provider output are each limited to 8,000 Python characters. These are character-count limits, not byte or token estimates. Only complete oldest user/assistant turns are removed when the message or character budget is reached. Invalid settings fail at construction.
+The initial provider port is synchronous. The default maximum provider context is 21 messages and 32,000 Python characters across message content. User input and provider output are each limited to 8,000 Python characters. These are character-count limits, not byte or token estimates. Only complete oldest user/assistant turns are removed when the message or character budget is reached. Invalid settings fail at construction.
 
 Conversation state stays in memory and can be cleared. A turn is committed only after the provider returns valid nonblank text within its configured output limit. Provider exceptions and malformed output leave the prior transcript unchanged. Provider exception text is not copied into the Core error message.
 
