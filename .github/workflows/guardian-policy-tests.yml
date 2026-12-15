@@ -91,75 +91,75 @@ jobs:
           if ($historyExit -ne 1) { Write-Output $historyOutput; throw "History fixture expected exit 1, got $historyExit" }
           if ($historyOutput.Contains($positive)) { throw "History scan leaked a synthetic credential value" }
           if (-not $historyOutput.Contains("fixture.md")) { throw "History scan omitted the synthetic changed path" }
-  - name: Verify historical credential exception is commit/path scoped
-    shell: pwsh
-    run: |
-      $temp = Join-Path $env:RUNNER_TEMP ("jarvis-secret-scan-history-scope-" + [Guid]::NewGuid().ToString("N"))
-      $temp = [IO.Path]::GetFullPath($temp)
-      $runnerTemp = [IO.Path]::GetFullPath($env:RUNNER_TEMP)
-      $childPrefix = $runnerTemp + [IO.Path]::DirectorySeparatorChar
-      if (-not $temp.StartsWith($childPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw "Fixture path escaped RUNNER_TEMP" }
-      if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
-
-      try {
-        New-Item -ItemType Directory -Path $temp | Out-Null
-        $workflowPath = Join-Path $temp ".github\workflows\guardian-policy-tests.yml"
-        $otherPath = Join-Path $temp "docs\fixture.md"
-        $scannerPath = Join-Path $temp "tools\Scan-JARVIS-Secrets.ps1"
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $workflowPath) | Out-Null
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $otherPath) | Out-Null
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $scannerPath) | Out-Null
-        Copy-Item -LiteralPath "tools/Scan-JARVIS-Secrets.ps1" -Destination $scannerPath
-        [IO.File]::WriteAllText($workflowPath, "clean", [Text.UTF8Encoding]::new($false))
-        [IO.File]::WriteAllText($otherPath, "clean", [Text.UTF8Encoding]::new($false))
-        git -C $temp init | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not initialize the history-scope fixture" }
-        git -C $temp add -- tools/Scan-JARVIS-Secrets.ps1 .github/workflows/guardian-policy-tests.yml docs/fixture.md
-        if ($LASTEXITCODE -ne 0) { throw "Could not stage the clean history-scope fixture" }
-        git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "clean scanner scope fixture" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not commit the clean history-scope fixture" }
-
-        $synthetic = "AKIA" + ("0" * 16)
-        [IO.File]::WriteAllText($workflowPath, $synthetic, [Text.UTF8Encoding]::new($false))
-        git -C $temp add -- .github/workflows/guardian-policy-tests.yml
-        if ($LASTEXITCODE -ne 0) { throw "Could not stage same-path synthetic history fixture" }
-        git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "add same-path synthetic history fixture" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not commit same-path synthetic history fixture" }
-
-        [IO.File]::WriteAllText($workflowPath, "clean", [Text.UTF8Encoding]::new($false))
-        git -C $temp add -- .github/workflows/guardian-policy-tests.yml
-        if ($LASTEXITCODE -ne 0) { throw "Could not stage same-path fixture removal" }
-        git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove same-path synthetic history fixture" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not commit same-path fixture removal" }
-
-        [IO.File]::WriteAllText($otherPath, $synthetic, [Text.UTF8Encoding]::new($false))
-        git -C $temp add -- docs/fixture.md
-        if ($LASTEXITCODE -ne 0) { throw "Could not stage other-path synthetic history fixture" }
-        git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "add other-path synthetic history fixture" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not commit other-path synthetic history fixture" }
-
-        [IO.File]::WriteAllText($otherPath, "clean", [Text.UTF8Encoding]::new($false))
-        git -C $temp add -- docs/fixture.md
-        if ($LASTEXITCODE -ne 0) { throw "Could not stage other-path fixture removal" }
-        git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove other-path synthetic history fixture" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not commit other-path fixture removal" }
-
-        $scanOutput = (& pwsh -NoProfile -File $scannerPath -RepositoryRoot $temp -ScanReachableHistory 2>&1 | Out-String)
-        $scanExit = $LASTEXITCODE
-        $global:LASTEXITCODE = 0
-        if ($scanExit -ne 1) { Write-Output $scanOutput; throw "History-scope fixture expected exit 1, got $scanExit" }
-        if ($scanOutput.Contains($synthetic)) { throw "History-scope scan leaked a synthetic credential value" }
-        if (-not $scanOutput.Contains("Current tracked files - AWS access key: no matches")) { throw "Current tracked scan did not remain clean" }
-        if (-not $scanOutput.Contains("AWS access key:.github/workflows/guardian-policy-tests.yml@")) { throw "A new commit at the allowlisted path was suppressed" }
-        if (-not $scanOutput.Contains("AWS access key:docs/fixture.md@")) { throw "A new path/commit match was suppressed" }
-        Write-Output "History exception scope regression passed; both synthetic values were suppressed from output."
-      }
-      finally {
-        if (Test-Path -LiteralPath $temp) {
-          if (-not $temp.StartsWith($childPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw "Refusing to remove fixture outside RUNNER_TEMP" }
-          Remove-Item -LiteralPath $temp -Recurse -Force
-        }
-      }
+      - name: Verify historical credential exception is commit/path scoped
+        shell: pwsh
+        run: |
+          $temp = Join-Path $env:RUNNER_TEMP ("jarvis-secret-scan-history-scope-" + [Guid]::NewGuid().ToString("N"))
+          $temp = [IO.Path]::GetFullPath($temp)
+          $runnerTemp = [IO.Path]::GetFullPath($env:RUNNER_TEMP)
+          $childPrefix = $runnerTemp + [IO.Path]::DirectorySeparatorChar
+          if (-not $temp.StartsWith($childPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw "Fixture path escaped RUNNER_TEMP" }
+          if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+    
+          try {
+            New-Item -ItemType Directory -Path $temp | Out-Null
+            $workflowPath = Join-Path $temp ".github\workflows\guardian-policy-tests.yml"
+            $otherPath = Join-Path $temp "docs\fixture.md"
+            $scannerPath = Join-Path $temp "tools\Scan-JARVIS-Secrets.ps1"
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $workflowPath) | Out-Null
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $otherPath) | Out-Null
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $scannerPath) | Out-Null
+            Copy-Item -LiteralPath "tools/Scan-JARVIS-Secrets.ps1" -Destination $scannerPath
+            [IO.File]::WriteAllText($workflowPath, "clean", [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllText($otherPath, "clean", [Text.UTF8Encoding]::new($false))
+            git -C $temp init | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not initialize the history-scope fixture" }
+            git -C $temp add -- tools/Scan-JARVIS-Secrets.ps1 .github/workflows/guardian-policy-tests.yml docs/fixture.md
+            if ($LASTEXITCODE -ne 0) { throw "Could not stage the clean history-scope fixture" }
+            git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "clean scanner scope fixture" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit the clean history-scope fixture" }
+    
+            $synthetic = "AKIA" + ("0" * 16)
+            [IO.File]::WriteAllText($workflowPath, $synthetic, [Text.UTF8Encoding]::new($false))
+            git -C $temp add -- .github/workflows/guardian-policy-tests.yml
+            if ($LASTEXITCODE -ne 0) { throw "Could not stage same-path synthetic history fixture" }
+            git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "add same-path synthetic history fixture" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit same-path synthetic history fixture" }
+    
+            [IO.File]::WriteAllText($workflowPath, "clean", [Text.UTF8Encoding]::new($false))
+            git -C $temp add -- .github/workflows/guardian-policy-tests.yml
+            if ($LASTEXITCODE -ne 0) { throw "Could not stage same-path fixture removal" }
+            git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove same-path synthetic history fixture" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit same-path fixture removal" }
+    
+            [IO.File]::WriteAllText($otherPath, $synthetic, [Text.UTF8Encoding]::new($false))
+            git -C $temp add -- docs/fixture.md
+            if ($LASTEXITCODE -ne 0) { throw "Could not stage other-path synthetic history fixture" }
+            git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "add other-path synthetic history fixture" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit other-path synthetic history fixture" }
+    
+            [IO.File]::WriteAllText($otherPath, "clean", [Text.UTF8Encoding]::new($false))
+            git -C $temp add -- docs/fixture.md
+            if ($LASTEXITCODE -ne 0) { throw "Could not stage other-path fixture removal" }
+            git -C $temp -c user.name="JARVIS CI" -c user.email="jarvis-ci@example.invalid" commit -m "remove other-path synthetic history fixture" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit other-path fixture removal" }
+    
+            $scanOutput = (& pwsh -NoProfile -File $scannerPath -RepositoryRoot $temp -ScanReachableHistory 2>&1 | Out-String)
+            $scanExit = $LASTEXITCODE
+            $global:LASTEXITCODE = 0
+            if ($scanExit -ne 1) { Write-Output $scanOutput; throw "History-scope fixture expected exit 1, got $scanExit" }
+            if ($scanOutput.Contains($synthetic)) { throw "History-scope scan leaked a synthetic credential value" }
+            if (-not $scanOutput.Contains("Current tracked files - AWS access key: no matches")) { throw "Current tracked scan did not remain clean" }
+            if (-not $scanOutput.Contains("AWS access key:.github/workflows/guardian-policy-tests.yml@")) { throw "A new commit at the allowlisted path was suppressed" }
+            if (-not $scanOutput.Contains("AWS access key:docs/fixture.md@")) { throw "A new path/commit match was suppressed" }
+            Write-Output "History exception scope regression passed; both synthetic values were suppressed from output."
+          }
+          finally {
+            if (Test-Path -LiteralPath $temp) {
+              if (-not $temp.StartsWith($childPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw "Refusing to remove fixture outside RUNNER_TEMP" }
+              Remove-Item -LiteralPath $temp -Recurse -Force
+            }
+          }
   standard-user-appcontainer:
     name: AppContainer isolation probes as a standard user
     runs-on: windows-latest
