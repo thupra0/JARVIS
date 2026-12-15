@@ -17,6 +17,10 @@ _DEFAULT_MAX_CONTEXT_MESSAGES = 21
 _DEFAULT_MAX_CONTEXT_CHARS = 32_000
 _DEFAULT_MAX_USER_CHARS = 8_000
 _DEFAULT_MAX_RESPONSE_CHARS = 8_000
+_MAX_CONTEXT_MESSAGES = 101
+_MAX_CONTEXT_CHARS = 64_000
+_MAX_USER_CHARS = 16_000
+_MAX_RESPONSE_CHARS = 16_000
 
 
 class ConversationInputRejected(ValueError):
@@ -89,6 +93,14 @@ class ConversationEngine:
         self._require_limit("max_context_chars", max_context_chars, minimum=2)
         self._require_limit("max_user_chars", max_user_chars, minimum=1)
         self._require_limit("max_response_chars", max_response_chars, minimum=1)
+        if max_context_messages > _MAX_CONTEXT_MESSAGES:
+            raise ValueError("max_context_messages exceeds the hard ceiling")
+        if max_context_chars > _MAX_CONTEXT_CHARS:
+            raise ValueError("max_context_chars exceeds the hard ceiling")
+        if max_user_chars > _MAX_USER_CHARS:
+            raise ValueError("max_user_chars exceeds the hard ceiling")
+        if max_response_chars > _MAX_RESPONSE_CHARS:
+            raise ValueError("max_response_chars exceeds the hard ceiling")
         if max_context_messages % 2 != 1:
             raise ValueError("max_context_messages must be odd")
         if max_user_chars + max_response_chars > max_context_chars:
