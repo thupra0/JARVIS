@@ -29,30 +29,32 @@ class FakeProvider:
 
 class CoreConversationTests(unittest.TestCase):
     def test_valid_turn_uses_plain_user_assistant_context(self):
-        provider = FakeProvider(["first answer", "second answer"])
+        provider = FakeProvider(
+            ["a1", "a2", "a3", "a4", "a5"]
+        )
         engine = ConversationEngine(provider)
 
-        self.assertEqual(engine.respond("hello"), "first answer")
-        self.assertEqual(engine.respond("follow up"), "second answer")
+        self.assertEqual(engine.respond("q1"), "a1")
+        self.assertEqual(engine.respond("q2"), "a2")
 
         messages, output_limit = provider.calls[1]
         self.assertIs(type(messages), tuple)
         self.assertEqual(
             [(message.role, message.content) for message in messages],
             [
-                ("user", "hello"),
-                ("assistant", "first answer"),
-                ("user", "follow up"),
+                ("user", "q1"),
+                ("assistant", "a1"),
+                ("user", "q2"),
             ],
         )
         self.assertEqual(output_limit, 8_000)
         self.assertEqual(
             [(message.role, message.content) for message in engine.messages],
             [
-                ("user", "hello"),
-                ("assistant", "first answer"),
-                ("user", "follow up"),
-                ("assistant", "second answer"),
+                ("user", "q1"),
+                ("assistant", "a1"),
+                ("user", "q2"),
+                ("assistant", "a2"),
             ],
         )
 
@@ -87,38 +89,43 @@ class CoreConversationTests(unittest.TestCase):
         self.assertEqual(provider.calls, [])
         self.assertEqual(engine.messages, ())
 
-    def test_provider_exception_is_sanitized_and_turn_is_not_committed(self):
-        provider = FakeProvider([RuntimeError("secret=do-not-copy")])
+    def test_provider_exception_is_sanitized_and_existing_history_is_preserved(self):
+        provider = FakeProvider(["first answer", RuntimeError("secret=do-not-copy")])
         engine = ConversationEngine(provider)
+        engine.respond("first question")
+        previous_history = engine.messages
 
         with self.assertRaises(ProviderCallFailed) as raised:
             engine.respond("private prompt")
         self.assertNotIn("do-not-copy", str(raised.exception))
-        self.assertEqual(engine.messages, ())
+        self.assertEqual(engine.messages, previous_history)
 
     def test_malformed_or_oversized_provider_output_does_not_commit(self):
         for result in (None, 7, "", "  ", "12345"):
             with self.subTest(result=result):
-                provider = FakeProvider([result])
+                provider = FakeProvider(["good", result])
                 engine = ConversationEngine(provider, max_response_chars=4)
+                engine.respond("first question")
+                previous_history = engine.messages
+
                 with self.assertRaises(ProviderResponseRejected):
-                    engine.respond("question")
-                self.assertEqual(engine.messages, ())
+                    engine.respond("second question")
+                self.assertEqual(engine.messages, previous_history)
 
     def test_history_is_trimmed_by_complete_turns_to_message_limit(self):
-        provider = FakeProvider(["a1", "a2", "a3", "a4"])
+        provider = FakeProvider(["a1", "a2", "a3", "a4", "a5"])
         engine = ConversationEngine(provider, max_context_messages=5)
 
-        for question in ("q1", "q2", "q3", "q4"):
+        for question in ("q1", "q2", "q3", "q4", "q5"):
             engine.respond(question)
 
         self.assertEqual(
             [(message.role, message.content) for message in engine.messages],
             [
-                ("user", "q3"),
-                ("assistant", "a3"),
                 ("user", "q4"),
                 ("assistant", "a4"),
+                ("user", "q5"),
+                ("assistant", "a5"),
             ],
         )
         next_context, _ = provider.calls[-1]
@@ -129,6 +136,7 @@ class CoreConversationTests(unittest.TestCase):
                 ("assistant", "a3"),
                 ("user", "q4"),
                 ("assistant", "a4"),
+                ("user", "q5"),
             ],
         )
 
@@ -144,10 +152,11 @@ class CoreConversationTests(unittest.TestCase):
 
         engine.respond("1111")
         engine.respond("2222")
+        engine.respond("3333")
 
         self.assertEqual(
             [(message.role, message.content) for message in engine.messages],
-            [("user", "2222"), ("assistant", "BBBB")],
+            [("user", "3333"), ("assistant", "CCCC")],
         )
         next_context, _ = provider.calls[-1]
         self.assertEqual(
