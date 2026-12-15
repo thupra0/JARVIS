@@ -198,6 +198,17 @@ class CoreConversationTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             ConversationEngine(object())
 
+    def test_configuration_rejects_limits_above_absolute_ceilings(self):
+        provider = FakeProvider()
+        with self.assertRaisesRegex(ValueError, "hard ceiling"):
+            ConversationEngine(provider, max_context_messages=103)
+        with self.assertRaisesRegex(ValueError, "hard ceiling"):
+            ConversationEngine(provider, max_context_chars=64_001)
+        with self.assertRaisesRegex(ValueError, "hard ceiling"):
+            ConversationEngine(provider, max_user_chars=16_001)
+        with self.assertRaisesRegex(ValueError, "hard ceiling"):
+            ConversationEngine(provider, max_response_chars=16_001)
+
     def test_concurrent_turns_are_serialized_and_keep_ordered_context(self):
         first_started = threading.Event()
         second_started = threading.Event()
