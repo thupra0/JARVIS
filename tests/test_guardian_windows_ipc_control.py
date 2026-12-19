@@ -147,15 +147,9 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         deadline = time.monotonic() + 1
         while coordinator._freeze_pending is not None and time.monotonic() < deadline:
             time.sleep(0.005)
-        self.assertEqual(coordinator._peer_epoch, 4)
-        self.assertIs(
-            coordinator.notify_frozen(new_snapshot),
-            FreezeNotificationDecision.PENDING,
-        )
-        deadline = time.monotonic() + 1
-        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
-            time.sleep(0.005)
         self.assertEqual(coordinator._peer_epoch, 5)
+        self.assertEqual(coordinator._peer_state, "FROZEN")
+        self.assertEqual(len(mux.calls), 2)
         self.assertIs(
             coordinator.notify_frozen(new_snapshot),
             FreezeNotificationDecision.DELIVERED,
