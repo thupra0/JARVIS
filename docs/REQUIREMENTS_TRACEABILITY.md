@@ -226,14 +226,16 @@ Latest follow-up run [50517255474](https://github.com/thupra0/JARVIS/actions/run
 | Authenticated Executor action-channel prototype | `guardian/windows_ipc.py`, `guardian/windows_ipc_service.py`, `executor/windows_client.py`, `guardian/action_gateway.py`; OS peer checks, HMAC framing and one-use action lifecycle tests. | Prototype implemented; production acceptance open. |
 | Emergency-control message contract | `guardian/ipc_control.py` and `tests/test_guardian_ipc_control.py`; strict FREEZE/RESUME/SHUTDOWN envelopes, runtime/epoch binding and acknowledgement correlation. | Reference contract implemented; a mirrored isolated 12-case test harness passed; exact repository test and CI not yet verified. |
 | Production transport selection | `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`; named pipes recommended after comparison with AF_UNIX and RPC. | OWNER DECISION REQUIRED under `OWNER_REVIEW.md` §F3. |
-| Cross-process emergency controls | Guardian coordinator ports remain unwired to the authenticated transport. | OPEN. |
+| Cross-process emergency controls | `GuardianIpcControlCoordinator` is wired to the Guardian FREEZE/RESUME/SHUTDOWN ports, service host and Executor runtime; service denies actions until the current peer acknowledges RESUME. | Integrated duplex prototype + hosted-tested; actual separate-process named-pipe acceptance remains open. |
 | Production Windows IPC boundary | SCM service, logon-SID DACL, protected key/role provisioning, availability stress, Session 0 integration and owner-laptop acceptance. | OPEN; no production-readiness claim. |
 
 
-### Duplex IPC multiplexer foundation — 2026-12-19
+### Duplex Guardian IPC integration — 2026-12-20
 
 | Requirement | Evidence | Status |
 |---|---|---|
-| Concurrent request/response correlation | `ipc/multiplexer.py` maps responses by request ID and expected response type; supports peer-initiated requests while a local request is pending. | Generic foundation implemented; integration pending. |
-| Bounded and fail-closed dispatch | Configurable pending limit; request-ID reuse rejection; timeout, malformed envelope, unmatched response and response-type mismatch close the authenticated channel. | Seven focused tests added and CI step wired; exact test/hosted CI result not yet verified. |
-| Live Guardian emergency controls | Existing Guardian service and Executor client still call synchronous receive/send directly. | OPEN. Must integrate multiplexer with action gateway and Executor emergency-state gate before control messages are considered live. |
+| Concurrent request/response correlation | `ipc/multiplexer.py` correlates by request ID and expected response type; supports peer-initiated requests while local action requests are pending. | Integrated into Guardian service and Executor client; 15 focused multiplexer tests pass in hosted CI. |
+| Bounded and fail-closed dispatch | Serialized writes, four inbound workers, bounded queue/pending requests, total message/request budgets, response allowlists, terminal timeout and explicit service-stop handling. | Hosted-tested; queue saturation, message limits, malformed messages and ambiguous timeouts covered. |
+| Live Guardian emergency controls | `guardian/windows_ipc_control.py`, `guardian/windows_ipc_service.py`, `guardian/controller.py`, `executor/windows_client.py`, `executor/guardian_runtime.py`. | FREEZE/RESUME/SHUTDOWN prototype integrated; peer readiness resets on reconnect and actions are denied until the exact peer resumes. |
+| Executor state gate | Executor starts FROZEN; validates runtime/epoch, duplicate request IDs, exact prior epoch and terminal DISENGAGED; denies queued/new handler entry after FREEZE. | 15 runtime tests and 46 end-to-end tests pass in hosted CI; in-flight handlers are not forcibly cancelled. |
+| Production Windows IPC boundary | Installed SCM service, real cross-process named-pipe acceptance, logon-SID DACL, protected key/role provisioning, flood/endpoint-squatting stress, Session 0 and owner-laptop acceptance. | OPEN; no production-readiness claim. |
