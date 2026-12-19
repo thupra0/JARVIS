@@ -377,6 +377,45 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         self.assertFalse(coordinator.action_gate_ready)
         self.assertEqual(replacement.calls, [])
 
+    def test_late_shutdown_ack_from_detached_session_cannot_mark_replacement(self):
+        class BlockingShutdownMultiplexer:
+            closed = False
+            def __init__(self):
+                self.shutdown_entered = threading.Event()
+                self.release_shutdown = threading.Event()
+            def request(self, message, *, expected_response_type, timeout_ms):
+                request = parse_guardian_control_message(message)
+                if expected_response_type == "CONTROL_SHUTDOWN_ACK":
+                    self.shutdown_entered.set()
+                    self.release_shutdown.wait(1)
+                return make_guardian_control_ack(
+                    request, accepted=True, reason_code="ACKNOWLEDGED"
+                ).to_wire()
+
+        coordinator = GuardianIpcControlCoordinator()
+        old_session = BlockingShutdownMultiplexer()
+        replacement = _FakeMultiplexer()
+        coordinator.attach(old_session)
+        results = []
+        thread = threading.Thread(
+            target=lambda: results.append(
+                coordinator.begin_graceful_shutdown(
+                    _snapshot(), request_id="old-session-shutdown"
+                )
+            )
+        )
+        thread.start()
+        self.assertTrue(old_session.shutdown_entered.wait(1))
+        coordinator.detach(old_session)
+        coordinator.attach(replacement)
+        old_session.release_shutdown.set()
+        thread.join(1)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(results, [ShutdownStartDecision.UNAVAILABLE])
+        self.assertFalse(coordinator.action_gate_ready)
+        self.assertEqual(replacement.calls, [])
+        self.assertEqual(coordinator._peer_state, "UNKNOWN")
+
     def test_closed_authenticated_session_immediately_closes_action_gate(self):
         mux = _FakeMultiplexer()
         coordinator = GuardianIpcControlCoordinator()
