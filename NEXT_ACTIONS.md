@@ -1,10 +1,23 @@
 # JARVIS — Next Actions
 
-Last updated: 2026-12-12
+Last updated: 2026-12-20
 Working branch: chatgpt-work
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
+## P0 — Complete real Guardian IPC acceptance (prototype integration is complete)
+- [x] Wire the authenticated duplex multiplexer into the Guardian service host and Executor client.
+- [x] Wire one exact `GuardianIpcControlCoordinator` instance into Guardian FREEZE, RESUME and SHUTDOWN ports.
+- [x] Make new Executor sessions fail closed: force/synchronize Guardian FROZEN or terminal state; deny actions until peer RESUME acknowledgement.
+- [x] Start Executor local admission closed; enforce runtime/epoch-bound FREEZE/RESUME, terminal DISENGAGED and duplicate control-ID rejection.
+- [x] Test queued-action rejection, in-flight preservation, disconnect, stale/wrong epoch, duplicate IDs, peer restart synchronization and service-stop handling.
+- [x] Pass hosted Windows/Python CI run 1082 (12/12 jobs, 733 full-suite tests and 129 smoke tests per job) and full-history secret scan run 134 (2,120 commits, no leaks).
+- [ ] Run the actual named-pipe service/client handshake and acceptance matrix on the owner's Windows 11 laptop.
+- [ ] Add and verify logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
+- [ ] Run sustained/concurrent same-user flood, slow-client starvation, endpoint-squatting and emergency-responsiveness tests.
+- [ ] Complete protected production identity/key provisioning, rotation/revocation, persistence integrity, anti-rollback and backup/restore.
+- [ ] Obtain independent integrated security review before any production action is enabled.
+Gate: do not install the SCM service, elevate, enable protected actions or merge to `main` without the required owner approval and acceptance evidence. The hosted end-to-end tests use in-memory channel callbacks and do not substitute for Windows 11 cross-process acceptance.
 ## P0 — Complete static security review and reconciliation
 - [x] Inspect Guardian state model, transitions and unit tests.
 - [x] Inspect project rules and owner decisions.
