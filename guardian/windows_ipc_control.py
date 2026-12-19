@@ -232,14 +232,46 @@ class GuardianIpcControlCoordinator:
                 expected_response_type=response_type,
                 timeout_ms=self._timeout_ms,
             )
-            acknowledgement = parse_guardian_control_message(response)
-            validate_guardian_control_ack(message, acknowledgement)
-            with self._lock:
-                return (
-                    self._multiplexer is multiplexer
-                    and not getattr(multiplexer, "closed", False)
-                )
-        except (GuardianControlRejected, TimeoutError, OSError, RuntimeError, ValueError):
-            return False
         except Exception:
             return False
+
+        try:
+            acknowledgement = parse_guardian_control_message(response)
+        except Exception:
+            # The authenticated peer returned a correlated but invalid control
+            # envelope. Retire this session rather than accepting more traffic
+            # after a protocol-integrity failure.
+            try:
+                multiplexer.close()
+            except Exception:
+                pass
+            return False
+
+        if (
+            acknowledgement.message_type.value != response_type
+            or acknowledgement.request_id != message.request_id
+            or acknowledgement.runtime_id != message.runtime_id
+            or acknowledgement.epoch != message.epoch
+        ):
+            try:
+                multiplexer.close()
+            except Exception:
+                pass
+            return False
+        if acknowledgement.body["accepted"] is not True:
+            # A well-formed negative ACK is a policy/state rejection, not a
+            # malformed transport frame. Keep the action gate closed.
+            return False
+        try:
+            validate_guardian_control_ack(message, acknowledgement)
+        except GuardianControlRejected:
+            try:
+                multiplexer.close()
+            except Exception:
+                pass
+            return False
+        with self._lock:
+            return (
+                self._multiplexer is multiplexer
+                and not getattr(multiplexer, "closed", False)
+            )
