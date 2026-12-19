@@ -2,7 +2,7 @@
 
 ## 2026-12-20 — Guardian duplex IPC hardening continuation
 
-**Working branch: `chatgpt-work`; no merge to `main`.** The last verified hosted baseline remains commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0` (Actions run 1082, 12/12 jobs passed). Engineering continued after that baseline; the changes listed below have been committed to `chatgpt-work`, but no hosted CI result is currently associated with the latest code commit `10347e7e558c57522ed90de19293960bc7fd5838880c5fbf1206ba963b3ec5df`. They are therefore implemented but not yet verified by repository CI.
+**Working branch: `chatgpt-work`; no merge to `main`.** The last verified hosted baseline remains commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0` (Actions run 1082, 12/12 jobs passed). Engineering continued after that baseline; the changes listed below have been committed to `chatgpt-work`, but no hosted CI result is currently associated with the latest implementation/test commit `8685ede7a1aded1e14cb2b51f8eaf5139f853be4bbaa6c964dfaf556c6c0dfc9` (latest source hardening commit `10347e7e558c57522ed90de19293960bc7fd5838880c5fbf1206ba963b3ec5df`). They are therefore implemented but not yet verified by repository CI.
 
 ### Additional hardening implemented after run 1082
 
@@ -10,7 +10,7 @@
 - `guardian/windows_ipc_control.py`: emergency FREEZE notification is now queued to a daemon worker and returns `PENDING` immediately instead of waiting for a peer acknowledgement. The peer gate is not marked frozen/ready until the exact authenticated acknowledgement arrives. Repeated notification calls report PENDING while the same notification is in flight, and a later call reports DELIVERED after successful completion.
 - `guardian/controller.py` and `guardian/contracts.py`: the controller now treats PENDING as a distinct outcome, leaving its peer-confirmation flag false so RESUME cannot proceed until a later retry confirms the peer gate. A failed asynchronous attempt is surfaced as UNAVAILABLE on the next retry; it is not silently treated as delivered.
 - The control coordinator now retires the authenticated session on malformed or misbound control acknowledgements; a well-formed negative acknowledgement leaves the gate closed without pretending the transport frame was malformed.
-- Added focused tests for malformed/misbound acknowledgements, nonblocking FREEZE, and the Executor's control-deduplication exhaustion boundary.
+- Added focused tests for malformed/misbound acknowledgements, nonblocking FREEZE, stale asynchronous FREEZE acknowledgements, controller RESUME gating while FREEZE is pending, and the Executor's control-deduplication exhaustion boundary.
 
 ### Previously verified hosted evidence (not evidence for the later commits)
 
