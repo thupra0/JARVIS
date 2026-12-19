@@ -295,6 +295,12 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         self.assertIs(request.message_type, GuardianControlType.SHUTDOWN)
         self.assertEqual(request.request_id, "shutdown:owner-confirmed-9")
         # The adapter reports REQUESTED, never process termination evidence.
+        calls_before_resume = len(mux.calls)
+        self.assertIs(
+            coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
+            ResumeNotificationDecision.UNAVAILABLE,
+        )
+        self.assertEqual(len(mux.calls), calls_before_resume)
 
     def test_missing_closed_or_rejecting_peer_fails_closed(self):
         coordinator = GuardianIpcControlCoordinator()
