@@ -180,6 +180,15 @@ class GuardianIpcControlCoordinator:
             session = self._multiplexer
             if session is None or getattr(session, "closed", False):
                 return ResumeNotificationDecision.UNAVAILABLE
+            if self._peer_state == "DISENGAGED":
+                return ResumeNotificationDecision.UNAVAILABLE
+            if (
+                self._peer_state == "FROZEN"
+                and self._peer_runtime_id == snapshot.runtime_id
+                and self._peer_epoch is not None
+                and self._peer_epoch >= snapshot.epoch
+            ):
+                return ResumeNotificationDecision.UNAVAILABLE
             if (
                 self._peer_state == "RUNNING"
                 and self._peer_ready
