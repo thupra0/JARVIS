@@ -223,7 +223,7 @@ Latest follow-up run [50517255474](https://github.com/thupra0/JARVIS/actions/run
 | Requirement | Evidence | Status |
 |---|---|---|
 | Authenticated Executor action-channel prototype | `guardian/windows_ipc.py`, `guardian/windows_ipc_service.py`, `executor/windows_client.py`, `guardian/action_gateway.py`; OS peer checks, HMAC framing and one-use action lifecycle tests. | Prototype implemented; production acceptance open. |
-| Emergency-control message contract | `guardian/ipc_control.py` and `tests/test_guardian_ipc_control.py`; strict FREEZE/RESUME/SHUTDOWN envelopes, runtime/epoch binding and acknowledgement correlation. | Reference contract implemented; isolated 12-case test execution passed; repository CI not yet verified. |
+| Emergency-control message contract | `guardian/ipc_control.py` and `tests/test_guardian_ipc_control.py`; strict FREEZE/RESUME/SHUTDOWN envelopes, runtime/epoch binding and acknowledgement correlation. | Reference contract implemented; a mirrored isolated 12-case test harness passed; exact repository test and CI not yet verified. |
 | Production transport selection | `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`; named pipes recommended after comparison with AF_UNIX and RPC. | OWNER DECISION REQUIRED under `OWNER_REVIEW.md` §F3. |
 | Cross-process emergency controls | Guardian coordinator ports remain unwired to the authenticated transport. | OPEN. |
 | Production Windows IPC boundary | SCM service, logon-SID DACL, protected key/role provisioning, availability stress, Session 0 integration and owner-laptop acceptance. | OPEN; no production-readiness claim. |
