@@ -455,6 +455,31 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         self.assertEqual(coordinator._peer_state, "RUNNING")
         self.assertEqual(coordinator._peer_epoch, 5)
 
+    def test_resume_supports_maximum_length_runtime_identifier(self):
+        mux = _FakeMultiplexer()
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        snapshot = GuardianSnapshot(
+            state=GuardianState.RUNNING,
+            epoch=5,
+            revision=9,
+            runtime_id="r" * 128,
+            action_gate_open=True,
+            startup_recovery_required=False,
+            interrupted_shutdown=False,
+            queued_request_ids=(),
+        )
+        self.assertIs(
+            coordinator.notify_resumed(snapshot),
+            ResumeNotificationDecision.DELIVERED,
+        )
+        resume = next(
+            message for message in mux.calls
+            if message.message_type is GuardianControlType.RESUME
+        )
+        self.assertLessEqual(len(resume.request_id), 128)
+        self.assertEqual(resume.runtime_id, "r" * 128)
+
     def test_late_resume_ack_from_detached_session_cannot_open_replacement(self):
         class BlockingResumeMultiplexer:
             closed = False
