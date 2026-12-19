@@ -178,6 +178,61 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         )
         self.assertEqual(len(mux.calls), 2)
 
+    def test_newer_freeze_invalidates_inflight_resume_ack(self):
+        class BlockingResumeMultiplexer:
+            closed = False
+            def __init__(self):
+                self.resume_entered = threading.Event()
+                self.release_resume = threading.Event()
+                self.calls = []
+            def request(self, message, *, expected_response_type, timeout_ms):
+                request = parse_guardian_control_message(message)
+                self.calls.append(request)
+                if expected_response_type == "CONTROL_RESUME_ACK":
+                    self.resume_entered.set()
+                    self.release_resume.wait(1)
+                return make_guardian_control_ack(
+                    request, accepted=True, reason_code="ACKNOWLEDGED"
+                ).to_wire()
+
+        mux = BlockingResumeMultiplexer()
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot(epoch=4)),
+            FreezeNotificationDecision.PENDING,
+        )
+        deadline = time.monotonic() + 1
+        while coordinator.notify_frozen(_snapshot(epoch=4)) is FreezeNotificationDecision.PENDING and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot(epoch=4)),
+            FreezeNotificationDecision.DELIVERED,
+        )
+
+        results = []
+        worker = threading.Thread(
+            target=lambda: results.append(
+                coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5))
+            )
+        )
+        worker.start()
+        self.assertTrue(mux.resume_entered.wait(1))
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot(epoch=6)),
+            FreezeNotificationDecision.PENDING,
+        )
+        mux.release_resume.set()
+        worker.join(1)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(results, [ResumeNotificationDecision.UNAVAILABLE])
+        deadline = time.monotonic() + 1
+        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(coordinator._peer_state, "FROZEN")
+        self.assertEqual(coordinator._peer_epoch, 6)
+        self.assertFalse(coordinator.action_gate_ready)
+
     def test_shutdown_ack_is_only_request_acceptance(self):
         mux = _FakeMultiplexer()
         coordinator = GuardianIpcControlCoordinator()
