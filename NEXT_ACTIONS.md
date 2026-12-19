@@ -389,13 +389,14 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 
 ## 2026-12-19 — Guardian production-gap checkpoint
 
-**Source/test baseline:** `d52e76162a15145a42409c1d5bfd8425bfb36e75877ce54bd8312306da68ca46` on `chatgpt-work`. Later commits in this checkpoint update documentation only.
+**Cleaned source/test baseline:** `652ec39618d07cfe81e2d5e0e19c4af2ee6bc9b48b09816b76e692506f9f8855` on `chatgpt-work`. Later commits in this checkpoint update documentation only.
 
 ### Completed
 - [x] Re-fetched and inspected project rules, architecture, owner decisions, owner review gates and current Guardian source on GitHub before editing.
 - [x] Reviewed Guardian controller/contracts, recovery-password adapter, action gateway/runtime, Windows identity/IPC/service-host prototypes, Job Object supervisor, path policy, SQLite repository/backup, relevant tests, security contracts and CI workflow.
-- [x] Added `tests/test_guardian_recovery_password.py` with 11 direct tests for salted scrypt records and the master recovery verifier's fail-closed paths.
-- [x] Verify hosted Windows run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083): **12/12 jobs passed**, Python 3.11–3.14, three repetitions each, **699 full-suite tests per job**; focused Guardian/IPC/Executor tests, compileall, Job Object harnesses, AppContainer probes, native named-pipe peer probe and AppContainer launch probe passed.
+- [x] Inspect the full test inventory and confirm existing `tests/test_recovery_password.py` (12 tests) and `tests/test_disengaged_recovery.py` (12 tests) cover the master recovery verifier and controller recovery paths.
+- [x] Remove the temporary duplicate `tests/test_guardian_recovery_password.py`; no duplicate test module is retained.
+- [x] Verify hosted Windows run [50515330254](https://github.com/thupra0/JARVIS/actions/runs/50515330254): **12/12 jobs passed**, Python 3.11–3.14, three repetitions each, **688 full-suite tests per job**; focused Guardian/IPC/Executor tests, compileall, Job Object harnesses, AppContainer probes, native named-pipe peer probe and AppContainer launch probe passed.
 - [x] Record the source inventory, security findings, exact evidence and production blockers in `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md`.
 - [x] Reconcile `docs/GUARDIAN_COMPLETION_WORKLIST.md`, `docs/GUARDIAN_READINESS_MATRIX.md` and `PROJECT_STATUS.md` with the latest evidence.
 
