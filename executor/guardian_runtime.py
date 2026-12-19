@@ -234,6 +234,14 @@ class GuardianBoundExecutor:
                 else:
                     reason = "CONTROL_REQUEST_ID_REUSED"
             elif len(self._control_seen) >= 512:
+                # Never let exhausted deduplication state leave the Executor
+                # admission gate open. A negative ACK keeps Guardian fail-closed;
+                # a later reconnect must construct a fresh runtime/session.
+                if request.message_type is GuardianControlType.SHUTDOWN:
+                    self._control_state = "DISENGAGED"
+                elif self._control_state != "DISENGAGED":
+                    self._control_state = "FROZEN"
+                self._control_running.clear()
                 reason = "CONTROL_REQUEST_BUDGET_EXHAUSTED"
             elif self._control_runtime_id is not None and request.runtime_id != self._control_runtime_id:
                 reason = "CONTROL_RUNTIME_ID_MISMATCH"
