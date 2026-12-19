@@ -2,21 +2,22 @@
 
 ## 2026-12-20 — Guardian duplex IPC hardening continuation
 
-**Working branch: `chatgpt-work`; no merge to `main`.** The last verified hosted baseline remains commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0` (Actions run 1082, 12/12 jobs passed). Engineering continued after that baseline; the changes listed below have been committed to `chatgpt-work`, but no hosted CI result is currently associated with the latest implementation/test commit `cb9693c9ecd2b3aef605038c2e236f0d29d86ec395b752866f563fe57da1f225` (latest source hardening commit `daad3461a372d1da4be9e79346948d0b1daa5622b03d4491cdf289f7309bb904`). They are therefore implemented but not yet verified by repository CI.
+**Working branch: `chatgpt-work`; no merge to `main`.** The implementation/test checkpoint `9f522954cadf6e1e70dd65a7c21a468bf8736790d1cc9b0bd771bb593cc372fd` passed hosted verification. A later contract-docstring-only commit `0b0f5e68310da40b3d083208635eb98668c2df2a2c330cbe2fe0f5fe0cbf1530` clarifies the already-tested PENDING semantics.
 
-### Additional hardening implemented after run 1082
+### Additional hardening implemented
 
-- `executor/guardian_runtime.py`: when its bounded 512-entry control-request deduplication budget is exhausted, it now closes the local admission gate; SHUTDOWN exhaustion leaves the Executor terminal DISENGAGED. Added two tests for FREEZE and SHUTDOWN budget exhaustion.
-- `guardian/windows_ipc_control.py`: emergency FREEZE notification is now queued to a daemon worker and returns `PENDING` immediately instead of waiting for a peer acknowledgement. The peer gate is not marked frozen/ready until the exact authenticated acknowledgement arrives. Repeated notification calls report PENDING while the same notification is in flight, and a later call reports DELIVERED after successful completion.
-- `guardian/controller.py` and `guardian/contracts.py`: the controller now treats PENDING as a distinct outcome, leaving its peer-confirmation flag false so RESUME cannot proceed until a later retry confirms the peer gate. A failed asynchronous attempt is surfaced as UNAVAILABLE on the next retry; it is not silently treated as delivered.
-- The control coordinator now retires the authenticated session on malformed or misbound control acknowledgements; a well-formed negative acknowledgement leaves the gate closed without pretending the transport frame was malformed.
-- Added focused tests for malformed/misbound acknowledgements, nonblocking FREEZE, stale asynchronous FREEZE acknowledgements, RESUME/SHUTDOWN race invalidation, terminal peer RESUME rejection, controller RESUME gating while FREEZE is pending, and the Executor's control-deduplication exhaustion boundary.
+- `executor/guardian_runtime.py`: when its bounded 512-entry control-request deduplication budget is exhausted, it closes the local admission gate; SHUTDOWN exhaustion leaves the Executor terminal DISENGAGED.
+- `guardian/windows_ipc_control.py`: emergency FREEZE notification is queued to a daemon worker and returns `PENDING` immediately instead of waiting for a peer acknowledgement. The peer gate is not marked frozen/ready until the exact authenticated acknowledgement arrives. Superseded FREEZE acknowledgements cannot overwrite newer state; an in-flight RESUME acknowledgement cannot reopen readiness after a newer FREEZE or SHUTDOWN. The coordinator also refuses FREEZE/RESUME after terminal DISENGAGE.
+- `guardian/controller.py` and `guardian/contracts.py`: the controller treats PENDING as distinct, keeps peer confirmation false, and blocks RESUME until a later retry confirms the peer gate. Failed async delivery is surfaced as UNAVAILABLE on retry.
+- The control coordinator retires the authenticated session on malformed or misbound acknowledgements; a well-formed negative acknowledgement leaves the gate closed without misclassifying the transport frame.
+- Added regression tests for malformed/misbound acknowledgements, nonblocking FREEZE, stale FREEZE acknowledgements, FREEZE/RESUME/SHUTDOWN races, terminal peer-state rejection, pending-ACK RESUME gating, and Executor deduplication-budget exhaustion.
 
-### Previously verified hosted evidence (not evidence for the later commits)
+### Verified hosted evidence
 
-- GitHub Actions run **1082** on commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0`: **12/12 Windows/Python matrix jobs passed** (Python 3.11–3.14). Each job passed the **733-test full suite** and **129-test Guardian smoke suite**.
-- Focused tests on that verified snapshot: multiplexer **15**, coordinator adapter **6**, service host **13**, Executor client **17**, Executor runtime **15**, Guardian↔Executor end-to-end **46**.
-- Full-history secret scan run **134** on that same verified source commit scanned **2,120 commits** (about **3.81 MB**) and reported **no leaks**.
+- GitHub Actions safety-core run **1124** on commit `9f522954cadf6e1e70dd65a7c21a468bf8736790d1cc9b0bd771bb593cc372fd`: **12/12 Windows/Python matrix jobs passed** (Python 3.11–3.14, three repetitions each). Each job passed the **749-test full suite** and **130-test Guardian smoke suite**.
+- Focused tests passed in each job: control contract **12**, coordinator adapter **17**, multiplexer **16**, Windows IPC service **17**, Executor client **17**, Executor runtime **17**, Guardian↔Executor end-to-end **46**. The Windows Job Object and AppContainer probes also passed.
+- Full-history secret scan run **202** on the same commit scanned **2,188 commits** (about **3.89 MB**) and reported **no leaks**.
+- Run 1120 had exposed one test-only assertion bug: the new controller test counted its initial setup RESUME. The assertion was corrected to compare against the setup baseline; run 1124 passed all 12 jobs.
 - The end-to-end tests use fake/in-memory channel callbacks. They do not prove actual OS named-pipe communication between separately running processes.
 
 ### Remaining production gates
@@ -35,6 +36,7 @@
 - `tests/test_executor_guardian_runtime.py`
 - `tests/test_guardian_windows_ipc_control.py`
 - `tests/test_guardian_controller.py`
+
 
 ## 2026-12-19 — Authenticated Guardian IPC transport and control-contract checkpoint (historical; superseded by 2026-12-20)
 
