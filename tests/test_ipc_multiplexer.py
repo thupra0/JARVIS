@@ -84,7 +84,7 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             )
             thread.start()
             action = executor.request(
-                _message("ACTION_AUTHORIZE", "action-1"),
+                _message("ACTION_AUTHORIZE", "freeze-1"),
                 expected_response_type="ACTION_AUTHORIZED",
             )
             thread.join(1)
@@ -94,6 +94,25 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
         finally:
             guardian.close()
             executor.close()
+
+
+    def test_unmatched_response_is_rejected(self):
+        left, right = _pair()
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=lambda m: _message("UNUSED_ACK", m["request_id"]),
+            response_types={"REQUEST": "EXPECTED_ACK"},
+            default_timeout_ms=100,
+        )
+        try:
+            right.send_message(_message("EXPECTED_ACK", "not-pending"), timeout_ms=100)
+            deadline = time.monotonic() + 1
+            while not mux.closed and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertTrue(mux.closed)
+        finally:
+            mux.close()
+            right.close()
 
     def test_rejects_reused_request_id(self):
         left, right = _pair()
