@@ -207,12 +207,17 @@ def accept_guardian_executor_channel(
         raise ValueError("timeout_ms is out of range")
     try:
         connect_guardian_named_pipe(pipe_handle, timeout_ms=timeout_ms)
-        identity = receive_guardian_hello_and_verify(
-            pipe_handle,
-            expected_executor,
-            timeout_ms=timeout_ms,
-            preflight_admission=preflight_admission,
-        )
+        if preflight_admission is None:
+            identity = receive_guardian_hello_and_verify(
+                pipe_handle, expected_executor, timeout_ms=timeout_ms
+            )
+        else:
+            identity = receive_guardian_hello_and_verify(
+                pipe_handle,
+                expected_executor,
+                timeout_ms=timeout_ms,
+                preflight_admission=preflight_admission,
+            )
         connection_id = secrets.token_hex(16)
         key = secrets.token_bytes(32)
         session_id = secrets.token_bytes(16)
