@@ -3,7 +3,7 @@
 ## 2026-12-19 — Governance and release-control checkpoint
 
 - Current work branch: `chatgpt-work`. This checkpoint updates governance documentation and CI configuration only; no Guardian production implementation, service installation, elevation, protected action enablement, merge, rebase or history rewrite was performed.
-- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, and the current requirements traceability map. `PROJECT_RULES.md` now explicitly records the owner-approved same-user standard-user malware threat model and its stated exclusions, matching `DECISIONS.md` §9 and `OWNER_REVIEW.md` §F1.
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, and the current requirements traceability map. `PROJECT_RULES.md` and `ARCHITECTURE.md` §11 now explicitly record the owner-approved same-user standard-user malware threat model and its stated exclusions, matching `DECISIONS.md` §9 and `OWNER_REVIEW.md` §F1.
 - Added `.github/workflows/secret-scan.yml`: free Gitleaks CLI v8.30.1 full-history scan, immutable checkout pin, full-depth/all-refs checkout, checksum verification, read-only repository permission and no secret-bearing report artifacts. Run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) passed: **1,996 commits scanned, no leaks found**. The first wrapper-based attempt scanned only one commit and was superseded.
 - Updated `.github/workflows/guardian-policy-tests.yml` so pull requests do not use path filters; this avoids missing required-check results for documentation-only PRs. Push runs remain path-filtered.
 - Updated `docs/REQUIREMENTS_TRACEABILITY.md` with GOV-01 through GOV-12 and explicit current evidence/status.
