@@ -383,3 +383,38 @@ JARVIS remains **NOT READY** for production desktop automation or ERP access. Th
 7. **Final acceptance:** independent integrated red-team review and owner-laptop Windows 11 acceptance. Keep default operation registries empty and real desktop/ERP operations disabled.
 
 Three sequential same-user unauthenticated pipe attempts are now rejected before HELLO in the hosted harness; sustained/concurrent flood handling and service rate limiting remain open. The first worklist item remains **OPEN** for production components. Hosted prototype tests are not a complete zero-side-effect proof. Do not merge/rebase/cherry-pick into \`main\`; branch histories are diverged and require explicit owner direction.
+
+
+---
+
+## 2026-12-19 — Guardian production-gap checkpoint
+
+**Source/test baseline:** `d52e76162a15145a42409c1d5bfd8425bfb36e75877ce54bd8312306da68ca46` on `chatgpt-work`. Later commits in this checkpoint update documentation only.
+
+### Completed
+- [x] Re-fetched and inspected project rules, architecture, owner decisions, owner review gates and current Guardian source on GitHub before editing.
+- [x] Reviewed Guardian controller/contracts, recovery-password adapter, action gateway/runtime, Windows identity/IPC/service-host prototypes, Job Object supervisor, path policy, SQLite repository/backup, relevant tests, security contracts and CI workflow.
+- [x] Added `tests/test_guardian_recovery_password.py` with 11 direct tests for salted scrypt records and the master recovery verifier's fail-closed paths.
+- [x] Verify hosted Windows run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083): **12/12 jobs passed**, Python 3.11–3.14, three repetitions each, **699 full-suite tests per job**; focused Guardian/IPC/Executor tests, compileall, Job Object harnesses, AppContainer probes, native named-pipe peer probe and AppContainer launch probe passed.
+- [x] Record the source inventory, security findings, exact evidence and production blockers in `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md`.
+- [x] Reconcile `docs/GUARDIAN_COMPLETION_WORKLIST.md`, `docs/GUARDIAN_READINESS_MATRIX.md` and `PROJECT_STATUS.md` with the latest evidence.
+
+### Remaining production-critical gates
+- [ ] Implement and verify the owner-approved restricted Guardian SCM service, service-object DACLs, maintenance principal, installer and recovery/uninstall path. No service installation or elevation has been performed.
+- [ ] Prove Session 0 Guardian service to interactive-session Executor IPC on Windows 11; hosted same-session probes are not enough.
+- [ ] Implement authenticated cross-process FREEZE/RESUME/DISENGAGE and fail-closed disconnect/restart handling.
+- [ ] Provision role identities and keys securely; implement protected credential storage, durable cross-process recovery attempt guard, rotation and revocation.
+- [ ] Select and implement authenticated state/audit integrity, anti-rollback, Windows ACLs, backup authenticity and tested restore/recovery semantics.
+- [ ] Integrate process supervision only after creator-death and complete descendant-accounting blockers are resolved; prove handle/child containment and operation-specific terminal evidence.
+- [ ] Define per-operation in-flight FREEZE cancellation/containment and prevent Executor attestations from being treated as independent process-stop proof.
+- [ ] Complete sustained/concurrent same-user connection-flood, endpoint-squatting and service-availability tests; define audit retention without silently discarding security evidence.
+- [ ] Complete the full same-user attacker acceptance matrix with zero-side-effect negative tests against installed production components.
+- [ ] Obtain independent integrated security review and owner-laptop Windows 11 acceptance.
+
+### Explicit boundaries
+- Distinct Core/Executor AppContainer identities remain approved for offline prototyping only; production deployment is not approved by test success alone.
+- No independent reviewer has been appointed.
+- Default Guardian/Executor operation registries remain empty. No real desktop, browser, file mutation, terminal or ERP operation is enabled.
+- No merge to `main`, history rewrite, branch-protection change, service installation, administrator elevation or real ERP access is authorized by this checkpoint.
+
+**Readiness:** Guardian remains **NOT PRODUCTION-READY**. The two primary acceptance goals remain open: validate the rules against real running production components and prove that unauthorized actions cannot bypass Guardian with zero side effects.
