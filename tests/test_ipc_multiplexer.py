@@ -95,6 +95,29 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             mux.close()
             right.close()
 
+    def test_same_logical_request_id_is_allowed_across_distinct_action_phases(self):
+        left, right = _pair()
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=lambda m: _message("ACK", m["request_id"]),
+            response_types={"ACTION_AUTHORIZE": "ACK", "ACTION_EXECUTE": "ACK"},
+        )
+        peer = AuthenticatedMessageMultiplexer(
+            right,
+            inbound_handler=lambda m: _message("ACK", m["request_id"]),
+            response_types={"OTHER": "OTHER_ACK"},
+            inbound_request_types={"ACTION_AUTHORIZE": "ACK", "ACTION_EXECUTE": "ACK"},
+        )
+        try:
+            first = mux.request(_message("ACTION_AUTHORIZE", "logical-action-1"),
+                                expected_response_type="ACK")
+            second = mux.request(_message("ACTION_EXECUTE", "logical-action-1"),
+                                 expected_response_type="ACK")
+            self.assertEqual(first["request_id"], second["request_id"])
+        finally:
+            mux.close()
+            peer.close()
+
     def test_rejects_reused_request_id(self):
         left, right = _pair()
         mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("RESPONSE", m["request_id"]),
