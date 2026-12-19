@@ -16,6 +16,8 @@ import threading
 from dataclasses import dataclass
 
 from guardian.action_gateway import GuardianActionGateway
+from guardian.windows_ipc_control import GuardianIpcControlCoordinator
+from ipc.multiplexer import AuthenticatedMessageMultiplexer
 from guardian.windows_identity import (
     WindowsPeerIdentityError,
     WindowsPipePeerExpectation,
@@ -69,6 +71,7 @@ class GuardianExecutorPipeService:
         guardian_service_sid: str,
         expected_executor: WindowsPipePeerExpectation,
         gateway: GuardianActionGateway,
+        control_coordinator: GuardianIpcControlCoordinator | None = None,
         input_buffer_bytes: int = 65536,
         output_buffer_bytes: int = 65536,
     ) -> None:
@@ -97,7 +100,10 @@ class GuardianExecutorPipeService:
         self._pipe_name = pipe_name
         self._guardian_service_sid = guardian_service_sid
         self._expected_executor = expected_executor
+        if control_coordinator is not None and type(control_coordinator) is not GuardianIpcControlCoordinator:
+            raise TypeError("control_coordinator must be an exact GuardianIpcControlCoordinator")
         self._gateway = gateway
+        self._control_coordinator = control_coordinator
         self._input_buffer_bytes = input_buffer_bytes
         self._output_buffer_bytes = output_buffer_bytes
         self._serve_lock = threading.Lock()
@@ -112,6 +118,7 @@ class GuardianExecutorPipeService:
         executor_process,
         expected_appcontainer_sid: str,
         gateway: GuardianActionGateway,
+        control_coordinator: GuardianIpcControlCoordinator | None = None,
         input_buffer_bytes: int = 65536,
         output_buffer_bytes: int = 65536,
     ) -> "GuardianExecutorPipeService":
@@ -142,6 +149,7 @@ class GuardianExecutorPipeService:
             guardian_service_sid=guardian_service_sid,
             expected_executor=expected,
             gateway=gateway,
+            control_coordinator=control_coordinator,
             input_buffer_bytes=input_buffer_bytes,
             output_buffer_bytes=output_buffer_bytes,
         )
@@ -169,6 +177,7 @@ class GuardianExecutorPipeService:
 
         pipe_handle: int | None = None
         channel: GuardianExecutorChannel | None = None
+        multiplexer: AuthenticatedMessageMultiplexer | None = None
         accepted = False
         processed = 0
         reason = "SESSION_ENDED"
@@ -190,10 +199,37 @@ class GuardianExecutorPipeService:
                 timeout_ms=timeout_ms,
             )
             accepted = True
-            reason = "MESSAGE_LIMIT_REACHED"
-            while processed < max_messages:
-                self._gateway.serve_once(channel, timeout_ms=timeout_ms)
-                processed += 1
+            if self._control_coordinator is None:
+                # Compatibility path for the existing action-only synchronous
+                # host. It cannot deliver Guardian-initiated emergency controls.
+                reason = "MESSAGE_LIMIT_REACHED"
+                while processed < max_messages:
+                    self._gateway.serve_once(channel, timeout_ms=timeout_ms)
+                    processed += 1
+            else:
+                multiplexer = AuthenticatedMessageMultiplexer(
+                    channel,
+                    inbound_handler=lambda message: self._gateway.handle_message(channel, message),
+                    response_types={
+                        "CONTROL_FREEZE": "CONTROL_FREEZE_ACK",
+                        "CONTROL_RESUME": "CONTROL_RESUME_ACK",
+                        "CONTROL_SHUTDOWN": "CONTROL_SHUTDOWN_ACK",
+                    },
+                    inbound_request_types={
+                        "ACTION_AUTHORIZE": {"ACTION_AUTHORIZED", "ACTION_DENIED"},
+                        "ACTION_EXECUTE": {"ACTION_STARTED", "ACTION_DENIED"},
+                        "ACTION_ABORT": {"ACTION_ABORTED", "ACTION_DENIED"},
+                        "ACTION_COMPLETE": {"ACTION_COMPLETED", "ACTION_DENIED"},
+                    },
+                    max_messages_per_connection=max_messages,
+                    default_timeout_ms=timeout_ms,
+                    receive_timeout_ms=timeout_ms,
+                )
+                self._control_coordinator.attach(multiplexer)
+                reason = "SESSION_ENDED"
+                multiplexer.wait_closed(timeout=timeout_ms / 1000 + 2)
+                processed = multiplexer.received_count
+                reason = multiplexer.close_reason
         except (WindowsPeerIdentityError, GuardianIpcHandshakeRejected):
             reason = "PEER_OR_HANDSHAKE_REJECTED"
         except (TimeoutError, OSError):
@@ -202,6 +238,14 @@ class GuardianExecutorPipeService:
             # Storage, gateway or transport failures never become permission.
             reason = "SESSION_FAILED_CLOSED"
         finally:
+            if multiplexer is not None:
+                if self._control_coordinator is not None:
+                    self._control_coordinator.detach(multiplexer)
+                try:
+                    multiplexer.close()
+                except Exception:
+                    reason = "MULTIPLEXER_CLOSE_FAILED"
+                processed = multiplexer.received_count
             if channel is not None:
                 connection = channel.executor_connection
                 if connection is not None:
