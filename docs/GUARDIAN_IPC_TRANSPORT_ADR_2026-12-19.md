@@ -8,9 +8,9 @@
 
 ## 1. Decision summary
 
-**Recommendation: retain Windows named pipes as the primary Windows IPC candidate and complete the existing prototype on that basis, subject to explicit owner approval of F3 in `OWNER_REVIEW.md`.**
+**Owner decision: Windows named pipes were approved as JARVIS's selected Guardian ↔ Executor IPC transport on 2026-12-19.** Continue the existing implementation on that basis, subject to the security constraints and production acceptance gates in this record.
 
-Do not treat this recommendation as an accepted owner decision. The current code already contains a named-pipe prototype; that implementation history does not silently close the open transport decision.
+The owner approval selects the transport only. It does not approve production deployment or protected actions. The existing named-pipe implementation remains a prototype until every required acceptance gate passes.
 
 The prototype currently provides:
 - Guardian-owned first-instance local named-pipe creation in the AppContainer-qualified namespace.
@@ -28,7 +28,7 @@ These are prototype capabilities. They are not proof of a production service tru
 
 | Candidate | Advantages | Security/engineering concerns for JARVIS | Assessment |
 |---|---|---|---|
-| Windows named pipes | Native Windows service IPC; explicit security descriptors/DACLs; client and server process identity can be checked from connected pipe handles; message mode and local-only rejection are available; existing code and hosted probes already exercise this path. | DACLs must be exact; generic write rights can accidentally include pipe-instance creation; a same-user full-trust process can still reach the current user-SID ACE and consume connection work before being rejected; logon-SID scoping, service availability under flood, Session 0 ↔ interactive-session operation and real SCM service behaviour remain unverified. | **Recommended candidate**, not yet owner-approved. |
+| Windows named pipes | Native Windows service IPC; explicit security descriptors/DACLs; client and server process identity can be checked from connected pipe handles; message mode and local-only rejection are available; existing code and hosted probes already exercise this path. | DACLs must be exact; generic write rights can accidentally include pipe-instance creation; a same-user full-trust process can still reach the current user-SID ACE and consume connection work before being rejected; logon-SID scoping, service availability under flood, Session 0 ↔ interactive-session operation and real SCM service behaviour remain unverified. | **Owner-approved transport selection**. |
 | Windows AF_UNIX sockets | Supported by Windows for local inter-process communication; familiar socket programming model. | The current design still needs a reviewed Windows peer-credential and endpoint ACL strategy. Socket use alone does not prove process role or same-user isolation. No JARVIS AF_UNIX identity, endpoint-squatting or service/session test harness exists. | Not preferred for this Windows service boundary unless named-pipe acceptance fails. |
 | Windows RPC | Mature Windows authentication facilities; supports authenticated client/server calls and packet integrity/privacy levels. | Requires interface/runtime design, endpoint security configuration, authenticated principal mapping and its own local-only/availability/replay/authorization tests. It is a larger new implementation with no current JARVIS prototype. | Viable alternative, but highest migration and validation cost for the current codebase. |
 
@@ -50,7 +50,7 @@ References:
 
 ## 3. Required named-pipe design constraints
 
-If the owner approves named pipes, the production design must retain and prove all of the following:
+The selected named-pipe design must retain and prove all of the following before production use:
 
 1. Guardian creates the endpoint; use first-instance creation and fail if an unexpected endpoint already exists.
 2. Use the reserved local namespace and `PIPE_REJECT_REMOTE_CLIENTS`.
@@ -118,9 +118,9 @@ The current Executor client uses a synchronous request/response exchange. Do not
 | Session 0 ↔ interactive session | Session-qualified namespace and pipe-session checks exist in prototype. | Real SCM-installed Session 0 service to interactive-session Executor on owner's Windows 11 laptop. |
 | Production deployment | None. | SCM installation, service/process DACLs, maintenance principal, protected provisioning, recovery and rollback. |
 
-## 6. Owner decision required
+## 6. Owner decision recorded
 
-F3 in `OWNER_REVIEW.md` was APPROVED by the owner on 2026-12-19. Windows named pipes are the selected transport candidate. The approval does not waive any of the production acceptance gates below:
+F3 in `OWNER_REVIEW.md` and §12 of `DECISIONS.md` record the owner's approval on 2026-12-19. Windows named pipes are the selected transport. The approval does not waive any production acceptance gate:
 
 No production service installation, elevation, production key provisioning, real desktop action or protected-action enablement is authorized by this transport decision.
 
@@ -130,4 +130,4 @@ No production service installation, elevation, production key provisioning, real
 
 **Transport-neutral emergency-control message contract: implemented as a tested reference contract; transport integration remains open.**
 
-**Transport selection: APPROVED. Production authenticated Guardian IPC: NOT COMPLETE.** The open transport decision, missing cross-process FREEZE/RESUME/DISENGAGE channel, production identity/key provisioning, logon-SID and availability acceptance, installed service and Session 0 validation prevent a production-ready claim.
+**Transport selection: APPROVED. Production authenticated Guardian IPC: NOT COMPLETE.** Missing cross-process FREEZE/RESUME/DISENGAGE integration, production identity/key provisioning, logon-SID and availability acceptance, installed service and Session 0 validation prevent a production-ready claim.
