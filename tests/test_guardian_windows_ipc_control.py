@@ -112,6 +112,55 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         )
         self.assertFalse(coordinator.action_gate_ready)
 
+    def test_pending_freeze_ack_cannot_be_mistaken_for_newer_epoch_ack(self):
+        class FirstFreezeBlockedMultiplexer:
+            closed = False
+            def __init__(self):
+                self.calls = []
+                self.first_entered = threading.Event()
+                self.release_first = threading.Event()
+            def request(self, message, *, expected_response_type, timeout_ms):
+                request = parse_guardian_control_message(message)
+                self.calls.append(request)
+                if len(self.calls) == 1:
+                    self.first_entered.set()
+                    self.release_first.wait(1)
+                return make_guardian_control_ack(
+                    request, accepted=True, reason_code="ACKNOWLEDGED"
+                ).to_wire()
+
+        mux = FirstFreezeBlockedMultiplexer()
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        old_snapshot = _snapshot(epoch=4)
+        new_snapshot = _snapshot(epoch=5)
+        self.assertIs(
+            coordinator.notify_frozen(old_snapshot),
+            FreezeNotificationDecision.PENDING,
+        )
+        self.assertTrue(mux.first_entered.wait(1))
+        self.assertIs(
+            coordinator.notify_frozen(new_snapshot),
+            FreezeNotificationDecision.PENDING,
+        )
+        mux.release_first.set()
+        deadline = time.monotonic() + 1
+        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(coordinator._peer_epoch, 4)
+        self.assertIs(
+            coordinator.notify_frozen(new_snapshot),
+            FreezeNotificationDecision.PENDING,
+        )
+        deadline = time.monotonic() + 1
+        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(coordinator._peer_epoch, 5)
+        self.assertIs(
+            coordinator.notify_frozen(new_snapshot),
+            FreezeNotificationDecision.DELIVERED,
+        )
+
     def test_resume_binds_prior_frozen_epoch_and_new_epoch(self):
         mux = _FakeMultiplexer()
         coordinator = GuardianIpcControlCoordinator()
