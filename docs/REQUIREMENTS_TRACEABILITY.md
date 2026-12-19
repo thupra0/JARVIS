@@ -186,7 +186,7 @@ This section supersedes the older governance status notes above where they confl
 1. Configure a `main` branch ruleset/protection requiring pull requests, required passing CI and secret-scan checks, no force pushes/deletion, and review settings compatible with the owner-selected reviewer arrangement.
 2. Resolve the fact that no independent reviewer has been appointed before setting a non-zero required-approval count; the owner must select a reviewer or explicitly decide the review policy.
 3. Verify the protection/ruleset settings from GitHub after saving them. The connected GitHub integration used for this review could read branch metadata but its branch-protection endpoint returned HTTP 403, so no protection settings were changed.
-4. The full-history Gitleaks scan passed on run 50516846006 (1,996 commits, no leaks found). Continue to review any future findings without copying secret values into issues, chat, logs or commits. Revoke/rotate any confirmed live credential immediately; do not rewrite history without explicit owner approval.
+4. The latest full-history Gitleaks scan passed on run 50517003676 (2,004 commits, no leaks found). Continue to review any future findings without copying secret values into issues, chat, logs or commits. Revoke/rotate any confirmed live credential immediately; do not rewrite history without explicit owner approval.
 5. Before any production deployment, create and restore-test the release-configuration backup and rollback procedure.
 
 ### Secret-scan workflow contract
@@ -208,3 +208,8 @@ A successful workflow run is evidence of a scan only for the refs and commit gra
 - Final run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) completed successfully. The logs show **1,996 commits scanned** and **no leaks found**.
 - The checkout fetched all remote branches and tags with `fetch-depth: 0` and `fetch-tags: true`; Gitleaks scanned commits reachable through the fetched refs.
 - This is not a semantic privacy review and cannot prove that no personal/school data exists in local untracked files, external logs or connected services. GOV-09 therefore remains partial.
+
+
+### Latest full-history re-run — 2026-12-19
+
+After the final architecture/governance documentation updates, run [50517003676](https://github.com/thupra0/JARVIS/actions/runs/50517003676) completed successfully. Gitleaks reported **2,004 commits scanned** and **no leaks found**. This supersedes the earlier 1,996-commit result for the latest branch snapshot.
