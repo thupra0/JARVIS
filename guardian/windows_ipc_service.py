@@ -12,10 +12,12 @@ This adapter does not accept caller-provided identity claims from the peer.
 from __future__ import annotations
 
 import re
+import secrets
 import threading
 from dataclasses import dataclass
 
 from guardian.action_gateway import GuardianActionGateway
+from guardian.contracts import GuardianState
 from guardian.windows_ipc_control import GuardianIpcControlCoordinator
 from ipc.multiplexer import AuthenticatedMessageMultiplexer
 from guardian.windows_identity import (
@@ -154,6 +156,20 @@ class GuardianExecutorPipeService:
             output_buffer_bytes=output_buffer_bytes,
         )
 
+    def _handle_multiplexed_action(self, channel, message):
+        """Do not accept action traffic until this exact peer resumed."""
+        if self._control_coordinator is None or not self._control_coordinator.action_gate_ready:
+            request_id = message.get("request_id", "invalid-request")
+            if type(request_id) is not str or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", request_id):
+                request_id = "invalid-request"
+            return {
+                "schema_version": 1,
+                "message_type": "ACTION_DENIED",
+                "request_id": request_id,
+                "body": {"reason_code": "PEER_CONTROL_NOT_READY"},
+            }
+        return self._gateway.handle_message(channel, message)
+
     def serve_next_connection(
         self,
         *,
@@ -209,7 +225,7 @@ class GuardianExecutorPipeService:
             else:
                 multiplexer = AuthenticatedMessageMultiplexer(
                     channel,
-                    inbound_handler=lambda message: self._gateway.handle_message(channel, message),
+                    inbound_handler=lambda message: self._handle_multiplexed_action(channel, message),
                     response_types={
                         "CONTROL_FREEZE": "CONTROL_FREEZE_ACK",
                         "CONTROL_RESUME": "CONTROL_RESUME_ACK",
@@ -226,6 +242,19 @@ class GuardianExecutorPipeService:
                     receive_timeout_ms=timeout_ms,
                 )
                 self._control_coordinator.attach(multiplexer)
+                # A new authenticated Executor session never inherits the
+                # previous peer's readiness. Re-freeze a RUNNING Guardian, or
+                # explicitly synchronize the already-frozen/terminal state.
+                snapshot = self._gateway.snapshot
+                if snapshot.state is GuardianState.RUNNING:
+                    self._gateway.freeze_for_new_executor_session()
+                elif snapshot.state is GuardianState.FROZEN:
+                    self._control_coordinator.notify_frozen(snapshot)
+                elif snapshot.state in (GuardianState.DISENGAGING, GuardianState.DISENGAGED):
+                    self._control_coordinator.begin_graceful_shutdown(
+                        snapshot,
+                        request_id=f"session-sync-{secrets.token_hex(8)}",
+                    )
                 reason = "SESSION_ENDED"
                 multiplexer.wait_closed(timeout=timeout_ms / 1000 + 2)
                 processed = multiplexer.received_count
