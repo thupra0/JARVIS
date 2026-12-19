@@ -219,6 +219,8 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertTrue(result.accepted)
         self.assertEqual(result.messages_processed, 4)
         self.assertEqual(FakeMultiplexer.instances[-1].kwargs["receive_timeout_ms"], 1800)
+        self.assertIs(gateway.snapshot.state, GuardianState.FROZEN)
+        self.assertFalse(coordinator.action_gate_ready)
         self.assertEqual(result.reason_code, "CONNECTION_MESSAGE_LIMIT_REACHED")
         serve.assert_not_called()
         drop.assert_called_once_with(self.channel.executor_connection)
