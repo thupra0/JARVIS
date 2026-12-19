@@ -2,13 +2,13 @@
 
 ## 2026-12-20 — Guardian duplex IPC hardening continuation
 
-**Working branch: `chatgpt-work`; no merge to `main`.** The last verified hosted baseline remains commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0` (Actions run 1082, 12/12 jobs passed). Engineering continued after that baseline; the changes listed below have been committed to `chatgpt-work`, but no hosted CI result is currently associated with the latest commit `9b1c0bebc97536e9aabe266f46119994dc8a2b0adf52d7e41fda8047f24719db`. They are therefore implemented but not yet verified by repository CI.
+**Working branch: `chatgpt-work`; no merge to `main`.** The last verified hosted baseline remains commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0` (Actions run 1082, 12/12 jobs passed). Engineering continued after that baseline; the changes listed below have been committed to `chatgpt-work`, but no hosted CI result is currently associated with the latest code commit `10347e7e558c57522ed90de19293960bc7fd5838880c5fbf1206ba963b3ec5df`. They are therefore implemented but not yet verified by repository CI.
 
 ### Additional hardening implemented after run 1082
 
 - `executor/guardian_runtime.py`: when its bounded 512-entry control-request deduplication budget is exhausted, it now closes the local admission gate; SHUTDOWN exhaustion leaves the Executor terminal DISENGAGED. Added two tests for FREEZE and SHUTDOWN budget exhaustion.
 - `guardian/windows_ipc_control.py`: emergency FREEZE notification is now queued to a daemon worker and returns `PENDING` immediately instead of waiting for a peer acknowledgement. The peer gate is not marked frozen/ready until the exact authenticated acknowledgement arrives. Repeated notification calls report PENDING while the same notification is in flight, and a later call reports DELIVERED after successful completion.
-- `guardian/controller.py` and `guardian/contracts.py`: the controller now treats PENDING as a distinct outcome, leaving its peer-confirmation flag false so RESUME cannot proceed until a later retry confirms the peer gate.
+- `guardian/controller.py` and `guardian/contracts.py`: the controller now treats PENDING as a distinct outcome, leaving its peer-confirmation flag false so RESUME cannot proceed until a later retry confirms the peer gate. A failed asynchronous attempt is surfaced as UNAVAILABLE on the next retry; it is not silently treated as delivered.
 - The control coordinator now retires the authenticated session on malformed or misbound control acknowledgements; a well-formed negative acknowledgement leaves the gate closed without pretending the transport frame was malformed.
 - Added focused tests for malformed/misbound acknowledgements, nonblocking FREEZE, and the Executor's control-deduplication exhaustion boundary.
 
@@ -34,6 +34,7 @@
 - `guardian/contracts.py`
 - `tests/test_executor_guardian_runtime.py`
 - `tests/test_guardian_windows_ipc_control.py`
+- `tests/test_guardian_controller.py`
 
 ## 2026-12-19 — Authenticated Guardian IPC transport and control-contract checkpoint (historical; superseded by 2026-12-20)
 
