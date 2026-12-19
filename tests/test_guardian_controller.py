@@ -503,6 +503,29 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.queued_actions(), ())
         self.assertEqual(self.repository.record.state, GuardianState.FROZEN)
 
+    def test_pending_nonblocking_freeze_ack_keeps_resume_blocked_until_retry(self):
+        self.start_running()
+        self.freeze_coordinator.decision = FreezeNotificationDecision.PENDING
+
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied)
+        self.assertEqual(frozen.reason_code, "FROZEN_COORDINATOR_PENDING")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.freeze_notification_ready)
+        self.assertFalse(self.controller.action_gate_open)
+
+        blocked = self.controller.resume()
+        self.assertFalse(blocked.applied)
+        self.assertEqual(blocked.reason_code, "FREEZE_PEER_GATE_NOT_CONFIRMED")
+        self.assertEqual(self.authorization.resume_calls, 0)
+        self.assertFalse(self.controller.action_gate_open)
+
+        self.freeze_coordinator.decision = FreezeNotificationDecision.DELIVERED
+        resumed = self.controller.resume()
+        self.assertTrue(resumed.applied, resumed.reason_code)
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.assertTrue(self.controller.action_gate_open)
+
     def test_repeated_freeze_is_idempotent(self):
         self.start_running()
         first = self.controller.freeze()
