@@ -1675,6 +1675,50 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         read_message.assert_called_once_with(789, max_bytes=len(PIPE_HELLO), timeout_ms=400)
         verify.assert_called_once_with(789, expected)
 
+    @patch("guardian.windows_identity.get_process_creation_time_100ns", return_value=111)
+    @patch("guardian.windows_identity.inspect_process_appcontainer_identity")
+    def test_process_attempt_throttle_rejects_before_token_inspection(self, inspect, creation):
+        from guardian.windows_identity import verify_named_pipe_client_process
+
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            process_id=4321,
+            process_creation_time_100ns=111,
+            session_id=9,
+        )
+
+        class Kernel:
+            def GetNamedPipeClientProcessId(self, _pipe, output):
+                ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32)).contents.value = 4321
+                return True
+            def OpenProcess(self, rights, inherit, pid):
+                if rights != PROCESS_QUERY_LIMITED_INFORMATION or inherit or pid != 4321:
+                    raise AssertionError("unexpected client process open")
+                return 1234
+            def GetProcessId(self, handle):
+                return 4321 if handle.value == 1234 else 0
+            def GetNamedPipeClientSessionId(self, _pipe, output):
+                ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32)).contents.value = 9
+                return True
+            def CloseHandle(self, _handle):
+                return True
+
+        admission = Mock(return_value=False)
+        with patch(
+            "guardian.windows_identity._windows_api",
+            return_value=(Kernel(), None),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_CLIENT_RATE_LIMITED"
+            ):
+                verify_named_pipe_client_process(
+                    88, expected, preflight_admission=admission
+                )
+        admission.assert_called_once_with(4321, 111, 9)
+        inspect.assert_not_called()
+        creation.assert_called_once_with(1234)
+
     @patch("guardian.windows_identity._disconnect_after_protocol_error")
     @patch("guardian.windows_identity.verify_named_pipe_client_process")
     @patch("guardian.windows_identity.verify_named_pipe_client")
