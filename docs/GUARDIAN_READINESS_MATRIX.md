@@ -60,3 +60,13 @@ A follow-up hosted Windows run [48964626110](https://github.com/thupra0/JARVIS/a
 ### Repeated same-user connection attempts
 
 Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906) repeated the same-user full-trust pipe-open probe three times sequentially. All three connections were rejected before HELLO/session establishment; the legitimate AppContainer client then connected successfully. This does not constitute a sustained/concurrent flood test or a rate-limit/availability proof. Those remain open.
+
+
+## 2026-12-19 — Master recovery verifier coverage and production-gap reconciliation
+
+- Latest source/test commit: `d52e76162a15145a42409c1d5bfd8425bfb36e75877ce54bd8312306da68ca46` on `chatgpt-work`.
+- Added `tests/test_guardian_recovery_password.py` with 11 direct tests for salted scrypt records, invalid input, fail-closed verification, attempt-guard refusal, storage errors, success-reset failure, composite delegation and single-flight verification.
+- Hosted Windows Actions run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083) completed successfully: **12/12 jobs**, Python 3.11–3.14, three repetitions each, **699 full-suite tests per job**. Focused Guardian/IPC/Executor lifecycle tests, compileall, Job Object harnesses, AppContainer identity/process-object probes, native named-pipe peer probe and AppContainer launch probe all passed.
+- Static production-gap review: `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md`.
+- This closes a direct unit-test coverage gap only. It does not implement a protected credential store, durable cross-process attempt guard, production human-authentication UI, installed Guardian service, production key custody, Session 0 IPC, cross-process FREEZE/RESUME, authenticated anti-rollback storage, or integrated process containment.
+- **Readiness remains NOT PRODUCTION-READY.** No local Windows 11 acceptance or independent integrated red-team review was performed in this checkpoint. The default operation registries remain empty and protected actions remain disabled.
