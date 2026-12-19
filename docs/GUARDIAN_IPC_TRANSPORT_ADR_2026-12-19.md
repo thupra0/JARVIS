@@ -120,12 +120,9 @@ The current Executor client uses a synchronous request/response exchange. Do not
 
 ## 6. Owner decision required
 
-F3 in `OWNER_REVIEW.md` remains OPEN. The owner must explicitly approve or reject the recommendation:
+F3 in `OWNER_REVIEW.md` was APPROVED by the owner on 2026-12-19. Windows named pipes are the selected transport candidate. The approval does not waive any of the production acceptance gates below:
 
-- **Approve:** Windows named pipes as the production IPC transport candidate, with the constraints in §3 and the cross-process control work in §4.
-- **Reject:** keep the current named-pipe code as a disposable prototype and complete a fresh AF_UNIX/RPC comparison before selecting another transport.
-
-No production service installation, elevation, production key provisioning, real desktop action or protected-action enablement is authorized by this recommendation.
+No production service installation, elevation, production key provisioning, real desktop action or protected-action enablement is authorized by this transport decision.
 
 ## 7. Current verdict
 
@@ -133,4 +130,4 @@ No production service installation, elevation, production key provisioning, real
 
 **Transport-neutral emergency-control message contract: implemented as a tested reference contract; transport integration remains open.**
 
-**Production authenticated Guardian IPC: NOT COMPLETE.** The open transport decision, missing cross-process FREEZE/RESUME/DISENGAGE channel, production identity/key provisioning, logon-SID and availability acceptance, installed service and Session 0 validation prevent a production-ready claim.
+**Transport selection: APPROVED. Production authenticated Guardian IPC: NOT COMPLETE.** The open transport decision, missing cross-process FREEZE/RESUME/DISENGAGE channel, production identity/key provisioning, logon-SID and availability acceptance, installed service and Session 0 validation prevent a production-ready claim.
