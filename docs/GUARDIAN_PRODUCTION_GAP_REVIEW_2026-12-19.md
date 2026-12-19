@@ -110,7 +110,7 @@ These are not cleared by the new tests.
 
 ## Verdict
 
-**Guardian is not production-ready.** The state/controller and IPC/process prototypes are substantial, and the 699-test hosted suite is green, but the production OS trust boundary, installed service, key custody, authenticated storage, cross-process emergency controls, process containment, human-authentication providers and complete adversarial acceptance are still missing.
+**Guardian is not production-ready.** The state/controller and IPC/process prototypes are substantial, and the 688-test cleaned hosted suite is green, but the production OS trust boundary, installed service, key custody, authenticated storage, cross-process emergency controls, process containment, human-authentication providers and complete adversarial acceptance are still missing.
 
 Do not enable protected actions or merge this branch into `main` on the strength of this checkpoint.
 
