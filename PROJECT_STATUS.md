@@ -17,7 +17,7 @@
 ### Verified hosted evidence
 
 - GitHub Actions run **1082** on source commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0`: **12/12 Windows/Python matrix jobs passed** (Python 3.11–3.14). Each job passed the **733-test full suite** and **129-test Guardian smoke suite**.
-- Focused tests passed in each matrix job: multiplexer **15**, coordinator adapter **6**, service host **13**, Executor client **12**, Executor runtime **20**, Guardian↔Executor end-to-end **46**.
+- Focused tests passed in each matrix job: multiplexer **15**, coordinator adapter **6**, service host **13**, Executor client **17**, Executor runtime **15**, Guardian↔Executor end-to-end **46**.
 - Full-history secret scan run **134** on the same source commit scanned **2,120 commits** (about **3.81 MB**) and reported **no leaks**.
 - The end-to-end tests use fake/in-memory channel callbacks. They verify the protocol composition and state gates, not actual OS named-pipe communication between separately running processes.
 
