@@ -8,7 +8,13 @@ import unittest
 from unittest.mock import Mock, patch
 
 from executor.dispatcher import DispatchStatus
-from guardian.ipc_control import make_freeze_message, make_resume_message
+from guardian.ipc_control import (
+    GuardianControlType,
+    make_freeze_message,
+    make_resume_message,
+    make_shutdown_message,
+    parse_guardian_control_message,
+)
 from executor.guardian_runtime import GuardianBoundExecutor
 from executor.registry import (
     OperationProposal,
@@ -150,6 +156,16 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(runtime._control_state, "RUNNING")
         return runtime
 
+    def deliver_control(self, message):
+        before = self.channel.send_message.call_count
+        self.incoming.put(message.to_wire())
+        deadline = time.monotonic() + 1
+        while self.channel.send_message.call_count <= before and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertGreater(self.channel.send_message.call_count, before)
+        response = self.channel.send_message.call_args.args[0]
+        return parse_guardian_control_message(response)
+
     def install_successful_guardian_exchange(self, *, cancel_during_authorize=None):
         def authorize(**kwargs):
             self.events.append("AUTHORIZE")
@@ -184,6 +200,75 @@ class GuardianBoundExecutorTests(unittest.TestCase):
             side_effect=lambda grant: self.events.append("ABORT")
             or ExecutorGuardianAbort(grant.request_id, grant.operation_id)
         )
+
+    def test_freeze_closes_executor_gate_before_new_dispatch(self):
+        self.install_successful_guardian_exchange()
+        runtime = self.runtime()
+        ack = self.deliver_control(make_freeze_message(
+            request_id="freeze-new-epoch", runtime_id="runtime-4", epoch=5
+        ))
+        self.assertIs(ack.message_type, GuardianControlType.FREEZE_ACK)
+        self.assertTrue(ack.body["accepted"])
+        result = runtime.dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
+        self.assertEqual(self.handlers_called, [])
+
+    def test_resume_requires_exact_prior_epoch_and_disengage_is_terminal(self):
+        self.install_successful_guardian_exchange()
+        runtime = self.runtime()
+        self.deliver_control(make_freeze_message(
+            request_id="freeze-terminal", runtime_id="runtime-4", epoch=5
+        ))
+        bad_resume = self.deliver_control(make_resume_message(
+            request_id="resume-skip", runtime_id="runtime-4",
+            epoch=7, prior_frozen_epoch=6,
+        ))
+        self.assertFalse(bad_resume.body["accepted"])
+        good_resume = self.deliver_control(make_resume_message(
+            request_id="resume-exact", runtime_id="runtime-4",
+            epoch=6, prior_frozen_epoch=5,
+        ))
+        self.assertTrue(good_resume.body["accepted"])
+        shutdown = self.deliver_control(make_shutdown_message(
+            request_id="shutdown-terminal", runtime_id="runtime-4", epoch=7
+        ))
+        self.assertTrue(shutdown.body["accepted"])
+        late_resume = self.deliver_control(make_resume_message(
+            request_id="resume-after-shutdown", runtime_id="runtime-4",
+            epoch=8, prior_frozen_epoch=7,
+        ))
+        self.assertFalse(late_resume.body["accepted"])
+        self.assertEqual(runtime._control_state, "DISENGAGED")
+        result = runtime.dispatch(make_proposal())
+        self.assertEqual(result.rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
+        self.assertEqual(self.handlers_called, [])
+
+    def test_control_request_id_cannot_be_reused_for_another_control(self):
+        runtime = self.runtime()
+        self.deliver_control(make_freeze_message(
+            request_id="reused-control-id", runtime_id="runtime-4", epoch=5
+        ))
+        ack = self.deliver_control(make_resume_message(
+            request_id="reused-control-id", runtime_id="runtime-4",
+            epoch=6, prior_frozen_epoch=5,
+        ))
+        self.assertFalse(ack.body["accepted"])
+        self.assertEqual(ack.body["reason_code"], "CONTROL_REQUEST_ID_REUSED")
+        self.assertEqual(runtime._control_state, "FROZEN")
+
+    def test_stale_freeze_and_wrong_runtime_cannot_change_current_gate(self):
+        runtime = self.runtime()
+        stale = self.deliver_control(make_freeze_message(
+            request_id="stale-freeze", runtime_id="runtime-4", epoch=3
+        ))
+        wrong_runtime = self.deliver_control(make_freeze_message(
+            request_id="wrong-runtime", runtime_id="runtime-other", epoch=5
+        ))
+        self.assertFalse(stale.body["accepted"])
+        self.assertFalse(wrong_runtime.body["accepted"])
+        self.assertEqual(runtime._control_state, "RUNNING")
+        self.assertTrue(runtime._control_running.is_set())
 
     def test_local_handler_is_called_only_after_guardian_start_ack(self):
         self.install_successful_guardian_exchange()
