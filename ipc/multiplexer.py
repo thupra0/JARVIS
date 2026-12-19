@@ -65,6 +65,8 @@ class AuthenticatedMessageMultiplexer:
             {} if inbound_request_types is None else inbound_request_types,
             "inbound_request_types", True,
         )
+        if self._known_response_types.intersection(self._inbound_request_types):
+            raise ValueError("a message type cannot be both a response and an inbound request")
         for name, value, maximum in (
             ("max_pending", max_pending, 1024),
             ("max_inbound_queue", max_inbound_queue, 1024),
