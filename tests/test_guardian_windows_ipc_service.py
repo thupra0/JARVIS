@@ -157,13 +157,27 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertTrue(limiter.allow(4, 404, 1))
 
     def test_service_exempts_only_exact_supervised_executor_from_untrusted_budget(self):
+        self.service._peer_attempt_limiter = _PeerProcessAttemptLimiter(
+            max_attempts=1,
+            max_global_attempts=1,
+            window_seconds=60,
+            clock=lambda: 1.0,
+        )
+        self.assertTrue(self.service._admit_pipe_peer(999, 987654321, 1))
+        self.assertFalse(self.service._admit_pipe_peer(1000, 987654322, 1))
+        # PID match alone is insufficient: a different creation time is untrusted.
+        self.assertFalse(self.service._admit_pipe_peer(
+            EXPECTED.process_id,
+            EXPECTED.process_creation_time_100ns + 1,
+            EXPECTED.session_id,
+        ))
+        # Even after the aggregate untrusted budget is exhausted, the exact
+        # supervised Executor process instance is not starved by same-user peers.
         self.assertTrue(self.service._admit_pipe_peer(
             EXPECTED.process_id,
             EXPECTED.process_creation_time_100ns,
             EXPECTED.session_id,
         ))
-        self.assertEqual(len(self.service._peer_attempt_limiter._attempts), 0)
-        self.assertTrue(self.service._admit_pipe_peer(999, 987654321, 1))
         self.assertEqual(len(self.service._peer_attempt_limiter._attempts), 1)
 
     def test_peer_process_attempt_limiter_is_bounded_under_pid_churn(self):
