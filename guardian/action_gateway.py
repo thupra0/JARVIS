@@ -158,7 +158,7 @@ class GuardianActionGateway:
     @property
     def snapshot(self):
         """Expose the authoritative controller snapshot to the service host."""
-        return self._controller.snapshot
+        return self._controller.snapshot()
 
     def freeze_for_new_executor_session(self):
         """Fail closed when a fresh Executor session replaces the old peer."""
