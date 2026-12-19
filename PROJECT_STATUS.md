@@ -43,10 +43,10 @@
 
 - `guardian/windows_identity.py`: added an OS-derived admission callback after obtaining the connected client's PID, process creation FILETIME and Windows session, but before AppContainer token inspection and before reading HELLO.
 - `guardian/windows_ipc.py`: carries the optional admission callback through the named-pipe handshake without changing the legacy no-callback call contract.
-- `guardian/windows_ipc_service.py`: adds a thread-safe, bounded per-process-instance sliding-window limiter. Default: **16 attempts per 60 seconds**, keyed by (PID, process creation FILETIME, session), with at most 1,024 tracked process keys.
-- Tests cover per-process attempt limits, expiry, bounded-key churn, callback invocation before token inspection and callback propagation through the pipe handshake.
-- GitHub Actions safety-core run **1138** on commit `aa631ca51eea065a7fa9915f035eaaf35fe03da0988e0bbe419fc43da1f56db4`: **12/12 Windows/Python jobs passed** (Python 3.11–3.14, three repetitions each), **754 full-suite tests per job**, **130 Guardian smoke tests per job**. Focused Windows identity suite: **78 tests**; Guardian Windows IPC service suite: **16 tests**; coordinator adapter: **19 tests**.
-- Full-history secret scan run **225** on the same commit passed: **2,210 commits scanned**, about **3.91 MB**, no leaks.
+- `guardian/windows_ipc_service.py`: adds a thread-safe, bounded per-process-instance sliding-window limiter. Default: **16 attempts per process instance and 64 aggregate untrusted attempts per 60 seconds**, keyed by OS PID + process creation FILETIME + session, with at most 1,024 tracked process keys. The exact supervised Executor process instance is exempt from the untrusted-attempt budget.
+- The first limiter version passed hosted safety-core run 1138 (12/12 jobs, 754 full-suite tests, 130 Guardian smoke tests) and full-history scan run 225 (2,210 commits, no leaks).
+- A follow-up now adds an aggregate **64 untrusted attempts / 60 seconds** budget across process instances and exempts only the exact supervised Executor PID + creation FILETIME + session. It also makes process creation time mandatory in the service constructor. Tests cover process churn, aggregate expiry and exact-Executor exemption.
+- Latest implementation/test commit: `c315ef4fcde99608c0118bf78f1b7a4a2cb763452c02d7a86dde048db44334bc`. Safety-core run **1144 is pending**; full-history scan run **240** passed (2,225 commits, about 3.93 MB, no leaks).
 - This is only a same-process throttle. A same-user attacker that spawns many distinct processes can create new keys; global flood, endpoint squatting and native multi-process stress remain open. This does not make the pipe inaccessible to same-user full-trust clients.
 - No production service installation, elevation, protected-action activation or merge to `main`.
 
