@@ -303,6 +303,44 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(ack.body["reason_code"], "CONTROL_REQUEST_ID_REUSED")
         self.assertEqual(runtime._control_state, "FROZEN")
 
+    def test_control_deduplication_budget_exhaustion_closes_executor_gate(self):
+        runtime = self.runtime()
+        runtime._control_seen = {
+            f"prior-{index}": (("CONTROL_FREEZE", "runtime-4", 4, ()), True, "ACKNOWLEDGED")
+            for index in range(512)
+        }
+        ack = self.deliver_control(make_freeze_message(
+            request_id="budget-exhausted-freeze", runtime_id="runtime-4", epoch=5
+        ))
+        self.assertFalse(ack.body["accepted"])
+        self.assertEqual(ack.body["reason_code"], "CONTROL_REQUEST_BUDGET_EXHAUSTED")
+        self.assertEqual(runtime._control_state, "FROZEN")
+        self.assertFalse(runtime._control_running.is_set())
+        result = runtime.dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
+        self.assertEqual(self.handlers_called, [])
+
+    def test_shutdown_at_control_budget_exhaustion_is_terminal_and_closed(self):
+        runtime = self.runtime()
+        runtime._control_seen = {
+            f"prior-{index}": (("CONTROL_FREEZE", "runtime-4", 4, ()), True, "ACKNOWLEDGED")
+            for index in range(512)
+        }
+        ack = self.deliver_control(make_shutdown_message(
+            request_id="budget-exhausted-shutdown", runtime_id="runtime-4", epoch=5
+        ))
+        self.assertFalse(ack.body["accepted"])
+        self.assertEqual(ack.body["reason_code"], "CONTROL_REQUEST_BUDGET_EXHAUSTED")
+        self.assertEqual(runtime._control_state, "DISENGAGED")
+        self.assertFalse(runtime._control_running.is_set())
+        resume = self.deliver_control(make_resume_message(
+            request_id="after-budget-shutdown", runtime_id="runtime-4",
+            epoch=6, prior_frozen_epoch=5,
+        ))
+        self.assertFalse(resume.body["accepted"])
+        self.assertEqual(runtime._control_state, "DISENGAGED")
+
     def test_stale_freeze_and_wrong_runtime_cannot_change_current_gate(self):
         runtime = self.runtime()
         stale = self.deliver_control(make_freeze_message(
