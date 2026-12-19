@@ -185,13 +185,39 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             default_timeout_ms=100,
         )
         try:
-            # The request is sent to a peer that never responds. The timeout
-            # closes the channel; the capacity itself is also constructor-bounded.
-            self.assertEqual(mux.pending_count, 0)
-            self.assertFalse(mux.closed)
+            result = []
+            worker = threading.Thread(
+                target=lambda: self._capture_timeout(mux, result)
+            )
+            worker.start()
+            deadline = time.monotonic() + 1
+            while mux.pending_count == 0 and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertEqual(mux.pending_count, 1)
+            with self.assertRaisesRegex(MultiplexerRejected, "PENDING_LIMIT_REACHED"):
+                mux.request(
+                    _message("REQUEST", "second"),
+                    expected_response_type="ACK",
+                    timeout_ms=500,
+                )
+            mux.close()
+            worker.join(1)
+            self.assertFalse(worker.is_alive())
+            self.assertTrue(result)
         finally:
             mux.close()
             right.close()
+
+    @staticmethod
+    def _capture_timeout(mux, result):
+        try:
+            mux.request(
+                _message("REQUEST", "first"),
+                expected_response_type="ACK",
+                timeout_ms=1000,
+            )
+        except Exception as exc:
+            result.append(exc)
 
 
 if __name__ == "__main__":
