@@ -14,7 +14,7 @@ from guardian.windows_identity import (
     WindowsPipePeerIdentity,
     WindowsPeerIdentityError,
 )
-from guardian.windows_ipc import GuardianExecutorChannel
+from guardian.windows_ipc import GuardianExecutorChannel, GuardianIpcHandshakeRejected
 from guardian.windows_ipc_service import (
     GuardianExecutorPipeService,
     _PeerProcessAttemptLimiter,
@@ -552,6 +552,278 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         with patch("guardian.windows_ipc_service.create_guardian_executor_pipe", side_effect=OSError("offline")):
             second = self.service.serve_next_connection()
         self.assertEqual(second.reason_code, "CONNECTION_CLOSED_OR_TIMED_OUT")
+
+
+class _FakeClock:
+    """Deterministic stand-in for the `time` module inside the service loop."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+
+class _PollingMultiplexer:
+    """Fake duplex session driven entirely by wait_closed() polls.
+
+    Every poll advances the fake clock. When ``activity`` is true each poll also
+    counts as one received authenticated message, as a live peer would.
+    """
+
+    def __init__(self, clock, *, step_seconds, activity, close_after_polls=None):
+        self._clock = clock
+        self._step = step_seconds
+        self._activity = activity
+        self._close_after = close_after_polls
+        self.polls = 0
+        self.closed = False
+        self.received_count = 0
+        self.close_reason = "MULTIPLEXER_CLOSED"
+
+    def request(self, message, *, expected_response_type, timeout_ms):
+        raise OSError("simulated unavailable peer")
+
+    def wait_closed(self, timeout=None):
+        if self.closed:
+            return True
+        self.polls += 1
+        self._clock.now += self._step
+        if self._activity:
+            self.received_count += 1
+        if self._close_after is not None and self.polls >= self._close_after:
+            self.closed = True
+            self.close_reason = "TEST_PEER_CLOSED"
+            return True
+        return False
+
+    def close(self):
+        self.closed = True
+
+
+class GuardianWindowsIpcAvailabilityRedTeamTests(unittest.TestCase):
+    """RT-50..RT-52: availability behaviour of the single-session service loop.
+
+    These tests use mocked transport callbacks. They characterise Python-level
+    control flow only; they are NOT native named-pipe flood, squatting or
+    cross-process acceptance evidence.
+    """
+
+    def setUp(self):
+        identity_patch = patch(
+            "guardian.windows_ipc_service.verify_current_process_service_identity"
+        )
+        identity_patch.start()
+        self.addCleanup(identity_patch.stop)
+        self.gateway = make_gateway()
+        self.service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=self.gateway,
+            allow_action_only_compatibility=True,
+        )
+        self.channel = FakeChannel()
+
+    def _duplex_service(self):
+        coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=gateway,
+            control_coordinator=coordinator,
+        )
+        return service, gateway, coordinator
+
+    def _serve_with_multiplexer(self, multiplexer, clock, **serve_kwargs):
+        service, gateway, coordinator = self._duplex_service()
+        with (
+            patch("guardian.windows_ipc_service.time", clock),
+            patch("guardian.windows_ipc_service.create_guardian_executor_pipe", return_value=110),
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                return_value=self.channel,
+            ),
+            patch(
+                "guardian.windows_ipc_service.AuthenticatedMessageMultiplexer",
+                side_effect=lambda channel, **kwargs: multiplexer,
+            ),
+            patch.object(gateway, "drop_connection", return_value=0) as drop,
+        ):
+            result = service.serve_next_connection(**serve_kwargs)
+        return result, drop, coordinator
+
+    # RT-50 -----------------------------------------------------------------
+    def test_native_endpoint_create_failure_is_not_reported_as_peer_rejection(self):
+        """A squatted first instance surfaces as WindowsPeerIdentityError, not OSError."""
+        with (
+            patch(
+                "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                side_effect=WindowsPeerIdentityError("PIPE_CREATE_FAILED:WIN32_5"),
+            ) as create,
+            patch("guardian.windows_ipc_service.accept_guardian_executor_channel") as accept,
+        ):
+            result = self.service.serve_next_connection(timeout_ms=100)
+        self.assertFalse(result.accepted)
+        self.assertEqual(result.messages_processed, 0)
+        self.assertEqual(result.reason_code, "ENDPOINT_CREATE_FAILED")
+        create.assert_called_once()
+        accept.assert_not_called()
+
+    def test_native_pipe_timeouts_are_reported_as_timeouts_not_peer_rejection(self):
+        for code in ("PIPE_CONNECT_TIMEOUT", "PIPE_READ_TIMEOUT", "PIPE_WRITE_TIMEOUT"):
+            with self.subTest(code=code):
+                with (
+                    patch(
+                        "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                        return_value=111,
+                    ),
+                    patch(
+                        "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                        side_effect=WindowsPeerIdentityError(code),
+                    ),
+                ):
+                    result = self.service.serve_next_connection(timeout_ms=100)
+                self.assertFalse(result.accepted)
+                self.assertEqual(result.reason_code, "CONNECTION_CLOSED_OR_TIMED_OUT")
+
+    def test_failed_disconnect_and_identity_failures_stay_classified_as_rejections(self):
+        # A timeout whose DisconnectNamedPipe also failed is a teardown failure;
+        # it must not be softened into an ordinary idle timeout.
+        for error in (
+            WindowsPeerIdentityError("PIPE_READ_TIMEOUT_DISCONNECT_FAILED:WIN32_6"),
+            WindowsPeerIdentityError("PIPE_CLIENT_RATE_LIMITED"),
+            WindowsPeerIdentityError("UNEXPECTED_PIPE_CLIENT_PROCESS_ID"),
+            GuardianIpcHandshakeRejected("SESSION_READY_MISMATCH"),
+        ):
+            with self.subTest(error=str(error)):
+                with (
+                    patch(
+                        "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                        return_value=112,
+                    ),
+                    patch(
+                        "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                        side_effect=error,
+                    ),
+                ):
+                    result = self.service.serve_next_connection(timeout_ms=100)
+                self.assertFalse(result.accepted)
+                self.assertEqual(result.reason_code, "PEER_OR_HANDSHAKE_REJECTED")
+
+    # RT-51 -----------------------------------------------------------------
+    def test_active_session_is_not_cut_off_by_a_fixed_wall_clock_deadline(self):
+        clock = _FakeClock()
+        multiplexer = _PollingMultiplexer(
+            clock, step_seconds=30.0, activity=True, close_after_polls=40
+        )
+        result, drop, coordinator = self._serve_with_multiplexer(
+            multiplexer, clock, timeout_ms=900, max_messages=512, receive_timeout_ms=120000
+        )
+        # 40 polls * 30 s = 20 simulated minutes of continuous peer activity.
+        self.assertTrue(result.accepted)
+        self.assertEqual(result.reason_code, "TEST_PEER_CLOSED")
+        self.assertEqual(result.messages_processed, 40)
+        drop.assert_called_once_with(self.channel.executor_connection)
+        self.assertTrue(self.channel.closed)
+        self.assertIsNone(coordinator._multiplexer)
+
+    def test_idle_session_is_still_closed_after_the_receive_deadline_margin(self):
+        clock = _FakeClock()
+        multiplexer = _PollingMultiplexer(clock, step_seconds=30.0, activity=False)
+        result, drop, coordinator = self._serve_with_multiplexer(
+            multiplexer, clock, timeout_ms=900, max_messages=512, receive_timeout_ms=120000
+        )
+        self.assertTrue(result.accepted)
+        self.assertEqual(result.reason_code, "SERVICE_WAIT_TIMEOUT")
+        self.assertTrue(multiplexer.closed)
+        # Backstop fires at receive_timeout + 2 s of IDLE time: 5 polls of 30 s.
+        self.assertEqual(multiplexer.polls, 5)
+        drop.assert_called_once_with(self.channel.executor_connection)
+        self.assertTrue(self.channel.closed)
+        self.assertIsNone(coordinator._multiplexer)
+
+    # RT-52 -----------------------------------------------------------------
+    def test_stop_requested_before_serving_creates_no_endpoint(self):
+        stop_event = threading.Event()
+        stop_event.set()
+        with (
+            patch("guardian.windows_ipc_service.create_guardian_executor_pipe") as create,
+            patch("guardian.windows_ipc_service.accept_guardian_executor_channel") as accept,
+        ):
+            result = self.service.serve_next_connection(stop_event=stop_event)
+        self.assertFalse(result.accepted)
+        self.assertEqual(result.messages_processed, 0)
+        self.assertEqual(result.reason_code, "SERVICE_STOP_REQUESTED")
+        create.assert_not_called()
+        accept.assert_not_called()
+        self.assertTrue(self.service._serve_lock.acquire(blocking=False))
+        self.service._serve_lock.release()
+
+    # Characterisation guards (pass before and after the fixes) -------------
+    def test_freeze_completes_while_a_handshake_is_stalled_holding_the_serve_lock(self):
+        controller = self.gateway._controller
+        resumed = controller.resume()
+        self.assertTrue(resumed.applied, resumed.reason_code)
+        self.assertIs(self.gateway.snapshot.state, GuardianState.RUNNING)
+
+        entered = threading.Event()
+        release = threading.Event()
+
+        def stalled_accept(_pipe, **_kwargs):
+            entered.set()
+            release.wait(10)
+            raise WindowsPeerIdentityError("PIPE_CLIENT_RATE_LIMITED")
+
+        served = []
+        with (
+            patch("guardian.windows_ipc_service.create_guardian_executor_pipe", return_value=113),
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                side_effect=stalled_accept,
+            ),
+        ):
+            server = threading.Thread(
+                target=lambda: served.append(self.service.serve_next_connection(timeout_ms=1000))
+            )
+            server.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertTrue(self.service._serve_lock.locked())
+                freezer = threading.Thread(target=self.gateway.freeze_for_new_executor_session)
+                freezer.start()
+                freezer.join(2)
+                froze_in_time = not freezer.is_alive()
+            finally:
+                release.set()
+                server.join(5)
+        self.assertTrue(froze_in_time, "FREEZE blocked behind a stalled handshake")
+        self.assertFalse(server.is_alive())
+        self.assertIs(self.gateway.snapshot.state, GuardianState.FROZEN)
+        self.assertEqual(served[0].reason_code, "PEER_OR_HANDSHAKE_REJECTED")
+
+    def test_repeated_rejected_peers_leave_no_lock_grant_or_double_close(self):
+        with (
+            patch("guardian.windows_ipc_service.create_guardian_executor_pipe", return_value=114) as create,
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                side_effect=WindowsPeerIdentityError("PIPE_CLIENT_RATE_LIMITED"),
+            ),
+            patch.object(self.gateway, "drop_connection") as drop,
+            patch("guardian.windows_identity.close_guardian_named_pipe") as late_close,
+        ):
+            for _ in range(50):
+                result = self.service.serve_next_connection(timeout_ms=100)
+                self.assertFalse(result.accepted)
+                self.assertEqual(result.reason_code, "PEER_OR_HANDSHAKE_REJECTED")
+                self.assertFalse(self.service._serve_lock.locked())
+        self.assertEqual(create.call_count, 50)
+        # The handshake function owns and closes the handle; the service host
+        # must not close the same numeric handle a second time.
+        late_close.assert_not_called()
+        drop.assert_not_called()
 
 
 if __name__ == "__main__":

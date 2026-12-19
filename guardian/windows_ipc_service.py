@@ -41,6 +41,12 @@ _PIPE_NAME = re.compile(
 )
 _MAX_MESSAGES_PER_CONNECTION = 4096
 _MAX_PIPE_BUFFER = 1024 * 1024
+# Codes raised by the native pipe layer when a bounded wait expires. Matched
+# exactly: a "<code>_DISCONNECT_FAILED:WIN32_n" variant is a teardown failure on
+# an unauthenticated pipe and must stay in the generic rejection bucket.
+_PIPE_TIMEOUT_CODES = frozenset(
+    {"PIPE_CONNECT_TIMEOUT", "PIPE_READ_TIMEOUT", "PIPE_WRITE_TIMEOUT"}
+)
 
 
 class _PeerProcessAttemptLimiter:
@@ -283,6 +289,12 @@ class GuardianExecutorPipeService:
         if stop_event is not None and not isinstance(stop_event, threading.Event):
             raise TypeError("stop_event must be a threading.Event or None")
 
+        # RT-52: a stopping service must not publish a fresh endpoint or block
+        # in a handshake wait. (Interrupting an in-progress native connect/read
+        # wait needs sliced native waits and is a Windows-validation blocker.)
+        if stop_event is not None and stop_event.is_set():
+            return GuardianIpcServiceResult(False, 0, "SERVICE_STOP_REQUESTED")
+
         if not self._serve_lock.acquire(blocking=False):
             return GuardianIpcServiceResult(False, 0, "SERVICE_SESSION_ALREADY_ACTIVE")
 
@@ -290,9 +302,11 @@ class GuardianExecutorPipeService:
         channel: GuardianExecutorChannel | None = None
         multiplexer: AuthenticatedMessageMultiplexer | None = None
         accepted = False
+        creating_endpoint = False
         processed = 0
         reason = "SESSION_ENDED"
         try:
+            creating_endpoint = True
             pipe_handle = create_guardian_executor_pipe(
                 self._pipe_name,
                 guardian_service_sid=self._guardian_service_sid,
@@ -302,6 +316,7 @@ class GuardianExecutorPipeService:
                 input_buffer_bytes=self._input_buffer_bytes,
                 output_buffer_bytes=self._output_buffer_bytes,
             )
+            creating_endpoint = False
             transferred_handle = pipe_handle
             pipe_handle = None
             channel = accept_guardian_executor_channel(
@@ -354,7 +369,16 @@ class GuardianExecutorPipeService:
                         request_id=f"session-sync-{secrets.token_hex(8)}",
                     )
                 reason = "SESSION_ENDED"
-                deadline = time.monotonic() + receive_timeout_ms / 1000 + 2
+                # RT-51: the multiplexer enforces a per-read idle deadline. This
+                # is only a backstop slightly beyond it, so it must also be an
+                # IDLE deadline: restart it whenever the peer made progress.
+                # A fixed deadline from session start would cut every active
+                # session at ~receive_timeout+2 s and, because each new session
+                # re-freezes a RUNNING Guardian, force a FREEZE/RESUME cycle.
+                # Message volume stays bounded by max_messages_per_connection.
+                idle_budget_seconds = receive_timeout_ms / 1000 + 2
+                last_received = multiplexer.received_count
+                deadline = time.monotonic() + idle_budget_seconds
                 while True:
                     if multiplexer.wait_closed(timeout=0.1):
                         reason = multiplexer.close_reason
@@ -363,13 +387,29 @@ class GuardianExecutorPipeService:
                         reason = "SERVICE_STOP_REQUESTED"
                         multiplexer.close()
                         break
-                    if time.monotonic() >= deadline:
+                    now = time.monotonic()
+                    received = multiplexer.received_count
+                    if received != last_received:
+                        last_received = received
+                        deadline = now + idle_budget_seconds
+                    if now >= deadline:
                         reason = "SERVICE_WAIT_TIMEOUT"
                         multiplexer.close()
                         break
                 processed = multiplexer.received_count
-        except (WindowsPeerIdentityError, GuardianIpcHandshakeRejected):
-            reason = "PEER_OR_HANDSHAKE_REJECTED"
+        except (WindowsPeerIdentityError, GuardianIpcHandshakeRejected) as error:
+            # RT-50: the native pipe layer reports endpoint-creation failure
+            # (the signature of a squatted first instance) and expired bounded
+            # waits as WindowsPeerIdentityError, not OSError/TimeoutError. Keep
+            # them distinguishable from an actually rejected peer so operators
+            # and any future accept loop can tell squatting, idleness and a
+            # hostile peer apart. All of these still fail closed.
+            if creating_endpoint and isinstance(error, WindowsPeerIdentityError):
+                reason = "ENDPOINT_CREATE_FAILED"
+            elif getattr(error, "code", None) in _PIPE_TIMEOUT_CODES:
+                reason = "CONNECTION_CLOSED_OR_TIMED_OUT"
+            else:
+                reason = "PEER_OR_HANDSHAKE_REJECTED"
         except (TimeoutError, OSError):
             reason = "CONNECTION_CLOSED_OR_TIMED_OUT"
         except Exception:
