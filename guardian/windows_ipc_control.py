@@ -14,6 +14,7 @@ from typing import Any
 from guardian.contracts import (
     FreezeNotificationDecision,
     GuardianSnapshot,
+    GuardianState,
     ResumeNotificationDecision,
     ShutdownStartDecision,
 )
@@ -88,7 +89,7 @@ class GuardianIpcControlCoordinator:
 
     def notify_frozen(self, snapshot: GuardianSnapshot) -> FreezeNotificationDecision:
         """Queue a peer FREEZE without waiting for the IPC acknowledgement."""
-        if not self._valid_snapshot(snapshot):
+        if not self._valid_snapshot(snapshot) or snapshot.state is not GuardianState.FROZEN:
             return FreezeNotificationDecision.UNAVAILABLE
         with self._lock:
             session = self._multiplexer
@@ -163,7 +164,11 @@ class GuardianIpcControlCoordinator:
         return FreezeNotificationDecision.PENDING
 
     def notify_resumed(self, snapshot: GuardianSnapshot) -> ResumeNotificationDecision:
-        if not self._valid_snapshot(snapshot) or snapshot.epoch < 1:
+        if (
+            not self._valid_snapshot(snapshot)
+            or snapshot.state is not GuardianState.RUNNING
+            or snapshot.epoch < 1
+        ):
             return ResumeNotificationDecision.UNAVAILABLE
         message = make_resume_message(
             request_id=f"resume:{secrets.token_hex(16)}",
@@ -233,7 +238,10 @@ class GuardianIpcControlCoordinator:
     def begin_graceful_shutdown(
         self, snapshot: GuardianSnapshot, *, request_id: str
     ) -> ShutdownStartDecision:
-        if not self._valid_snapshot(snapshot):
+        if (
+            not self._valid_snapshot(snapshot)
+            or snapshot.state not in (GuardianState.DISENGAGING, GuardianState.DISENGAGED)
+        ):
             return ShutdownStartDecision.UNAVAILABLE
         if (
             type(request_id) is not str
