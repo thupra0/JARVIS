@@ -191,6 +191,7 @@ def accept_guardian_executor_channel(
     *,
     expected_executor: WindowsPipePeerExpectation,
     timeout_ms: int = 5000,
+    preflight_admission=None,
 ) -> GuardianExecutorChannel:
     """Authenticate one Executor and complete a fresh per-connection HMAC handshake.
 
@@ -207,7 +208,10 @@ def accept_guardian_executor_channel(
     try:
         connect_guardian_named_pipe(pipe_handle, timeout_ms=timeout_ms)
         identity = receive_guardian_hello_and_verify(
-            pipe_handle, expected_executor, timeout_ms=timeout_ms
+            pipe_handle,
+            expected_executor,
+            timeout_ms=timeout_ms,
+            preflight_admission=preflight_admission,
         )
         connection_id = secrets.token_hex(16)
         key = secrets.token_bytes(32)
