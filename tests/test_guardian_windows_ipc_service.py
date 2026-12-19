@@ -4,6 +4,8 @@ import unittest
 from unittest import mock
 from unittest.mock import patch
 
+from guardian.contracts import GuardianState
+from guardian.ipc_control import make_guardian_control_ack, parse_guardian_control_message
 from guardian.windows_identity import (
     WindowsPipePeerExpectation,
     WindowsPeerIdentityError,
@@ -194,6 +196,50 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         drop.assert_called_once_with(self.channel.executor_connection)
         self.assertIsNone(coordinator._multiplexer)
         self.assertTrue(self.channel.closed)
+
+    def test_actions_are_denied_until_exact_peer_resume_ack(self):
+        class AckMultiplexer:
+            closed = False
+            def request(self, message, *, expected_response_type, timeout_ms):
+                request = parse_guardian_control_message(message)
+                return make_guardian_control_ack(
+                    request, accepted=True, reason_code="ACKNOWLEDGED"
+                ).to_wire()
+
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(AckMultiplexer())
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=self.gateway,
+            control_coordinator=coordinator,
+        )
+        action = {
+            "schema_version": 1,
+            "message_type": "ACTION_AUTHORIZE",
+            "request_id": "action-1",
+            "body": {},
+        }
+        denied = service._handle_multiplexed_action(self.channel, action)
+        self.assertEqual(denied["message_type"], "ACTION_DENIED")
+        self.assertEqual(denied["body"]["reason_code"], "PEER_CONTROL_NOT_READY")
+        with patch.object(self.gateway, "handle_message", return_value={"message_type": "ACTION_AUTHORIZED"}) as handle:
+            decision = coordinator.notify_resumed(self.gateway.snapshot.__class__(
+                state=GuardianState.RUNNING,
+                epoch=5,
+                revision=9,
+                runtime_id="runtime-service-test",
+                action_gate_open=True,
+                startup_recovery_required=False,
+                interrupted_shutdown=False,
+                queued_request_ids=(),
+            ))
+            self.assertEqual(decision.value, "DELIVERED")
+            self.assertTrue(coordinator.action_gate_ready)
+            response = service._handle_multiplexed_action(self.channel, action)
+        handle.assert_called_once_with(self.channel, action)
+        self.assertEqual(response["message_type"], "ACTION_AUTHORIZED")
 
     def test_authentication_failure_does_not_serve_gateway_and_handshake_owns_handle(self):
         with (
