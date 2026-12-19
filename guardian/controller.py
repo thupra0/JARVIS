@@ -312,6 +312,32 @@ class GuardianController:
         with self._lock:
             return frozenset(self._unresolved_action_ids)
 
+    def record_action_denial(
+        self, *, request_id: str, reason_code: str
+    ) -> ControllerOperationResult:
+        """Persist an authenticated action denial without issuing a capability."""
+        if (
+            type(request_id) is not str
+            or not _REQUEST_ID_PATTERN.fullmatch(request_id)
+            or type(reason_code) is not str
+            or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", reason_code)
+        ):
+            return ControllerOperationResult(
+                False, "INVALID_ACTION_DENIAL_RECORD", self.snapshot()
+            )
+        with self._lock:
+            if not self._append_event_locked(
+                event_type=AuditEventType.ACTION_AUTHORIZATION_DENIED,
+                request_id=request_id,
+                reason_code=reason_code,
+            ):
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
+                )
+            return ControllerOperationResult(
+                True, "ACTION_DENIAL_RECORDED", self._snapshot_locked()
+            )
+
     def issue_action_capability(
         self,
         *,
