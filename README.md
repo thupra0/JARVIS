@@ -81,3 +81,10 @@ The Executor registry and in-process dispatcher now reject hostile Python subcla
 - Latest code/test commit: [66ffc4b](https://github.com/thupra0/JARVIS/commit/66ffc4b333c80c6329f6e63b6dcc677c8ed10a1b5aaec98b39ac0ba1b6293811). It additionally makes bounded output capture thread-safe and adds a concurrent aggregate-budget regression test.
 - Workflow [48596832027](https://github.com/thupra0/JARVIS/actions/runs/48596832027) checked the 361-test suite on all nine Windows/Python matrix jobs. All nine test steps report success; the workflow was still completing runner cleanup when this note was written. A full terminal workflow conclusion is not claimed here.
 - The test suite is hosted Windows CI, not execution on the owner's Windows 11 laptop. No real IPC, OS identity separation, key provisioning, worker isolation, hard cancellation, path/handle security or production action adapter has been validated.
+
+
+## Governance and release security
+
+- [Requirements-to-evidence traceability](docs/REQUIREMENTS_TRACEABILITY.md), including the 2026-12-19 governance reconciliation.
+- [Governance/release-control audit](docs/GOVERNANCE_RELEASE_CONTROL_AUDIT_2026-12-19.md).
+- [Full-history secret scan workflow](.github/workflows/secret-scan.yml). A workflow definition is not proof of a clean scan; see the traceability map for the latest verified run status.
