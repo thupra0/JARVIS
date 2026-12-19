@@ -198,7 +198,13 @@ These questions must be resolved before a production GuardianController or IPC i
 
 ### F3. IPC transport and server identity
 
-**Status: OPEN.** Compare Windows named pipes, local sockets and supported RPC options. The selected design must authenticate both directions: clients verify they are talking to the real Guardian endpoint, and Guardian verifies client identity/role. Endpoint squatting, remote access, stale endpoints and duplicate Guardian instances must be addressed.
+**Status: OWNER DECISION REQUIRED — recommendation recorded 2026-12-19.**
+
+Engineering recommendation: retain Windows named pipes as the primary production IPC candidate, subject to the constraints and acceptance matrix in `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`.
+
+Reasons: the current prototype already uses first-instance local named pipes, explicit DACLs, `PIPE_REJECT_REMOTE_CLIENTS`, server/client OS-token verification, exact process/session binding, HMAC framing and one-use action authorization. Windows named pipes provide the most direct service-oriented Windows path among the compared candidates. AF_UNIX and RPC remain viable alternatives, but neither has a JARVIS identity/endpoint prototype or acceptance suite.
+
+This is **not approved yet**. The owner must explicitly approve or reject named pipes as the production transport. The current prototype's same-user, availability, logon-SID, installed-service and Session 0 limitations remain open.
 
 ### F4. Authorization capability and retry semantics
 
