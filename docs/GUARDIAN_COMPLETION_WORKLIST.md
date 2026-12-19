@@ -53,18 +53,22 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 # 3. Secure communication (IPC)
 
-**Prototype foundations exist • production IPC remains**
+**Authenticated Executor action-channel prototype implemented • production Guardian IPC remains OPEN**
 
-- [x] Initial named-pipe and token-inspection prototypes.
-- [x] Strict server/client SID validation in the pipe ACL builder.
-- [x] Authenticated message-protocol groundwork.
-- [ ] Implement production Windows named-pipe communication.
-- [ ] Verify the connecting process identity.
-- [ ] Bind identities to actual Core and Executor roles.
-- [ ] Prevent impersonation and unauthorised connections.
-- [ ] Test race conditions, PID reuse, and handle cleanup.
+- [x] Create a first-instance local named-pipe prototype with explicit DACLs, reserved LOCAL namespace and `PIPE_REJECT_REMOTE_CLIENTS`.
+- [x] Verify the connected Guardian server token against the expected restricted service SID.
+- [x] Preflight the Executor process token before HELLO; validate provisioned user/AppContainer SIDs, Low integrity, exact process creation instance and pipe session; perform a second message-bound identity check.
+- [x] Establish a fresh per-connection HMAC session with strict framing, sequence, sender/recipient binding, replay and tamper rejection.
+- [x] Bind one-use action grants to exact Executor connection, request, operation, canonical action digest, epoch, runtime and expiry.
+- [x] Require authenticated Guardian ACTION_STARTED before the synthetic Executor handler may run; preserve ambiguous outcomes without automatic retry.
+- [ ] Owner decision: approve or reject Windows named pipes as the production IPC transport (OWNER_REVIEW.md §F3).
+- [ ] Add and verify logon-SID endpoint scoping and installed-service endpoint ownership.
+- [ ] Implement authenticated cross-process FREEZE/RESUME/DISENGAGE peer control with correlation, epoch and restart semantics.
+- [ ] Prove sustained/concurrent same-user flood resistance, endpoint-squatting resistance and emergency responsiveness.
+- [ ] Prove real Session 0 Guardian service ↔ interactive-session Executor communication on Windows 11.
+- [ ] Complete production identity/key provisioning, rotation/revocation and independent review.
 
-**Evidence / boundary:** the prototype creates a protected local named pipe, validates service/AppContainer token identity, binds the peer to PID plus process-creation time, and establishes fresh per-connection HMAC framing with sequence/replay checks. Hosted native probes cover the tested same-session path. Production service-to-interactive-session binding remains unproved: a real service normally runs in Session 0 while Executor is interactive. The Core/Executor identities have an approved offline prototype direction (distinct AppContainers), not production approval. Endpoint squatting, service endpoint authentication, handle theft/inheritance and full PID-reuse/race acceptance remain open.
+**Evidence / boundary:** current implementation is a named-pipe/HMAC prototype for the Executor action lifecycle, not a complete production Guardian IPC system. The Guardian coordinator ports for FREEZE, two-phase RESUME and DISENGAGE shutdown are not wired to authenticated cross-process control messages. The Executor client currently uses synchronous request/response; server-push control requires a reviewed receive multiplexer/correlation design. Same-user full-trust clients can reach the user-SID pipe ACE and must be rejected before HELLO; this is not endpoint inaccessibility. The prototype's three sequential rejection attempts do not establish flood resistance. Session 0 service operation, logon-SID ACLs, installed service identity/DACLs, protected key provisioning and owner-laptop acceptance remain open. See `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`.
 
 # 4. Secure key provisioning
 
