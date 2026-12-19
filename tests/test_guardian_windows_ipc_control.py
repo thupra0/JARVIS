@@ -164,6 +164,10 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         while coordinator._freeze_pending is not None and time.monotonic() < deadline:
             time.sleep(0.005)
         self.assertIsNone(coordinator._freeze_pending)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.UNAVAILABLE,
+        )
         self.assertFalse(coordinator.action_gate_ready)
         coordinator.detach(mux)
         self.assertIs(
