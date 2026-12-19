@@ -433,7 +433,7 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [x] Verify GitHub branch metadata and ruleset listing: `main` and `chatgpt-work` are unprotected; no repository rulesets are listed.
 
 ### Still open before production
-- [x] Trigger and inspect the Gitleaks full-history scan: run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) passed; **1,996 commits scanned, no leaks found**. The first wrapper-based run scanned only one commit and was superseded by the corrected CLI scan.
+- [x] Trigger and inspect the Gitleaks full-history scan: latest run [50517003676](https://github.com/thupra0/JARVIS/actions/runs/50517003676) passed; **2,004 commits scanned, no leaks found**. The first wrapper-based run scanned only one commit and was superseded by the corrected CLI scan.
 - [ ] Configure and verify `main` branch protection/rulesets: require PRs and successful Guardian safety/secret-scan checks; prevent force pushes and deletion; configure review rules compatible with the owner-selected reviewer arrangement.
 - [ ] Decide whether to appoint an independent reviewer. No reviewer has been selected; do not invent one or configure an approval requirement that makes the repository unmergeable without an appointed reviewer.
 - [ ] Manually inspect any private data, school/ERP materials and local runtime logs in the actual release inputs; Gitleaks is not a semantic privacy scanner and cannot inspect unprovided local files/logs.
