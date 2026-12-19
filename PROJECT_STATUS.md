@@ -39,15 +39,15 @@
 
 
 
-## 2026-12-20 — Same-process pre-auth pipe flood mitigation (verified)
+## 2026-12-20 — Pre-auth pipe flood and endpoint-collision hardening (verified)
 
-- `guardian/windows_identity.py`: added an OS-derived admission callback after obtaining the connected client's PID, process creation FILETIME and Windows session, but before AppContainer token inspection and before reading HELLO.
+- `guardian/windows_identity.py`: the server now obtains client PID/session from the pipe, then applies the admission callback before AppContainer token inspection and before reading HELLO. It also accounts for peers that exit before `OpenProcess` (creation-time sentinel 0) or before pipe-session lookup (session sentinel 0).
 - `guardian/windows_ipc.py`: carries the optional admission callback through the named-pipe handshake without changing the legacy no-callback call contract.
-- `guardian/windows_ipc_service.py`: adds a thread-safe, bounded sliding-window limiter: **16 attempts per process instance and 64 aggregate untrusted attempts per 60 seconds**, keyed by OS PID + process creation FILETIME + session, with at most 1,024 tracked process keys. The exact supervised Executor process instance is exempt from the untrusted-attempt budget.
-- GitHub Actions safety-core run **1138** verified the first per-process limiter: 12/12 jobs, 754 full-suite tests and 130 Guardian smoke tests per job.
-- The aggregate process-churn budget and exact-Executor exemption passed safety-core run **1149** on snapshot `a083443a4e86a752d4e5101572c9ff71510fba366824c6df7a4b5d1e79d96ba6`: **12/12 Windows/Python jobs**, **757 full-suite tests per job**, **130 Guardian smoke tests per job**. Focused suites: Windows identity **79**, Guardian Windows IPC service **18**, coordinator adapter **19**.
-- Full-history secret scan run **248** passed on the same source state before the final test-only assertion correction: **2,233 commits**, about **3.94 MB**, no leaks.
-- This remains partial availability mitigation. An attacker can still consume the 64 untrusted-attempt budget and repeatedly cause cheap pipe connect/disconnect work; endpoint squatting, sustained service-level flood and native multi-process stress remain open. This does not make the pipe inaccessible to same-user full-trust clients.
+- `guardian/windows_ipc_service.py`: uses a thread-safe bounded sliding-window limiter: **16 attempts per process instance and 64 aggregate untrusted attempts per 60 seconds**, keyed by OS PID + process creation FILETIME + session, with at most 1,024 tracked process keys. The exact supervised Executor process instance is exempt, so untrusted flood cannot exhaust its budget.
+- The service fails closed if first-instance pipe creation reports a name collision; it does not proceed to the client handshake against an existing endpoint. This detects endpoint squatting but does not prevent the resulting availability denial.
+- GitHub Actions safety-core run **1160** on commit `80efb91813adddb748cb2ac521510b5315c627a4bba8ba116d1a466db1867ba6`: **12/12 Windows/Python jobs passed**, **762 full-suite tests per job**, **130 Guardian smoke tests per job**. Focused suites: Windows identity **81**, Guardian Windows IPC service **21**, coordinator adapter **19**, multiplexer **16**, Executor client/runtime **17 each**, end-to-end **46**.
+- Full-history secret scan run **268** passed on the same commit: **2,253 commits scanned**, about **3.96 MB**, no leaks.
+- Residual availability risks: a same-user attacker can still cause up to 64 untrusted pipe connection attempts per 60-second window and cheap connect/disconnect work; first-instance collision still prevents Guardian from starting if an attacker squats the static name before service creation. Sustained native flood, endpoint namespace redesign and independent Windows 11 acceptance remain open.
 - No production service installation, elevation, protected-action activation or merge to `main`.
 
 
