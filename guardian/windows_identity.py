@@ -1639,9 +1639,12 @@ def receive_guardian_hello_and_verify(
     if type(expected) is not WindowsPipePeerExpectation:
         raise TypeError("expected must be a WindowsPipePeerExpectation")
     try:
-        process_identity = verify_named_pipe_client_process(
-            pipe_handle, expected, preflight_admission=preflight_admission
-        )
+        if preflight_admission is None:
+            process_identity = verify_named_pipe_client_process(pipe_handle, expected)
+        else:
+            process_identity = verify_named_pipe_client_process(
+                pipe_handle, expected, preflight_admission=preflight_admission
+            )
     except Exception as authentication_error:
         try:
             _disconnect_after_protocol_error(
