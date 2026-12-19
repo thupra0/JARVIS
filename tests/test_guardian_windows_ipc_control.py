@@ -238,7 +238,7 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         coordinator = GuardianIpcControlCoordinator()
         coordinator.attach(mux)
         self.assertIs(
-            coordinator.begin_graceful_shutdown(_snapshot(), request_id="owner-confirmed-9"),
+            coordinator.begin_graceful_shutdown(_snapshot(GuardianState.DISENGAGING, 4), request_id="owner-confirmed-9"),
             ShutdownStartDecision.REQUESTED,
         )
         request = mux.calls[0][0]
@@ -455,7 +455,7 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         thread = threading.Thread(
             target=lambda: results.append(
                 coordinator.begin_graceful_shutdown(
-                    _snapshot(), request_id="old-session-shutdown"
+                    _snapshot(GuardianState.DISENGAGING, 4), request_id="old-session-shutdown"
                 )
             )
         )
@@ -491,7 +491,7 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         coordinator = GuardianIpcControlCoordinator()
         coordinator.attach(_FakeMultiplexer())
         self.assertIs(
-            coordinator.begin_graceful_shutdown(_snapshot(), request_id=""),
+            coordinator.begin_graceful_shutdown(_snapshot(GuardianState.DISENGAGING, 4), request_id=""),
             ShutdownStartDecision.UNAVAILABLE,
         )
 
