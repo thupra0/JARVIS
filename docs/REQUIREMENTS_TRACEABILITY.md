@@ -1,6 +1,6 @@
 # JARVIS — Requirements-to-Evidence Traceability
 
-Last reviewed: 2026-12-08
+Last reviewed: 2026-12-19
 Branch: `chatgpt-work`
 Scope: current tracked source tree on chatgpt-work, including the serialized in-process Guardian controller core and hosted policy/controller CI.
 
@@ -156,3 +156,46 @@ The CI workflow now triggers on changes to `guardian/**`, `tests/**`, or the wor
 The standalone Windows harnesses are intentionally excluded from `python -m unittest discover -s tests -t .` and from the automatic Guardian policy workflow. The owner-reported local runs must not be conflated with hosted CI. G-22 does not close the process-creation coverage, creator-death, descendant escape, same-user identity or shutdown evidence requirements.
 
 For current implementation inventory and the full operational verdict, see `docs/GUARDIAN_READINESS_MATRIX.md`.
+
+
+---
+
+## Governance and release-control reconciliation — 2026-12-19
+
+This section supersedes the older governance status notes above where they conflict. The older requirement inventory is retained as historical evidence; it must not be used as a current implementation inventory without rechecking the current source tree.
+
+**Repository snapshot at start of this reconciliation:** `chatgpt-work` at `3bc40c14193d6f813bb28aa5785c7abf2ee720e29b1209ab2efd4c579500b030`.
+
+| ID | Governance requirement | Current evidence | Status |
+|---|---|---|---|
+| GOV-01 | Project rules, architecture and owner decisions agree | Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`; project rules now explicitly reference the same-user threat model and exclusions already recorded in DECISIONS §9 and OWNER_REVIEW §F1. Architecture continues to describe AppContainer and IPC as prototypes, not production proof. | Policy/document alignment updated; recheck after future owner decisions. |
+| GOV-02 | Same-user standard-user malware is in scope | `DECISIONS.md` §9 and `OWNER_REVIEW.md` §F1; restated in `PROJECT_RULES.md`. | Confirmed and documented. |
+| GOV-03 | Local administrator/kernel compromise and arbitrary code execution inside Guardian are explicit exclusions | `DECISIONS.md` §9; restated in `PROJECT_RULES.md`. | Confirmed and documented. |
+| GOV-04 | Requirements map to implementation, tests and evidence | This traceability document plus `docs/GUARDIAN_READINESS_MATRIX.md` and `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md`. This addendum refreshes the governance/release-control rows; detailed implementation rows still require ongoing source-level reconciliation. | Maintained; not a claim that every row is production-proven. |
+| GOV-05 | Work occurs on an approved feature/review branch; history is preserved | Changes in this checkpoint are committed only to `chatgpt-work`; no merge, rebase or force-push. | Confirmed for this checkpoint. |
+| GOV-06 | Owner approval precedes any merge to `main` | `PROJECT_RULES.md`, `DECISIONS.md` §6 and repository README contribution policy. No merge was performed. | Policy confirmed; no merge requested or performed. |
+| GOV-07 | Branch protection and required review/CI policies are active before production | GitHub branch API reported `protected: false` for `main` and `chatgpt-work`; all listed branches were unprotected. Repository rulesets endpoint returned an empty list. The branch-protection endpoint returned HTTP 403 (integration lacks administration access). | **OPEN / BLOCKED.** Owner must configure and verify rules in GitHub Settings. Do not claim protection is enabled. |
+| GOV-08 | Full-history secret scan is completed and findings resolved | Added `.github/workflows/secret-scan.yml`, using pinned checkout and Gitleaks action revisions, full-history checkout, read-only repository permission, no PR comments and no report artifact upload. | **PENDING FIRST SUCCESSFUL RUN.** A workflow definition is not scan evidence. Record the run and investigate every finding before release. |
+| GOV-09 | No secrets/private or school/ERP data in source or ordinary logs | `.gitignore` excludes environment files and logs; project rules and architecture prohibit secrets and school/ERP data in prompts, source, project files and ordinary logs. Gitleaks will scan Git history for detectable secret patterns. A scanner cannot prove absence of all personal/private data or inspect unprovided local runtime logs. | **PARTIAL.** Requires clean full-history scan plus manual review of any data/log sources used for release. |
+| GOV-10 | Exact release commit and dependency versions are recorded | CI workflows pin GitHub Actions by immutable commit SHA; `PROJECT_RULES.md` now requires release-candidate commit and dependency/tool version records. No production release candidate currently exists. | Policy in place; release record is not yet applicable. |
+| GOV-11 | Rollback plan and verified release-configuration backup exist | No production installer, production service configuration or release candidate currently exists. | **NOT YET APPLICABLE / OPEN BEFORE DEPLOYMENT.** Must be completed and restore-tested before production installation. |
+| GOV-12 | All tooling remains within ₹0 budget | `PROJECT_RULES.md` states ₹0 and prohibits paid APIs, subscriptions, hosting, software and billing. The secret scanner is a free action for a personal-account repository; no license or paid service is configured. | Confirmed for this change; recheck future tools and account-tier limits. |
+
+### Required owner action before production
+
+1. Configure a `main` branch ruleset/protection requiring pull requests, required passing CI and secret-scan checks, no force pushes/deletion, and review settings compatible with the owner-selected reviewer arrangement.
+2. Resolve the fact that no independent reviewer has been appointed before setting a non-zero required-approval count; the owner must select a reviewer or explicitly decide the review policy.
+3. Verify the protection/ruleset settings from GitHub after saving them. The connected GitHub integration used for this review could read branch metadata but its branch-protection endpoint returned HTTP 403, so no protection settings were changed.
+4. Wait for the new Gitleaks workflow to complete on the full-history checkout. Review findings without copying secret values into issues, chat, logs or commits. Revoke/rotate any confirmed live credential immediately; do not rewrite history without explicit owner approval.
+5. Before any production deployment, create and restore-test the release-configuration backup and rollback procedure.
+
+### Secret-scan workflow contract
+
+- Workflow: `.github/workflows/secret-scan.yml`.
+- Triggers: every branch push, pull requests, weekly schedule and manual dispatch.
+- Checkout: full history (`fetch-depth: 0`), immutable action revision.
+- Permissions: repository contents read-only.
+- Output handling: PR comments and SARIF artifact upload disabled to reduce accidental exposure.
+- Scope: Git history available to the checkout; this is not a scanner for local untracked files, external logs, private data semantics, or credentials held only in connected services.
+
+A successful workflow run is evidence of a scan only for the refs and commit graph fetched by that run. It does not by itself prove the absence of all sensitive data.
