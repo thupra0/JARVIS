@@ -136,3 +136,16 @@ These are not cleared by the new tests.
 **Guardian is not production-ready.** The state/controller and IPC/process prototypes are substantial, and the 699-test hosted suite is green, but the production OS trust boundary, installed service, key custody, authenticated storage, cross-process emergency controls, process containment, human-authentication providers and complete adversarial acceptance are still missing.
 
 Do not enable protected actions or merge this branch into `main` on the strength of this checkpoint.
+
+
+## External Windows contract cross-check
+
+The following Microsoft platform documentation was checked against the prototype's stated assumptions:
+
+- [Named Pipe Security and Access Rights](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights) warns that `FILE_GENERIC_WRITE` includes `FILE_CREATE_PIPE_INSTANCE`; pipe ACLs should use individual rights where instance creation must be denied. The JARVIS pipe code uses an explicit narrow access mask and the existing RT-28 regression history should remain part of the acceptance suite.
+- [Impersonating a Named Pipe Client](https://learn.microsoft.com/en-us/windows/win32/ipc/impersonating-a-named-pipe-client) and [ImpersonateNamedPipeClient](https://learn.microsoft.com/en-us/windows/desktop/api/namedpipeapi/nf-namedpipeapi-impersonatenamedpipeclient) specify that the server impersonates the identity associated with the last message read. JARVIS therefore reads a bounded fixed HELLO before inspecting the client token and treats RevertToSelf failure as process-fatal. This ordering must be preserved in any future refactor.
+- [AppContainer Isolation](https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation) describes process, file, network and credential isolation as least-privilege controls. It supports the chosen prototype direction but does not replace JARVIS's same-user adversarial tests of process-object rights, handle duplication/inheritance, role confusion and deployment compatibility.
+- [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) documents default child-process association and also notes that processes created through `Win32_Process.Create` are not automatically associated with the job; breakaway flags can also change inheritance. Therefore, a Job Object alone is not proof of complete descendant accounting. JARVIS's WMI/external creation-route, creator-death and descendant-inventory gates remain necessary.
+- [Restricted service SID documentation](https://learn.microsoft.com/en-us/windows/desktop/api/winsvc/ns-winsvc-service_sid_info) confirms that `SERVICE_SID_TYPE_RESTRICTED` adds the service SID to the restricted SID list. Configuring and inspecting the SID is still not equivalent to installing the service with hardened service-object/process DACLs and proving same-user denial on the target Windows 11 machine.
+
+These references validate platform constraints, not JARVIS implementation or local-machine acceptance.
