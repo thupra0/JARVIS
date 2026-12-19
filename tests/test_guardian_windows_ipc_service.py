@@ -7,10 +7,11 @@ import unittest
 from unittest import mock
 from unittest.mock import patch
 
-from guardian.contracts import GuardianSnapshot, GuardianState
+from guardian.contracts import AuthenticatedExecutorConnection, GuardianSnapshot, GuardianState
 from guardian.ipc_control import make_guardian_control_ack, parse_guardian_control_message
 from guardian.windows_identity import (
     WindowsPipePeerExpectation,
+    WindowsPipePeerIdentity,
     WindowsPeerIdentityError,
 )
 from guardian.windows_ipc import GuardianExecutorChannel
@@ -38,6 +39,34 @@ EXPECTED = WindowsPipePeerExpectation(
     process_creation_time_100ns=123456789,
     session_id=1,
 )
+
+
+def make_authenticated_channel():
+    session = AuthenticatedSession(
+        key=b"t" * 32,
+        session_id="test-session",
+        local_id="guardian",
+        peer_id="executor",
+    )
+    peer = WindowsPipePeerIdentity(
+        user_sid="S-1-5-21-100",
+        appcontainer_sid="S-1-15-2-100",
+        integrity_rid=0x1000,
+        is_appcontainer=True,
+        process_id=123,
+        process_creation_time_100ns=456,
+        session_id=1,
+    )
+    connection = AuthenticatedExecutorConnection(
+        executor_id="executor-test",
+        connection_id="connection-test",
+    )
+    return GuardianExecutorChannel(
+        pipe_handle=999,
+        session=session,
+        peer_identity=peer,
+        executor_connection=connection,
+    )
 
 
 def make_gateway(control_coordinator=None):
@@ -296,9 +325,12 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             "request_id": "action-1",
             "body": {},
         }
-        denied = service._handle_multiplexed_action(self.channel, action)
+        authenticated_channel = make_authenticated_channel()
+        revision_before = gateway.snapshot.revision
+        denied = service._handle_multiplexed_action(authenticated_channel, action)
         self.assertEqual(denied["message_type"], "ACTION_DENIED")
         self.assertEqual(denied["body"]["reason_code"], "PEER_CONTROL_NOT_READY")
+        self.assertGreater(gateway.snapshot.revision, revision_before)
         with patch.object(gateway, "handle_message", return_value={"message_type": "ACTION_AUTHORIZED"}) as handle:
             decision = coordinator.notify_resumed(GuardianSnapshot(
                 state=GuardianState.RUNNING,
@@ -312,8 +344,8 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             ))
             self.assertEqual(decision.value, "DELIVERED")
             self.assertTrue(coordinator.action_gate_ready)
-            response = service._handle_multiplexed_action(self.channel, action)
-        handle.assert_called_once_with(self.channel, action)
+            response = service._handle_multiplexed_action(authenticated_channel, action)
+        handle.assert_called_once_with(authenticated_channel, action)
         self.assertEqual(response["message_type"], "ACTION_AUTHORIZED")
 
     def test_authentication_failure_does_not_serve_gateway_and_handshake_owns_handle(self):
