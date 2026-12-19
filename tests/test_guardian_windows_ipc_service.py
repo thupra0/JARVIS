@@ -58,7 +58,7 @@ def make_authenticated_channel():
         session_id=1,
     )
     connection = AuthenticatedExecutorConnection(
-        executor_id="executor-test",
+        principal_id="executor-test",
         connection_id="connection-test",
     )
     return GuardianExecutorChannel(
