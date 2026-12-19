@@ -1843,8 +1843,10 @@ def verify_named_pipe_client_process(
 
     This process-handle preflight prevents a same-user non-AppContainer client
     from holding the single pipe instance while the server waits for a message.
-    The pipe PID is read both before and after token inspection, and the opened
-    process handle supplies the creation time and session identity.
+    The pipe PID and session are read before opening the process. The retained
+    process handle supplies the creation time; if the client exits before it can
+    be opened, the admission hook still counts the attempt with a zero-time
+    sentinel before the original open error is returned.
     """
     if type(expected) is not WindowsPipePeerExpectation:
         raise TypeError("expected must be a WindowsPipePeerExpectation")
