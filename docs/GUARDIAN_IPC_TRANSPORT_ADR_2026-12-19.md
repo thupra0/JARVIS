@@ -3,7 +3,7 @@
 - Repository: `thupra0/JARVIS`
 - Working branch: `chatgpt-work`
 - Date: 2026-12-19
-- Status: **ENGINEERING RECOMMENDATION — OWNER DECISION REQUIRED**
+- Status: **OWNER-APPROVED TRANSPORT SELECTION — PRODUCTION ACCEPTANCE OPEN**
 - Scope: local Guardian ↔ Executor authenticated IPC. This record does not approve production deployment or protected actions.
 
 ## 1. Decision summary
@@ -69,7 +69,7 @@ The selected named-pipe design must retain and prove all of the following before
 
 The current authenticated channel handles Executor action lifecycle messages (`ACTION_AUTHORIZE`, `ACTION_EXECUTE`, `ACTION_ABORT`, `ACTION_COMPLETE`). It does **not** yet carry the Guardian coordinator ports as a complete, integrated cross-process control protocol.
 
-The transport-neutral envelope contract exists in `guardian/ipc_control.py`, with 12 focused test cases in `tests/test_guardian_ipc_control.py`. It models FREEZE, RESUME and SHUTDOWN requests/acknowledgements, binds messages to runtime ID/epoch/request ID, rejects mismatched acknowledgements, and does not treat SHUTDOWN_ACK as termination evidence. A reusable receive-pump/multiplexer now exists in `ipc/multiplexer.py`, with seven focused concurrency, correlation, capacity and fail-closed tests in `tests/test_ipc_multiplexer.py`. Both test modules are wired into the Guardian CI workflow. Their exact repository tests and hosted workflow result have not yet been verified. Neither module is integrated into the live Guardian coordinator ports, service loop or Executor client.
+The transport-neutral envelope contract exists in `guardian/ipc_control.py`, with 12 focused test cases in `tests/test_guardian_ipc_control.py`. It models FREEZE, RESUME and SHUTDOWN requests/acknowledgements, binds messages to runtime ID/epoch/request ID, rejects mismatched acknowledgements, and does not treat SHUTDOWN_ACK as termination evidence. A reusable receive-pump/multiplexer now exists in `ipc/multiplexer.py`. A security-hardening pass adds serialized writes, an explicit inbound request/response allowlist, bounded inbound dispatch workers and queue, and connection retirement after a bounded request count so request-ID replay tracking cannot grow without limit. Ten focused tests cover duplex correlation, same-ID opposite-direction traffic, allowlist rejection, slow-handler receive progress, connection retirement, capacity and fail-closed handling. The exact repository tests and hosted workflow result must be checked against the current branch head before claiming CI verification. Neither module is integrated into the live Guardian coordinator ports, service loop or Executor client.
 
 The next protocol increment must implement and test these distinct transitions:
 
