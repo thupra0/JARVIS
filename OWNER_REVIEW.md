@@ -198,9 +198,9 @@ These questions must be resolved before a production GuardianController or IPC i
 
 ### F3. IPC transport and server identity
 
-**Owner decision (2026-12-19): APPROVED.** Windows named pipes are approved as JARVIS's production IPC transport candidate, subject to the security constraints and acceptance gates in `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`.
+**Owner decision (2026-12-19): APPROVED.** Windows named pipes are approved as JARVIS's selected IPC transport, subject to the security constraints and acceptance gates in `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`.
 
-Engineering recommendation: retain Windows named pipes as the primary production IPC candidate, subject to the constraints and acceptance matrix in `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`.
+Implementation direction: continue the existing Windows named-pipe implementation, subject to the constraints and acceptance matrix in `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`.
 
 Reasons: the current prototype already uses first-instance local named pipes, explicit DACLs, `PIPE_REJECT_REMOTE_CLIENTS`, server/client OS-token verification, exact process/session binding, HMAC framing and one-use action authorization. Windows named pipes provide the most direct service-oriented Windows path among the compared candidates. AF_UNIX and RPC remain viable alternatives, but neither has a JARVIS identity/endpoint prototype or acceptance suite.
 
