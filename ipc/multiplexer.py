@@ -50,6 +50,7 @@ class AuthenticatedMessageMultiplexer:
         max_inbound_queue: int = 32,
         max_requests_per_connection: int = 4096,
         default_timeout_ms: int = 5000,
+        receive_timeout_ms: int = 120000,
     ) -> None:
         if not callable(getattr(channel, "send_message", None)) or not callable(
             getattr(channel, "receive_message", None)
@@ -67,6 +68,7 @@ class AuthenticatedMessageMultiplexer:
             ("max_inbound_queue", max_inbound_queue, 1024),
             ("max_requests_per_connection", max_requests_per_connection, 1_000_000),
             ("default_timeout_ms", default_timeout_ms, 120000),
+            ("receive_timeout_ms", receive_timeout_ms, 120000),
         ):
             if type(value) is not int or not 1 <= value <= maximum:
                 raise ValueError(f"{name} is out of range")
@@ -75,6 +77,7 @@ class AuthenticatedMessageMultiplexer:
         self._max_pending = max_pending
         self._max_requests = max_requests_per_connection
         self._timeout = default_timeout_ms
+        self._receive_timeout = receive_timeout_ms
         self._lock = threading.RLock()
         self._write_lock = threading.Lock()
         self._pending: dict[str, _PendingResponse] = {}
@@ -178,7 +181,7 @@ class AuthenticatedMessageMultiplexer:
                 # GuardianExecutorChannel closes itself on any receive error,
                 # including TimeoutError. Treat an idle read deadline as a
                 # terminal session timeout; never pretend the channel survived.
-                incoming = self._channel.receive_message(timeout_ms=self._timeout)
+                incoming = self._channel.receive_message(timeout_ms=self._receive_timeout)
                 envelope = self._validate_envelope(incoming)
                 request_id, kind = envelope["request_id"], envelope["message_type"]
                 with self._lock:
