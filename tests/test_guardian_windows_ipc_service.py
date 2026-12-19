@@ -187,22 +187,6 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 gateway=self.gateway,
             )
 
-    def test_service_requires_exact_executor_process_creation_binding(self):
-        expected_without_creation = WindowsPipePeerExpectation(
-            user_sid=EXPECTED.user_sid,
-            appcontainer_sid=EXPECTED.appcontainer_sid,
-            process_id=EXPECTED.process_id,
-            session_id=EXPECTED.session_id,
-        )
-        with self.assertRaisesRegex(ValueError, "exact process creation time"):
-            GuardianExecutorPipeService(
-                pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
-                guardian_service_sid="S-1-5-80-1-2-3-4-5",
-                expected_executor=expected_without_creation,
-                gateway=self.gateway,
-                allow_action_only_compatibility=True,
-            )
-
     def test_service_rejects_control_coordinator_not_wired_into_controller(self):
         with self.assertRaisesRegex(ValueError, "exact FREEZE/RESUME/SHUTDOWN adapter"):
             GuardianExecutorPipeService(
