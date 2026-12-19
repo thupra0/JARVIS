@@ -188,6 +188,10 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         while not mux.closed and time.monotonic() < deadline:
             time.sleep(0.005)
         self.assertTrue(mux.closed)
+        deadline = time.monotonic() + 1
+        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertIsNone(coordinator._freeze_pending)
         self.assertFalse(coordinator.action_gate_ready)
 
     def test_misbound_control_ack_retires_authenticated_session(self):
@@ -207,6 +211,10 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         while not mux.closed and time.monotonic() < deadline:
             time.sleep(0.005)
         self.assertTrue(mux.closed)
+        deadline = time.monotonic() + 1
+        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertIsNone(coordinator._freeze_pending)
         self.assertFalse(coordinator.action_gate_ready)
 
     def test_well_formed_negative_ack_keeps_gate_closed_without_protocol_teardown(self):
