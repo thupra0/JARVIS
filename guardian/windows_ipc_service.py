@@ -170,15 +170,7 @@ class GuardianExecutorPipeService:
     def _handle_multiplexed_action(self, channel, message):
         """Do not accept action traffic until this exact peer resumed."""
         if self._control_coordinator is None or not self._control_coordinator.action_gate_ready:
-            request_id = message.get("request_id", "invalid-request")
-            if type(request_id) is not str or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", request_id):
-                request_id = "invalid-request"
-            return {
-                "schema_version": 1,
-                "message_type": "ACTION_DENIED",
-                "request_id": request_id,
-                "body": {"reason_code": "PEER_CONTROL_NOT_READY"},
-            }
+            return self._gateway.deny_peer_not_ready(channel, message)
         return self._gateway.handle_message(channel, message)
 
     def serve_next_connection(
