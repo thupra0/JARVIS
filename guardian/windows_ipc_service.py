@@ -183,6 +183,7 @@ class GuardianExecutorPipeService:
         *,
         timeout_ms: int = 5000,
         max_messages: int = 512,
+        receive_timeout_ms: int = 120000,
     ) -> GuardianIpcServiceResult:
         """Accept at most one client and serve a bounded number of messages.
 
@@ -195,6 +196,8 @@ class GuardianExecutorPipeService:
             raise ValueError("timeout_ms must be between 1 and 120000")
         if type(max_messages) is not int or not 1 <= max_messages <= _MAX_MESSAGES_PER_CONNECTION:
             raise ValueError("max_messages is out of range")
+        if type(receive_timeout_ms) is not int or not 1 <= receive_timeout_ms <= 120000:
+            raise ValueError("receive_timeout_ms must be between 1 and 120000")
 
         if not self._serve_lock.acquire(blocking=False):
             return GuardianIpcServiceResult(False, 0, "SERVICE_SESSION_ALREADY_ACTIVE")
