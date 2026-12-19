@@ -68,7 +68,7 @@ The newly added duplicate test file was removed in cleanup commit `652ec39618d07
 
 ### 2. Hosted verification
 
-The initial hosted run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083) passed 12/12 jobs and 699 tests per job on the temporary tree containing the duplicate test module. That run is superseded for the final tree by the post-cleanup run [50515330254](https://github.com/thupra0/JARVIS/actions/runs/50515330254), which is currently the verification target for the cleaned branch.
+The initial hosted run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083) passed 12/12 jobs and 699 tests per job on the temporary tree containing the duplicate test module. That run is superseded for the final tree by post-cleanup run [50515330254](https://github.com/thupra0/JARVIS/actions/runs/50515330254), which completed **12/12 jobs successfully** with **688 full-suite tests per job**, Python 3.11–3.14 and three repetitions per version. Focused Guardian backup/recovery, smoke, authenticated IPC framing, static-boundary, Windows identity, AppContainer, IPC service, action gateway, Executor lifecycle and end-to-end tests passed. Repository-wide Python compile passed. Windows Job Object adapter/failure-path harnesses, AppContainer identity/process-object probes, native named-pipe peer probe and AppContainer launch probe passed. This remains hosted Windows evidence, not owner-laptop acceptance or production integration.
 
 ## Production blockers confirmed by source review
 
@@ -105,7 +105,7 @@ These are not cleared by the new tests.
 - Created and removed: temporary duplicate `tests/test_guardian_recovery_password.py`; it is not present in the final tree.
 - Final retained test coverage: existing `tests/test_recovery_password.py` and `tests/test_disengaged_recovery.py`.
 - Modified: no production Guardian modules and no retained test modules. Documentation files record this review and the corrected evidence.
-- Final-tree CI target: [run 50515330254](https://github.com/thupra0/JARVIS/actions/runs/50515330254); the result will be recorded after all jobs complete.
+- Final-tree CI evidence: [run 50515330254](https://github.com/thupra0/JARVIS/actions/runs/50515330254), **12/12 jobs passed**, **688 tests per job**.
 - Not run here: local Windows 11 acceptance, real SCM service installation, administrator-only setup, real Core/Executor deployment, external ERP access, and independent third-party review.
 
 ## Verdict
