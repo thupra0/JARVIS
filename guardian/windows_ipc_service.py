@@ -46,9 +46,9 @@ _MAX_PIPE_BUFFER = 1024 * 1024
 class _PeerProcessAttemptLimiter:
     """Bound repeated pipe handshakes from one OS process instance.
 
-    The key is PID + creation FILETIME + session, never a caller-supplied HELLO
-    value. This is a per-process throttle, not a claim of global flood immunity:
-    an attacker able to spawn many processes can still create distinct keys.
+    The per-process key is PID + creation FILETIME + session, never HELLO data.
+    A second aggregate budget caps all untrusted process instances in the
+    service window, preventing PID churn from multiplying the budget.
     """
 
     def __init__(
@@ -57,6 +57,7 @@ class _PeerProcessAttemptLimiter:
         max_attempts: int = 16,
         window_seconds: float = 60.0,
         max_entries: int = 1024,
+        max_global_attempts: int = 64,
         clock=None,
     ) -> None:
         if type(max_attempts) is not int or not 1 <= max_attempts <= 1024:
@@ -65,14 +66,18 @@ class _PeerProcessAttemptLimiter:
             raise ValueError("window_seconds must be between 0 and 3600")
         if type(max_entries) is not int or not 1 <= max_entries <= 65536:
             raise ValueError("max_entries must be between 1 and 65536")
+        if type(max_global_attempts) is not int or not 1 <= max_global_attempts <= 65536:
+            raise ValueError("max_global_attempts must be between 1 and 65536")
         if clock is not None and not callable(clock):
             raise TypeError("clock must be callable or None")
         self._max_attempts = max_attempts
         self._window_seconds = float(window_seconds)
         self._max_entries = max_entries
+        self._max_global_attempts = max_global_attempts
         self._clock = clock or time.monotonic
         self._lock = threading.Lock()
         self._attempts = OrderedDict()
+        self._global_attempts = deque()
 
     def allow(self, process_id: int, creation_time_100ns: int, session_id: int) -> bool:
         if type(process_id) is not int or process_id <= 0:
@@ -91,9 +96,15 @@ class _PeerProcessAttemptLimiter:
             cutoff = now - self._window_seconds
             while attempts and attempts[0] <= cutoff:
                 attempts.popleft()
-            allowed = len(attempts) < self._max_attempts
+            while self._global_attempts and self._global_attempts[0] <= cutoff:
+                self._global_attempts.popleft()
+            allowed = (
+                len(attempts) < self._max_attempts
+                and len(self._global_attempts) < self._max_global_attempts
+            )
             if allowed:
                 attempts.append(now)
+                self._global_attempts.append(now)
             self._attempts.move_to_end(key)
             while len(self._attempts) > self._max_entries:
                 self._attempts.popitem(last=False)
@@ -150,6 +161,8 @@ class GuardianExecutorPipeService:
             raise ValueError("Guardian service requires the exact launched Executor process instance")
         if expected_executor.session_id is None:
             raise ValueError("Guardian service requires the Executor's verified Windows session ID")
+        if expected_executor.process_creation_time_100ns is None:
+            raise ValueError("Guardian service requires the Executor's exact process creation time")
         if type(gateway) is not GuardianActionGateway:
             raise TypeError("gateway must be an exact GuardianActionGateway")
         if type(allow_action_only_compatibility) is not bool:
@@ -226,6 +239,21 @@ class GuardianExecutorPipeService:
             output_buffer_bytes=output_buffer_bytes,
         )
 
+    def _admit_pipe_peer(
+        self, process_id: int, creation_time_100ns: int, session_id: int
+    ) -> bool:
+        """Exempt only the exact supervised Executor; throttle every other peer."""
+        expected = self._expected_executor
+        if (
+            process_id == expected.process_id
+            and creation_time_100ns == expected.process_creation_time_100ns
+            and session_id == expected.session_id
+        ):
+            return True
+        return self._peer_attempt_limiter.allow(
+            process_id, creation_time_100ns, session_id
+        )
+
     def _handle_multiplexed_action(self, channel, message):
         """Do not accept action traffic until this exact peer resumed."""
         if self._control_coordinator is None or not self._control_coordinator.action_gate_ready:
@@ -281,7 +309,7 @@ class GuardianExecutorPipeService:
                 transferred_handle,
                 expected_executor=self._expected_executor,
                 timeout_ms=timeout_ms,
-                preflight_admission=self._peer_attempt_limiter.allow,
+                preflight_admission=self._admit_pipe_peer,
             )
             accepted = True
             if self._control_coordinator is None:
