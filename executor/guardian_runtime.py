@@ -13,6 +13,12 @@ from dataclasses import dataclass
 from typing import Mapping
 
 from executor.dispatcher import DispatchResult, DispatchStatus, InProcessDispatcher
+from guardian.ipc_control import (
+    GuardianControlMessage,
+    GuardianControlType,
+    make_guardian_control_ack,
+    parse_guardian_control_message,
+)
 from executor.registry import (
     OperationRegistry,
     OperationRisk,
@@ -85,15 +91,26 @@ class GuardianBoundExecutor:
 
         self._client = guardian_client
         self._lock = threading.Lock()
+        self._control_lock = threading.RLock()
+        self._control_running = threading.Event()
+        self._control_state = "FROZEN"
+        self._control_runtime_id: str | None = None
+        self._control_epoch: int | None = None
+        self._control_seen: dict[str, tuple[tuple[object, ...], bool, str]] = {}
         self._current: _DispatchExchange | None = None
+        guarded_handlers = {
+            operation_id: self._guard_handler(handler)
+            for operation_id, handler in handlers.items()
+        }
         self._dispatcher = InProcessDispatcher(
             registry,
-            handlers,
+            guarded_handlers,
             authorizer=self._authorize,
             start_callback=self._start,
             rate_per_second=rate_per_second,
             burst_capacity=burst_capacity,
         )
+        self._client.set_control_handler(self._handle_guardian_control)
 
     @property
     def connected(self) -> bool:
@@ -113,6 +130,10 @@ class GuardianBoundExecutor:
     ) -> DispatchResult:
         """Run one request; the local handler is unreachable before ACTION_STARTED."""
         with self._lock:
+            if not self._client.connected:
+                return self._denied_result(proposal, "GUARDIAN_NOT_CONNECTED")
+            if not self._control_running.is_set():
+                return self._denied_result(proposal, "EXECUTOR_CONTROL_GATE_CLOSED")
             exchange = _DispatchExchange(request_id=secrets.token_hex(16))
             self._current = exchange
             try:
@@ -179,6 +200,84 @@ class GuardianBoundExecutor:
                 return self._unresolved_result(proposal, "INVALID_GUARDIAN_COMPLETION_ACK")
 
             return result
+
+    def _guard_handler(self, handler):
+        def guarded(context, parameters):
+            # This is the Executor handler-entry gate. A FREEZE received after
+            # ACTION_STARTED but before local handler entry prevents invocation.
+            if not self._control_running.is_set():
+                raise RuntimeError("EXECUTOR_CONTROL_GATE_CLOSED")
+            context.checkpoint()
+            if not self._control_running.is_set():
+                raise RuntimeError("EXECUTOR_CONTROL_GATE_CLOSED")
+            return handler(context, parameters)
+        return guarded
+
+    def _handle_guardian_control(self, value):
+        request = parse_guardian_control_message(value)
+        accepted = False
+        reason = "CONTROL_REJECTED"
+        fingerprint = (
+            request.message_type.value,
+            request.runtime_id,
+            request.epoch,
+            tuple(sorted(request.body.items())),
+        )
+        with self._control_lock:
+            prior = self._control_seen.get(request.request_id)
+            if prior is not None:
+                prior_fingerprint, prior_accepted, prior_reason = prior
+                if prior_fingerprint == fingerprint:
+                    accepted, reason = prior_accepted, prior_reason
+                else:
+                    reason = "CONTROL_REQUEST_ID_REUSED"
+            elif len(self._control_seen) >= 512:
+                reason = "CONTROL_REQUEST_BUDGET_EXHAUSTED"
+            elif self._control_runtime_id is not None and request.runtime_id != self._control_runtime_id:
+                reason = "CONTROL_RUNTIME_ID_MISMATCH"
+            elif request.message_type is GuardianControlType.FREEZE:
+                if self._control_state == "DISENGAGED":
+                    reason = "EXECUTOR_DISENGAGED"
+                elif self._control_epoch is not None and request.epoch < self._control_epoch:
+                    reason = "STALE_CONTROL_EPOCH"
+                else:
+                    self._control_runtime_id = request.runtime_id
+                    self._control_epoch = request.epoch
+                    self._control_state = "FROZEN"
+                    self._control_running.clear()
+                    accepted, reason = True, "ACKNOWLEDGED"
+            elif request.message_type is GuardianControlType.RESUME:
+                prior_epoch = request.body["prior_frozen_epoch"]
+                if self._control_runtime_id is None:
+                    reason = "RESUME_REQUIRES_PRIOR_FREEZE"
+                elif self._control_state == "RUNNING" and self._control_epoch == request.epoch:
+                    accepted, reason = True, "ACKNOWLEDGED"
+                elif self._control_state != "FROZEN":
+                    reason = "RESUME_REQUIRES_FROZEN"
+                elif self._control_epoch != prior_epoch or request.epoch != prior_epoch + 1:
+                    reason = "RESUME_EPOCH_MISMATCH"
+                else:
+                    self._control_epoch = request.epoch
+                    self._control_state = "RUNNING"
+                    self._control_running.set()
+                    accepted, reason = True, "ACKNOWLEDGED"
+            elif request.message_type is GuardianControlType.SHUTDOWN:
+                if self._control_epoch is not None and request.epoch < self._control_epoch:
+                    reason = "STALE_CONTROL_EPOCH"
+                elif self._control_state == "DISENGAGED":
+                    accepted, reason = True, "ACKNOWLEDGED"
+                else:
+                    self._control_runtime_id = request.runtime_id
+                    self._control_epoch = request.epoch
+                    self._control_state = "DISENGAGED"
+                    self._control_running.clear()
+                    accepted, reason = True, "ACKNOWLEDGED"
+            else:
+                reason = "CONTROL_REQUEST_TYPE_INVALID"
+            self._control_seen[request.request_id] = (fingerprint, accepted, reason)
+        return make_guardian_control_ack(
+            request, accepted=accepted, reason_code=reason
+        ).to_wire()
 
     def _authorize(self, proposal: ValidatedOperationProposal) -> bool:
         exchange = self._current
