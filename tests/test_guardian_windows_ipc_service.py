@@ -88,6 +88,15 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         )
         self.channel = FakeChannel()
 
+    def test_normal_service_requires_duplex_control_coordinator(self):
+        with self.assertRaisesRegex(ValueError, "duplex control coordinator is required"):
+            GuardianExecutorPipeService(
+                pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+                guardian_service_sid="S-1-5-80-1-2-3-4-5",
+                expected_executor=EXPECTED,
+                gateway=self.gateway,
+            )
+
     def test_factory_derives_process_pinned_identity_from_supervisor(self):
         expected = WindowsPipePeerExpectation(
             user_sid=EXPECTED.user_sid,
