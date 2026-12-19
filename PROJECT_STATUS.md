@@ -1,3 +1,19 @@
+# JARVIS Current Project Status
+
+## 2026-12-19 — Governance and release-control checkpoint
+
+- Current work branch: `chatgpt-work`. This checkpoint updates governance documentation and CI configuration only; no Guardian production implementation, service installation, elevation, protected action enablement, merge, rebase or history rewrite was performed.
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, and the current requirements traceability map. `PROJECT_RULES.md` now explicitly records the owner-approved same-user standard-user malware threat model and its stated exclusions, matching `DECISIONS.md` §9 and `OWNER_REVIEW.md` §F1.
+- Added `.github/workflows/secret-scan.yml`: free Gitleaks full-history scan workflow, immutable action pins, full-depth checkout, read-only repository permission, no PR comments and no SARIF artifact upload. **No successful scan run is available yet**, so full-history secret clearance is not claimed.
+- Updated `.github/workflows/guardian-policy-tests.yml` so pull requests do not use path filters; this avoids missing required-check results for documentation-only PRs. Push runs remain path-filtered.
+- Updated `docs/REQUIREMENTS_TRACEABILITY.md` with GOV-01 through GOV-12 and explicit current evidence/status.
+- GitHub metadata check: `main` and `chatgpt-work` report `protected: false`; repository rulesets list is empty. The branch-protection read endpoint returned HTTP 403 to the connected integration, so no protection settings were changed.
+- Remaining owner gates: configure and verify `main` branch protection/rulesets; decide the reviewer/approval policy (no independent reviewer is appointed); trigger and review the full-history Gitleaks run; manually review sensitive/private data and logs not detectable by secret-pattern scanning; create and restore-test release configuration backup/rollback before deployment.
+- The repo is on a personal account and public; Gitleaks Action documents that personal-account use does not require a paid license. No billing or purchase was activated.
+- **Guardian remains NOT PRODUCTION-READY.** Governance improvements do not clear the production security blockers in the Guardian production-gap review.
+
+---
+
 ## 2026-12-19 — Guardian master recovery verifier coverage and red-team checkpoint
 
 - Latest cleaned source/test commit: `652ec39618d07cfe81e2d5e0e19c4af2ee6bc9b48b09816b76e692506f9f8855`; documentation follow-ups are recorded on `chatgpt-work`.
