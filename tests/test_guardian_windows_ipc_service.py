@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 from unittest.mock import patch
 
-from guardian.contracts import GuardianState
+from guardian.contracts import GuardianSnapshot, GuardianState
 from guardian.ipc_control import make_guardian_control_ack, parse_guardian_control_message
 from guardian.windows_identity import (
     WindowsPipePeerExpectation,
@@ -236,7 +236,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertEqual(denied["message_type"], "ACTION_DENIED")
         self.assertEqual(denied["body"]["reason_code"], "PEER_CONTROL_NOT_READY")
         with patch.object(self.gateway, "handle_message", return_value={"message_type": "ACTION_AUTHORIZED"}) as handle:
-            decision = coordinator.notify_resumed(self.gateway.snapshot.__class__(
+            decision = coordinator.notify_resumed(GuardianSnapshot(
                 state=GuardianState.RUNNING,
                 epoch=5,
                 revision=9,
