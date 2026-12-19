@@ -81,6 +81,12 @@ jobs:
 
       - name: Run Guardian Windows IPC service host tests
         run: python -m unittest tests.test_guardian_windows_ipc_service -v
+      - name: Run Executor Guardian client duplex tests
+        run: python -m unittest tests.test_executor_windows_client -v
+      - name: Run Executor Guardian runtime gate tests
+        run: python -m unittest tests.test_executor_guardian_runtime -v
+      - name: Run Guardian Executor end-to-end tests
+        run: python -m unittest tests.test_guardian_executor_end_to_end -v
 
       - name: Run Guardian authenticated action gateway tests
         run: python -m unittest tests.test_guardian_action_gateway tests.test_guardian_capability_revoke_connection -v
