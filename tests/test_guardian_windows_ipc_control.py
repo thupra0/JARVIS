@@ -301,6 +301,11 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
             ResumeNotificationDecision.UNAVAILABLE,
         )
         self.assertEqual(len(mux.calls), calls_before_resume)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot(GuardianState.FROZEN, 4)),
+            FreezeNotificationDecision.UNAVAILABLE,
+        )
+        self.assertEqual(len(mux.calls), calls_before_resume)
 
     def test_missing_closed_or_rejecting_peer_fails_closed(self):
         coordinator = GuardianIpcControlCoordinator()
