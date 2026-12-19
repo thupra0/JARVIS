@@ -74,6 +74,7 @@ class GuardianExecutorPipeService:
         expected_executor: WindowsPipePeerExpectation,
         gateway: GuardianActionGateway,
         control_coordinator: GuardianIpcControlCoordinator | None = None,
+        allow_action_only_compatibility: bool = False,
         input_buffer_bytes: int = 65536,
         output_buffer_bytes: int = 65536,
     ) -> None:
@@ -92,6 +93,10 @@ class GuardianExecutorPipeService:
             raise ValueError("Guardian service requires the Executor's verified Windows session ID")
         if type(gateway) is not GuardianActionGateway:
             raise TypeError("gateway must be an exact GuardianActionGateway")
+        if type(allow_action_only_compatibility) is not bool:
+            raise TypeError("allow_action_only_compatibility must be an exact bool")
+        if control_coordinator is None and not allow_action_only_compatibility:
+            raise ValueError("duplex control coordinator is required for the service host")
         for value, label in (
             (input_buffer_bytes, "input_buffer_bytes"),
             (output_buffer_bytes, "output_buffer_bytes"),
@@ -106,6 +111,7 @@ class GuardianExecutorPipeService:
             raise TypeError("control_coordinator must be an exact GuardianIpcControlCoordinator")
         self._gateway = gateway
         self._control_coordinator = control_coordinator
+        self._allow_action_only_compatibility = allow_action_only_compatibility
         self._input_buffer_bytes = input_buffer_bytes
         self._output_buffer_bytes = output_buffer_bytes
         self._serve_lock = threading.Lock()
@@ -121,6 +127,7 @@ class GuardianExecutorPipeService:
         expected_appcontainer_sid: str,
         gateway: GuardianActionGateway,
         control_coordinator: GuardianIpcControlCoordinator | None = None,
+        allow_action_only_compatibility: bool = False,
         input_buffer_bytes: int = 65536,
         output_buffer_bytes: int = 65536,
     ) -> "GuardianExecutorPipeService":
@@ -152,6 +159,7 @@ class GuardianExecutorPipeService:
             expected_executor=expected,
             gateway=gateway,
             control_coordinator=control_coordinator,
+            allow_action_only_compatibility=allow_action_only_compatibility,
             input_buffer_bytes=input_buffer_bytes,
             output_buffer_bytes=output_buffer_bytes,
         )
@@ -216,8 +224,10 @@ class GuardianExecutorPipeService:
             )
             accepted = True
             if self._control_coordinator is None:
-                # Compatibility path for the existing action-only synchronous
-                # host. It cannot deliver Guardian-initiated emergency controls.
+                # Explicitly opt-in compatibility path for isolated legacy tests.
+                # The normal service host refuses to start without duplex control.
+                if not self._allow_action_only_compatibility:
+                    raise RuntimeError("DUPLEX_CONTROL_COORDINATOR_REQUIRED")
                 reason = "MESSAGE_LIMIT_REACHED"
                 while processed < max_messages:
                     self._gateway.serve_once(channel, timeout_ms=timeout_ms)
