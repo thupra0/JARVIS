@@ -44,7 +44,7 @@ EXPECTED = WindowsPipePeerExpectation(
 def make_authenticated_channel():
     session = AuthenticatedSession(
         key=b"t" * 32,
-        session_id="test-session",
+        session_id=b"t" * 16,
         local_id="guardian",
         peer_id="executor",
     )
