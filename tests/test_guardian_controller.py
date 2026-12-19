@@ -505,6 +505,7 @@ class GuardianControllerTests(unittest.TestCase):
 
     def test_pending_nonblocking_freeze_ack_keeps_resume_blocked_until_retry(self):
         self.start_running()
+        resume_calls_before = self.authorization.resume_calls
         self.freeze_coordinator.decision = FreezeNotificationDecision.PENDING
 
         frozen = self.controller.freeze()
@@ -526,6 +527,7 @@ class GuardianControllerTests(unittest.TestCase):
         self.freeze_coordinator.decision = FreezeNotificationDecision.DELIVERED
         resumed = self.controller.resume()
         self.assertTrue(resumed.applied, resumed.reason_code)
+        self.assertEqual(self.authorization.resume_calls, resume_calls_before + 1)
         self.assertEqual(self.controller.state, GuardianState.RUNNING)
         self.assertTrue(self.controller.action_gate_open)
 
