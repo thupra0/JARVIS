@@ -82,8 +82,8 @@ class _PeerProcessAttemptLimiter:
     def allow(self, process_id: int, creation_time_100ns: int, session_id: int) -> bool:
         if type(process_id) is not int or process_id <= 0:
             raise ValueError("process_id must be positive")
-        if type(creation_time_100ns) is not int or creation_time_100ns <= 0:
-            raise ValueError("creation_time_100ns must be positive")
+        if type(creation_time_100ns) is not int or creation_time_100ns < 0:
+            raise ValueError("creation_time_100ns must be nonnegative")
         if type(session_id) is not int or session_id < 0:
             raise ValueError("session_id must be nonnegative")
         key = (process_id, creation_time_100ns, session_id)
