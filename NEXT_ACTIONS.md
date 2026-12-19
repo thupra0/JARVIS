@@ -419,3 +419,25 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - No merge to `main`, history rewrite, branch-protection change, service installation, administrator elevation or real ERP access is authorized by this checkpoint.
 
 **Readiness:** Guardian remains **NOT PRODUCTION-READY**. The two primary acceptance goals remain open: validate the rules against real running production components and prove that unauthorized actions cannot bypass Guardian with zero side effects.
+
+
+---
+
+## 2026-12-19 — Governance/release-control follow-up
+
+### Completed in this checkpoint
+- [x] Reconcile `PROJECT_RULES.md` with the owner-approved same-user attacker scope and explicit threat-model exclusions.
+- [x] Add a Gitleaks full-history scanning workflow with full-depth checkout and immutable action pins.
+- [x] Remove pull-request path filters from the Guardian safety-test workflow so it can provide a result on documentation-only PRs.
+- [x] Refresh the governance/release-control rows in `docs/REQUIREMENTS_TRACEABILITY.md`.
+- [x] Verify GitHub branch metadata and ruleset listing: `main` and `chatgpt-work` are unprotected; no repository rulesets are listed.
+
+### Still open before production
+- [ ] Trigger the Gitleaks workflow using GitHub Actions `workflow_dispatch` or a normal owner-authored push, then inspect the completed run and triage every finding. Workflow definition alone is not a completed secret scan.
+- [ ] Configure and verify `main` branch protection/rulesets: require PRs and successful Guardian safety/secret-scan checks; prevent force pushes and deletion; configure review rules compatible with the owner-selected reviewer arrangement.
+- [ ] Decide whether to appoint an independent reviewer. No reviewer has been selected; do not invent one or configure an approval requirement that makes the repository unmergeable without an appointed reviewer.
+- [ ] Manually inspect any private data, school/ERP materials and local runtime logs in the actual release inputs; Gitleaks is not a semantic privacy scanner and cannot inspect unprovided local files/logs.
+- [ ] Create and restore-test a release-configuration backup and rollback procedure before any production installation.
+- [ ] Record exact commit, dependency/tool versions, Windows build, CI results and residual risks for each release candidate.
+
+The connected GitHub integration used for the checkpoint could read branch metadata but returned HTTP 403 for the branch-protection endpoint and exposes no workflow-dispatch action. Do not mark the branch-protection or first full-history scan gates complete until their settings/run are independently verified in GitHub.
