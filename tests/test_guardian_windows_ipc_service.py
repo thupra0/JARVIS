@@ -139,6 +139,33 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         now[0] = 110.1
         self.assertTrue(limiter.allow(123, 456, 1))
 
+    def test_peer_process_attempt_limiter_caps_aggregate_process_churn(self):
+        now = [50.0]
+        limiter = _PeerProcessAttemptLimiter(
+            max_attempts=8,
+            max_global_attempts=3,
+            window_seconds=10,
+            max_entries=8,
+            clock=lambda: now[0],
+        )
+        self.assertTrue(limiter.allow(1, 101, 1))
+        self.assertTrue(limiter.allow(2, 202, 1))
+        self.assertTrue(limiter.allow(3, 303, 1))
+        # A new PID cannot reset the aggregate untrusted-attempt budget.
+        self.assertFalse(limiter.allow(4, 404, 1))
+        now[0] = 60.1
+        self.assertTrue(limiter.allow(4, 404, 1))
+
+    def test_service_exempts_only_exact_supervised_executor_from_untrusted_budget(self):
+        self.assertTrue(self.service._admit_pipe_peer(
+            EXPECTED.process_id,
+            EXPECTED.process_creation_time_100ns,
+            EXPECTED.session_id,
+        ))
+        self.assertEqual(len(self.service._peer_attempt_limiter._attempts), 0)
+        self.assertTrue(self.service._admit_pipe_peer(999, 987654321, 1))
+        self.assertEqual(len(self.service._peer_attempt_limiter._attempts), 1)
+
     def test_peer_process_attempt_limiter_is_bounded_under_pid_churn(self):
         limiter = _PeerProcessAttemptLimiter(
             max_attempts=1,
@@ -158,6 +185,22 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 guardian_service_sid="S-1-5-80-1-2-3-4-5",
                 expected_executor=EXPECTED,
                 gateway=self.gateway,
+            )
+
+    def test_service_requires_exact_executor_process_creation_binding(self):
+        expected_without_creation = WindowsPipePeerExpectation(
+            user_sid=EXPECTED.user_sid,
+            appcontainer_sid=EXPECTED.appcontainer_sid,
+            process_id=EXPECTED.process_id,
+            session_id=EXPECTED.session_id,
+        )
+        with self.assertRaisesRegex(ValueError, "exact process creation time"):
+            GuardianExecutorPipeService(
+                pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+                guardian_service_sid="S-1-5-80-1-2-3-4-5",
+                expected_executor=expected_without_creation,
+                gateway=self.gateway,
+                allow_action_only_compatibility=True,
             )
 
     def test_service_rejects_control_coordinator_not_wired_into_controller(self):
@@ -241,7 +284,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             100,
             expected_executor=EXPECTED,
             timeout_ms=1234,
-            preflight_admission=self.service._peer_attempt_limiter.allow,
+            preflight_admission=self.service._admit_pipe_peer,
         )
         self.assertEqual(serve.call_count, 3)
         drop.assert_called_once_with(self.channel.executor_connection)
