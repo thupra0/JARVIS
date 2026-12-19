@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import hashlib
+import queue
+import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
+from guardian.ipc_control import make_freeze_message, make_guardian_control_ack, parse_guardian_control_message
 from executor.windows_client import (
     ExecutorGuardianAbort,
     ExecutorGuardianClient,
@@ -85,6 +89,33 @@ def completed_response(request_id="req-001", output=b"hello"):
     })
 
 
+def make_multiplexed_channel():
+    channel = make_channel([])
+    incoming = queue.Queue()
+    outgoing = queue.Queue()
+    stop = object()
+
+    def receive_message(*, timeout_ms):
+        try:
+            item = incoming.get(timeout=timeout_ms / 1000)
+        except queue.Empty:
+            raise TimeoutError("test receive timeout")
+        if item is stop:
+            raise OSError("test channel closed")
+        return item
+
+    def send_message(message, *, timeout_ms):
+        outgoing.put(dict(message))
+
+    def close_channel():
+        incoming.put(stop)
+
+    channel.receive_message = receive_message
+    channel.send_message = Mock(side_effect=send_message)
+    channel.close = Mock(side_effect=close_channel)
+    return channel, incoming, outgoing
+
+
 class ExecutorGuardianClientTests(unittest.TestCase):
     def new_client(self, channel):
         with patch("executor.windows_client.connect_executor_to_guardian", return_value=channel):
@@ -101,6 +132,48 @@ class ExecutorGuardianClientTests(unittest.TestCase):
             max_output_bytes=512,
             parameters={"path": r"C:\safe\report.txt"},
         )
+
+    def test_duplex_multiplexer_dispatches_control_and_correlates_action_phases(self):
+        channel, incoming, outgoing = make_multiplexed_channel()
+        client = self.new_client(channel)
+        handled = []
+        def control_handler(message):
+            request = parse_guardian_control_message(message)
+            handled.append(request.message_type.value)
+            return make_guardian_control_ack(
+                request, accepted=True, reason_code="ACKNOWLEDGED"
+            ).to_wire()
+        client.set_control_handler(control_handler)
+        incoming.put(make_freeze_message(
+            request_id="freeze-client-test", runtime_id="runtime-1", epoch=7
+        ).to_wire())
+        deadline = time.monotonic() + 1
+        while not handled and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(handled, ["CONTROL_FREEZE"])
+        ack = outgoing.get(timeout=1)
+        self.assertEqual(ack["message_type"], "CONTROL_FREEZE_ACK")
+
+        def guardian_responder():
+            authorize = outgoing.get(timeout=1)
+            self.assertEqual(authorize["message_type"], "ACTION_AUTHORIZE")
+            incoming.put(grant_response(authorize["request_id"]))
+            execute = outgoing.get(timeout=1)
+            self.assertEqual(execute["message_type"], "ACTION_EXECUTE")
+            self.assertEqual(execute["request_id"], authorize["request_id"])
+            incoming.put(start_response(execute["request_id"]))
+
+        responder = threading.Thread(target=guardian_responder, daemon=True)
+        responder.start()
+        grant = self.authorize(client, request_id="duplex-action-1")
+        started = client.start_authorized(grant)
+        responder.join(1)
+        self.assertFalse(responder.is_alive())
+        self.assertEqual(started, ExecutorGuardianStart(
+            "duplex-action-1", "files.read", 7, "runtime-1"
+        ))
+        client.close()
+        channel.close.assert_called_once()
 
     def test_client_connects_only_to_verified_service_identity(self):
         channel = make_channel([])
