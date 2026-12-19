@@ -6,6 +6,7 @@ GuardianExecutorChannel. ACKs attest peer gate acceptance, never process death.
 """
 from __future__ import annotations
 
+import re
 import secrets
 import threading
 from typing import Any, Mapping
@@ -80,12 +81,13 @@ class GuardianIpcControlCoordinator:
         if not self._valid_snapshot(snapshot):
             return FreezeNotificationDecision.UNAVAILABLE
         with self._lock:
+            session = self._multiplexer
+            if session is None or getattr(session, "closed", False):
+                return FreezeNotificationDecision.UNAVAILABLE
             if (
                 self._peer_state == "FROZEN"
                 and self._peer_runtime_id == snapshot.runtime_id
                 and self._peer_epoch == snapshot.epoch
-                and self._multiplexer is not None
-                and not getattr(self._multiplexer, "closed", False)
             ):
                 return FreezeNotificationDecision.DELIVERED
             self._peer_ready = False
@@ -94,9 +96,11 @@ class GuardianIpcControlCoordinator:
             runtime_id=snapshot.runtime_id,
             epoch=snapshot.epoch,
         )
-        if not self._request(message, "CONTROL_FREEZE_ACK"):
+        if not self._request(message, "CONTROL_FREEZE_ACK", expected_session=session):
             return FreezeNotificationDecision.UNAVAILABLE
         with self._lock:
+            if self._multiplexer is not session or getattr(session, "closed", False):
+                return FreezeNotificationDecision.UNAVAILABLE
             self._peer_frozen_acknowledged = True
             self._peer_ready = False
             self._peer_runtime_id = snapshot.runtime_id
@@ -114,12 +118,13 @@ class GuardianIpcControlCoordinator:
             prior_frozen_epoch=snapshot.epoch - 1,
         )
         with self._lock:
+            session = self._multiplexer
+            if session is None or getattr(session, "closed", False):
+                return ResumeNotificationDecision.UNAVAILABLE
             if (
                 self._peer_state == "RUNNING"
                 and self._peer_runtime_id == snapshot.runtime_id
                 and self._peer_epoch == snapshot.epoch
-                and self._multiplexer is not None
-                and not getattr(self._multiplexer, "closed", False)
             ):
                 return ResumeNotificationDecision.DELIVERED
             frozen_acknowledged = (
@@ -135,16 +140,22 @@ class GuardianIpcControlCoordinator:
                 runtime_id=snapshot.runtime_id,
                 epoch=snapshot.epoch - 1,
             )
-            if not self._request(synchronize_freeze, "CONTROL_FREEZE_ACK"):
+            if not self._request(
+                synchronize_freeze, "CONTROL_FREEZE_ACK", expected_session=session
+            ):
                 return ResumeNotificationDecision.UNAVAILABLE
             with self._lock:
+                if self._multiplexer is not session or getattr(session, "closed", False):
+                    return ResumeNotificationDecision.UNAVAILABLE
                 self._peer_frozen_acknowledged = True
                 self._peer_runtime_id = snapshot.runtime_id
                 self._peer_epoch = snapshot.epoch - 1
                 self._peer_state = "FROZEN"
-        if not self._request(message, "CONTROL_RESUME_ACK"):
+        if not self._request(message, "CONTROL_RESUME_ACK", expected_session=session):
             return ResumeNotificationDecision.UNAVAILABLE
         with self._lock:
+            if self._multiplexer is not session or getattr(session, "closed", False):
+                return ResumeNotificationDecision.UNAVAILABLE
             self._peer_frozen_acknowledged = False
             self._peer_ready = True
             self._peer_runtime_id = snapshot.runtime_id
@@ -157,15 +168,19 @@ class GuardianIpcControlCoordinator:
     ) -> ShutdownStartDecision:
         if not self._valid_snapshot(snapshot):
             return ShutdownStartDecision.UNAVAILABLE
-        if type(request_id) is not str or not request_id or len(request_id) > 96:
+        if (
+            type(request_id) is not str
+            or not re.fullmatch(r"[A-Za-z0-9._:-]{1,96}", request_id)
+        ):
             return ShutdownStartDecision.UNAVAILABLE
         with self._lock:
+            session = self._multiplexer
+            if session is None or getattr(session, "closed", False):
+                return ShutdownStartDecision.UNAVAILABLE
             if (
                 self._peer_state == "DISENGAGED"
                 and self._peer_runtime_id == snapshot.runtime_id
                 and self._peer_epoch == snapshot.epoch
-                and self._multiplexer is not None
-                and not getattr(self._multiplexer, "closed", False)
             ):
                 return ShutdownStartDecision.REQUESTED
             self._peer_ready = False
@@ -174,9 +189,11 @@ class GuardianIpcControlCoordinator:
             runtime_id=snapshot.runtime_id,
             epoch=snapshot.epoch,
         )
-        if not self._request(message, "CONTROL_SHUTDOWN_ACK"):
+        if not self._request(message, "CONTROL_SHUTDOWN_ACK", expected_session=session):
             return ShutdownStartDecision.UNAVAILABLE
         with self._lock:
+            if self._multiplexer is not session or getattr(session, "closed", False):
+                return ShutdownStartDecision.UNAVAILABLE
             self._peer_frozen_acknowledged = False
             self._peer_ready = False
             self._peer_runtime_id = snapshot.runtime_id
@@ -189,15 +206,25 @@ class GuardianIpcControlCoordinator:
         return (
             type(snapshot) is GuardianSnapshot
             and type(snapshot.runtime_id) is str
-            and bool(snapshot.runtime_id)
+            and re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", snapshot.runtime_id) is not None
             and type(snapshot.epoch) is int
             and snapshot.epoch >= 0
         )
 
-    def _request(self, message: GuardianControlMessage, response_type: str) -> bool:
+    def _request(
+        self,
+        message: GuardianControlMessage,
+        response_type: str,
+        *,
+        expected_session: Any | None = None,
+    ) -> bool:
         with self._lock:
             multiplexer = self._multiplexer
-            if multiplexer is None or getattr(multiplexer, "closed", False):
+            if (
+                multiplexer is None
+                or (expected_session is not None and multiplexer is not expected_session)
+                or getattr(multiplexer, "closed", False)
+            ):
                 return False
         try:
             response = multiplexer.request(
@@ -207,7 +234,11 @@ class GuardianIpcControlCoordinator:
             )
             acknowledgement = parse_guardian_control_message(response)
             validate_guardian_control_ack(message, acknowledgement)
-            return True
+            with self._lock:
+                return (
+                    self._multiplexer is multiplexer
+                    and not getattr(multiplexer, "closed", False)
+                )
         except (GuardianControlRejected, TimeoutError, OSError, RuntimeError, ValueError):
             return False
         except Exception:
