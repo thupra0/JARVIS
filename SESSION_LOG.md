@@ -117,3 +117,16 @@
 - The main branch head remains af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b.
 - No merge, rebase, cherry-pick, force-push or main-branch change was made. All implementation and documentation work remains on chatgpt-work.
 - The latest Guardian worklist and project status explicitly retain NOT PRODUCTION-READY status and the owner-laptop/owner-decision gates.
+
+
+## 2026-12-20 — Guardian repeated-FREEZE / DISENGAGE race checkpoint
+
+- Continued work on chatgpt-work after re-reading the current PROJECT_RULES.md, ARCHITECTURE.md and DECISIONS.md before implementation. Confirmed the latest completion worklist still places validation against real running components and zero-unauthorized-side-effect proof first; this session only changed the in-process prototype and does not claim those acceptance items are complete.
+- Inspected: guardian/controller.py, guardian/contracts.py, guardian/capabilities.py, guardian/sqlite_repository.py, guardian/transitions.py, guardian/windows_ipc_service.py, tests/test_guardian_controller.py, tests/test_guardian_sqlite_controller.py, docs/GUARDIAN_STORAGE_DESIGN.md, docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md, docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md, docs/GUARDIAN_COMPLETION_WORKLIST.md and docs/GUARDIAN_RED_TEAM_2026-12-11.md.
+- Found RT-49: a repeated FREEZE while already FROZEN increments the emergency generation but may not change the snapshot. A pending DISENGAGE confirmation relied only on snapshot equality, so a stale approval could survive this exact interleaving. The existing RUNNING-to-FROZEN race test did not cover it.
+- Modified guardian/controller.py: capture the FREEZE generation before human confirmation; reject if it changes; serialize the final generation check and DISENGAGING state change under the short emergency-signal lock.
+- Modified tests/test_guardian_controller.py: add deterministic test_repeated_freeze_invalidates_disengage_confirmation_from_frozen.
+- Updated docs/GUARDIAN_RED_TEAM_2026-12-11.md with RT-49 and explicit verification status.
+- Commits: f8aa0746e285bd0af35b95278e1da82e022027cd09c2609c7db453b0045ab7ed and 794ddd84a4557c6ee06a225a4d0543267f8a1df94a349fbe91f6a2b7977e258f.
+- Hosted GitHub Actions run [50532290099](https://github.com/thupra0/JARVIS/actions/runs/50532290099) was pending when recorded; the full-history secret scan run [50532290016](https://github.com/thupra0/JARVIS/actions/runs/50532290016) was in progress. No test result is claimed until the run completes and logs are checked. No local Python execution was available in this session.
+- No merge, rebase, force-push, main modification, service installation, administrator elevation, production key provisioning or protected-action enablement was performed. Guardian remains NOT PRODUCTION-READY.
