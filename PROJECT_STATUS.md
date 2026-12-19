@@ -5,12 +5,12 @@
 - Reviewed the current named-pipe/HMAC prototype, Guardian action gateway, Executor client, service-host adapter, protocol framing, IPC tests, owner decisions and IPC threat model on `chatgpt-work`.
 - Confirmed the existing implementation authenticates both OS endpoints for the exercised Executor action channel, pins the expected process instance/session, uses fresh per-connection HMAC framing and requires Guardian ACTION_STARTED before the synthetic handler runs.
 - Compared Windows named pipes, Windows AF_UNIX and Windows RPC against Microsoft platform documentation. Added `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md` with a named-pipe recommendation, trade-offs, constraints, control-message semantics and acceptance matrix.
-- F3 remains OPEN pending explicit owner approval; no transport decision was silently made.
+- The owner explicitly approved Windows named pipes as JARVIS's selected IPC transport on 2026-12-19. Recorded in `OWNER_REVIEW.md` §F3 and `DECISIONS.md` §12. This approves transport selection only, not production deployment.
 - Added `guardian/ipc_control.py`, a transport-neutral strict envelope contract for FREEZE, RESUME and SHUTDOWN requests and correlated acknowledgements. Added `tests/test_guardian_ipc_control.py` with 12 focused cases and wired that test module into `.github/workflows/guardian-policy-tests.yml`.
 - A local isolated test harness using a mirrored copy of the contract logic passed 12/12 focused cases. This was not a run of the repository's exact test suite, and no hosted workflow run was returned for commit `36f96e44d52a4a9dc9d8bae8f5e391d998a0b8697346b4d98137a54db07273bd`; do not claim hosted CI passed.
 - The message contract is not yet wired to the controller coordinator ports or Windows transport. The synchronous Executor request/response client needs a reviewed receive multiplexer/correlation design before server-push controls can be added safely.
 - No production service configuration, production key provisioning or protected-action registry was changed. No local Windows service, Session 0 or machine-level test was performed.
-- Remaining hard gates: owner F3 transport decision; logon-SID DACL and availability tests; authenticated cross-process FREEZE/RESUME/DISENGAGE; protected identity/key provisioning; installed restricted SCM service; real Session 0 ↔ interactive-session validation; independent integrated review and owner-laptop acceptance.
+- Remaining hard gates: logon-SID DACL and availability tests; authenticated cross-process FREEZE/RESUME/DISENGAGE; protected identity/key provisioning; installed restricted SCM service; real Session 0 ↔ interactive-session validation; independent integrated review and owner-laptop acceptance.
 - **Verdict: production authenticated Guardian IPC is NOT COMPLETE.** The existing authenticated Executor action-channel prototype and new transport-neutral control contract are engineering foundations, not a production boundary.
 
 ---
