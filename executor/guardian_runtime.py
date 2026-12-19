@@ -219,6 +219,7 @@ class GuardianBoundExecutor:
         request = parse_guardian_control_message(value)
         accepted = False
         reason = "CONTROL_REJECTED"
+        remember_request = True
         fingerprint = (
             request.message_type.value,
             request.runtime_id,
@@ -243,6 +244,7 @@ class GuardianBoundExecutor:
                     self._control_state = "FROZEN"
                 self._control_running.clear()
                 reason = "CONTROL_REQUEST_BUDGET_EXHAUSTED"
+                remember_request = False
             elif self._control_runtime_id is not None and request.runtime_id != self._control_runtime_id:
                 reason = "CONTROL_RUNTIME_ID_MISMATCH"
             elif request.message_type is GuardianControlType.FREEZE:
@@ -284,7 +286,8 @@ class GuardianBoundExecutor:
                     accepted, reason = True, "ACKNOWLEDGED"
             else:
                 reason = "CONTROL_REQUEST_TYPE_INVALID"
-            self._control_seen[request.request_id] = (fingerprint, accepted, reason)
+            if remember_request:
+                self._control_seen[request.request_id] = (fingerprint, accepted, reason)
         return make_guardian_control_ack(
             request, accepted=accepted, reason_code=reason
         ).to_wire()
