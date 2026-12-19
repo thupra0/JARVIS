@@ -101,7 +101,7 @@ The next protocol increment must implement and test these distinct transitions:
 
 ### Concurrency and channel architecture
 
-The current Executor client uses a synchronous request/response exchange. Do not add server-push control messages to that channel without a receive multiplexer or equivalent correlation layer: otherwise a control notification could be consumed as the response to an unrelated action request. The design must define message correlation, ordering, cancellation, reconnect, duplicate delivery and peer restart semantics before wiring the coordinator ports to the transport.
+The current Executor client uses a synchronous request/response exchange. Do not add server-push control messages to that channel without a receive multiplexer or equivalent correlation layer: otherwise a control notification could be consumed as the response to an unrelated action request. The `request_id` in the reference contract is a correlation value only; the adapter still needs explicit duplicate-delivery/idempotency handling across reconnects. The design must define message correlation, ordering, cancellation, reconnect, duplicate delivery and peer restart semantics before wiring the coordinator ports to the transport.
 
 ## 5. Acceptance matrix
 
