@@ -133,3 +133,13 @@
 
 - Follow-up lock-scope review produced commit 10937acf5d652bf6459e9064b56987bdde417cec97ddbc05f67a678b48d35033: capability revocation was moved outside the emergency-signal lock (while retaining the controller lock), ensuring a contended capability ledger cannot delay FREEZE from raising its latch. This refinement is part of the RT-49 fix.
 - The latest source commit's workflow run was not yet visible when checked; run 50532290099 for the preceding source/test commits was still pending. Hosted verification therefore remains OPEN.
+
+
+## 2026-12-20 — RT-49 hosted verification completed
+
+- Checked GitHub Actions run [50532399472](https://github.com/thupra0/JARVIS/actions/runs/50532399472) for the RT-49 Guardian repeated-FREEZE/DISENGAGE race fix.
+- **Result: 12/12 Windows jobs completed successfully**, covering Python 3.11, 3.12, 3.13 and 3.14 with three runs per version. All 12 job conclusions were success; no failed steps were reported.
+- This verifies the hosted safety-core workflow for the committed controller change and deterministic regression. It is not a local Windows 11 owner-machine run and does not prove the installed production Guardian boundary.
+- Updated the RT-49 status in docs/GUARDIAN_RED_TEAM_2026-12-11.md from verification pending to hosted CI passed.
+- Source/test commits: f8aa0746e285bd0af35b95278e1da82e022027cd09c2609c7db453b0045ab7ed, 794ddd84a4557c6ee06a225a4d0543267f8a1df94a349fbe91f6a2b7977e258f, and lock-scope refinement 10937acf5d652bf6459e9064b56987bdde417cec97ddbc05f67a678b48d35033.
+- Previous session notes that described the workflow as pending are historical snapshots and are superseded by this verification entry. No merge to main, local machine test, service installation, administrator elevation or protected-action enablement occurred. Guardian remains NOT PRODUCTION-READY.
