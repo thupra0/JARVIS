@@ -169,6 +169,22 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         self.assertFalse(coordinator.action_gate_ready)
         self.assertEqual(replacement.calls, [])
 
+    def test_closed_authenticated_session_immediately_closes_action_gate(self):
+        mux = _FakeMultiplexer()
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
+            ResumeNotificationDecision.DELIVERED,
+        )
+        self.assertTrue(coordinator.action_gate_ready)
+        mux.closed = True
+        self.assertFalse(coordinator.action_gate_ready)
+        self.assertIs(
+            coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
+            ResumeNotificationDecision.UNAVAILABLE,
+        )
+
     def test_invalid_shutdown_request_id_is_rejected(self):
         coordinator = GuardianIpcControlCoordinator()
         coordinator.attach(_FakeMultiplexer())
