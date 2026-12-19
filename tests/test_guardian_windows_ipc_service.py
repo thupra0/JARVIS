@@ -168,7 +168,9 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
 
     def test_duplex_control_mode_attaches_multiplexer_and_detaches_on_close(self):
         class FakeMultiplexer:
+            instances = []
             def __init__(self, channel, **kwargs):
+                self.instances.append(self)
                 self.channel = channel
                 self.kwargs = kwargs
                 self.closed = False
@@ -202,7 +204,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             result = service.serve_next_connection(timeout_ms=900, max_messages=7, receive_timeout_ms=1800)
         self.assertTrue(result.accepted)
         self.assertEqual(result.messages_processed, 4)
-        self.assertEqual(service._control_coordinator._timeout_ms, 750)
+        self.assertEqual(FakeMultiplexer.instances[-1].kwargs["receive_timeout_ms"], 1800)
         self.assertEqual(result.reason_code, "CONNECTION_MESSAGE_LIMIT_REACHED")
         serve.assert_not_called()
         drop.assert_called_once_with(self.channel.executor_connection)
