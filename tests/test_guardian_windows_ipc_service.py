@@ -10,6 +10,7 @@ from guardian.windows_identity import (
 )
 from guardian.windows_ipc import GuardianExecutorChannel
 from guardian.windows_ipc_service import GuardianExecutorPipeService
+from guardian.windows_ipc_control import GuardianIpcControlCoordinator
 from ipc.authenticated_protocol import AuthenticatedSession
 from tests.test_guardian_capability_controller import (
     AcceptedShutdown,
@@ -150,6 +151,48 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         )
         self.assertEqual(serve.call_count, 3)
         drop.assert_called_once_with(self.channel.executor_connection)
+        self.assertTrue(self.channel.closed)
+
+    def test_duplex_control_mode_attaches_multiplexer_and_detaches_on_close(self):
+        class FakeMultiplexer:
+            def __init__(self, channel, **kwargs):
+                self.channel = channel
+                self.kwargs = kwargs
+                self.closed = False
+                self.received_count = 4
+                self.close_reason = "CONNECTION_MESSAGE_LIMIT_REACHED"
+
+            def request(self, message, *, expected_response_type, timeout_ms):
+                raise AssertionError("no coordinator request expected in this service-host test")
+
+            def wait_closed(self, timeout=None):
+                return True
+
+            def close(self):
+                self.closed = True
+
+        coordinator = GuardianIpcControlCoordinator()
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=self.gateway,
+            control_coordinator=coordinator,
+        )
+        with (
+            patch("guardian.windows_ipc_service.create_guardian_executor_pipe", return_value=103),
+            patch("guardian.windows_ipc_service.accept_guardian_executor_channel", return_value=self.channel),
+            patch("guardian.windows_ipc_service.AuthenticatedMessageMultiplexer", FakeMultiplexer),
+            patch.object(self.gateway, "serve_once") as serve,
+            patch.object(self.gateway, "drop_connection", return_value=0) as drop,
+        ):
+            result = service.serve_next_connection(timeout_ms=900, max_messages=7)
+        self.assertTrue(result.accepted)
+        self.assertEqual(result.messages_processed, 4)
+        self.assertEqual(result.reason_code, "CONNECTION_MESSAGE_LIMIT_REACHED")
+        serve.assert_not_called()
+        drop.assert_called_once_with(self.channel.executor_connection)
+        self.assertIsNone(coordinator._multiplexer)
         self.assertTrue(self.channel.closed)
 
     def test_authentication_failure_does_not_serve_gateway_and_handshake_owns_handle(self):
