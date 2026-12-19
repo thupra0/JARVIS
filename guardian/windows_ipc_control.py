@@ -43,6 +43,7 @@ class GuardianIpcControlCoordinator:
         self._peer_epoch: int | None = None
         self._peer_state = "UNKNOWN"
         self._freeze_pending: tuple[Any, GuardianSnapshot, GuardianControlMessage] | None = None
+        self._freeze_failure: tuple[Any, GuardianSnapshot] | None = None
 
     def attach(self, multiplexer: Any) -> None:
         if not callable(getattr(multiplexer, "request", None)):
@@ -59,6 +60,7 @@ class GuardianIpcControlCoordinator:
             self._peer_epoch = None
             self._peer_state = "UNKNOWN"
             self._freeze_pending = None
+            self._freeze_failure = None
 
     @property
     def action_gate_ready(self) -> bool:
@@ -79,6 +81,7 @@ class GuardianIpcControlCoordinator:
                 self._peer_epoch = None
                 self._peer_state = "UNKNOWN"
                 self._freeze_pending = None
+                self._freeze_failure = None
 
     def notify_frozen(self, snapshot: GuardianSnapshot) -> FreezeNotificationDecision:
         """Queue a peer FREEZE without waiting for the IPC acknowledgement."""
@@ -94,10 +97,15 @@ class GuardianIpcControlCoordinator:
                 and self._peer_epoch == snapshot.epoch
             ):
                 return FreezeNotificationDecision.DELIVERED
+            failure = self._freeze_failure
+            if failure is not None and failure == (session, snapshot):
+                self._freeze_failure = None
+                return FreezeNotificationDecision.UNAVAILABLE
             pending = self._freeze_pending
             if pending is not None and pending[0] is session:
                 return FreezeNotificationDecision.PENDING
             self._peer_ready = False
+            self._freeze_failure = None
             message = make_freeze_message(
                 request_id=f"freeze:{secrets.token_hex(16)}",
                 runtime_id=snapshot.runtime_id,
@@ -119,11 +127,14 @@ class GuardianIpcControlCoordinator:
                     and self._multiplexer is session
                     and not getattr(session, "closed", False)
                 ):
+                    self._freeze_failure = None
                     self._peer_frozen_acknowledged = True
                     self._peer_ready = False
                     self._peer_runtime_id = snapshot.runtime_id
                     self._peer_epoch = snapshot.epoch
                     self._peer_state = "FROZEN"
+                elif self._multiplexer is session:
+                    self._freeze_failure = (session, snapshot)
 
         try:
             threading.Thread(
