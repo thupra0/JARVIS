@@ -320,7 +320,10 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
         try:
             for index in range(4):
                 right.send_message(_message("NOTICE", f"active-{index}"))
-            self.assertTrue(all_workers_entered.wait(1))
+                deadline = time.monotonic() + 1
+                while len(entered) < index + 1 and time.monotonic() < deadline:
+                    time.sleep(0.005)
+                self.assertGreaterEqual(len(entered), index + 1)
             right.send_message(_message("NOTICE", "queued-1"))
             right.send_message(_message("NOTICE", "overflow-1"))
             deadline = time.monotonic() + 1
