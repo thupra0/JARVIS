@@ -17,13 +17,13 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 ## Current evidence baseline
 
 - Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
-- Latest verified duplex IPC source/test snapshot: `9f522954cadf6e1e70dd65a7c21a468bf8736790d1cc9b0bd771bb593cc372fd`.
-- GitHub Actions run [50529527756](https://github.com/thupra0/JARVIS/actions/runs/50529527756) validated that snapshot: **12/12 Windows/Python matrix jobs passed**, Python 3.11–3.14 with three repetitions each, **749 full-suite tests per job**, and **130 Guardian smoke tests per job**.
-- Focused IPC tests passed: control contract 12, coordinator adapter 17, multiplexer 16, service host 17, Executor client 17, Executor runtime 17, and Guardian↔Executor end-to-end 46.
-- Full-history secret scan [50529527780](https://github.com/thupra0/JARVIS/actions/runs/50529527780) scanned **2,188 commits** (about **3.89 MB**) and found no leaks.
-- A later docstring-only contract clarification is commit `0b0f5e68310da40b3d083208635eb98668c2df2a2c330cbe2fe0f5fe0cbf1530`; it documents the tested PENDING semantics. No behavior change.
+- Latest verified duplex IPC source/test snapshot: `a083443a4e86a752d4e5101572c9ff71510fba366824c6df7a4b5d1e79d96ba6`.
+- GitHub Actions run [50530796597](https://github.com/thupra0/JARVIS/actions/runs/50530796597) validated that snapshot: **12/12 Windows/Python matrix jobs passed**, Python 3.11–3.14 with three repetitions each, **757 full-suite tests per job**, and **130 Guardian smoke tests per job**.
+- Focused IPC tests passed: control contract 12, coordinator adapter 19, multiplexer 16, service host 18, Windows identity 79, Executor client 17, Executor runtime 17, and Guardian↔Executor end-to-end 46.
+- Full-history secret scan [50530657266](https://github.com/thupra0/JARVIS/actions/runs/50530657266) scanned **2,233 commits** (about **3.94 MB**) and found no leaks. It ran on the same source state; the final test-only correction was committed afterward.
+- A later docstring-only contract clarification documents the tested PENDING semantics. No behavior change.
 - Same-process pre-auth flood mitigation commit `aa631ca51eea065a7fa9915f035eaaf35fe03da0988e0bbe419fc43da1f56db4` passed safety-core run 1138: 12/12 jobs, 754 full-suite tests and 130 Guardian smoke tests per job. Full-history secret scan run 225 succeeded: 2,210 commits scanned (about 3.91 MB), no leaks.
-- A follow-up aggregate process-churn budget and exact-Executor exemption is in commit `c315ef4fcde99608c0118bf78f1b7a4a2cb763452c02d7a86dde048db44334bc`; safety-core run 1144 is pending. Secret scan run 240 passed: 2,225 commits, about 3.93 MB, no leaks.
+- The aggregate process-churn budget and exact-Executor exemption passed in safety-core run 1149 (12/12 jobs, 757 full-suite tests and 130 Guardian smoke tests per job).
 - Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, real Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
 - Operational readiness: **NOT PRODUCTION-READY** for real desktop automation or ERP access.
 
