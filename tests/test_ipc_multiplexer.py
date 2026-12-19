@@ -47,12 +47,8 @@ def _pair():
 
 
 def _message(kind, request_id, body=None):
-    return {
-        "schema_version": 1,
-        "message_type": kind,
-        "request_id": request_id,
-        "body": {} if body is None else body,
-    }
+    return {"schema_version": 1, "message_type": kind, "request_id": request_id,
+            "body": {} if body is None else body}
 
 
 class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
@@ -60,33 +56,23 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
         guardian_wire, executor_wire = _pair()
         guardian = AuthenticatedMessageMultiplexer(
             guardian_wire,
-            inbound_handler=lambda m: _message(
-                "CONTROL_FREEZE_ACK", m["request_id"], {"accepted": True}
-            ),
-            response_types={"ACTION_AUTHORIZE": "ACTION_AUTHORIZED"},
+            inbound_handler=lambda m: _message("ACTION_AUTHORIZED", m["request_id"], {"grant": "synthetic"}),
+            response_types={"CONTROL_FREEZE": "CONTROL_FREEZE_ACK"},
+            inbound_request_types={"ACTION_AUTHORIZE": "ACTION_AUTHORIZED"},
         )
         executor = AuthenticatedMessageMultiplexer(
             executor_wire,
-            inbound_handler=lambda m: _message(
-                "ACTION_AUTHORIZED", m["request_id"], {"grant": "synthetic"}
-            ),
-            response_types={"CONTROL_FREEZE": "CONTROL_FREEZE_ACK"},
+            inbound_handler=lambda m: _message("CONTROL_FREEZE_ACK", m["request_id"], {"accepted": True}),
+            response_types={"ACTION_AUTHORIZE": "ACTION_AUTHORIZED"},
+            inbound_request_types={"CONTROL_FREEZE": "CONTROL_FREEZE_ACK"},
         )
         try:
             freeze_result = []
-            thread = threading.Thread(
-                target=lambda: freeze_result.append(
-                    guardian.request(
-                        _message("CONTROL_FREEZE", "freeze-1"),
-                        expected_response_type="CONTROL_FREEZE_ACK",
-                    )
-                )
-            )
+            thread = threading.Thread(target=lambda: freeze_result.append(guardian.request(
+                _message("CONTROL_FREEZE", "same-id"), expected_response_type="CONTROL_FREEZE_ACK")))
             thread.start()
-            action = executor.request(
-                _message("ACTION_AUTHORIZE", "freeze-1"),
-                expected_response_type="ACTION_AUTHORIZED",
-            )
+            action = executor.request(_message("ACTION_AUTHORIZE", "same-id"),
+                                      expected_response_type="ACTION_AUTHORIZED")
             thread.join(1)
             self.assertFalse(thread.is_alive())
             self.assertEqual(action["body"]["grant"], "synthetic")
@@ -95,15 +81,10 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             guardian.close()
             executor.close()
 
-
     def test_unmatched_response_is_rejected(self):
         left, right = _pair()
-        mux = AuthenticatedMessageMultiplexer(
-            left,
-            inbound_handler=lambda m: _message("UNUSED_ACK", m["request_id"]),
-            response_types={"REQUEST": "EXPECTED_ACK"},
-            default_timeout_ms=100,
-        )
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("UNUSED_ACK", m["request_id"]),
+            response_types={"REQUEST": "EXPECTED_ACK"}, default_timeout_ms=100)
         try:
             right.send_message(_message("EXPECTED_ACK", "not-pending"), timeout_ms=100)
             deadline = time.monotonic() + 1
@@ -116,16 +97,10 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
 
     def test_rejects_reused_request_id(self):
         left, right = _pair()
-        mux = AuthenticatedMessageMultiplexer(
-            left,
-            inbound_handler=lambda m: _message("RESPONSE", m["request_id"]),
-            response_types={"REQUEST": "RESPONSE"},
-        )
-        peer = AuthenticatedMessageMultiplexer(
-            right,
-            inbound_handler=lambda m: _message("RESPONSE", m["request_id"]),
-            response_types={"REQUEST": "RESPONSE"},
-        )
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("RESPONSE", m["request_id"]),
+            response_types={"REQUEST": "RESPONSE"})
+        peer = AuthenticatedMessageMultiplexer(right, inbound_handler=lambda m: _message("RESPONSE", m["request_id"]),
+            response_types={"REQUEST": "RESPONSE"}, inbound_request_types={"REQUEST": "RESPONSE"})
         try:
             mux.request(_message("REQUEST", "same"), expected_response_type="RESPONSE")
             with self.assertRaisesRegex(MultiplexerRejected, "REQUEST_ID_REUSED"):
@@ -136,18 +111,11 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
 
     def test_wrong_response_type_closes_channel(self):
         left, right = _pair()
-        mux = AuthenticatedMessageMultiplexer(
-            left,
-            inbound_handler=lambda m: _message("UNUSED", m["request_id"]),
-            response_types={"REQUEST": "EXPECTED"},
-            default_timeout_ms=100,
-        )
-        peer = AuthenticatedMessageMultiplexer(
-            right,
-            inbound_handler=lambda m: _message("WRONG", m["request_id"]),
-            response_types={"OTHER": "OTHER_ACK"},
-            default_timeout_ms=100,
-        )
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("UNUSED", m["request_id"]),
+            response_types={"REQUEST": "EXPECTED"}, default_timeout_ms=100)
+        peer = AuthenticatedMessageMultiplexer(right, inbound_handler=lambda m: _message("WRONG", m["request_id"]),
+            response_types={"OTHER": "OTHER_ACK"}, inbound_request_types={"REQUEST": "WRONG"},
+            default_timeout_ms=100)
         try:
             with self.assertRaises(MultiplexerRejected):
                 mux.request(_message("REQUEST", "wrong-type"), expected_response_type="EXPECTED")
@@ -156,21 +124,13 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             mux.close()
             peer.close()
 
-    def test_timeout_closes_channel_and_fails_pending_requests(self):
+    def test_timeout_closes_channel(self):
         left, right = _pair()
-        mux = AuthenticatedMessageMultiplexer(
-            left,
-            inbound_handler=lambda m: _message("UNUSED", m["request_id"]),
-            response_types={"REQUEST": "RESPONSE"},
-            default_timeout_ms=30,
-        )
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("UNUSED", m["request_id"]),
+            response_types={"REQUEST": "RESPONSE"}, default_timeout_ms=30)
         try:
             with self.assertRaises(TimeoutError):
-                mux.request(
-                    _message("REQUEST", "timeout"),
-                    expected_response_type="RESPONSE",
-                    timeout_ms=30,
-                )
+                mux.request(_message("REQUEST", "timeout"), expected_response_type="RESPONSE", timeout_ms=30)
             self.assertTrue(mux.closed)
         finally:
             mux.close()
@@ -178,12 +138,8 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
 
     def test_rejects_malformed_inbound_envelope_and_closes(self):
         left, right = _pair()
-        mux = AuthenticatedMessageMultiplexer(
-            left,
-            inbound_handler=lambda m: _message("ACK", m["request_id"]),
-            response_types={"REQUEST": "ACK"},
-            default_timeout_ms=100,
-        )
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("ACK", m["request_id"]),
+            response_types={"REQUEST": "ACK"}, default_timeout_ms=100)
         try:
             right.send_message({"message_type": "BROKEN"}, timeout_ms=100)
             deadline = time.monotonic() + 1
@@ -196,29 +152,18 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
 
     def test_pending_capacity_is_bounded(self):
         left, right = _pair()
-        mux = AuthenticatedMessageMultiplexer(
-            left,
-            inbound_handler=lambda m: _message("ACK", m["request_id"]),
-            response_types={"REQUEST": "ACK"},
-            max_pending=1,
-            default_timeout_ms=100,
-        )
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("ACK", m["request_id"]),
+            response_types={"REQUEST": "ACK"}, max_pending=1, default_timeout_ms=100)
         try:
             result = []
-            worker = threading.Thread(
-                target=lambda: self._capture_timeout(mux, result)
-            )
+            worker = threading.Thread(target=lambda: self._capture_error(mux, result))
             worker.start()
             deadline = time.monotonic() + 1
             while mux.pending_count == 0 and time.monotonic() < deadline:
                 time.sleep(0.005)
             self.assertEqual(mux.pending_count, 1)
             with self.assertRaisesRegex(MultiplexerRejected, "PENDING_LIMIT_REACHED"):
-                mux.request(
-                    _message("REQUEST", "second"),
-                    expected_response_type="ACK",
-                    timeout_ms=500,
-                )
+                mux.request(_message("REQUEST", "second"), expected_response_type="ACK", timeout_ms=500)
             mux.close()
             worker.join(1)
             self.assertFalse(worker.is_alive())
@@ -227,14 +172,67 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             mux.close()
             right.close()
 
-    @staticmethod
-    def _capture_timeout(mux, result):
+    def test_unknown_peer_message_type_fails_closed(self):
+        left, right = _pair()
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("ACK", m["request_id"]),
+            response_types={"REQUEST": "ACK"})
         try:
-            mux.request(
-                _message("REQUEST", "first"),
-                expected_response_type="ACK",
-                timeout_ms=1000,
-            )
+            right.send_message(_message("UNLISTED_CONTROL", "unknown"))
+            deadline = time.monotonic() + 1
+            while not mux.closed and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertTrue(mux.closed)
+        finally:
+            mux.close()
+            right.close()
+
+    def test_slow_handler_does_not_block_receive_correlation(self):
+        left, right = _pair()
+        entered, release = threading.Event(), threading.Event()
+
+        def handler(message):
+            entered.set()
+            release.wait(1)
+            return _message("NOTICE_ACK", message["request_id"])
+
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=handler,
+            response_types={"REQUEST": "RESPONSE"}, inbound_request_types={"NOTICE": "NOTICE_ACK"},
+            default_timeout_ms=500)
+        try:
+            right.send_message(_message("NOTICE", "notice-1"))
+            self.assertTrue(entered.wait(1))
+            result = []
+            thread = threading.Thread(target=lambda: result.append(mux.request(
+                _message("REQUEST", "req-1"), expected_response_type="RESPONSE", timeout_ms=500)))
+            thread.start()
+            right.send_message(_message("RESPONSE", "req-1"))
+            thread.join(0.5)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(result[0]["request_id"], "req-1")
+        finally:
+            release.set()
+            mux.close()
+            right.close()
+
+    def test_connection_retires_at_bounded_request_count(self):
+        left, right = _pair()
+        mux = AuthenticatedMessageMultiplexer(left, inbound_handler=lambda m: _message("UNUSED", m["request_id"]),
+            response_types={"REQUEST": "ACK"}, max_requests_per_connection=1, default_timeout_ms=100)
+        peer = AuthenticatedMessageMultiplexer(right, inbound_handler=lambda m: _message("ACK", m["request_id"]),
+            response_types={"OTHER": "OTHER_ACK"}, inbound_request_types={"REQUEST": "ACK"})
+        try:
+            mux.request(_message("REQUEST", "one"), expected_response_type="ACK")
+            with self.assertRaisesRegex(MultiplexerRejected, "CONNECTION_REQUEST_LIMIT_REACHED"):
+                mux.request(_message("REQUEST", "two"), expected_response_type="ACK")
+            self.assertTrue(mux.closed)
+        finally:
+            mux.close()
+            peer.close()
+
+    @staticmethod
+    def _capture_error(mux, result):
+        try:
+            mux.request(_message("REQUEST", "first"), expected_response_type="ACK", timeout_ms=1000)
         except Exception as exc:
             result.append(exc)
 
