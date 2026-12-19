@@ -1,5 +1,38 @@
 # JARVIS Current Project Status
 
+## 2026-12-20 — Duplex authenticated Guardian IPC integration checkpoint
+
+**Implemented on `chatgpt-work`; no merge to `main`.** The owner-approved Windows named-pipe transport now has an integrated duplex control/action prototype. The code source commit exercised by CI is `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0`; subsequent changes in this checkpoint are documentation-only.
+
+### Completed
+
+- Added `guardian/windows_ipc_control.py`, implementing Guardian FREEZE, two-phase RESUME and DISENGAGE coordinator ports over the authenticated multiplexer, with runtime/epoch correlation, idempotent state synchronization and peer-readiness tracking.
+- Integrated `guardian/windows_ipc_service.py` with the duplex multiplexer. The normal service constructor requires the exact same coordinator instance wired to all three Guardian controller ports; missing or miswired adapters are rejected. Each new Executor session resets readiness, forces a RUNNING Guardian to FROZEN or synchronizes its FROZEN/terminal state, and denies action messages until the current peer acknowledges RESUME. A service stop event interrupts the long-lived session.
+- Integrated `executor/windows_client.py` with one receive pump and serialized writes. Action lifecycle phases share a logical request ID across distinct message types while duplicate same-phase requests are rejected.
+- Integrated `executor/guardian_runtime.py` with a default-closed local gate, exact runtime/epoch validation for grants, request-ID content binding, FREEZE admission closure, exact-prior-epoch RESUME and terminal DISENGAGED handling. New/queued work is rejected after FREEZE; already-entered handlers are not forcibly cancelled and remain subject to Guardian in-flight reconciliation.
+- Hardened `ipc/multiplexer.py` with response-type correlation, inbound request allowlisting, serialized writes, four bounded workers, bounded pending/dispatch queues, request/message budgets, receive deadlines and fail-closed disconnect/timeout behaviour.
+- Added/updated tests in `tests/test_ipc_multiplexer.py`, `tests/test_guardian_windows_ipc_control.py`, `tests/test_guardian_windows_ipc_service.py`, `tests/test_executor_windows_client.py`, `tests/test_executor_guardian_runtime.py` and `tests/test_guardian_executor_end_to_end.py`.
+- Updated `.github/workflows/guardian-policy-tests.yml` to run focused multiplexer, control-adapter, service-host, Executor-client, Executor-runtime and end-to-end tests before the full suite.
+
+### Verified hosted evidence
+
+- GitHub Actions run **1082** on source commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0`: **12/12 Windows/Python matrix jobs passed** (Python 3.11–3.14). Each job passed the **733-test full suite** and **129-test Guardian smoke suite**.
+- Focused tests passed in each matrix job: multiplexer **15**, coordinator adapter **6**, service host **13**, Executor client **12**, Executor runtime **20**, Guardian↔Executor end-to-end **46**.
+- Full-history secret scan run **134** on the same source commit scanned **2,120 commits** (about **3.81 MB**) and reported **no leaks**.
+- The end-to-end tests use fake/in-memory channel callbacks. They verify the protocol composition and state gates, not actual OS named-pipe communication between separately running processes.
+
+### Remaining production gates
+
+- Real SCM-installed Guardian service, service-object/process DACLs, installer/maintenance/recovery/uninstall and Session 0 ↔ interactive Executor acceptance on the owner's Windows 11 laptop.
+- Logon-SID endpoint scoping, endpoint ownership/squatting resistance, sustained/concurrent same-user flood and starvation testing, emergency responsiveness under load.
+- Production identity/key provisioning, protected custody, rotation/revocation, authenticated state/audit integrity, anti-rollback, backup/restore and crash recovery.
+- Independent integrated security review and owner Windows 11 acceptance. No production service installation, elevation, protected-action activation or merge to `main` was performed. Default operation registries remain empty.
+
+### Exact implementation/test files modified
+
+- `ipc/multiplexer.py`; `guardian/windows_ipc_control.py` (new); `guardian/windows_ipc_service.py`; `guardian/action_gateway.py`; `guardian/controller.py`; `executor/windows_client.py`; `executor/guardian_runtime.py`.
+- `tests/test_ipc_multiplexer.py`; `tests/test_guardian_windows_ipc_control.py` (new); `tests/test_guardian_windows_ipc_service.py`; `tests/test_executor_windows_client.py`; `tests/test_executor_guardian_runtime.py`; `tests/test_guardian_executor_end_to_end.py`.
+- `.github/workflows/guardian-policy-tests.yml`; `ARCHITECTURE.md`; `docs/GUARDIAN_COMPLETION_WORKLIST.md`; `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`; `docs/REQUIREMENTS_TRACEABILITY.md`; `PROJECT_STATUS.md`; `NEXT_ACTIONS.md`.
 ## 2026-12-19 — Authenticated Guardian IPC transport and control-contract checkpoint
 
 - Reviewed the current named-pipe/HMAC prototype, Guardian action gateway, Executor client, service-host adapter, protocol framing, IPC tests, owner decisions and IPC threat model on `chatgpt-work`.
