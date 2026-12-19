@@ -1,3 +1,4 @@
+import threading
 import unittest
 
 from guardian.contracts import (
@@ -129,6 +130,44 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
             coordinator.attach(second)
         coordinator.detach(first)
         coordinator.attach(second)
+
+    def test_late_resume_ack_from_detached_session_cannot_open_replacement(self):
+        class BlockingResumeMultiplexer:
+            closed = False
+            def __init__(self):
+                self.resume_entered = threading.Event()
+                self.release_resume = threading.Event()
+                self.calls = []
+            def request(self, message, *, expected_response_type, timeout_ms):
+                request = parse_guardian_control_message(message)
+                self.calls.append(request)
+                if expected_response_type == "CONTROL_RESUME_ACK":
+                    self.resume_entered.set()
+                    self.release_resume.wait(1)
+                return make_guardian_control_ack(
+                    request, accepted=True, reason_code="ACKNOWLEDGED"
+                ).to_wire()
+
+        coordinator = GuardianIpcControlCoordinator()
+        old_session = BlockingResumeMultiplexer()
+        replacement = _FakeMultiplexer()
+        coordinator.attach(old_session)
+        results = []
+        thread = threading.Thread(
+            target=lambda: results.append(
+                coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5))
+            )
+        )
+        thread.start()
+        self.assertTrue(old_session.resume_entered.wait(1))
+        coordinator.detach(old_session)
+        coordinator.attach(replacement)
+        old_session.release_resume.set()
+        thread.join(1)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(results, [ResumeNotificationDecision.UNAVAILABLE])
+        self.assertFalse(coordinator.action_gate_ready)
+        self.assertEqual(replacement.calls, [])
 
     def test_invalid_shutdown_request_id_is_rejected(self):
         coordinator = GuardianIpcControlCoordinator()
