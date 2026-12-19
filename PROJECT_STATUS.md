@@ -1,5 +1,18 @@
 # JARVIS Current Project Status
 
+## 2026-12-19 — Authenticated Guardian IPC transport review
+
+- Reviewed the current named-pipe/HMAC prototype, Guardian action gateway, Executor client, service-host adapter, protocol framing, IPC tests, owner decisions and IPC threat model on `chatgpt-work`.
+- Confirmed the existing implementation authenticates both OS endpoints for the exercised Executor action channel, pins the expected process instance/session, uses fresh per-connection HMAC framing and requires Guardian ACTION_STARTED before the synthetic handler runs.
+- Confirmed the remaining gap: this is not the full Guardian IPC task. FREEZE, two-phase RESUME and DISENGAGE coordinator ports are not connected to authenticated cross-process control messages. The synchronous request/response client also needs a reviewed message-correlation/multiplexing design before server-push controls can be added safely.
+- Compared Windows named pipes, Windows AF_UNIX and Windows RPC against Microsoft platform documentation. Added `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md` with a named-pipe recommendation, explicit trade-offs, required constraints, control-message semantics and acceptance matrix.
+- Updated `OWNER_REVIEW.md` §F3 and `docs/GUARDIAN_COMPLETION_WORKLIST.md`. F3 remains OPEN pending explicit owner approval; no transport decision was silently made.
+- No production Guardian source, test module, service configuration or protected-action registry was changed in this documentation checkpoint. No local Windows test or new CI run was performed.
+- Remaining hard gates: owner F3 transport decision; logon-SID DACL and availability tests; authenticated cross-process FREEZE/RESUME/DISENGAGE; protected identity/key provisioning; installed restricted SCM service; real Session 0 ↔ interactive-session validation; independent integrated review and owner-laptop acceptance.
+- **Verdict: production authenticated Guardian IPC is NOT COMPLETE.** The existing authenticated Executor action-channel prototype is substantial but does not close the full task.
+
+---
+
 ## 2026-12-19 — Governance and release-control checkpoint
 
 - Current work branch: `chatgpt-work`. This checkpoint updates governance documentation and CI configuration only; no Guardian production implementation, service installation, elevation, protected action enablement, merge, rebase or history rewrite was performed.
