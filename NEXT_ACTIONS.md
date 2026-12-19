@@ -433,11 +433,11 @@ Three sequential same-user unauthenticated pipe attempts are now rejected before
 - [x] Verify GitHub branch metadata and ruleset listing: `main` and `chatgpt-work` are unprotected; no repository rulesets are listed.
 
 ### Still open before production
-- [ ] Trigger the Gitleaks workflow using GitHub Actions `workflow_dispatch` or a normal owner-authored push, then inspect the completed run and triage every finding. Workflow definition alone is not a completed secret scan.
+- [x] Trigger and inspect the Gitleaks full-history scan: run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) passed; **1,996 commits scanned, no leaks found**. The first wrapper-based run scanned only one commit and was superseded by the corrected CLI scan.
 - [ ] Configure and verify `main` branch protection/rulesets: require PRs and successful Guardian safety/secret-scan checks; prevent force pushes and deletion; configure review rules compatible with the owner-selected reviewer arrangement.
 - [ ] Decide whether to appoint an independent reviewer. No reviewer has been selected; do not invent one or configure an approval requirement that makes the repository unmergeable without an appointed reviewer.
 - [ ] Manually inspect any private data, school/ERP materials and local runtime logs in the actual release inputs; Gitleaks is not a semantic privacy scanner and cannot inspect unprovided local files/logs.
 - [ ] Create and restore-test a release-configuration backup and rollback procedure before any production installation.
 - [ ] Record exact commit, dependency/tool versions, Windows build, CI results and residual risks for each release candidate.
 
-The connected GitHub integration used for the checkpoint could read branch metadata but returned HTTP 403 for the branch-protection endpoint and exposes no workflow-dispatch action. Do not mark the branch-protection or first full-history scan gates complete until their settings/run are independently verified in GitHub.
+The connected GitHub integration used for the checkpoint could read branch metadata but returned HTTP 403 for the branch-protection endpoint and exposes no workflow-dispatch action. The full-history scan was nevertheless triggered by the repository update and verified from its run logs. Do not mark branch protection complete until its settings are independently verified in GitHub.
