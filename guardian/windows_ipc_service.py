@@ -12,6 +12,7 @@ This adapter does not accept caller-provided identity claims from the peer.
 from __future__ import annotations
 
 import re
+from collections import OrderedDict, deque
 import secrets
 import threading
 import time
@@ -40,6 +41,63 @@ _PIPE_NAME = re.compile(
 )
 _MAX_MESSAGES_PER_CONNECTION = 4096
 _MAX_PIPE_BUFFER = 1024 * 1024
+
+
+class _PeerProcessAttemptLimiter:
+    """Bound repeated pipe handshakes from one OS process instance.
+
+    The key is PID + creation FILETIME + session, never a caller-supplied HELLO
+    value. This is a per-process throttle, not a claim of global flood immunity:
+    an attacker able to spawn many processes can still create distinct keys.
+    """
+
+    def __init__(
+        self,
+        *,
+        max_attempts: int = 16,
+        window_seconds: float = 60.0,
+        max_entries: int = 1024,
+        clock=None,
+    ) -> None:
+        if type(max_attempts) is not int or not 1 <= max_attempts <= 1024:
+            raise ValueError("max_attempts must be between 1 and 1024")
+        if type(window_seconds) not in (int, float) or not 0 < window_seconds <= 3600:
+            raise ValueError("window_seconds must be between 0 and 3600")
+        if type(max_entries) is not int or not 1 <= max_entries <= 65536:
+            raise ValueError("max_entries must be between 1 and 65536")
+        if clock is not None and not callable(clock):
+            raise TypeError("clock must be callable or None")
+        self._max_attempts = max_attempts
+        self._window_seconds = float(window_seconds)
+        self._max_entries = max_entries
+        self._clock = clock or time.monotonic
+        self._lock = threading.Lock()
+        self._attempts = OrderedDict()
+
+    def allow(self, process_id: int, creation_time_100ns: int, session_id: int) -> bool:
+        if type(process_id) is not int or process_id <= 0:
+            raise ValueError("process_id must be positive")
+        if type(creation_time_100ns) is not int or creation_time_100ns <= 0:
+            raise ValueError("creation_time_100ns must be positive")
+        if type(session_id) is not int or session_id < 0:
+            raise ValueError("session_id must be nonnegative")
+        key = (process_id, creation_time_100ns, session_id)
+        now = self._clock()
+        with self._lock:
+            attempts = self._attempts.get(key)
+            if attempts is None:
+                attempts = deque()
+                self._attempts[key] = attempts
+            cutoff = now - self._window_seconds
+            while attempts and attempts[0] <= cutoff:
+                attempts.popleft()
+            allowed = len(attempts) < self._max_attempts
+            if allowed:
+                attempts.append(now)
+            self._attempts.move_to_end(key)
+            while len(self._attempts) > self._max_entries:
+                self._attempts.popitem(last=False)
+            return allowed
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +176,7 @@ class GuardianExecutorPipeService:
         self._input_buffer_bytes = input_buffer_bytes
         self._output_buffer_bytes = output_buffer_bytes
         self._serve_lock = threading.Lock()
+        self._peer_attempt_limiter = _PeerProcessAttemptLimiter()
 
     @classmethod
     def for_managed_executor(
@@ -222,6 +281,7 @@ class GuardianExecutorPipeService:
                 transferred_handle,
                 expected_executor=self._expected_executor,
                 timeout_ms=timeout_ms,
+                preflight_admission=self._peer_attempt_limiter.allow,
             )
             accepted = True
             if self._control_coordinator is None:
