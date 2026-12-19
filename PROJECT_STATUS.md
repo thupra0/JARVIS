@@ -121,3 +121,10 @@
 7. Complete integrated independent red-team review and owner-laptop acceptance before enabling any protected operation.
 
 See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_ACTIONS.md` for the engineering queue.
+
+
+## 2026-12-20 — RT-49 verification update
+
+- RT-49 (repeated FREEZE while already FROZEN superseding a pending DISENGAGE confirmation) is implemented on chatgpt-work with a deterministic regression test and lock-scope refinement.
+- Hosted Windows safety-core run [50532399472](https://github.com/thupra0/JARVIS/actions/runs/50532399472): **12/12 jobs passed** across Python 3.11–3.14, three repetitions per version; no failed jobs or failed steps.
+- This is hosted prototype CI evidence only. Owner Windows 11 validation and both primary Guardian acceptance goals remain open. Guardian remains **NOT PRODUCTION-READY**.
