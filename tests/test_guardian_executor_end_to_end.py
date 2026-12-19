@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import queue
 import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
 from executor.dispatcher import DispatchStatus
+from guardian.ipc_control import make_freeze_message, make_resume_message
 from executor.guardian_runtime import GuardianBoundExecutor
 from executor.registry import (
     OperationProposal,
@@ -52,36 +55,44 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
                 restricted_sids=frozenset({EXPECTED_GUARDIAN.service_sid}),
             ),
         )
-        self._pending_response = None
         self._last_message_type = None
         self._lose_response_for = None
         self._sent_message_types = []
+        self._control_acks = []
         self.client_channel = GuardianExecutorChannel(
             pipe_handle=456,
             session=self.client_session,
             peer_identity=service_identity,
         )
 
+        self._incoming_from_guardian = queue.Queue()
+        stop = object()
+
         def send_from_executor(message, *, timeout_ms=5000):
             kind = message["message_type"]
             self._last_message_type = kind
             self._sent_message_types.append(kind)
             decoded = self.channel.session.decode(self.client_session.encode(message))
+            if kind in {"CONTROL_FREEZE_ACK", "CONTROL_RESUME_ACK", "CONTROL_SHUTDOWN_ACK"}:
+                self._control_acks.append(decoded)
+                return
             response = self.gateway.handle_message(self.channel, decoded)
-            self._pending_response = self.client_session.decode(
-                self.channel.session.encode(response)
-            )
+            if kind != self._lose_response_for:
+                self._incoming_from_guardian.put(
+                    self.client_session.decode(self.channel.session.encode(response))
+                )
 
         def receive_for_executor(*, timeout_ms=5000):
-            if self._pending_response is None:
-                raise RuntimeError("no Guardian response is available")
-            response = self._pending_response
-            self._pending_response = None
-            if self._last_message_type == self._lose_response_for:
-                raise TimeoutError("injected lost Guardian response")
+            try:
+                response = self._incoming_from_guardian.get(timeout=timeout_ms / 1000)
+            except queue.Empty:
+                raise TimeoutError("injected Guardian receive timeout")
+            if response is stop:
+                raise OSError("Guardian pipe closed")
             return response
 
         def close_client_channel():
+            self._incoming_from_guardian.put(stop)
             self.gateway.drop_connection(self.connection)
 
         self.client_channel.send_message = send_from_executor
@@ -99,6 +110,7 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
         connect.assert_called_once_with(
             PIPE, expected_guardian=EXPECTED_GUARDIAN, timeout_ms=5000
         )
+        self.client._timeout_ms = 100
 
         self.handler_calls = []
         executor_registry = OperationRegistry((
@@ -127,6 +139,41 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
             handlers={"files.read": read_handler},
             guardian_client=self.client,
         )
+        # A fresh peer session starts closed. Mirror Guardian's real
+        # RUNNING -> FROZEN -> RUNNING lifecycle over the duplex channel.
+        frozen = self.controller.freeze()
+        self.assertTrue(frozen.applied, frozen.reason_code)
+        frozen_snapshot = self.controller.snapshot()
+        self._incoming_from_guardian.put(
+            self.client_session.decode(self.channel.session.encode(
+                make_freeze_message(
+                    request_id="e2e-initial-freeze",
+                    runtime_id=frozen_snapshot.runtime_id,
+                    epoch=frozen_snapshot.epoch,
+                ).to_wire()
+            ))
+        )
+        deadline = time.monotonic() + 1
+        while len(self._control_acks) < 1 and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(len(self._control_acks), 1)
+        resumed = self.controller.resume()
+        self.assertTrue(resumed.applied, resumed.reason_code)
+        running_snapshot = self.controller.snapshot()
+        self._incoming_from_guardian.put(
+            self.client_session.decode(self.channel.session.encode(
+                make_resume_message(
+                    request_id="e2e-initial-resume",
+                    runtime_id=running_snapshot.runtime_id,
+                    epoch=running_snapshot.epoch,
+                    prior_frozen_epoch=running_snapshot.epoch - 1,
+                ).to_wire()
+            ))
+        )
+        deadline = time.monotonic() + 1
+        while len(self._control_acks) < 2 and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(len(self._control_acks), 2)
 
     def tearDown(self):
         self.client.close()
