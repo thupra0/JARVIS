@@ -1082,9 +1082,14 @@ class GuardianController:
                 # controller irreversibly DISENGAGING, never RUNNING/FROZEN.
                 self._state = GuardianState.DISENGAGING
                 self._epoch += 1
-                self._revoke_action_capabilities_locked()
                 self._disengage_request_id = request_id
                 self._shutdown_start_ready = False
+
+            # Revoke capabilities after releasing the emergency-signal lock.
+            # FREEZE must be able to raise its latch without waiting on the
+            # capability ledger, while the controller lock still serializes
+            # the state change and revocation.
+            self._revoke_action_capabilities_locked()
             committed = self._commit_record(
                 next_state=GuardianState.DISENGAGING,
                 next_epoch=self._epoch,
