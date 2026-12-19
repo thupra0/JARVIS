@@ -834,6 +834,38 @@ class GuardianControllerTests(unittest.TestCase):
             make_evidence(1, process_creation_coverage_complete=1)
 
 
+    def test_repeated_freeze_invalidates_disengage_confirmation_from_frozen(self):
+        # Establish the already-notified FROZEN state. A subsequent FREEZE is
+        # idempotent and does not change the persisted snapshot, but it must
+        # still supersede an outstanding DISENGAGE confirmation.
+        self.assertTrue(self.controller.freeze().applied)
+        self.assertTrue(self.controller.freeze_notification_ready)
+        self.authorization.block_disengage = True
+        results = []
+        thread = threading.Thread(
+            target=lambda: results.append(
+                self.controller.request_disengage(request_id="frozen-freeze-race")
+            )
+        )
+        thread.start()
+        self.assertTrue(self.authorization.disengage_entered.wait(timeout=2))
+
+        repeated_freeze = self.controller.freeze()
+        self.assertTrue(repeated_freeze.applied)
+        self.assertEqual(repeated_freeze.reason_code, "ALREADY_FROZEN")
+        self.authorization.disengage_release.set()
+        thread.join(timeout=3)
+
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertFalse(results[0].applied)
+        self.assertEqual(
+            results[0].reason_code,
+            "EMERGENCY_FREEZE_SUPERSEDED_DISENGAGE",
+        )
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
     def test_freeze_during_disengage_confirmation_invalidates_stale_approval(self):
         self.start_running()
         self.authorization.block_disengage = True
