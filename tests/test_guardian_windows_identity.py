@@ -1835,7 +1835,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             def CloseHandle(self, handle):
                 return True
 
-        admission = mock.Mock(return_value=True)
+        admission = Mock(return_value=True)
         with patch(
             "guardian.windows_identity._windows_api",
             return_value=(Kernel(), None),
