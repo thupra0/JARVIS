@@ -36,7 +36,7 @@ These are prototype capabilities. They are not proof of a production service tru
 
 The service now maintains a bounded sliding-window attempt counter keyed by the connected client's OS-derived PID, process creation FILETIME and session. It permits 16 attempts per process instance in a 60-second window, tracks at most 1,024 keys, and rejects excess attempts before AppContainer token inspection and before reading HELLO. The callback receives these values from the retained OS process handle and pipe APIs, never from HELLO.
 
-This is a narrow mitigation against one process repeatedly consuming the single pipe instance. A same-user attacker that spawns many process instances can create new keys; this does not establish global flood resistance, endpoint-squatting resistance or availability under sustained concurrent load. The implementation/test commit `aa631ca51eea065a7fa9915f035eaaf35fe03da0988e0bbe419fc43da1f56db4` is awaiting safety-core run 1138. Full-history secret scan run 225 passed (2,210 commits, about 3.91 MB, no leaks).
+This is a narrow mitigation against one process repeatedly consuming the single pipe instance. A same-user attacker that spawns many process instances can create new keys; this does not establish global flood resistance, endpoint-squatting resistance or availability under sustained concurrent load. The implementation/test commit `aa631ca51eea065a7fa9915f035eaaf35fe03da0988e0bbe419fc43da1f56db4` passed safety-core run 1138 (12/12 jobs, 754 full-suite tests and 130 Guardian smoke tests per job). Full-history secret scan run 225 passed (2,210 commits, about 3.91 MB, no leaks).
 
 ### Evidence and platform constraints
 
