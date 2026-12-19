@@ -70,14 +70,13 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 **Remaining**
 
-- [x] Implement the versioned salted scrypt master-recovery-password record and fail-closed verifier adapter.
-- [x] Verify existing direct tests for KDF records, invalid input, wrong-password handling, lockout refusal, storage failures, success-reset failure, and single-flight verification (`tests/test_recovery_password.py`).
-- [ ] Implement protected first-time credential/key generation and enrollment.
-- [ ] Secure credential/key delivery to authorised components.
-- [ ] Implement OS-protected credential/key storage.
+- [ ] Implement protected first-time role/key generation and enrollment.
+- [ ] Secure role/key delivery to authorised components.
+- [ ] Implement OS-protected role/key storage.
 - [ ] Implement key rotation.
 - [ ] Implement revocation and recovery.
-- [ ] Implement the durable cross-process attempt guard and prevent unauthorised components from obtaining credentials/keys.
+- [ ] Prevent unauthorised components from obtaining role keys.
+- [ ] Independently review and adversarially test the complete provisioning and recovery path.
 
 **Evidence / boundary:** handshake code currently creates fresh session keys in memory. That is per-session cryptographic groundwork, not a protected first-install provisioning, persistent key-custody, rotation, revocation or recovery system. No production key store is selected or approved.
 
@@ -118,6 +117,8 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [x] Recovery policy: restart into FROZEN.
 - [x] Human authorisation required before automation resumes.
 - [x] Separate owner-authorised maintenance concept.
+- [x] Reference scrypt master-recovery-password verifier adapter and direct unit tests exist (`guardian/recovery_password.py`, `tests/test_recovery_password.py`).
+- [ ] Implement the protected Windows credential store, enrollment and durable cross-process attempt guard.
 - [ ] Implement production crash recovery.
 - [ ] Test corrupted state and interrupted updates.
 - [ ] Implement authorised maintenance and uninstall procedures.
