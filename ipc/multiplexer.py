@@ -90,6 +90,7 @@ class AuthenticatedMessageMultiplexer:
         self._sent_count = 0
         self._closed = False
         self._close_reason = "MULTIPLEXER_CLOSED"
+        self._closed_event = threading.Event()
         self._inbound = queue.Queue(maxsize=max_inbound_queue)
         self._workers = [
             threading.Thread(target=self._worker_loop, name=f"jarvis-ipc-dispatch-{i}", daemon=True)
@@ -134,6 +135,21 @@ class AuthenticatedMessageMultiplexer:
     def pending_count(self) -> int:
         with self._lock:
             return len(self._pending)
+
+    @property
+    def received_count(self) -> int:
+        with self._lock:
+            return self._received_count
+
+    @property
+    def close_reason(self) -> str:
+        with self._lock:
+            return self._close_reason
+
+    def wait_closed(self, timeout: float | None = None) -> bool:
+        if timeout is not None and (type(timeout) not in (int, float) or timeout < 0):
+            raise ValueError("timeout must be None or a non-negative number")
+        return self._closed_event.wait(timeout)
 
     def request(
         self, message: Mapping[str, Any], *, expected_response_type: str | tuple[str, ...] | set[str] | frozenset[str],
@@ -283,6 +299,7 @@ class AuthenticatedMessageMultiplexer:
                 return
             self._closed = True
             self._close_reason = reason
+            self._closed_event.set()
             pending = tuple(self._pending.values())
             self._pending.clear()
             for item in pending:
