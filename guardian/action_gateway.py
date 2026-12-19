@@ -168,6 +168,51 @@ class GuardianActionGateway:
         """Fail closed when a fresh Executor session replaces the old peer."""
         return self._controller.freeze()
 
+    def deny_peer_not_ready(
+        self, channel: Any, message: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """Audit and deny an authenticated action until its peer gate is ready."""
+        request_id = "invalid-request"
+        try:
+            from guardian.windows_ipc import GuardianExecutorChannel
+
+            if type(channel) is not GuardianExecutorChannel:
+                raise GuardianActionGatewayRejected("UNAUTHENTICATED_CHANNEL")
+            connection = channel.executor_connection
+            if (
+                type(connection) is not AuthenticatedExecutorConnection
+                or channel.session.local_id != "guardian"
+                or channel.session.peer_id != "executor"
+                or type(channel.peer_identity) is not WindowsPipePeerIdentity
+            ):
+                raise GuardianActionGatewayRejected("UNAUTHENTICATED_CHANNEL")
+            if not isinstance(message, Mapping):
+                raise GuardianActionGatewayRejected("MALFORMED_MESSAGE")
+            if (
+                set(message.keys()) != {"schema_version", "message_type", "request_id", "body"}
+                or type(message.get("schema_version")) is not int
+                or message.get("schema_version") != 1
+                or type(message.get("request_id")) is not str
+                or not _IDENTIFIER.fullmatch(message.get("request_id"))
+                or message.get("message_type") not in {
+                    "ACTION_AUTHORIZE", "ACTION_EXECUTE", "ACTION_ABORT", "ACTION_COMPLETE"
+                }
+                or not isinstance(message.get("body"), Mapping)
+            ):
+                raise GuardianActionGatewayRejected("MALFORMED_ENVELOPE")
+            request_id = message["request_id"]
+            result = self._controller.record_action_denial(
+                request_id=request_id,
+                reason_code="PEER_CONTROL_NOT_READY",
+            )
+            if not result.applied:
+                return _deny(request_id, "PERSISTENCE_UNAVAILABLE")
+            return _deny(request_id, "PEER_CONTROL_NOT_READY")
+        except GuardianActionGatewayRejected as exc:
+            return _deny(request_id, exc.code)
+        except Exception:
+            return _deny(request_id, "GUARDIAN_ACTION_GATE_UNAVAILABLE")
+
     def handle_message(
         self,
         channel: Any,
