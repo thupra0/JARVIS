@@ -18,10 +18,14 @@ from guardian.windows_ipc_control import GuardianIpcControlCoordinator
 
 
 class _FakeMultiplexer:
-    def __init__(self, *, accepted=True):
+    def __init__(self, *, accepted=True, response_mutator=None):
         self.closed = False
         self.accepted = accepted
+        self.response_mutator = response_mutator
         self.calls = []
+
+    def close(self):
+        self.closed = True
 
     def request(self, message, *, expected_response_type, timeout_ms):
         request = parse_guardian_control_message(message)
@@ -31,7 +35,8 @@ class _FakeMultiplexer:
             accepted=self.accepted,
             reason_code="ACKNOWLEDGED" if self.accepted else "PEER_REJECTED",
         )
-        return ack.to_wire()
+        response = ack.to_wire()
+        return self.response_mutator(response) if self.response_mutator else response
 
 
 def _snapshot(state=GuardianState.FROZEN, epoch=4):
@@ -116,6 +121,49 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
             coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
             ResumeNotificationDecision.UNAVAILABLE,
         )
+
+    def test_malformed_control_ack_retires_authenticated_session(self):
+        mux = _FakeMultiplexer(
+            response_mutator=lambda response: {
+                **response,
+                "body": {**response["body"], "accepted": "yes"},
+            }
+        )
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.UNAVAILABLE,
+        )
+        self.assertTrue(mux.closed)
+        self.assertFalse(coordinator.action_gate_ready)
+
+    def test_misbound_control_ack_retires_authenticated_session(self):
+        mux = _FakeMultiplexer(
+            response_mutator=lambda response: {
+                **response,
+                "request_id": "different-request",
+            }
+        )
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.UNAVAILABLE,
+        )
+        self.assertTrue(mux.closed)
+        self.assertFalse(coordinator.action_gate_ready)
+
+    def test_well_formed_negative_ack_keeps_gate_closed_without_protocol_teardown(self):
+        mux = _FakeMultiplexer(accepted=False)
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.UNAVAILABLE,
+        )
+        self.assertFalse(mux.closed)
+        self.assertFalse(coordinator.action_gate_ready)
 
     def test_detach_does_not_detach_a_replacement_session(self):
         coordinator = GuardianIpcControlCoordinator()
