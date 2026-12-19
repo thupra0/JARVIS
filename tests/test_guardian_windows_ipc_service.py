@@ -274,6 +274,22 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                     gateway=self.gateway,
                 )
 
+    def test_first_pipe_instance_squatting_fails_closed_before_handshake(self):
+        with (
+            patch(
+                "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                side_effect=OSError("first pipe instance already exists"),
+            ) as create,
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel"
+            ) as accept,
+        ):
+            result = self.service.serve_next_connection(timeout_ms=100)
+        self.assertFalse(result.accepted)
+        self.assertEqual(result.reason_code, "CONNECTION_CLOSED_OR_TIMED_OUT")
+        create.assert_called_once()
+        accept.assert_not_called()
+
     def test_service_creates_local_role_pipe_and_serves_bounded_messages(self):
         def accept_peer(_pipe, *, expected_executor, timeout_ms, preflight_admission):
             self.assertIs(expected_executor, EXPECTED)
