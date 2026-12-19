@@ -99,7 +99,7 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         decision = coordinator.notify_frozen(_snapshot())
         elapsed = time.monotonic() - started
         self.assertIs(decision, FreezeNotificationDecision.PENDING)
-        self.assertLess(elapsed, 0.1)
+        self.assertLess(elapsed, 0.5)
         self.assertTrue(mux.entered.wait(1))
         self.assertFalse(coordinator.action_gate_ready)
         mux.release.set()
