@@ -157,6 +157,8 @@ class GuardianBoundExecutor:
             if exchange.authorization_denial is not None:
                 return self._denied_result(proposal, exchange.authorization_denial)
             if exchange.authorization_error is not None:
+                if exchange.grant is not None and not exchange.start_attempted:
+                    self._abort_unused_grant(exchange)
                 return self._denied_result(proposal, exchange.authorization_error)
             if exchange.grant is None:
                 # Registry rejection or local admission/cancellation happened
@@ -308,10 +310,10 @@ class GuardianBoundExecutor:
         if type(result) is not ExecutorGuardianGrant:
             exchange.authorization_error = "INVALID_GUARDIAN_GRANT"
             return False
+        exchange.grant = result
         if result.operation_id != proposal.operation_id:
             exchange.authorization_error = "GUARDIAN_OPERATION_MISMATCH"
             return False
-        exchange.grant = result
         with self._control_lock:
             if (
                 not self._control_running.is_set()
