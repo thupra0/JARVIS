@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 from guardian.windows_identity import WindowsServicePeerExpectation
 from guardian.windows_ipc import GuardianExecutorChannel, connect_executor_to_guardian
+from ipc.multiplexer import AuthenticatedMessageMultiplexer
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -145,6 +146,8 @@ class ExecutorGuardianClient:
         self._expected_guardian = expected_guardian
         self._timeout_ms = timeout_ms
         self._channel: GuardianExecutorChannel | None = None
+        self._multiplexer: AuthenticatedMessageMultiplexer | None = None
+        self._control_handler = None
         self._used_request_ids: set[str] = set()
         self._issued_grants: dict[str, ExecutorGuardianGrant] = {}
         self._started_grants: dict[str, ExecutorGuardianGrant] = {}
@@ -154,7 +157,64 @@ class ExecutorGuardianClient:
     @property
     def connected(self) -> bool:
         with self._lock:
-            return self._channel is not None and not self._closed
+            return self._channel is not None and not self._closed and (self._multiplexer is None or not self._multiplexer.closed)
+
+    def set_control_handler(self, handler) -> None:
+        """Enable the duplex channel before any action request is issued."""
+        if not callable(handler):
+            raise TypeError("control handler must be callable")
+        with self._lock:
+            if self._control_handler is not None:
+                raise ExecutorGuardianClientError("CONTROL_HANDLER_ALREADY_SET")
+            if self._used_request_ids or self._issued_grants or self._started_grants:
+                raise ExecutorGuardianClientError("CONTROL_HANDLER_MUST_PRECEDE_ACTIONS")
+            self._control_handler = handler
+            if self._channel is not None:
+                self._start_multiplexer_locked()
+
+    def _start_multiplexer_locked(self) -> None:
+        channel = self._require_channel()
+        if self._multiplexer is not None:
+            raise ExecutorGuardianClientError("MULTIPLEXER_ALREADY_STARTED")
+        try:
+            self._multiplexer = AuthenticatedMessageMultiplexer(
+                channel,
+                inbound_handler=self._control_handler,
+                response_types={
+                    "ACTION_AUTHORIZE": {"ACTION_AUTHORIZED", "ACTION_DENIED"},
+                    "ACTION_EXECUTE": {"ACTION_STARTED", "ACTION_DENIED"},
+                    "ACTION_ABORT": {"ACTION_ABORTED", "ACTION_DENIED"},
+                    "ACTION_COMPLETE": {"ACTION_COMPLETED", "ACTION_DENIED"},
+                },
+                inbound_request_types={
+                    "CONTROL_FREEZE": "CONTROL_FREEZE_ACK",
+                    "CONTROL_RESUME": "CONTROL_RESUME_ACK",
+                    "CONTROL_SHUTDOWN": "CONTROL_SHUTDOWN_ACK",
+                },
+                max_requests_per_connection=_MAX_REQUESTS_PER_CONNECTION,
+                max_messages_per_connection=512,
+                default_timeout_ms=self._timeout_ms,
+                receive_timeout_ms=120000,
+            )
+        except Exception as exc:
+            self._close_after_transport_failure()
+            raise ExecutorGuardianClientError("MULTIPLEXER_START_FAILED") from exc
+
+    def _exchange(
+        self,
+        channel: GuardianExecutorChannel,
+        message: Mapping[str, Any],
+        expected_response_types: str | set[str] | frozenset[str],
+    ) -> Mapping[str, Any]:
+        multiplexer = self._multiplexer
+        if multiplexer is not None:
+            return multiplexer.request(
+                message,
+                expected_response_type=expected_response_types,
+                timeout_ms=self._timeout_ms,
+            )
+        channel.send_message(message, timeout_ms=self._timeout_ms)
+        return channel.receive_message(timeout_ms=self._timeout_ms)
 
     def connect(self) -> None:
         with self._lock:
@@ -185,6 +245,8 @@ class ExecutorGuardianClient:
                     self._closed = True
                 raise ExecutorGuardianClientError("UNEXPECTED_CHANNEL_ROLE")
             self._channel = channel
+            if self._control_handler is not None:
+                self._start_multiplexer_locked()
 
     def authorize_read_only(
         self,
@@ -233,8 +295,7 @@ class ExecutorGuardianClient:
                 },
             }
             try:
-                channel.send_message(message, timeout_ms=self._timeout_ms)
-                response = channel.receive_message(timeout_ms=self._timeout_ms)
+                response = self._exchange(channel, message, {"ACTION_AUTHORIZED", "ACTION_DENIED"})
                 parsed = self._parse_authorization_response(
                     response, request_id=request_id, operation_id=operation_id
                 )
@@ -266,16 +327,16 @@ class ExecutorGuardianClient:
             # lost response because Guardian may already have crossed STARTED.
             del self._issued_grants[grant.request_id]
             try:
-                channel.send_message(
+                response = self._exchange(
+                    channel,
                     {
                         "schema_version": 1,
                         "message_type": "ACTION_EXECUTE",
                         "request_id": grant.request_id,
                         "body": {"capability": grant.capability},
                     },
-                    timeout_ms=self._timeout_ms,
+                    {"ACTION_STARTED", "ACTION_DENIED"},
                 )
-                response = channel.receive_message(timeout_ms=self._timeout_ms)
                 parsed = self._parse_start_response(
                     response, request_id=grant.request_id,
                     operation_id=grant.operation_id,
@@ -312,16 +373,16 @@ class ExecutorGuardianClient:
                 raise ExecutorGuardianClientError("GRANT_BINDING_MISMATCH")
             del self._issued_grants[grant.request_id]
             try:
-                channel.send_message(
+                response = self._exchange(
+                    channel,
                     {
                         "schema_version": 1,
                         "message_type": "ACTION_ABORT",
                         "request_id": grant.request_id,
                         "body": {"capability": grant.capability},
                     },
-                    timeout_ms=self._timeout_ms,
+                    {"ACTION_ABORTED", "ACTION_DENIED"},
                 )
-                response = channel.receive_message(timeout_ms=self._timeout_ms)
                 return self._parse_abort_response(
                     response, request_id=grant.request_id,
                     operation_id=grant.operation_id,
@@ -363,7 +424,8 @@ class ExecutorGuardianClient:
             # Remove before I/O. A lost completion response must never be retried.
             del self._started_grants[grant.request_id]
             try:
-                channel.send_message(
+                response = self._exchange(
+                    channel,
                     {
                         "schema_version": 1,
                         "message_type": "ACTION_COMPLETE",
@@ -376,9 +438,8 @@ class ExecutorGuardianClient:
                             "output_sha256": digest,
                         },
                     },
-                    timeout_ms=self._timeout_ms,
+                    {"ACTION_COMPLETED", "ACTION_DENIED"},
                 )
-                response = channel.receive_message(timeout_ms=self._timeout_ms)
                 return self._parse_completion_response(
                     response, request_id=grant.request_id,
                     operation_id=grant.operation_id, expected_type="ACTION_COMPLETED",
@@ -395,10 +456,14 @@ class ExecutorGuardianClient:
                 return
             self._closed = True
             channel = self._channel
+            multiplexer = self._multiplexer
             self._channel = None
+            self._multiplexer = None
             self._issued_grants.clear()
             self._started_grants.clear()
-        if channel is not None:
+        if multiplexer is not None:
+            multiplexer.close()
+        elif channel is not None:
             channel.close()
 
     def _validate_request_id(self, request_id: str) -> None:
@@ -420,11 +485,18 @@ class ExecutorGuardianClient:
 
     def _close_after_transport_failure(self) -> None:
         channel = self._channel
+        multiplexer = self._multiplexer
         self._channel = None
+        self._multiplexer = None
         self._closed = True
         self._issued_grants.clear()
         self._started_grants.clear()
-        if channel is not None:
+        if multiplexer is not None:
+            try:
+                multiplexer.close()
+            except Exception:
+                pass
+        elif channel is not None:
             try:
                 channel.close()
             except Exception:
