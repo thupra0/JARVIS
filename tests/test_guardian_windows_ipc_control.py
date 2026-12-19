@@ -474,8 +474,8 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
             ResumeNotificationDecision.DELIVERED,
         )
         resume = next(
-            message for message in mux.calls
-            if message.message_type is GuardianControlType.RESUME
+            call[0] for call in mux.calls
+            if call[0].message_type is GuardianControlType.RESUME
         )
         self.assertLessEqual(len(resume.request_id), 128)
         self.assertEqual(resume.runtime_id, "r" * 128)
