@@ -37,7 +37,7 @@ EXPECTED = WindowsPipePeerExpectation(
 )
 
 
-def make_gateway():
+def make_gateway(control_coordinator=None):
     registry = GuardianOperationRegistry()
     policy = GuardianActionPolicy(
         registry,
@@ -48,9 +48,9 @@ def make_gateway():
         authorization=AllowHumanAuth(),
         action_registry=InMemoryActionRuntimeRegistry(),
         shutdown_evidence=CompleteEvidence(),
-        shutdown_coordinator=AcceptedShutdown(),
-        freeze_coordinator=DeliveredFreeze(),
-        resume_coordinator=DeliveredResume(),
+        shutdown_coordinator=control_coordinator if control_coordinator is not None else AcceptedShutdown(),
+        freeze_coordinator=control_coordinator if control_coordinator is not None else DeliveredFreeze(),
+        resume_coordinator=control_coordinator if control_coordinator is not None else DeliveredResume(),
         max_queued_actions=0,
         action_authorization_policy=policy,
     )
@@ -187,11 +187,12 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 self.closed = True
 
         coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
         service = GuardianExecutorPipeService(
             pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
             guardian_service_sid="S-1-5-80-1-2-3-4-5",
             expected_executor=EXPECTED,
-            gateway=self.gateway,
+            gateway=gateway,
             control_coordinator=coordinator,
         )
         with (
@@ -222,11 +223,12 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
 
         coordinator = GuardianIpcControlCoordinator()
         coordinator.attach(AckMultiplexer())
+        gateway = make_gateway(coordinator)
         service = GuardianExecutorPipeService(
             pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
             guardian_service_sid="S-1-5-80-1-2-3-4-5",
             expected_executor=EXPECTED,
-            gateway=self.gateway,
+            gateway=gateway,
             control_coordinator=coordinator,
         )
         action = {
@@ -238,7 +240,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         denied = service._handle_multiplexed_action(self.channel, action)
         self.assertEqual(denied["message_type"], "ACTION_DENIED")
         self.assertEqual(denied["body"]["reason_code"], "PEER_CONTROL_NOT_READY")
-        with patch.object(self.gateway, "handle_message", return_value={"message_type": "ACTION_AUTHORIZED"}) as handle:
+        with patch.object(gateway, "handle_message", return_value={"message_type": "ACTION_AUTHORIZED"}) as handle:
             decision = coordinator.notify_resumed(GuardianSnapshot(
                 state=GuardianState.RUNNING,
                 epoch=5,
