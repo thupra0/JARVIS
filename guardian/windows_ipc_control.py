@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import secrets
 import threading
-from typing import Any, Mapping
+from typing import Any
 
 from guardian.contracts import (
     FreezeNotificationDecision,
