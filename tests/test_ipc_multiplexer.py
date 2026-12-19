@@ -52,6 +52,18 @@ def _message(kind, request_id, body=None):
 
 
 class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
+    def test_configuration_rejects_response_and_inbound_request_type_overlap(self):
+        left, right = _pair()
+        with self.assertRaisesRegex(ValueError, "both a response and an inbound request"):
+            AuthenticatedMessageMultiplexer(
+                left,
+                inbound_handler=lambda message: _message("NOTICE_ACK", message["request_id"]),
+                response_types={"ACTION": "NOTICE"},
+                inbound_request_types={"NOTICE": "NOTICE_ACK"},
+            )
+        left.close()
+        right.close()
+
     def test_peer_initiated_request_is_dispatched_while_local_request_waits(self):
         guardian_wire, executor_wire = _pair()
         guardian = AuthenticatedMessageMultiplexer(
