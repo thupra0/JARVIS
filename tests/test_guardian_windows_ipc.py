@@ -112,6 +112,41 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             channel.close()
             close.assert_called_once_with(123)
 
+    def test_server_forwards_os_process_admission_hook_before_bootstrap(self):
+        admission = object()
+        ready = message(
+            AuthenticatedSession(
+                key=KEY, session_id=SESSION,
+                local_id="executor", peer_id="guardian"
+            ),
+            "SESSION_READY",
+            "session-ready",
+            {"protocol_version": 1, "connection_id": CONNECTION},
+        )
+        with (
+            patch("guardian.windows_ipc.connect_guardian_named_pipe"),
+            patch(
+                "guardian.windows_ipc.receive_guardian_hello_and_verify",
+                return_value=EXECUTOR_IDENTITY,
+            ) as authenticate,
+            patch("guardian.windows_ipc.secrets.token_hex", return_value=CONNECTION),
+            patch("guardian.windows_ipc.secrets.token_bytes", side_effect=[KEY, SESSION]),
+            patch("guardian.windows_ipc.read_guardian_pipe_message", return_value=ready),
+            patch("guardian.windows_ipc.write_guardian_pipe_message"),
+            patch("guardian.windows_ipc.close_guardian_named_pipe"),
+        ):
+            accept_guardian_executor_channel(
+                123,
+                expected_executor=EXECUTOR_EXPECTATION,
+                preflight_admission=admission,
+            )
+        authenticate.assert_called_once_with(
+            123,
+            EXECUTOR_EXPECTATION,
+            timeout_ms=5000,
+            preflight_admission=admission,
+        )
+
     def test_server_does_not_bootstrap_or_construct_identity_when_os_auth_fails(self):
         with (
             patch("guardian.windows_ipc.connect_guardian_named_pipe"),
