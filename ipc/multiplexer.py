@@ -22,7 +22,7 @@ class MultiplexerRejected(RuntimeError):
 
 @dataclass(slots=True)
 class _PendingResponse:
-    expected_type: str
+    expected_types: frozenset[str]
     event: threading.Event
     response: Mapping[str, Any] | None = None
     error: BaseException | None = None
