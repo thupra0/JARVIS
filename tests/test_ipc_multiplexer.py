@@ -294,6 +294,44 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             mux.close()
             right.close()
 
+    def test_slow_peer_handlers_cannot_overrun_bounded_dispatch_queue(self):
+        left, right = _pair()
+        entered = []
+        entered_lock = threading.Lock()
+        all_workers_entered = threading.Event()
+        release = threading.Event()
+
+        def slow_handler(message):
+            with entered_lock:
+                entered.append(message["request_id"])
+                if len(entered) == 4:
+                    all_workers_entered.set()
+            release.wait(1)
+            return _message("NOTICE_ACK", message["request_id"])
+
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=slow_handler,
+            response_types={"REQUEST": "ACK"},
+            inbound_request_types={"NOTICE": "NOTICE_ACK"},
+            max_inbound_queue=1,
+            default_timeout_ms=500,
+        )
+        try:
+            for index in range(4):
+                right.send_message(_message("NOTICE", f"active-{index}"))
+            self.assertTrue(all_workers_entered.wait(1))
+            right.send_message(_message("NOTICE", "queued-1"))
+            right.send_message(_message("NOTICE", "overflow-1"))
+            deadline = time.monotonic() + 1
+            while not mux.closed and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertTrue(mux.closed)
+        finally:
+            release.set()
+            mux.close()
+            right.close()
+
     def test_total_message_budget_is_enforced(self):
         left, right = _pair()
         mux = AuthenticatedMessageMultiplexer(
