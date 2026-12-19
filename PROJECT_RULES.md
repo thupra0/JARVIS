@@ -9,12 +9,13 @@ Build a sophisticated, voice-first Windows desktop AI assistant called JARVIS.
 - Never activate billing or purchase anything.
 - Prefer free and open-source tools.
 - Never assume a free trial is permanently free.
+- Any new CI action, dependency, service, or tool must be checked for licensing, account-tier limits and future billing before adoption.
 
 ## Hardware
 - Windows laptop.
 - AMD Ryzen 5 7520U.
 - 8 GB RAM.
-- Keep background resource usage low.
+- Keep background resource use low.
 
 ## AI Collaboration
 - ChatGPT: architecture, reasoning, coordination and code review.
@@ -41,18 +42,36 @@ Use three separate local processes:
 - Guardian must verify required worker/child-process termination and cleanup before declaring DISENGAGED.
 - Neither emergency control can be overridden by an AI model.
 
-## Security
-- Require authentication.
-- Ask permission before significant or destructive actions.
-- Keep detailed local activity logs.
-- Never expose passwords, tokens or private information.
+## Security and Threat Model
+- The approved threat model includes malicious software already running as the same standard Windows user.
+- The initial threat-model exclusions are local-administrator compromise, kernel compromise and arbitrary code execution inside Guardian itself. These exclusions must remain explicit in security documentation and release claims.
+- A shared user SID, session ID, PID, executable path, command line, role string or shared secret is not proof of a trusted process role.
+- Guardian must remain independent of external AI and fail closed.
+- Do not enable protected actions until the OS-enforced role boundary, IPC, key custody, persistence and process-containment requirements have passed adversarial acceptance tests with zero unauthorized side effects.
+- Require authentication. Ask permission before significant or destructive actions.
+- Keep detailed local activity logs, but never log passwords, tokens, cookies, raw confirmation secrets or unnecessary personal data.
+- Never expose passwords, tokens or private information in prompts, source files, test fixtures, CI output or ordinary debug logs.
 - Never silently disable Windows security protections.
+- School/ERP documents, credentials and private student data must not be committed or written to ordinary debug logs.
+
+## Git, Governance and Release Controls
+- Use Git branches for separate AI contributions. Preserve all existing Git history.
+- Work only on the assigned/approved feature or review branch.
+- Never force-push, rewrite history, delete branches, or overwrite another contributor's work without explicit owner approval.
+- Never merge into `main` without explicit human-owner approval.
+- Before production release, `main` must be protected by repository rules requiring pull requests, required CI checks, no force pushes/deletion, and review controls consistent with the owner-approved reviewer arrangement.
+- Required CI checks must actually run for the relevant pull requests; path filters must not silently leave a required check pending or skipped.
+- Run a full-history secret scan before release and continuously scan pushes/pull requests. Findings must be investigated; confirmed credentials must be revoked/rotated before any history-cleanup decision. Never rewrite public Git history without explicit owner approval.
+- Keep a requirements-to-evidence traceability map linking each security requirement to implementation, tests and retained evidence.
+- For each release candidate, record exact branch, commit SHA, dependency/tool versions, workflow results, target Windows build and unresolved risks.
+- Maintain a rollback/recovery plan and a verified backup of release configuration before production deployment.
+- Keep all development and CI tooling within the ₹0 budget. Never activate billing or purchase anything.
 
 ## Development Rules
-- Use Git branches for separate AI contributions.
 - Never overwrite another contributor's work without review.
-- Test changes before merging.
-- Back up working versions.
+- Inspect existing code and documentation before editing.
+- Test changes before proposing a merge.
+- Back up working versions and preserve Git history.
 - Require the user's approval before merging changes into main.
 - Never allow AI-generated changes to bypass safety controls.
 
@@ -60,9 +79,10 @@ Use three separate local processes:
 - Never claim an action succeeded unless verified.
 - Clearly communicate limitations and errors.
 - Never invent test results or claim to have inspected files that were not available.
+- Distinguish code implementation, hosted CI, owner-reported local tests, installed-system acceptance and independent review.
 
 ## Final Authority
-The human project owner makes all final decisions, including the selection of AI collaborators and independent reviewers.
+The human project owner makes all final decisions, including the selection of AI collaborators and independent reviewers, branch-protection policy, production deployment and protected-action enablement.
 
 ## AI Collaboration Protocol
 1. Each AI works only on its assigned Git branch or explicitly assigned read-only review task.
