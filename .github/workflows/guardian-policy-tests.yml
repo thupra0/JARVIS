@@ -59,6 +59,9 @@ jobs:
       - name: Run Guardian emergency IPC control contract tests
         run: python -m unittest tests.test_guardian_ipc_control -v
 
+      - name: Run authenticated IPC message multiplexer tests
+        run: python -m unittest tests.test_ipc_multiplexer -v
+
       - name: Run authenticated IPC framing concurrency and replay tests
         run: python -m unittest tests.test_executor_authenticated_protocol tests.test_executor_protocol_fuzz -v
 
