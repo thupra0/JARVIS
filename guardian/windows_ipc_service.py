@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 import secrets
 import threading
+import time
 from dataclasses import dataclass
 
 from guardian.action_gateway import GuardianActionGateway
@@ -186,6 +187,7 @@ class GuardianExecutorPipeService:
         timeout_ms: int = 5000,
         max_messages: int = 512,
         receive_timeout_ms: int = 120000,
+        stop_event: threading.Event | None = None,
     ) -> GuardianIpcServiceResult:
         """Accept at most one client and serve a bounded number of messages.
 
@@ -200,6 +202,8 @@ class GuardianExecutorPipeService:
             raise ValueError("max_messages is out of range")
         if type(receive_timeout_ms) is not int or not 1 <= receive_timeout_ms <= 120000:
             raise ValueError("receive_timeout_ms must be between 1 and 120000")
+        if stop_event is not None and not isinstance(stop_event, threading.Event):
+            raise TypeError("stop_event must be a threading.Event or None")
 
         if not self._serve_lock.acquire(blocking=False):
             return GuardianIpcServiceResult(False, 0, "SERVICE_SESSION_ALREADY_ACTIVE")
@@ -271,9 +275,20 @@ class GuardianExecutorPipeService:
                         request_id=f"session-sync-{secrets.token_hex(8)}",
                     )
                 reason = "SESSION_ENDED"
-                multiplexer.wait_closed(timeout=receive_timeout_ms / 1000 + 2)
+                deadline = time.monotonic() + receive_timeout_ms / 1000 + 2
+                while True:
+                    if multiplexer.wait_closed(timeout=0.1):
+                        reason = multiplexer.close_reason
+                        break
+                    if stop_event is not None and stop_event.is_set():
+                        reason = "SERVICE_STOP_REQUESTED"
+                        multiplexer.close()
+                        break
+                    if time.monotonic() >= deadline:
+                        reason = "SERVICE_WAIT_TIMEOUT"
+                        multiplexer.close()
+                        break
                 processed = multiplexer.received_count
-                reason = multiplexer.close_reason
         except (WindowsPeerIdentityError, GuardianIpcHandshakeRejected):
             reason = "PEER_OR_HANDSHAKE_REJECTED"
         except (TimeoutError, OSError):
