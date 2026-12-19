@@ -36,6 +36,8 @@ class GuardianIpcControlCoordinator:
         self._timeout_ms = timeout_ms
         self._lock = threading.RLock()
         self._multiplexer: Any | None = None
+        self._peer_frozen_acknowledged = False
+        self._peer_ready = False
 
     def attach(self, multiplexer: Any) -> None:
         if not callable(getattr(multiplexer, "request", None)):
@@ -46,11 +48,24 @@ class GuardianIpcControlCoordinator:
             if getattr(multiplexer, "closed", False):
                 raise RuntimeError("cannot attach a closed IPC multiplexer")
             self._multiplexer = multiplexer
+            self._peer_frozen_acknowledged = False
+            self._peer_ready = False
+
+    @property
+    def action_gate_ready(self) -> bool:
+        with self._lock:
+            return (
+                self._multiplexer is not None
+                and not getattr(self._multiplexer, "closed", False)
+                and self._peer_ready
+            )
 
     def detach(self, multiplexer: Any) -> None:
         with self._lock:
             if self._multiplexer is multiplexer:
                 self._multiplexer = None
+                self._peer_frozen_acknowledged = False
+                self._peer_ready = False
 
     def notify_frozen(self, snapshot: GuardianSnapshot) -> FreezeNotificationDecision:
         if not self._valid_snapshot(snapshot):
@@ -60,11 +75,12 @@ class GuardianIpcControlCoordinator:
             runtime_id=snapshot.runtime_id,
             epoch=snapshot.epoch,
         )
-        return (
-            FreezeNotificationDecision.DELIVERED
-            if self._request(message, "CONTROL_FREEZE_ACK")
-            else FreezeNotificationDecision.UNAVAILABLE
-        )
+        if not self._request(message, "CONTROL_FREEZE_ACK"):
+            return FreezeNotificationDecision.UNAVAILABLE
+        with self._lock:
+            self._peer_frozen_acknowledged = True
+            self._peer_ready = False
+        return FreezeNotificationDecision.DELIVERED
 
     def notify_resumed(self, snapshot: GuardianSnapshot) -> ResumeNotificationDecision:
         if not self._valid_snapshot(snapshot) or snapshot.epoch < 1:
@@ -75,11 +91,24 @@ class GuardianIpcControlCoordinator:
             epoch=snapshot.epoch,
             prior_frozen_epoch=snapshot.epoch - 1,
         )
-        return (
-            ResumeNotificationDecision.DELIVERED
-            if self._request(message, "CONTROL_RESUME_ACK")
-            else ResumeNotificationDecision.UNAVAILABLE
-        )
+        with self._lock:
+            frozen_acknowledged = self._peer_frozen_acknowledged
+        if not frozen_acknowledged:
+            synchronize_freeze = make_freeze_message(
+                request_id=f"resync-freeze:{secrets.token_hex(16)}",
+                runtime_id=snapshot.runtime_id,
+                epoch=snapshot.epoch - 1,
+            )
+            if not self._request(synchronize_freeze, "CONTROL_FREEZE_ACK"):
+                return ResumeNotificationDecision.UNAVAILABLE
+            with self._lock:
+                self._peer_frozen_acknowledged = True
+        if not self._request(message, "CONTROL_RESUME_ACK"):
+            return ResumeNotificationDecision.UNAVAILABLE
+        with self._lock:
+            self._peer_frozen_acknowledged = False
+            self._peer_ready = True
+        return ResumeNotificationDecision.DELIVERED
 
     def begin_graceful_shutdown(
         self, snapshot: GuardianSnapshot, *, request_id: str
@@ -93,11 +122,12 @@ class GuardianIpcControlCoordinator:
             runtime_id=snapshot.runtime_id,
             epoch=snapshot.epoch,
         )
-        return (
-            ShutdownStartDecision.REQUESTED
-            if self._request(message, "CONTROL_SHUTDOWN_ACK")
-            else ShutdownStartDecision.UNAVAILABLE
-        )
+        if not self._request(message, "CONTROL_SHUTDOWN_ACK"):
+            return ShutdownStartDecision.UNAVAILABLE
+        with self._lock:
+            self._peer_frozen_acknowledged = False
+            self._peer_ready = False
+        return ShutdownStartDecision.REQUESTED
 
     @staticmethod
     def _valid_snapshot(snapshot: GuardianSnapshot) -> bool:
