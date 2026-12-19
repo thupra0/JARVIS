@@ -20,7 +20,7 @@ From the repository root:
 python -m unittest discover -s tests -t . -v
 ```
 
-GitHub Actions runs the safety suite on Windows for Python 3.11, 3.12, 3.13 and 3.14. Latest verified branch snapshot `56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2`: [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906), **12/12 jobs successful**, three repetitions per Python version, with **688 full-suite tests per job** plus focused Windows identity, named-pipe, same-user pre-HELLO rejection, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes. This is hosted Windows evidence, not a local Windows 11 rerun or production-integration proof. Earlier successful runs include:
+GitHub Actions runs the safety suite on Windows for Python 3.11, 3.12, 3.13 and 3.14. Latest source/test snapshot `d52e76162a15145a42409c1d5bfd8425bfb36e75877ce54bd8312306da68ca46`: [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083), **12/12 jobs successful**, three repetitions per Python version, with **699 full-suite tests per job** plus focused Guardian recovery, Windows identity, named-pipe, same-user pre-HELLO rejection, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes. The run also exercises the new direct master-recovery-password verifier tests. This is hosted Windows evidence, not a local Windows 11 rerun or production-integration proof. Earlier successful runs include:
 - [Run 48135607442](https://github.com/thupra0/JARVIS/actions/runs/48135607442): all three Windows/Python matrix jobs passed after the capability-race test correction.
 - [Run 48139619345](https://github.com/thupra0/JARVIS/actions/runs/48139619345): all three matrix jobs passed after the standalone Windows supervisor adapter change.
 
@@ -50,6 +50,7 @@ The standalone Windows supervisor and AppContainer harnesses are intentionally o
 - [Security review](SECURITY_REVIEW.md)
 - [Independent static audit](docs/INDEPENDENT_SECURITY_AUDIT_2026-12-08.md)
 - [Guardian readiness matrix](docs/GUARDIAN_READINESS_MATRIX.md)
+- [Guardian production-gap review (2026-12-19)](docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md)
 - [Core/Executor architecture and build plan](docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md)
 - [Core/Executor static review](docs/CORE_EXECUTOR_STATIC_REVIEW_2026-12-10.md)
 - [Windows supervisor adapter static review](docs/WINDOWS_SUPERVISOR_ADAPTER_REVIEW_2026-12-09.md)
