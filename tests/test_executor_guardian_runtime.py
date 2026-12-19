@@ -309,6 +309,9 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(runtime._control_state, "FROZEN")
         self.assertFalse(runtime._control_running.is_set())
         self.assertEqual(len(runtime._control_seen), 2)
+        original_fingerprint, original_accepted, _ = runtime._control_seen["reused-control-id"]
+        self.assertEqual(original_fingerprint[0], GuardianControlType.FREEZE.value)
+        self.assertTrue(original_accepted)
 
     def test_control_deduplication_budget_exhaustion_closes_executor_gate(self):
         runtime = self.runtime()
