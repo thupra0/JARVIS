@@ -514,10 +514,13 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertFalse(self.controller.freeze_notification_ready)
         self.assertFalse(self.controller.action_gate_open)
 
+        resume_calls_before_blocked_attempt = self.authorization.resume_calls
         blocked = self.controller.resume()
         self.assertFalse(blocked.applied)
         self.assertEqual(blocked.reason_code, "FREEZE_PEER_GATE_NOT_CONFIRMED")
-        self.assertEqual(self.authorization.resume_calls, 0)
+        self.assertEqual(
+            self.authorization.resume_calls, resume_calls_before_blocked_attempt
+        )
         self.assertFalse(self.controller.action_gate_open)
 
         self.freeze_coordinator.decision = FreezeNotificationDecision.DELIVERED
