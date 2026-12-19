@@ -1,25 +1,23 @@
 # JARVIS Current Project Status
 
-## 2026-12-20 — Duplex authenticated Guardian IPC integration checkpoint
+## 2026-12-20 — Guardian duplex IPC hardening continuation
 
-**Implemented on `chatgpt-work`; no merge to `main`.** The owner-approved Windows named-pipe transport now has an integrated duplex control/action prototype. The code source commit exercised by CI is `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0`; subsequent changes in this checkpoint are documentation-only.
+**Working branch: `chatgpt-work`; no merge to `main`.** The last verified hosted baseline remains commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0` (Actions run 1082, 12/12 jobs passed). Engineering continued after that baseline; the changes listed below have been committed to `chatgpt-work`, but no hosted CI result is currently associated with the latest commit `9b1c0bebc97536e9aabe266f46119994dc8a2b0adf52d7e41fda8047f24719db`. They are therefore implemented but not yet verified by repository CI.
 
-### Completed
+### Additional hardening implemented after run 1082
 
-- Added `guardian/windows_ipc_control.py`, implementing Guardian FREEZE, two-phase RESUME and DISENGAGE coordinator ports over the authenticated multiplexer, with runtime/epoch correlation, idempotent state synchronization and peer-readiness tracking.
-- Integrated `guardian/windows_ipc_service.py` with the duplex multiplexer. The normal service constructor requires the exact same coordinator instance wired to all three Guardian controller ports; missing or miswired adapters are rejected. Each new Executor session resets readiness, forces a RUNNING Guardian to FROZEN or synchronizes its FROZEN/terminal state, and denies action messages until the current peer acknowledges RESUME. A service stop event interrupts the long-lived session.
-- Integrated `executor/windows_client.py` with one receive pump and serialized writes. Action lifecycle phases share a logical request ID across distinct message types while duplicate same-phase requests are rejected.
-- Integrated `executor/guardian_runtime.py` with a default-closed local gate, exact runtime/epoch validation for grants, request-ID content binding, FREEZE admission closure, exact-prior-epoch RESUME and terminal DISENGAGED handling. New/queued work is rejected after FREEZE; already-entered handlers are not forcibly cancelled and remain subject to Guardian in-flight reconciliation.
-- Hardened `ipc/multiplexer.py` with response-type correlation, inbound request allowlisting, serialized writes, four bounded workers, bounded pending/dispatch queues, request/message budgets, receive deadlines and fail-closed disconnect/timeout behaviour.
-- Added/updated tests in `tests/test_ipc_multiplexer.py`, `tests/test_guardian_windows_ipc_control.py`, `tests/test_guardian_windows_ipc_service.py`, `tests/test_executor_windows_client.py`, `tests/test_executor_guardian_runtime.py` and `tests/test_guardian_executor_end_to_end.py`.
-- Updated `.github/workflows/guardian-policy-tests.yml` to run focused multiplexer, control-adapter, service-host, Executor-client, Executor-runtime and end-to-end tests before the full suite.
+- `executor/guardian_runtime.py`: when its bounded 512-entry control-request deduplication budget is exhausted, it now closes the local admission gate; SHUTDOWN exhaustion leaves the Executor terminal DISENGAGED. Added two tests for FREEZE and SHUTDOWN budget exhaustion.
+- `guardian/windows_ipc_control.py`: emergency FREEZE notification is now queued to a daemon worker and returns `PENDING` immediately instead of waiting for a peer acknowledgement. The peer gate is not marked frozen/ready until the exact authenticated acknowledgement arrives. Repeated notification calls report PENDING while the same notification is in flight, and a later call reports DELIVERED after successful completion.
+- `guardian/controller.py` and `guardian/contracts.py`: the controller now treats PENDING as a distinct outcome, leaving its peer-confirmation flag false so RESUME cannot proceed until a later retry confirms the peer gate.
+- The control coordinator now retires the authenticated session on malformed or misbound control acknowledgements; a well-formed negative acknowledgement leaves the gate closed without pretending the transport frame was malformed.
+- Added focused tests for malformed/misbound acknowledgements, nonblocking FREEZE, and the Executor's control-deduplication exhaustion boundary.
 
-### Verified hosted evidence
+### Previously verified hosted evidence (not evidence for the later commits)
 
-- GitHub Actions run **1082** on source commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0`: **12/12 Windows/Python matrix jobs passed** (Python 3.11–3.14). Each job passed the **733-test full suite** and **129-test Guardian smoke suite**.
-- Focused tests passed in each matrix job: multiplexer **15**, coordinator adapter **6**, service host **13**, Executor client **17**, Executor runtime **15**, Guardian↔Executor end-to-end **46**.
-- Full-history secret scan run **134** on the same source commit scanned **2,120 commits** (about **3.81 MB**) and reported **no leaks**.
-- The end-to-end tests use fake/in-memory channel callbacks. They verify the protocol composition and state gates, not actual OS named-pipe communication between separately running processes.
+- GitHub Actions run **1082** on commit `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0`: **12/12 Windows/Python matrix jobs passed** (Python 3.11–3.14). Each job passed the **733-test full suite** and **129-test Guardian smoke suite**.
+- Focused tests on that verified snapshot: multiplexer **15**, coordinator adapter **6**, service host **13**, Executor client **17**, Executor runtime **15**, Guardian↔Executor end-to-end **46**.
+- Full-history secret scan run **134** on that same verified source commit scanned **2,120 commits** (about **3.81 MB**) and reported **no leaks**.
+- The end-to-end tests use fake/in-memory channel callbacks. They do not prove actual OS named-pipe communication between separately running processes.
 
 ### Remaining production gates
 
@@ -28,11 +26,15 @@
 - Production identity/key provisioning, protected custody, rotation/revocation, authenticated state/audit integrity, anti-rollback, backup/restore and crash recovery.
 - Independent integrated security review and owner Windows 11 acceptance. No production service installation, elevation, protected-action activation or merge to `main` was performed. Default operation registries remain empty.
 
-### Exact implementation/test files modified
+### Exact files modified after the verified run 1082 baseline
 
-- `ipc/multiplexer.py`; `guardian/windows_ipc_control.py` (new); `guardian/windows_ipc_service.py`; `guardian/action_gateway.py`; `guardian/controller.py`; `executor/windows_client.py`; `executor/guardian_runtime.py`.
-- `tests/test_ipc_multiplexer.py`; `tests/test_guardian_windows_ipc_control.py` (new); `tests/test_guardian_windows_ipc_service.py`; `tests/test_executor_windows_client.py`; `tests/test_executor_guardian_runtime.py`; `tests/test_guardian_executor_end_to_end.py`.
-- `.github/workflows/guardian-policy-tests.yml`; `ARCHITECTURE.md`; `docs/GUARDIAN_COMPLETION_WORKLIST.md`; `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`; `docs/REQUIREMENTS_TRACEABILITY.md`; `DECISIONS.md`; `PROJECT_STATUS.md`; `NEXT_ACTIONS.md`.
+- `executor/guardian_runtime.py`
+- `guardian/windows_ipc_control.py`
+- `guardian/controller.py`
+- `guardian/contracts.py`
+- `tests/test_executor_guardian_runtime.py`
+- `tests/test_guardian_windows_ipc_control.py`
+
 ## 2026-12-19 — Authenticated Guardian IPC transport and control-contract checkpoint (historical; superseded by 2026-12-20)
 
 - Reviewed the current named-pipe/HMAC prototype, Guardian action gateway, Executor client, service-host adapter, protocol framing, IPC tests, owner decisions and IPC threat model on `chatgpt-work`.
