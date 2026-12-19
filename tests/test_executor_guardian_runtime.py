@@ -299,7 +299,7 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         )
         result = self.runtime(runtime_id="runtime-5", frozen_epoch=4).dispatch(make_proposal())
         self.assertEqual(result.status, DispatchStatus.DENIED)
-        self.assertEqual(result.rejection_code, "ACTION_GATE_CLOSED"
+        self.assertEqual(result.rejection_code, "ACTION_GATE_CLOSED")
         self.assertEqual(self.handlers_called, [])
 
     def test_lost_started_ack_never_runs_handler_or_retries(self):
@@ -313,7 +313,7 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         )
         result = self.runtime(runtime_id="runtime-5", frozen_epoch=4).dispatch(make_proposal())
         self.assertEqual(result.status, DispatchStatus.AUTHORITY_UNRESOLVED)
-        self.assertEqual(result.rejection_code, "GUARDIAN_START_ACKNOWLEDGEMENT_LOST"
+        self.assertEqual(result.rejection_code, "GUARDIAN_START_ACKNOWLEDGEMENT_LOST")
         self.assertEqual(self.handlers_called, [])
         self.client.start_authorized.assert_called_once()
         self.channel.close.assert_called_once()
