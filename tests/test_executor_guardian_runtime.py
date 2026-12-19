@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import hashlib
+import queue
 import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
 from executor.dispatcher import DispatchStatus
+from guardian.ipc_control import make_freeze_message, make_resume_message
 from executor.guardian_runtime import GuardianBoundExecutor
 from executor.registry import (
     OperationProposal,
@@ -81,7 +84,21 @@ class GuardianBoundExecutorTests(unittest.TestCase):
             ),
             peer_identity=server_identity,
         )
-        self.channel.close = Mock()
+        self.incoming = queue.Queue()
+        stop = object()
+        def receive_message(*, timeout_ms):
+            try:
+                item = self.incoming.get(timeout=timeout_ms / 1000)
+            except queue.Empty:
+                raise TimeoutError("test channel idle")
+            if item is stop:
+                raise OSError("test channel closed")
+            return item
+        def close_channel():
+            self.incoming.put(stop)
+        self.channel.receive_message = receive_message
+        self.channel.send_message = Mock()
+        self.channel.close = Mock(side_effect=close_channel)
         with patch(
             "executor.windows_client.connect_executor_to_guardian",
             return_value=self.channel,
@@ -96,7 +113,7 @@ class GuardianBoundExecutorTests(unittest.TestCase):
     def tearDown(self):
         self.client.close()
 
-    def runtime(self, handler=None):
+    def runtime(self, handler=None, *, runtime_id="runtime-4", frozen_epoch=3):
         def default_handler(context, parameters):
             self.events.append("HANDLER")
             self.handlers_called.append(parameters["path"])
@@ -104,11 +121,34 @@ class GuardianBoundExecutorTests(unittest.TestCase):
             return b"bounded-read-result"
 
         selected_handler = handler or default_handler
-        return GuardianBoundExecutor(
+        runtime = GuardianBoundExecutor(
             registry=make_registry(),
             handlers={"files.read": selected_handler},
             guardian_client=self.client,
         )
+        # Establish the Executor's control epoch through the actual duplex
+        # receive pump. Wait for each ACK before sending the next transition.
+        sent = self.channel.send_message.call_count
+        self.incoming.put(make_freeze_message(
+            request_id=f"test-freeze-{runtime_id}",
+            runtime_id=runtime_id,
+            epoch=frozen_epoch,
+        ).to_wire())
+        deadline = time.monotonic() + 1
+        while self.channel.send_message.call_count < sent + 1 and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertGreaterEqual(self.channel.send_message.call_count, sent + 1)
+        self.incoming.put(make_resume_message(
+            request_id=f"test-resume-{runtime_id}",
+            runtime_id=runtime_id,
+            epoch=frozen_epoch + 1,
+            prior_frozen_epoch=frozen_epoch,
+        ).to_wire())
+        deadline = time.monotonic() + 1
+        while runtime._control_state != "RUNNING" and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(runtime._control_state, "RUNNING")
+        return runtime
 
     def install_successful_guardian_exchange(self, *, cancel_during_authorize=None):
         def authorize(**kwargs):
@@ -172,9 +212,9 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.client.start_authorized = Mock(
             return_value=ExecutorGuardianDenial("denied-002", "ACTION_GATE_CLOSED")
         )
-        result = self.runtime().dispatch(make_proposal())
+        result = self.runtime(runtime_id="runtime-5", frozen_epoch=4).dispatch(make_proposal())
         self.assertEqual(result.status, DispatchStatus.DENIED)
-        self.assertEqual(result.rejection_code, "ACTION_GATE_CLOSED")
+        self.assertEqual(result.rejection_code, "ACTION_GATE_CLOSED"
         self.assertEqual(self.handlers_called, [])
 
     def test_lost_started_ack_never_runs_handler_or_retries(self):
@@ -186,9 +226,9 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.client.start_authorized = Mock(
             side_effect=ExecutorGuardianClientError("GUARDIAN_TRANSPORT_FAILED")
         )
-        result = self.runtime().dispatch(make_proposal())
+        result = self.runtime(runtime_id="runtime-5", frozen_epoch=4).dispatch(make_proposal())
         self.assertEqual(result.status, DispatchStatus.AUTHORITY_UNRESOLVED)
-        self.assertEqual(result.rejection_code, "GUARDIAN_START_ACKNOWLEDGEMENT_LOST")
+        self.assertEqual(result.rejection_code, "GUARDIAN_START_ACKNOWLEDGEMENT_LOST"
         self.assertEqual(self.handlers_called, [])
         self.client.start_authorized.assert_called_once()
         self.channel.close.assert_called_once()
