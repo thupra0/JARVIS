@@ -479,7 +479,11 @@ class ExecutorGuardianClient:
         self._used_request_ids.add(request_id)
 
     def _require_channel(self) -> GuardianExecutorChannel:
-        if self._closed or type(self._channel) is not GuardianExecutorChannel:
+        if (
+            self._closed
+            or type(self._channel) is not GuardianExecutorChannel
+            or (self._multiplexer is not None and self._multiplexer.closed)
+        ):
             raise ExecutorGuardianClientError("CLIENT_NOT_CONNECTED")
         return self._channel
 
