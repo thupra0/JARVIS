@@ -45,15 +45,15 @@ _ACK_FOR = {
     GuardianControlType.SHUTDOWN: GuardianControlType.SHUTDOWN_ACK,
 }
 _REQUEST_TYPES = frozenset(_ACK_FOR)
-_ACK_TYPES = frozenset(_ACK_FOR.values())
 
 
 @dataclass(frozen=True, slots=True)
 class GuardianControlMessage:
     """Strict control message bound to one Guardian runtime and state epoch.
 
-    request_id is the correlation/idempotency key within a runtime. The
-    authenticated transport must still enforce sequence/replay protection.
+    request_id is a correlation key. The adapter must separately implement
+    deduplication/idempotency across reconnects; this value alone does not do
+    so. The authenticated transport must also enforce sequence/replay checks.
     An acknowledgement is a peer attestation only: in particular,
     SHUTDOWN_ACK never proves process termination or resource release.
     """
