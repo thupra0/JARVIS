@@ -295,13 +295,20 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.deliver_control(make_freeze_message(
             request_id="reused-control-id", runtime_id="runtime-4", epoch=5
         ))
-        ack = self.deliver_control(make_resume_message(
-            request_id="reused-control-id", runtime_id="runtime-4",
+        resume = self.deliver_control(make_resume_message(
+            request_id="resume-to-running", runtime_id="runtime-4",
             epoch=6, prior_frozen_epoch=5,
+        ))
+        self.assertTrue(resume.body["accepted"])
+        self.assertTrue(runtime._control_running.is_set())
+        ack = self.deliver_control(make_freeze_message(
+            request_id="reused-control-id", runtime_id="runtime-4", epoch=7
         ))
         self.assertFalse(ack.body["accepted"])
         self.assertEqual(ack.body["reason_code"], "CONTROL_REQUEST_ID_REUSED")
         self.assertEqual(runtime._control_state, "FROZEN")
+        self.assertFalse(runtime._control_running.is_set())
+        self.assertEqual(len(runtime._control_seen), 2)
 
     def test_control_deduplication_budget_exhaustion_closes_executor_gate(self):
         runtime = self.runtime()
