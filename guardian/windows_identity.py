@@ -1867,6 +1867,12 @@ def verify_named_pipe_client_process(
     if not kernel32.GetNamedPipeClientSessionId(
         wintypes.HANDLE(pipe_handle), ctypes.byref(pipe_session)
     ):
+        if preflight_admission is not None:
+            admitted = preflight_admission(int(client_pid.value), 0, 0)
+            if type(admitted) is not bool:
+                raise TypeError("preflight_admission must return an exact bool")
+            if not admitted:
+                raise WindowsPeerIdentityError("PIPE_CLIENT_RATE_LIMITED")
         raise _last_error("PIPE_CLIENT_SESSION_ID_QUERY_FAILED")
 
     process = kernel32.OpenProcess(
