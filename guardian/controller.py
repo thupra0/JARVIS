@@ -250,6 +250,14 @@ class GuardianController:
         with self._lock:
             return self._startup_reason
 
+    def uses_control_coordinator(self, candidate: object) -> bool:
+        """Require one exact adapter instance for all three peer-control ports."""
+        return (
+            self._freeze_coordinator is candidate
+            and self._resume_coordinator is candidate
+            and self._shutdown_coordinator is candidate
+        )
+
     def snapshot(self) -> GuardianSnapshot:
         with self._lock:
             return self._snapshot_locked()
