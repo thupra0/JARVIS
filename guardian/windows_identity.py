@@ -1628,6 +1628,7 @@ def receive_guardian_hello_and_verify(
     expected: WindowsPipePeerExpectation,
     *,
     timeout_ms: int = 5000,
+    preflight_admission=None,
 ) -> WindowsPipePeerIdentity:
     """Pre-authenticate the process, read HELLO, then verify pipe impersonation.
 
@@ -1638,7 +1639,9 @@ def receive_guardian_hello_and_verify(
     if type(expected) is not WindowsPipePeerExpectation:
         raise TypeError("expected must be a WindowsPipePeerExpectation")
     try:
-        process_identity = verify_named_pipe_client_process(pipe_handle, expected)
+        process_identity = verify_named_pipe_client_process(
+            pipe_handle, expected, preflight_admission=preflight_admission
+        )
     except Exception as authentication_error:
         try:
             _disconnect_after_protocol_error(
@@ -1830,6 +1833,8 @@ def _verify_expected_pipe_identity(
 def verify_named_pipe_client_process(
     pipe_handle: int,
     expected: WindowsPipePeerExpectation,
+    *,
+    preflight_admission=None,
 ) -> WindowsPipePeerIdentity:
     """Authenticate the connected client process before waiting for its HELLO.
 
@@ -1842,6 +1847,8 @@ def verify_named_pipe_client_process(
         raise TypeError("expected must be a WindowsPipePeerExpectation")
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
+    if preflight_admission is not None and not callable(preflight_admission):
+        raise TypeError("preflight_admission must be callable or None")
     kernel32, _ = _windows_api()
     client_pid = wintypes.DWORD()
     if not kernel32.GetNamedPipeClientProcessId(
@@ -1861,14 +1868,21 @@ def verify_named_pipe_client_process(
         handle_pid = kernel32.GetProcessId(wintypes.HANDLE(process_handle))
         if handle_pid != client_pid.value:
             raise WindowsPeerIdentityError("PIPE_CLIENT_PROCESS_HANDLE_MISMATCH")
-        identity = inspect_process_appcontainer_identity(process_handle)
         creation_time = get_process_creation_time_100ns(process_handle)
-
         pipe_session = wintypes.DWORD()
         if not kernel32.GetNamedPipeClientSessionId(
             wintypes.HANDLE(pipe_handle), ctypes.byref(pipe_session)
         ):
             raise _last_error("PIPE_CLIENT_SESSION_ID_QUERY_FAILED")
+        if preflight_admission is not None:
+            admitted = preflight_admission(
+                int(client_pid.value), creation_time, int(pipe_session.value)
+            )
+            if type(admitted) is not bool:
+                raise TypeError("preflight_admission must return an exact bool")
+            if not admitted:
+                raise WindowsPeerIdentityError("PIPE_CLIENT_RATE_LIMITED")
+        identity = inspect_process_appcontainer_identity(process_handle)
         if (
             expected.session_id is not None
             and pipe_session.value != expected.session_id
