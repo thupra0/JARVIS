@@ -33,7 +33,7 @@
 - `ipc/multiplexer.py`; `guardian/windows_ipc_control.py` (new); `guardian/windows_ipc_service.py`; `guardian/action_gateway.py`; `guardian/controller.py`; `executor/windows_client.py`; `executor/guardian_runtime.py`.
 - `tests/test_ipc_multiplexer.py`; `tests/test_guardian_windows_ipc_control.py` (new); `tests/test_guardian_windows_ipc_service.py`; `tests/test_executor_windows_client.py`; `tests/test_executor_guardian_runtime.py`; `tests/test_guardian_executor_end_to_end.py`.
 - `.github/workflows/guardian-policy-tests.yml`; `ARCHITECTURE.md`; `docs/GUARDIAN_COMPLETION_WORKLIST.md`; `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`; `docs/REQUIREMENTS_TRACEABILITY.md`; `PROJECT_STATUS.md`; `NEXT_ACTIONS.md`.
-## 2026-12-19 — Authenticated Guardian IPC transport and control-contract checkpoint
+## 2026-12-19 — Authenticated Guardian IPC transport and control-contract checkpoint (historical; superseded by 2026-12-20)
 
 - Reviewed the current named-pipe/HMAC prototype, Guardian action gateway, Executor client, service-host adapter, protocol framing, IPC tests, owner decisions and IPC threat model on `chatgpt-work`.
 - Confirmed the existing implementation authenticates both OS endpoints for the exercised Executor action channel, pins the expected process instance/session, uses fresh per-connection HMAC framing and requires Guardian ACTION_STARTED before the synthetic handler runs.
