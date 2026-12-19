@@ -11,10 +11,12 @@ This is the execution queue, not approval to perform gated actions. Continue saf
 - [x] Make new Executor sessions fail closed: force/synchronize Guardian FROZEN or terminal state; deny actions until peer RESUME acknowledgement.
 - [x] Start Executor local admission closed; enforce runtime/epoch-bound FREEZE/RESUME, terminal DISENGAGED and duplicate control-ID rejection.
 - [x] Test queued-action rejection, in-flight preservation, disconnect, stale/wrong epoch, duplicate IDs, peer restart synchronization and service-stop handling.
-- [x] Pass hosted Windows/Python CI run 1129 (12/12 jobs, 751 full-suite tests and 130 smoke tests per job) and full-history secret scan run 212 (2,197 commits, no leaks).
+- [x] Pass hosted Windows/Python CI run 1138 on commit `aa631ca51eea065a7fa9915f035eaaf35fe03da0988e0bbe419fc43da1f56db4` (12/12 jobs, Python 3.11–3.14 × 3, 754 full-suite tests and 130 Guardian smoke tests per job).
+- [x] Add and hosted-test same-process pre-auth pipe throttling: 16 attempts / 60 seconds keyed by OS PID + process creation FILETIME + session; bounded to 1,024 keys. This is partial mitigation only, not global flood protection.
+- [x] Pass full-history secret scan run 225 (2,210 commits, about 3.91 MB, no leaks).
 - [ ] Run the actual named-pipe service/client handshake and acceptance matrix on the owner's Windows 11 laptop.
 - [ ] Add and verify logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
-- [ ] Run sustained/concurrent same-user flood, slow-client starvation, endpoint-squatting and emergency-responsiveness tests.
+- [ ] Run sustained/concurrent same-user flood including process churn, slow-client starvation, endpoint-squatting and emergency-responsiveness tests. The current per-process throttle does not close these gaps.
 - [ ] Complete protected production identity/key provisioning, rotation/revocation, persistence integrity, anti-rollback and backup/restore.
 - [ ] Obtain independent integrated security review before any production action is enabled.
 Gate: do not install the SCM service, elevate, enable protected actions or merge to `main` without the required owner approval and acceptance evidence. The hosted end-to-end tests use in-memory channel callbacks and do not substitute for Windows 11 cross-process acceptance.
@@ -54,7 +56,8 @@ Gate: do not represent the prior partial Gemini review as complete.
 - [x] Verify the expanded disabled-assembly test suite: run 48123111382 passed 59 tests on Python 3.11, 3.12 and 3.13.
 - [ ] Resolve owner decisions for human authentication, confirmation, interrupted-shutdown recovery and in-flight FREEZE cancellation.
 - [ ] Review and approve the SQLite candidate's path, Windows ACL, authenticated integrity/anti-rollback, key custody, backup and first-install/recovery semantics.
-- [ ] Compare/choose IPC transport and an OS-backed Core/Executor role identity boundary.
+- [x] Select Windows named pipes as the Guardian ↔ Executor IPC transport (owner-approved); prototype OS process/AppContainer identity checks are implemented.
+- [ ] Complete production role/key provisioning, logon-SID scope, service ACLs and Windows 11 cross-process acceptance.
 - [x] Implement bounded in-memory one-use action grants and in-flight reservations as non-production reference primitives; no execution path is exposed.
 - [x] Require trusted completion to match original Executor connection, action digest, state epoch and Guardian runtime ID.
 - [x] Add two-phase resume peer handoff and keep the action gate closed until current peer acknowledgement.
