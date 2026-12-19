@@ -170,6 +170,8 @@ class AuthenticatedMessageMultiplexer:
                 raise MultiplexerRejected(self._close_reason)
             if request_key in self._used_ids:
                 raise MultiplexerRejected("REQUEST_ID_REUSED")
+            if request_id in self._pending:
+                raise MultiplexerRejected("REQUEST_ID_ALREADY_PENDING")
             if self._sent_count >= self._max_requests:
                 retire = True
             else:
