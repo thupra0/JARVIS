@@ -1719,6 +1719,42 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         inspect.assert_not_called()
         creation.assert_called_once_with(1234)
 
+    def test_preflight_throttle_counts_peer_when_pipe_session_query_fails(self):
+        from guardian.windows_identity import verify_named_pipe_client_process
+
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            process_id=4321,
+            process_creation_time_100ns=111,
+            session_id=9,
+        )
+
+        class Kernel:
+            def GetNamedPipeClientProcessId(self, _pipe, output):
+                ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32)).contents.value = 4321
+                return True
+            def GetNamedPipeClientSessionId(self, _pipe, _output):
+                return False
+            def OpenProcess(self, *_args):
+                raise AssertionError("session failure must be handled before process open")
+
+        admission = Mock(return_value=True)
+        with (
+            patch("guardian.windows_identity._windows_api", return_value=(Kernel(), None)),
+            patch(
+                "guardian.windows_identity._last_error",
+                side_effect=WindowsPeerIdentityError("PIPE_CLIENT_SESSION_ID_QUERY_FAILED"),
+            ),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_CLIENT_SESSION_ID_QUERY_FAILED"
+            ):
+                verify_named_pipe_client_process(
+                    88, expected, preflight_admission=admission
+                )
+        admission.assert_called_once_with(4321, 0, 0)
+
     def test_preflight_throttle_counts_peer_that_exits_before_process_open(self):
         from guardian.windows_identity import verify_named_pipe_client_process
 
