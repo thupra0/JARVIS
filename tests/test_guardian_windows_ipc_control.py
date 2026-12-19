@@ -1,4 +1,5 @@
 import threading
+import time
 import unittest
 
 from guardian.contracts import (
@@ -59,6 +60,13 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         coordinator.attach(mux)
         self.assertIs(
             coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.PENDING,
+        )
+        deadline = time.monotonic() + 1
+        while coordinator.notify_frozen(_snapshot()) is FreezeNotificationDecision.PENDING and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
             FreezeNotificationDecision.DELIVERED,
         )
         request, response_type, timeout = mux.calls[0]
@@ -67,6 +75,42 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         self.assertEqual(request.epoch, 4)
         self.assertEqual(response_type, "CONTROL_FREEZE_ACK")
         self.assertEqual(timeout, 300)
+
+    def test_emergency_freeze_notification_never_waits_for_peer_ack(self):
+        class SlowMultiplexer:
+            closed = False
+            def __init__(self):
+                self.entered = threading.Event()
+                self.release = threading.Event()
+                self.calls = 0
+            def request(self, message, *, expected_response_type, timeout_ms):
+                request = parse_guardian_control_message(message)
+                self.calls += 1
+                self.entered.set()
+                self.release.wait(2)
+                return make_guardian_control_ack(
+                    request, accepted=True, reason_code="ACKNOWLEDGED"
+                ).to_wire()
+
+        mux = SlowMultiplexer()
+        coordinator = GuardianIpcControlCoordinator(timeout_ms=2000)
+        coordinator.attach(mux)
+        started = time.monotonic()
+        decision = coordinator.notify_frozen(_snapshot())
+        elapsed = time.monotonic() - started
+        self.assertIs(decision, FreezeNotificationDecision.PENDING)
+        self.assertLess(elapsed, 0.1)
+        self.assertTrue(mux.entered.wait(1))
+        self.assertFalse(coordinator.action_gate_ready)
+        mux.release.set()
+        deadline = time.monotonic() + 1
+        while coordinator.notify_frozen(_snapshot()) is FreezeNotificationDecision.PENDING and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.DELIVERED,
+        )
+        self.assertFalse(coordinator.action_gate_ready)
 
     def test_resume_binds_prior_frozen_epoch_and_new_epoch(self):
         mux = _FakeMultiplexer()
@@ -170,6 +214,13 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         first, second = _FakeMultiplexer(), _FakeMultiplexer()
         coordinator.attach(first)
         coordinator.detach(second)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.PENDING,
+        )
+        deadline = time.monotonic() + 1
+        while coordinator.notify_frozen(_snapshot()) is FreezeNotificationDecision.PENDING and time.monotonic() < deadline:
+            time.sleep(0.005)
         self.assertIs(
             coordinator.notify_frozen(_snapshot()),
             FreezeNotificationDecision.DELIVERED,
