@@ -89,26 +89,27 @@ class _PeerProcessAttemptLimiter:
         key = (process_id, creation_time_100ns, session_id)
         now = self._clock()
         with self._lock:
+            cutoff = now - self._window_seconds
+            while self._global_attempts and self._global_attempts[0] <= cutoff:
+                self._global_attempts.popleft()
+            # Reject globally exhausted traffic before allocating a new PID key.
+            if len(self._global_attempts) >= self._max_global_attempts:
+                return False
             attempts = self._attempts.get(key)
             if attempts is None:
                 attempts = deque()
                 self._attempts[key] = attempts
-            cutoff = now - self._window_seconds
             while attempts and attempts[0] <= cutoff:
                 attempts.popleft()
-            while self._global_attempts and self._global_attempts[0] <= cutoff:
-                self._global_attempts.popleft()
-            allowed = (
-                len(attempts) < self._max_attempts
-                and len(self._global_attempts) < self._max_global_attempts
-            )
-            if allowed:
-                attempts.append(now)
-                self._global_attempts.append(now)
+            if len(attempts) >= self._max_attempts:
+                self._attempts.move_to_end(key)
+                return False
+            attempts.append(now)
+            self._global_attempts.append(now)
             self._attempts.move_to_end(key)
             while len(self._attempts) > self._max_entries:
                 self._attempts.popitem(last=False)
-            return allowed
+            return True
 
 
 @dataclass(frozen=True, slots=True)
