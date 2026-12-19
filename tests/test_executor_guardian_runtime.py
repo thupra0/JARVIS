@@ -308,7 +308,9 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(ack.body["reason_code"], "CONTROL_REQUEST_ID_REUSED")
         self.assertEqual(runtime._control_state, "FROZEN")
         self.assertFalse(runtime._control_running.is_set())
-        self.assertEqual(len(runtime._control_seen), 2)
+        # runtime() performs one initial FREEZE/RESUME synchronization pair.
+        # The three messages above add only two unique request IDs.
+        self.assertEqual(len(runtime._control_seen), 4)
         original_fingerprint, original_accepted, _ = runtime._control_seen["reused-control-id"]
         self.assertEqual(original_fingerprint[0], GuardianControlType.FREEZE.value)
         self.assertTrue(original_accepted)
