@@ -154,3 +154,11 @@ The 2026-12-11 AppContainer / multi-service direction was an engineering proposa
 4. **Updates and uninstall:** changes and removal require owner-authorized maintenance. Elevated work must run in a separate, narrowly scoped maintenance process, produce an audit trail, and require explicit owner approval for uninstall.
 5. **Separation of decisions:** this approval applies to Guardian only. Core/Executor OS identities, their process topology, interactive broker design, IPC authorization bootstrap, and production installation details beyond the Guardian model remain unresolved.
 6. **Security acceptance:** approval of the deployment model is not evidence that it is implemented or secure. Service/process DACLs, service token restrictions, same-user access denial, pipe authentication, recovery behaviour and maintenance boundaries must be tested before protected actions are enabled.
+
+
+## 12. Guardian IPC transport — owner-approved 2026-12-19
+
+- **Owner decision:** Windows named pipes are the selected Guardian ↔ Executor IPC transport for JARVIS.
+- The selection is subject to the constraints and acceptance criteria in `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`: first-instance local endpoint creation, remote-client rejection, explicit least-privilege DACLs, logon-SID scoping, OS-derived mutual process identity, protected role/key provisioning, bounded protocol handling, replay protection, one-use action authorization and fail-closed disconnect handling.
+- This selects the transport only. It does not approve production service installation, elevation, production key provisioning, enabling protected actions, or claiming the current prototype is production-ready.
+- Authenticated cross-process FREEZE/RESUME/DISENGAGE control messages, availability/flood acceptance, real Session 0 ↔ interactive-session validation, independent security review and owner-laptop acceptance remain mandatory before production use.
