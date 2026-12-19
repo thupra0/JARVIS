@@ -27,7 +27,7 @@
 - Production identity/key provisioning, protected custody, rotation/revocation, authenticated state/audit integrity, anti-rollback, backup/restore and crash recovery.
 - Independent integrated security review and owner Windows 11 acceptance. No production service installation, elevation, protected-action activation or merge to `main` was performed. Default operation registries remain empty.
 
-### Exact files modified after the verified run 1082 baseline
+### Exact files modified after the verified run 1129 baseline
 
 - `executor/guardian_runtime.py`
 - `guardian/windows_ipc_control.py`
