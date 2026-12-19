@@ -12,7 +12,8 @@ This is the execution queue, not approval to perform gated actions. Continue saf
 - [x] Start Executor local admission closed; enforce runtime/epoch-bound FREEZE/RESUME, terminal DISENGAGED and duplicate control-ID rejection.
 - [x] Test queued-action rejection, in-flight preservation, disconnect, stale/wrong epoch, duplicate IDs, peer restart synchronization and service-stop handling.
 - [x] Pass hosted Windows/Python CI run 1138 on commit `aa631ca51eea065a7fa9915f035eaaf35fe03da0988e0bbe419fc43da1f56db4` (12/12 jobs, Python 3.11–3.14 × 3, 754 full-suite tests and 130 Guardian smoke tests per job).
-- [x] Add and hosted-test same-process pre-auth pipe throttling: 16 attempts / 60 seconds keyed by OS PID + process creation FILETIME + session; bounded to 1,024 keys. This is partial mitigation only, not global flood protection.
+- [x] Add and hosted-test per-process pre-auth pipe throttling: 16 attempts / 60 seconds keyed by OS PID + process creation FILETIME + session; bounded to 1,024 keys (run 1138).
+- [ ] Verify follow-up aggregate budget of 64 untrusted process attempts / 60 seconds and exact supervised Executor exemption (runs 1147/1148 pending); this is still not native flood/endpoint-squatting acceptance.
 - [x] Pass full-history secret scan run 225 (2,210 commits, about 3.91 MB, no leaks).
 - [ ] Run the actual named-pipe service/client handshake and acceptance matrix on the owner's Windows 11 laptop.
 - [ ] Add and verify logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
