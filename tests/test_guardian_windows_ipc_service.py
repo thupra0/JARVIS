@@ -139,6 +139,16 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         now[0] = 110.1
         self.assertTrue(limiter.allow(123, 456, 1))
 
+    def test_peer_process_attempt_limiter_counts_unopenable_process_sentinel(self):
+        limiter = _PeerProcessAttemptLimiter(
+            max_attempts=1,
+            max_global_attempts=4,
+            window_seconds=60,
+            clock=lambda: 1.0,
+        )
+        self.assertTrue(limiter.allow(123, 0, 1))
+        self.assertFalse(limiter.allow(123, 0, 1))
+
     def test_peer_process_attempt_limiter_caps_aggregate_process_churn(self):
         now = [50.0]
         limiter = _PeerProcessAttemptLimiter(
