@@ -144,6 +144,7 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         while self.channel.send_message.call_count < sent + 1 and time.monotonic() < deadline:
             time.sleep(0.005)
         self.assertGreaterEqual(self.channel.send_message.call_count, sent + 1)
+        sent = self.channel.send_message.call_count
         self.incoming.put(make_resume_message(
             request_id=f"test-resume-{runtime_id}",
             runtime_id=runtime_id,
@@ -151,9 +152,13 @@ class GuardianBoundExecutorTests(unittest.TestCase):
             prior_frozen_epoch=frozen_epoch,
         ).to_wire())
         deadline = time.monotonic() + 1
-        while runtime._control_state != "RUNNING" and time.monotonic() < deadline:
+        while (
+            runtime._control_state != "RUNNING"
+            or self.channel.send_message.call_count < sent + 1
+        ) and time.monotonic() < deadline:
             time.sleep(0.005)
         self.assertEqual(runtime._control_state, "RUNNING")
+        self.assertGreaterEqual(self.channel.send_message.call_count, sent + 1)
         return runtime
 
     def deliver_control(self, message):
@@ -242,6 +247,47 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(runtime._control_state, "DISENGAGED")
         result = runtime.dispatch(make_proposal())
         self.assertEqual(result.rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
+        self.assertEqual(self.handlers_called, [])
+
+    def test_freeze_closes_queued_dispatch_but_does_not_claim_to_cancel_inflight_handler(self):
+        self.install_successful_guardian_exchange()
+        handler_entered = threading.Event()
+        release_handler = threading.Event()
+
+        def blocking_handler(context, parameters):
+            handler_entered.set()
+            release_handler.wait(2)
+            self.handlers_called.append(parameters["path"])
+            return b"in-flight-result"
+
+        runtime = self.runtime(blocking_handler)
+        first_results = []
+        first = threading.Thread(target=lambda: first_results.append(runtime.dispatch(make_proposal())))
+        first.start()
+        self.assertTrue(handler_entered.wait(1))
+        ack = self.deliver_control(make_freeze_message(
+            request_id="freeze-during-handler", runtime_id="runtime-4", epoch=5
+        ))
+        self.assertTrue(ack.body["accepted"])
+        second_results = []
+        second = threading.Thread(target=lambda: second_results.append(runtime.dispatch(make_proposal())))
+        second.start()
+        release_handler.set()
+        first.join(1)
+        second.join(1)
+        self.assertFalse(first.is_alive())
+        self.assertFalse(second.is_alive())
+        self.assertEqual(first_results[0].status, DispatchStatus.SUCCEEDED)
+        self.assertEqual(second_results[0].status, DispatchStatus.DENIED)
+        self.assertEqual(second_results[0].rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
+        self.assertEqual(len(self.handlers_called), 1)
+
+    def test_disconnect_closes_executor_admission_gate(self):
+        runtime = self.runtime()
+        self.client.close()
+        result = runtime.dispatch(make_proposal())
+        self.assertEqual(result.status, DispatchStatus.DENIED)
+        self.assertEqual(result.rejection_code, "GUARDIAN_NOT_CONNECTED")
         self.assertEqual(self.handlers_called, [])
 
     def test_control_request_id_cannot_be_reused_for_another_control(self):
