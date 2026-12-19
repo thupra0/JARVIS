@@ -247,6 +247,52 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             mux.close()
             right.close()
 
+    def test_alternative_response_types_are_explicitly_correlated(self):
+        left, right = _pair()
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=lambda m: _message("UNUSED", m["request_id"]),
+            response_types={"REQUEST": {"ACK", "DENIED"}},
+            default_timeout_ms=200,
+        )
+        try:
+            result = []
+            thread = threading.Thread(target=lambda: result.append(mux.request(
+                _message("REQUEST", "alternative"),
+                expected_response_type={"ACK", "DENIED"},
+                timeout_ms=200,
+            )))
+            thread.start()
+            right.send_message(_message("DENIED", "alternative", {"reason": "FROZEN"}))
+            thread.join(1)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(result[0]["message_type"], "DENIED")
+        finally:
+            mux.close()
+            right.close()
+
+    def test_total_message_budget_is_enforced(self):
+        left, right = _pair()
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=lambda m: _message("NOTICE_ACK", m["request_id"]),
+            response_types={"REQUEST": "ACK"},
+            inbound_request_types={"NOTICE": "NOTICE_ACK"},
+            max_messages_per_connection=2,
+            default_timeout_ms=200,
+        )
+        try:
+            right.send_message(_message("NOTICE", "one"))
+            right.send_message(_message("NOTICE", "two"))
+            right.send_message(_message("NOTICE", "three"))
+            deadline = time.monotonic() + 1
+            while not mux.closed and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertTrue(mux.closed)
+        finally:
+            mux.close()
+            right.close()
+
     @staticmethod
     def _capture_error(mux, result):
         try:
