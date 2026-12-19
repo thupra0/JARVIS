@@ -86,7 +86,7 @@ class AuthenticatedMessageMultiplexer:
         self._lock = threading.RLock()
         self._write_lock = threading.Lock()
         self._pending: dict[str, _PendingResponse] = {}
-        self._used_ids: set[str] = set()
+        self._used_ids: set[tuple[str, str]] = set()
         self._sent_count = 0
         self._closed = False
         self._close_reason = "MULTIPLEXER_CLOSED"
@@ -158,6 +158,7 @@ class AuthenticatedMessageMultiplexer:
         envelope = self._validate_envelope(message)
         expected_types = self._expected_types(expected_response_type)
         request_id, kind = envelope["request_id"], envelope["message_type"]
+        request_key = (request_id, kind)
         if self._response_types.get(kind) != expected_types:
             raise MultiplexerRejected("UNEXPECTED_RESPONSE_CONTRACT")
         wait_ms = self._timeout if timeout_ms is None else timeout_ms
@@ -167,7 +168,7 @@ class AuthenticatedMessageMultiplexer:
         with self._lock:
             if self._closed:
                 raise MultiplexerRejected(self._close_reason)
-            if request_id in self._used_ids:
+            if request_key in self._used_ids:
                 raise MultiplexerRejected("REQUEST_ID_REUSED")
             if self._sent_count >= self._max_requests:
                 retire = True
@@ -175,7 +176,7 @@ class AuthenticatedMessageMultiplexer:
                 retire = False
                 if len(self._pending) >= self._max_pending:
                     raise MultiplexerRejected("PENDING_LIMIT_REACHED")
-                self._used_ids.add(request_id)
+                self._used_ids.add(request_key)
                 self._sent_count += 1
                 self._pending[request_id] = pending
         if retire:
