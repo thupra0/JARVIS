@@ -29,6 +29,8 @@ No merge to `main`, rebase, force-push, history rewrite, service installation, a
   - Explicitly records same-user standard-user malware as in scope.
   - Records local administrator compromise, kernel compromise and arbitrary code execution inside Guardian as explicit initial threat-model exclusions, matching `DECISIONS.md` §9.
   - Adds governance requirements for PR-based main integration, required checks, full-history secret scanning, evidence traceability, release metadata, rollback backups and the ₹0 budget.
+- `ARCHITECTURE.md`
+  - Adds §11 to restate the owner-approved same-user threat model and explicit exclusions, consistent with DECISIONS §9 and OWNER_REVIEW §F1.
 - `.github/workflows/secret-scan.yml` (new)
   - Adds Gitleaks scanning on branch pushes, pull requests, weekly schedule and manual dispatch.
   - Uses full-depth checkout (`fetch-depth: 0`), fetches tags and uses immutable action pins.
