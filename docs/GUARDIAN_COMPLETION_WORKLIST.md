@@ -53,7 +53,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 # 3. Secure communication (IPC)
 
-**Authenticated Executor action-channel prototype implemented • production Guardian IPC remains OPEN**
+**Transport selected • authenticated Executor action-channel prototype implemented • production Guardian IPC remains OPEN**
 
 - [x] Create a first-instance local named-pipe prototype with explicit DACLs, reserved LOCAL namespace and `PIPE_REJECT_REMOTE_CLIENTS`.
 - [x] Verify the connected Guardian server token against the expected restricted service SID.
