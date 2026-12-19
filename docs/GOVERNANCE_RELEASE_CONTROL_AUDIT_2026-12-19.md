@@ -64,7 +64,7 @@ No Guardian production source or test module was modified.
 | Work on approved branch and preserve Git history | **Confirmed for this checkpoint** | All edits are on chatgpt-work. No rebase, force-push or history rewrite. |
 | Owner approval before merge to main | **Policy confirmed; no merge performed** | PROJECT_RULES.md, DECISIONS.md §6 and README contribution policy. |
 | Branch protection and required review/CI policies configured | **OPEN / BLOCKED** | GitHub API reported protected=false for main and chatgpt-work; branch listing showed all returned branches unprotected; repository rulesets endpoint returned an empty list. The branch-protection endpoint returned HTTP 403 to the connected integration. No settings were changed. |
-| Full-history secret scan completed and findings resolved | **PASSED for fetched refs** | GitHub Actions run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) completed successfully. Gitleaks reported **1,996 commits scanned; no leaks found**. The first wrapper-based run scanned only one commit and was not counted; the workflow was corrected to use the Gitleaks CLI with `--full-history --all`. |
+| Full-history secret scan completed and findings resolved | **PASSED for fetched refs** | Latest GitHub Actions run [50517003676](https://github.com/thupra0/JARVIS/actions/runs/50517003676) completed successfully. Gitleaks reported **2,004 commits scanned; no leaks found**. The earlier full-history run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) scanned 1,996 commits. The first wrapper-based run scanned only one commit and was not counted; the workflow was corrected to use the Gitleaks CLI with `--full-history --all`. |
 | No credentials/private/school/ERP data in source or logs | **PARTIAL** | Repository policy and .gitignore protections were reviewed/updated. Gitleaks will scan detectable secret patterns in Git history after it runs. This does not prove absence of all private/personal data and cannot inspect unprovided local runtime logs or connected services. |
 | Exact release commit/dependency versions recorded | **Policy added; no release candidate** | PROJECT_RULES.md now requires exact commit and dependency/tool versions for each release candidate. No production release candidate currently exists. |
 | Rollback plan and verified release-config backup | **OPEN before deployment** | No production installer/configuration or release candidate currently exists; backup and restore drill must be completed before production deployment. |
@@ -104,7 +104,7 @@ The final workflow is:
 - Runs `gitleaks git --redact --verbose --log-opts="--full-history --all"` to inspect commits reachable from fetched refs.
 - Uses `contents: read`; no PR comments or SARIF artifacts are produced.
 
-**Verified result:** run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) completed successfully. Its logs report **1,996 commits scanned** and **no leaks found**.
+**Verified result:** latest run [50517003676](https://github.com/thupra0/JARVIS/actions/runs/50517003676) completed successfully. Its logs report **2,004 commits scanned** and **no leaks found**. Earlier corrected run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) scanned 1,996 commits.
 
 The first implementation used Gitleaks Action; run [50516756888](https://github.com/thupra0/JARVIS/actions/runs/50516756888) reported `--log-opts=-1` and scanned only one commit. It was not accepted as a full-history scan. The workflow was corrected to use the CLI and the later full-history run is the accepted evidence.
 
@@ -114,7 +114,7 @@ If a future confirmed live credential is found, revoke/rotate it immediately. Do
 
 - [ ] Configure and verify `main` branch protection/rulesets.
 - [ ] Decide reviewer/approval policy; no independent reviewer is currently appointed.
-- [x] Trigger and review the full-history Gitleaks scan: run 50516846006, 1,996 commits scanned, no leaks found.
+- [x] Trigger and review the latest full-history Gitleaks scan: run 50517003676, 2,004 commits scanned, no leaks found.
 - [ ] Continue triaging future findings and rotate any confirmed live credential.
 - [ ] Manually inspect private/personal/school/ERP data and relevant runtime logs; secret-pattern scanning is not a semantic privacy audit.
 - [ ] Create and restore-test release-configuration backups and rollback procedures before deployment.
