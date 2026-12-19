@@ -69,7 +69,7 @@ The selected named-pipe design must retain and prove all of the following before
 
 The current authenticated channel handles Executor action lifecycle messages (`ACTION_AUTHORIZE`, `ACTION_EXECUTE`, `ACTION_ABORT`, `ACTION_COMPLETE`). It does **not** yet carry the Guardian coordinator ports as a complete, integrated cross-process control protocol.
 
-The transport-neutral envelope contract now exists in `guardian/ipc_control.py`, with focused tests in `tests/test_guardian_ipc_control.py`. It strictly models FREEZE, RESUME and SHUTDOWN requests/acknowledgements, binds each message to runtime ID/epoch/request ID, rejects mismatched acknowledgements, and explicitly does not treat SHUTDOWN_ACK as termination evidence. A local isolated test harness using a mirrored copy of the contract logic passed 12 focused cases; this was not execution of the exact repository test module, a full repository test run or hosted CI result. The contract is not yet wired to the controller coordinator ports or Windows transport.
+The transport-neutral envelope contract exists in `guardian/ipc_control.py`, with 12 focused test cases in `tests/test_guardian_ipc_control.py`. It models FREEZE, RESUME and SHUTDOWN requests/acknowledgements, binds messages to runtime ID/epoch/request ID, rejects mismatched acknowledgements, and does not treat SHUTDOWN_ACK as termination evidence. A reusable receive-pump/multiplexer now exists in `ipc/multiplexer.py`, with seven focused concurrency, correlation, capacity and fail-closed tests in `tests/test_ipc_multiplexer.py`. Both test modules are wired into the Guardian CI workflow. Their exact repository tests and hosted workflow result have not yet been verified. Neither module is integrated into the live Guardian coordinator ports, service loop or Executor client.
 
 The next protocol increment must implement and test these distinct transitions:
 
@@ -128,6 +128,6 @@ No production service installation, elevation, production key provisioning, real
 
 **Authenticated Executor action IPC prototype: implemented and covered by hosted tests for the exercised same-session paths.**
 
-**Transport-neutral emergency-control message contract: implemented as a tested reference contract; transport integration remains open.**
+**Emergency-control message contract and generic receive multiplexer: implemented as reference components; integration remains open.**
 
 **Transport selection: APPROVED. Production authenticated Guardian IPC: NOT COMPLETE.** Missing cross-process FREEZE/RESUME/DISENGAGE integration, production identity/key provisioning, logon-SID and availability acceptance, installed service and Session 0 validation prevent a production-ready claim.
