@@ -249,7 +249,7 @@ class GuardianExecutorPipeService:
                     },
                     max_messages_per_connection=max_messages,
                     default_timeout_ms=timeout_ms,
-                    receive_timeout_ms=timeout_ms,
+                    receive_timeout_ms=receive_timeout_ms,
                 )
                 self._control_coordinator.attach(multiplexer)
                 # A new authenticated Executor session never inherits the
@@ -266,7 +266,7 @@ class GuardianExecutorPipeService:
                         request_id=f"session-sync-{secrets.token_hex(8)}",
                     )
                 reason = "SESSION_ENDED"
-                multiplexer.wait_closed(timeout=timeout_ms / 1000 + 2)
+                multiplexer.wait_closed(timeout=receive_timeout_ms / 1000 + 2)
                 processed = multiplexer.received_count
                 reason = multiplexer.close_reason
         except (WindowsPeerIdentityError, GuardianIpcHandshakeRejected):
