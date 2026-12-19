@@ -17,11 +17,11 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 ## Current evidence baseline
 
 - Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
-- Latest verified duplex IPC source/test snapshot: `ee1c7055cca1a2249622d8937a2dc4ab0831d79e0b2af0acf668a328aec267e0`.
-- GitHub Actions run [50527708191](https://github.com/thupra0/JARVIS/actions/runs/50527708191) validated that snapshot: **12/12 Windows/Python matrix jobs passed**, Python 3.11–3.14, **733 full-suite tests per job**, plus the 129-test Guardian smoke suite and focused IPC tests.
-- The latest implementation/test commit `cb9693c9ecd2b3aef605038c2e236f0d29d86ec395b752866f563fe57da1f225` includes additional FREEZE, RESUME/SHUTDOWN race and fail-closed hardening. It has no associated hosted CI run in the connector results yet; do not treat its new tests as passed until rerun.
-- Hosted run [48963742011](https://github.com/thupra0/JARVIS/actions/runs/48963742011) also passed 12/12 jobs with 686 tests per job after the FREEZE-versus-STARTED race regression.
-- Hosted run [48963898578](https://github.com/thupra0/JARVIS/actions/runs/48963898578) confirmed that a same-user full-trust process can open the AppContainer-qualified pipe path but is rejected before authenticated session establishment. The pre-HELLO process-token preflight was subsequently validated in run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504).
+- Latest verified duplex IPC source/test snapshot: `9f522954cadf6e1e70dd65a7c21a468bf8736790d1cc9b0bd771bb593cc372fd`.
+- GitHub Actions run [50529527756](https://github.com/thupra0/JARVIS/actions/runs/50529527756) validated that snapshot: **12/12 Windows/Python matrix jobs passed**, Python 3.11–3.14 with three repetitions each, **749 full-suite tests per job**, and **130 Guardian smoke tests per job**.
+- Focused IPC tests passed: control contract 12, coordinator adapter 17, multiplexer 16, service host 17, Executor client 17, Executor runtime 17, and Guardian↔Executor end-to-end 46.
+- Full-history secret scan [50529527780](https://github.com/thupra0/JARVIS/actions/runs/50529527780) scanned **2,188 commits** (about **3.89 MB**) and found no leaks.
+- A later docstring-only contract clarification is commit `0b0f5e68310da40b3d083208635eb98668c2df2a2c330cbe2fe0f5fe0cbf1530`; it documents the tested PENDING semantics. No behavior change.
 - Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, real Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
 - Operational readiness: **NOT PRODUCTION-READY** for real desktop automation or ERP access.
 
