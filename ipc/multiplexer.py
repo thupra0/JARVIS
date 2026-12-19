@@ -208,7 +208,13 @@ class AuthenticatedMessageMultiplexer:
 
     def _worker_loop(self) -> None:
         while True:
-            item = self._inbound.get()
+            try:
+                item = self._inbound.get(timeout=0.1)
+            except queue.Empty:
+                with self._lock:
+                    if self._closed:
+                        return
+                continue
             if item is _STOP:
                 self._inbound.task_done()
                 return
