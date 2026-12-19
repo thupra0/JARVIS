@@ -97,6 +97,16 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 gateway=self.gateway,
             )
 
+    def test_service_rejects_control_coordinator_not_wired_into_controller(self):
+        with self.assertRaisesRegex(ValueError, "exact FREEZE/RESUME/SHUTDOWN adapter"):
+            GuardianExecutorPipeService(
+                pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+                guardian_service_sid="S-1-5-80-1-2-3-4-5",
+                expected_executor=EXPECTED,
+                gateway=self.gateway,
+                control_coordinator=GuardianIpcControlCoordinator(),
+            )
+
     def test_factory_derives_process_pinned_identity_from_supervisor(self):
         expected = WindowsPipePeerExpectation(
             user_sid=EXPECTED.user_sid,
