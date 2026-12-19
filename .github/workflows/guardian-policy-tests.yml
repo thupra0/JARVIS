@@ -13,19 +13,12 @@ on:
       - "tools/windows_job_harness/**"
       - "tools/windows_identity_harness/**"
       - ".github/workflows/guardian-policy-tests.yml"
+  # Intentionally no pull_request path filter: if this workflow is selected as
+  # a required check, documentation-only PRs must still receive a check result.
   pull_request:
     branches:
       - main
       - chatgpt-work
-    paths:
-      - "guardian/**"
-      - "core/**"
-      - "executor/**"
-      - "protocol/**"
-      - "tests/**"
-      - "tools/windows_job_harness/**"
-      - "tools/windows_identity_harness/**"
-      - ".github/workflows/guardian-policy-tests.yml"
   workflow_dispatch:
 
 permissions:
@@ -71,25 +64,25 @@ jobs:
 
       - name: Run Windows pipe peer identity contract tests
         run: python -m unittest tests.test_guardian_windows_identity -v
-      
+
       - name: Run AppContainer launcher security contract tests
         run: python -m unittest tests.test_windows_appcontainer_launch_contract -v
-      
+
       - name: Run authenticated Guardian Windows IPC handshake tests
         run: python -m unittest tests.test_guardian_windows_ipc -v
-      
+
       - name: Run Guardian Windows IPC service host tests
         run: python -m unittest tests.test_guardian_windows_ipc_service -v
-      
+
       - name: Run Guardian authenticated action gateway tests
         run: python -m unittest tests.test_guardian_action_gateway tests.test_guardian_capability_revoke_connection -v
-      
+
       - name: Run Executor authenticated Guardian client tests
         run: python -m unittest tests.test_executor_windows_client -v
-      
+
       - name: Run Guardian-bound Executor dispatcher lifecycle tests
         run: python -m unittest tests.test_executor_guardian_runtime -v
-      
+
       - name: Run authenticated Executor to Guardian action integration tests
         run: python -m unittest tests.test_guardian_executor_end_to_end -v
 
@@ -110,7 +103,7 @@ jobs:
 
       - name: Run same-user AppContainer process-object access probe
         run: python -m tools.windows_identity_harness.appcontainer_access_probe
-      
+
       - name: Build native AppContainer named-pipe peer probe
         shell: pwsh
         run: |
@@ -126,6 +119,6 @@ jobs:
           cmd.exe /d /s /c $command
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) { throw "Native peer probe compilation failed." }
           Add-Content -Path $env:GITHUB_ENV -Value "JARVIS_APPCONTAINER_PIPE_PROBE=$output"
-      
+
       - name: Run AppContainer creation-time Job Object and DACL launch probe
         run: python -m tools.windows_identity_harness.guardian_appcontainer_launch_probe
