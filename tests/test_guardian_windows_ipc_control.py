@@ -115,9 +115,10 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
             coordinator.notify_frozen(_snapshot()),
             FreezeNotificationDecision.DELIVERED,
         )
-        coordinator.detach(first)
         with self.assertRaises(RuntimeError):
-            coordinator.attach(first)
+            coordinator.attach(second)
+        coordinator.detach(first)
+        coordinator.attach(second)
 
     def test_invalid_shutdown_request_id_is_rejected(self):
         coordinator = GuardianIpcControlCoordinator()
