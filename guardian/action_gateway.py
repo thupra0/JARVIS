@@ -155,6 +155,10 @@ class GuardianActionGateway:
             self._prune_expired_locked()
             return len(self._pending)
 
+    def uses_control_coordinator(self, candidate: object) -> bool:
+        """Confirm the service adapter is the controller's exact three-port owner."""
+        return self._controller.uses_control_coordinator(candidate)
+
     @property
     def snapshot(self):
         """Expose the authoritative controller snapshot to the service host."""
