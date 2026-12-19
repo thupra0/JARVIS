@@ -222,6 +222,50 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertIsNone(coordinator._multiplexer)
         self.assertTrue(self.channel.closed)
 
+    def test_service_stop_event_interrupts_duplex_session(self):
+        class WaitingMultiplexer:
+            def __init__(self, channel, **kwargs):
+                self.closed = False
+                self.received_count = 0
+                self.close_reason = "MULTIPLEXER_CLOSED"
+            def request(self, message, *, expected_response_type, timeout_ms):
+                raise OSError("simulated unavailable peer")
+            def wait_closed(self, timeout=None):
+                if self.closed:
+                    return True
+                time.sleep(timeout or 0)
+                return self.closed
+            def close(self):
+                self.closed = True
+
+        coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=gateway,
+            control_coordinator=coordinator,
+        )
+        stop_event = threading.Event()
+        stopper = threading.Thread(target=lambda: (time.sleep(0.05), stop_event.set()))
+        stopper.start()
+        with (
+            patch("guardian.windows_ipc_service.create_guardian_executor_pipe", return_value=103),
+            patch("guardian.windows_ipc_service.accept_guardian_executor_channel", return_value=self.channel),
+            patch("guardian.windows_ipc_service.AuthenticatedMessageMultiplexer", WaitingMultiplexer),
+            patch.object(gateway, "drop_connection", return_value=0),
+        ):
+            result = service.serve_next_connection(
+                timeout_ms=900, max_messages=7, receive_timeout_ms=120000,
+                stop_event=stop_event,
+            )
+        stopper.join(1)
+        self.assertFalse(stopper.is_alive())
+        self.assertEqual(result.reason_code, "SERVICE_STOP_REQUESTED")
+        self.assertTrue(self.channel.closed)
+        self.assertIsNone(coordinator._multiplexer)
+
     def test_actions_are_denied_until_exact_peer_resume_ack(self):
         class AckMultiplexer:
             closed = False
