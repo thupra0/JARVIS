@@ -650,7 +650,7 @@ The transport-neutral frame codec validated a caller-owned mutable dict/list gra
 
 ## RT-49 — Repeated FREEZE did not invalidate a pending DISENGAGE confirmation from FROZEN
 
-**Severity: Medium (emergency-control ordering). Status: Code fix and deterministic regression committed; hosted verification pending.**
+**Severity: Medium (emergency-control ordering). Status: Code fix and deterministic regression committed; hosted Windows CI PASSED 12/12.**
 
 Static review found a narrow stale-confirmation race in GuardianController.request_disengage(). The method compared the post-authentication snapshot with the pre-authentication snapshot, but did not compare the controller's monotonic FREEZE generation. If DISENGAGE confirmation began while Guardian was already FROZEN and its peer FREEZE notification was already acknowledged, a repeated FREEZE incremented the generation but left the persisted snapshot/revision unchanged. The delayed confirmation could therefore still be accepted and advance the controller into DISENGAGING. The existing regression covered FREEZE changing RUNNING to FROZEN, but not the already-FROZEN case.
 
@@ -660,6 +660,6 @@ Static review found a narrow stale-confirmation race in GuardianController.reque
 
 **Changes:** commits f8aa0746e285bd0af35b95278e1da82e022027cd09c2609c7db453b0045ab7ed (controller) and 794ddd84a4557c6ee06a225a4d0543267f8a1df94a349fbe91f6a2b7977e258f (regression test), on chatgpt-work.
 
-**Verification:** hosted safety-core workflow run [50532290099](https://github.com/thupra0/JARVIS/actions/runs/50532290099) was queued/pending when this entry was written. No local test was run in this session. Do not mark the fix verified until the workflow completes successfully and its test output is checked.
+**Verification:** hosted safety-core workflow run [50532399472](https://github.com/thupra0/JARVIS/actions/runs/50532399472) completed successfully: **12/12 Windows jobs passed** across Python 3.11, 3.12, 3.13 and 3.14, with three runs per version. All jobs reported success and no failed steps. This run includes the controller and regression commits; a subsequent lock-scope refinement was pushed as commit 10937acf5d652bf6459e9064b56987bdde417cec97ddbc05f67a678b48d35033 and was also present on the branch when the workflow ran. No local test was run in this session.
 
 **Boundary:** this is a controller-level race fix. It does not close any production Guardian service, IPC, key provisioning, persistence-integrity, process-containment or Windows 11 acceptance gate. Operational status remains **NOT READY**.
