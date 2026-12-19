@@ -646,3 +646,20 @@ The transport-neutral frame codec validated a caller-owned mutable dict/list gra
 **Residual:** the codec remains transport-neutral. It does not authenticate a peer, establish keys, validate Guardian capabilities or provide OS process isolation. Operational readiness remains **NOT READY**.
 
 **Operational verdict: NOT READY.**
+
+
+## RT-49 — Repeated FREEZE did not invalidate a pending DISENGAGE confirmation from FROZEN
+
+**Severity: Medium (emergency-control ordering). Status: Code fix and deterministic regression committed; hosted verification pending.**
+
+Static review found a narrow stale-confirmation race in GuardianController.request_disengage(). The method compared the post-authentication snapshot with the pre-authentication snapshot, but did not compare the controller's monotonic FREEZE generation. If DISENGAGE confirmation began while Guardian was already FROZEN and its peer FREEZE notification was already acknowledged, a repeated FREEZE incremented the generation but left the persisted snapshot/revision unchanged. The delayed confirmation could therefore still be accepted and advance the controller into DISENGAGING. The existing regression covered FREEZE changing RUNNING to FROZEN, but not the already-FROZEN case.
+
+**Fix:** capture the FREEZE generation before requesting human confirmation. After confirmation, compare that generation while holding the short emergency-signal lock and hold the same lock through the in-memory transition to DISENGAGING. This gives FREEZE and DISENGAGE an explicit ordering while preserving the existing lock order: the FREEZE path releases the signal lock before waiting for the controller lock.
+
+**Regression:** added test_repeated_freeze_invalidates_disengage_confirmation_from_frozen to establish an already-notified FROZEN state, pause human confirmation, issue a repeated FREEZE, then verify the stale approval is rejected and Guardian remains FROZEN with the action gate closed.
+
+**Changes:** commits f8aa0746e285bd0af35b95278e1da82e022027cd09c2609c7db453b0045ab7ed (controller) and 794ddd84a4557c6ee06a225a4d0543267f8a1df94a349fbe91f6a2b7977e258f (regression test), on chatgpt-work.
+
+**Verification:** hosted safety-core workflow run [50532290099](https://github.com/thupra0/JARVIS/actions/runs/50532290099) was queued/pending when this entry was written. No local test was run in this session. Do not mark the fix verified until the workflow completes successfully and its test output is checked.
+
+**Boundary:** this is a controller-level race fix. It does not close any production Guardian service, IPC, key provisioning, persistence-integrity, process-containment or Windows 11 acceptance gate. Operational status remains **NOT READY**.
