@@ -109,6 +109,8 @@ class GuardianExecutorPipeService:
         self._expected_executor = expected_executor
         if control_coordinator is not None and type(control_coordinator) is not GuardianIpcControlCoordinator:
             raise TypeError("control_coordinator must be an exact GuardianIpcControlCoordinator")
+        if control_coordinator is not None and not gateway.uses_control_coordinator(control_coordinator):
+            raise ValueError("service control coordinator must be the controller's exact FREEZE/RESUME/SHUTDOWN adapter")
         self._gateway = gateway
         self._control_coordinator = control_coordinator
         self._allow_action_only_compatibility = allow_action_only_compatibility
