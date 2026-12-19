@@ -348,6 +348,29 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         handle.assert_called_once_with(authenticated_channel, action)
         self.assertEqual(response["message_type"], "ACTION_AUTHORIZED")
 
+    def test_peer_not_ready_denial_fails_closed_when_audit_persistence_is_unavailable(self):
+        coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
+        gateway._controller._storage_healthy = False
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=gateway,
+            control_coordinator=coordinator,
+        )
+        action = {
+            "schema_version": 1,
+            "message_type": "ACTION_AUTHORIZE",
+            "request_id": "audit-failure-action",
+            "body": {},
+        }
+        response = service._handle_multiplexed_action(
+            make_authenticated_channel(), action
+        )
+        self.assertEqual(response["message_type"], "ACTION_DENIED")
+        self.assertEqual(response["body"]["reason_code"], "PERSISTENCE_UNAVAILABLE")
+
     def test_authentication_failure_does_not_serve_gateway_and_handshake_owns_handle(self):
         with (
             patch("guardian.windows_ipc_service.create_guardian_executor_pipe", return_value=101),
