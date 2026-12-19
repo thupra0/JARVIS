@@ -95,6 +95,8 @@ class GuardianIpcControlCoordinator:
             session = self._multiplexer
             if session is None or getattr(session, "closed", False):
                 return FreezeNotificationDecision.UNAVAILABLE
+            if self._peer_state == "DISENGAGED":
+                return FreezeNotificationDecision.UNAVAILABLE
             if (
                 self._peer_state == "FROZEN"
                 and self._peer_runtime_id == snapshot.runtime_id
