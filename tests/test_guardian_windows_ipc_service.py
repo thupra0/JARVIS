@@ -1,6 +1,7 @@
+from __future__ import annotations
+
 import threading
 import time
-from __future__ import annotations
 
 import unittest
 from unittest import mock
