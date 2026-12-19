@@ -229,6 +229,23 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             mux.close()
             peer.close()
 
+    def test_receive_deadline_is_terminal_not_an_idle_timeout(self):
+        left, right = _pair()
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=lambda m: _message("ACK", m["request_id"]),
+            response_types={"REQUEST": "ACK"},
+            default_timeout_ms=20,
+        )
+        try:
+            deadline = time.monotonic() + 1
+            while not mux.closed and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertTrue(mux.closed)
+        finally:
+            mux.close()
+            right.close()
+
     @staticmethod
     def _capture_error(mux, result):
         try:
