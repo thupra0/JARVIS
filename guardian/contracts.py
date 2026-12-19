@@ -571,6 +571,8 @@ class FreezeCoordinator(Protocol):
     """Guardian-owned emergency gate-closure notification port.
 
     notify_frozen() must be nonblocking and idempotent for (runtime_id, epoch).
+    PENDING means delivery was queued but no peer acknowledgement has arrived;
+    Guardian must keep peer readiness false and retry/confirm before RESUME.
     DELIVERED means the configured Core/Executor components accepted the gate
     closure and must reject new automation/unused capabilities and clear their
     own queued work. It does NOT mean an already-started user action was
