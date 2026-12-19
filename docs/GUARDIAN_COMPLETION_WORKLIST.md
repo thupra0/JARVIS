@@ -17,8 +17,8 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 ## Current evidence baseline
 
 - Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
-- Latest verified branch snapshot: `56f740a33cd53d1496be6da111f703479e1cc49e35a6f48e4eae0e5ababb9ca2` on `chatgpt-work`. The Guardian implementation baseline is `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511`; the later harness change adds three sequential same-user pipe attempts.
-- Latest hosted Windows CI run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900906): **12/12 jobs passed**, Python 3.11–3.14, three repetitions per version, **688 full-suite tests per job**, plus focused Windows identity, named-pipe, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes.
+- Latest verified source/test snapshot: `d52e76162a15145a42409c1d5bfd8425bfb36e75877ce54bd8312306da68ca46` on `chatgpt-work`. The Guardian implementation baseline is `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511`; the later harness change adds three sequential same-user pipe attempts.
+- Latest hosted Windows CI run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083): **12/12 jobs passed**, Python 3.11–3.14, three repetitions per version, **699 full-suite tests per job**, plus focused Guardian recovery, Windows identity, named-pipe, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes.
 - Hosted run [48963742011](https://github.com/thupra0/JARVIS/actions/runs/48963742011) also passed 12/12 jobs with 686 tests per job after the FREEZE-versus-STARTED race regression.
 - Hosted run [48963898578](https://github.com/thupra0/JARVIS/actions/runs/48963898578) confirmed that a same-user full-trust process can open the AppContainer-qualified pipe path but is rejected before authenticated session establishment. The pre-HELLO process-token preflight was subsequently validated in run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504).
 - Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, real Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
@@ -70,12 +70,14 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 **Remaining**
 
-- [ ] Secure first-time key generation.
-- [ ] Secure key delivery to authorised components.
-- [ ] Protected key storage.
-- [ ] Key rotation.
-- [ ] Revocation and recovery.
-- [ ] Prevent unauthorised components from obtaining keys.
+- [x] Implement the versioned salted scrypt master-recovery-password record and fail-closed verifier adapter.
+- [x] Add direct tests for KDF records, invalid input, wrong-password handling, lockout refusal, storage failures, success-reset failure, and single-flight verification.
+- [ ] Implement protected first-time credential/key generation and enrollment.
+- [ ] Secure credential/key delivery to authorised components.
+- [ ] Implement OS-protected credential/key storage.
+- [ ] Implement key rotation.
+- [ ] Implement revocation and recovery.
+- [ ] Implement the durable cross-process attempt guard and prevent unauthorised components from obtaining credentials/keys.
 
 **Evidence / boundary:** handshake code currently creates fresh session keys in memory. That is per-session cryptographic groundwork, not a protected first-install provisioning, persistent key-custody, rotation, revocation or recovery system. No production key store is selected or approved.
 
@@ -84,8 +86,9 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 **Job Object groundwork exists • production isolation remains**
 
 - [x] Windows Job Object groundwork.
-- [ ] Decide Core and Executor Windows identities.
-- [ ] Implement actual process isolation.
+- [x] Select distinct Core and Executor AppContainer identities as the owner-approved offline prototype direction (OWNER_REVIEW.md §F7).
+- [ ] Prove the selected identities against the same-user attacker and complete production deployment/compatibility decisions.
+- [ ] Implement actual production process isolation.
 - [ ] Prevent unauthorised process access.
 - [ ] Implement hard cancellation and timeouts.
 - [ ] Contain child processes.
@@ -137,7 +140,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [ ] Recovery and persistence attacks.
 - [ ] Full Windows 11 laptop acceptance testing.
 
-**Evidence / boundary:** existing tests include authenticated-frame tampering/replay/sequence checks, identity contract checks, AppContainer access probes, a same-user full-trust pipe connection attempt, pre-HELLO process-token rejection, gateway authorization/replay/connection-binding tests, the FREEZE/STARTED race, lost-acknowledgement handling, Job Object harnesses and recovery tests. The 688-test suite passed on all 12 hosted Windows/Python jobs. The checklist remains open because the entire attack matrix is not complete and hosted CI is not local Windows 11 acceptance. Same-user attacker coverage is finite and must not be overstated. Connection-flood/rate-limit testing and a full integrated independent red-team review remain required.
+**Evidence / boundary:** existing tests include authenticated-frame tampering/replay/sequence checks, identity contract checks, AppContainer access probes, a same-user full-trust pipe connection attempt, pre-HELLO process-token rejection, gateway authorization/replay/connection-binding tests, the FREEZE/STARTED race, lost-acknowledgement handling, Job Object harnesses and recovery tests. The 699-test suite passed on all 12 hosted Windows/Python jobs. Direct master-recovery-password adapter coverage was added in `tests/test_guardian_recovery_password.py` (11 tests). The checklist remains open because the entire attack matrix is not complete and hosted CI is not local Windows 11 acceptance. Same-user attacker coverage is finite and must not be overstated. Connection-flood/rate-limit testing and a full integrated independent red-team review remain required.
 
 # 9. Guardian security scanner in the HUD
 
@@ -171,11 +174,11 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - Initial installation requires one-time administrator approval; normal runtime should be restricted.
 - After a crash/restart, Guardian returns to FROZEN and automation remains disabled until explicit human authorisation.
 - Updates and uninstall require owner-authorised maintenance through a separate elevated maintenance process, with auditing and explicit uninstall approval.
-- These decisions apply to Guardian only. Core and Executor identity architecture is still undecided for production; distinct AppContainer identities are approved for offline prototyping only.
+- These decisions apply to Guardian only. Distinct AppContainer identities for Core and Executor are the owner-approved offline prototype direction (§F7); production deployment and same-user acceptance remain open.
 - Do not treat AppContainer, a three-service topology, or a broker architecture as approved for production.
 
 # Current readiness warning
 
 **Guardian is NOT production-ready for real desktop automation or ERP access.** Existing components include foundations and prototypes, but there is not yet a proven production Guardian-to-Core/Executor trust boundary, trusted key provisioning, verified installed service identities, or complete process isolation and recovery.
 
-The owner must run local Windows 11 acceptance commands and approve separately gated machine-level actions. No production service installation, administrator elevation, protected-action enablement, real desktop automation or ERP access is authorised by this worklist.
+See `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md` for the latest source inventory and production-gap review. The owner must run local Windows 11 acceptance commands and approve separately gated machine-level actions. No production service installation, administrator elevation, protected-action enablement, real desktop automation or ERP access is authorised by this worklist.
