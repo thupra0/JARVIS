@@ -187,6 +187,17 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 gateway=self.gateway,
             )
 
+    def test_expected_executor_identity_requires_process_creation_binding(self):
+        with self.assertRaisesRegex(
+            ValueError, "process ID and creation time must be provisioned together"
+        ):
+            WindowsPipePeerExpectation(
+                user_sid=EXPECTED.user_sid,
+                appcontainer_sid=EXPECTED.appcontainer_sid,
+                process_id=EXPECTED.process_id,
+                session_id=EXPECTED.session_id,
+            )
+
     def test_service_rejects_control_coordinator_not_wired_into_controller(self):
         with self.assertRaisesRegex(ValueError, "exact FREEZE/RESUME/SHUTDOWN adapter"):
             GuardianExecutorPipeService(
