@@ -84,6 +84,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             guardian_service_sid="S-1-5-80-1-2-3-4-5",
             expected_executor=EXPECTED,
             gateway=self.gateway,
+            allow_action_only_compatibility=True,
         )
         self.channel = FakeChannel()
 
@@ -105,6 +106,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             executor_process=managed_process,
             expected_appcontainer_sid=EXPECTED.appcontainer_sid,
             gateway=self.gateway,
+            allow_action_only_compatibility=True,
         )
         supervisor.appcontainer_peer_expectation.assert_called_once_with(
             managed_process,
