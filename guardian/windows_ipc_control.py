@@ -42,7 +42,8 @@ class GuardianIpcControlCoordinator:
         self._peer_runtime_id: str | None = None
         self._peer_epoch: int | None = None
         self._peer_state = "UNKNOWN"
-        self._freeze_pending: tuple[Any, GuardianSnapshot, GuardianControlMessage] | None = None
+        self._freeze_pending: tuple[Any, GuardianSnapshot, GuardianControlMessage, int] | None = None
+        self._generation = 0
         self._freeze_failure: tuple[Any, GuardianSnapshot] | None = None
 
     def attach(self, multiplexer: Any) -> None:
@@ -54,6 +55,7 @@ class GuardianIpcControlCoordinator:
             if getattr(multiplexer, "closed", False):
                 raise RuntimeError("cannot attach a closed IPC multiplexer")
             self._multiplexer = multiplexer
+            self._generation += 1
             self._peer_frozen_acknowledged = False
             self._peer_ready = False
             self._peer_runtime_id = None
@@ -75,6 +77,7 @@ class GuardianIpcControlCoordinator:
         with self._lock:
             if self._multiplexer is multiplexer:
                 self._multiplexer = None
+                self._generation += 1
                 self._peer_frozen_acknowledged = False
                 self._peer_ready = False
                 self._peer_runtime_id = None
@@ -102,8 +105,16 @@ class GuardianIpcControlCoordinator:
                 self._freeze_failure = None
                 return FreezeNotificationDecision.UNAVAILABLE
             pending = self._freeze_pending
-            if pending is not None and pending[0] is session:
+            if (
+                pending is not None
+                and pending[0] is session
+                and pending[1] == snapshot
+                and pending[3] == self._generation
+            ):
                 return FreezeNotificationDecision.PENDING
+            self._generation += 1
+            generation = self._generation
+            self._freeze_pending = None
             self._peer_ready = False
             self._freeze_failure = None
             message = make_freeze_message(
@@ -111,7 +122,7 @@ class GuardianIpcControlCoordinator:
                 runtime_id=snapshot.runtime_id,
                 epoch=snapshot.epoch,
             )
-            token = (session, snapshot, message)
+            token = (session, snapshot, message, generation)
             self._freeze_pending = token
 
         def deliver() -> None:
@@ -122,6 +133,8 @@ class GuardianIpcControlCoordinator:
                 if self._freeze_pending is not token:
                     return
                 self._freeze_pending = None
+                if generation != self._generation:
+                    return
                 if (
                     delivered
                     and self._multiplexer is session
@@ -164,10 +177,15 @@ class GuardianIpcControlCoordinator:
                 return ResumeNotificationDecision.UNAVAILABLE
             if (
                 self._peer_state == "RUNNING"
+                and self._peer_ready
                 and self._peer_runtime_id == snapshot.runtime_id
                 and self._peer_epoch == snapshot.epoch
             ):
                 return ResumeNotificationDecision.DELIVERED
+            self._generation += 1
+            generation = self._generation
+            self._freeze_pending = None
+            self._freeze_failure = None
             frozen_acknowledged = (
                 self._peer_state == "FROZEN"
                 and self._peer_runtime_id == snapshot.runtime_id
@@ -186,7 +204,11 @@ class GuardianIpcControlCoordinator:
             ):
                 return ResumeNotificationDecision.UNAVAILABLE
             with self._lock:
-                if self._multiplexer is not session or getattr(session, "closed", False):
+                if (
+                    self._multiplexer is not session
+                    or generation != self._generation
+                    or getattr(session, "closed", False)
+                ):
                     return ResumeNotificationDecision.UNAVAILABLE
                 self._peer_frozen_acknowledged = True
                 self._peer_runtime_id = snapshot.runtime_id
@@ -195,7 +217,11 @@ class GuardianIpcControlCoordinator:
         if not self._request(message, "CONTROL_RESUME_ACK", expected_session=session):
             return ResumeNotificationDecision.UNAVAILABLE
         with self._lock:
-            if self._multiplexer is not session or getattr(session, "closed", False):
+            if (
+                self._multiplexer is not session
+                or generation != self._generation
+                or getattr(session, "closed", False)
+            ):
                 return ResumeNotificationDecision.UNAVAILABLE
             self._peer_frozen_acknowledged = False
             self._peer_ready = True
@@ -224,6 +250,10 @@ class GuardianIpcControlCoordinator:
                 and self._peer_epoch == snapshot.epoch
             ):
                 return ShutdownStartDecision.REQUESTED
+            self._generation += 1
+            generation = self._generation
+            self._freeze_pending = None
+            self._freeze_failure = None
             self._peer_ready = False
         message = make_shutdown_message(
             request_id=f"shutdown:{request_id}",
@@ -233,7 +263,11 @@ class GuardianIpcControlCoordinator:
         if not self._request(message, "CONTROL_SHUTDOWN_ACK", expected_session=session):
             return ShutdownStartDecision.UNAVAILABLE
         with self._lock:
-            if self._multiplexer is not session or getattr(session, "closed", False):
+            if (
+                self._multiplexer is not session
+                or generation != self._generation
+                or getattr(session, "closed", False)
+            ):
                 return ShutdownStartDecision.UNAVAILABLE
             self._peer_frozen_acknowledged = False
             self._peer_ready = False
