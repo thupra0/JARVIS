@@ -15,7 +15,10 @@ from guardian.windows_identity import (
     WindowsPeerIdentityError,
 )
 from guardian.windows_ipc import GuardianExecutorChannel
-from guardian.windows_ipc_service import GuardianExecutorPipeService
+from guardian.windows_ipc_service import (
+    GuardianExecutorPipeService,
+    _PeerProcessAttemptLimiter,
+)
 from guardian.windows_ipc_control import GuardianIpcControlCoordinator
 from ipc.authenticated_protocol import AuthenticatedSession
 from tests.test_guardian_capability_controller import (
@@ -120,6 +123,34 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         )
         self.channel = FakeChannel()
 
+    def test_peer_process_attempt_limiter_bounds_repeated_handshakes_and_expires(self):
+        now = [100.0]
+        limiter = _PeerProcessAttemptLimiter(
+            max_attempts=2,
+            window_seconds=10,
+            max_entries=4,
+            clock=lambda: now[0],
+        )
+        self.assertTrue(limiter.allow(123, 456, 1))
+        self.assertTrue(limiter.allow(123, 456, 1))
+        self.assertFalse(limiter.allow(123, 456, 1))
+        # A different OS process instance has an independent budget.
+        self.assertTrue(limiter.allow(124, 789, 1))
+        now[0] = 110.1
+        self.assertTrue(limiter.allow(123, 456, 1))
+
+    def test_peer_process_attempt_limiter_is_bounded_under_pid_churn(self):
+        limiter = _PeerProcessAttemptLimiter(
+            max_attempts=1,
+            window_seconds=60,
+            max_entries=2,
+            clock=lambda: 1.0,
+        )
+        self.assertTrue(limiter.allow(1, 101, 1))
+        self.assertTrue(limiter.allow(2, 202, 1))
+        self.assertTrue(limiter.allow(3, 303, 1))
+        self.assertEqual(len(limiter._attempts), 2)
+
     def test_normal_service_requires_duplex_control_coordinator(self):
         with self.assertRaisesRegex(ValueError, "duplex control coordinator is required"):
             GuardianExecutorPipeService(
@@ -182,9 +213,14 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 )
 
     def test_service_creates_local_role_pipe_and_serves_bounded_messages(self):
+        def accept_peer(_pipe, *, expected_executor, timeout_ms, preflight_admission):
+            self.assertIs(expected_executor, EXPECTED)
+            self.assertTrue(preflight_admission(567, 123456789, 1))
+            return self.channel
+
         with (
             patch("guardian.windows_ipc_service.create_guardian_executor_pipe", return_value=100) as create,
-            patch("guardian.windows_ipc_service.accept_guardian_executor_channel", return_value=self.channel) as accept,
+            patch("guardian.windows_ipc_service.accept_guardian_executor_channel", side_effect=accept_peer) as accept,
             patch.object(self.gateway, "serve_once", return_value={"message_type":"ACTION_DENIED"}) as serve,
             patch.object(self.gateway, "drop_connection", return_value=0) as drop,
         ):
@@ -202,7 +238,10 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             output_buffer_bytes=65536,
         )
         accept.assert_called_once_with(
-            100, expected_executor=EXPECTED, timeout_ms=1234
+            100,
+            expected_executor=EXPECTED,
+            timeout_ms=1234,
+            preflight_admission=self.service._peer_attempt_limiter.allow,
         )
         self.assertEqual(serve.call_count, 3)
         drop.assert_called_once_with(self.channel.executor_connection)
