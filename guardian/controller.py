@@ -1012,6 +1012,11 @@ class GuardianController:
         if type(request_id) is not str or not _REQUEST_ID_PATTERN.fullmatch(request_id):
             raise ValueError("request_id contains invalid characters or length")
 
+        # A new FREEZE request supersedes any DISENGAGE confirmation already
+        # in progress, even when the controller was FROZEN before that request.
+        with self._emergency_signal_lock:
+            disengage_freeze_generation = self._freeze_generation
+
         with self._lock:
             if self._state not in (GuardianState.RUNNING, GuardianState.FROZEN):
                 return ControllerOperationResult(
@@ -1052,25 +1057,34 @@ class GuardianController:
                     False, "HUMAN_CONFIRMATION_REQUIRED", self._snapshot_locked()
                 )
 
-            if not is_transition_allowed(
-                self._state,
-                GuardianState.DISENGAGING,
-                disengage_confirmed=True,
-            ):
-                return ControllerOperationResult(
-                    False, "TRANSITION_REJECTED", self._snapshot_locked()
-                )
+            # Serialize the confirmation result against the lock-independent
+            # FREEZE signal. Holding this short signal lock through the state
+            # change gives the two emergency requests an unambiguous order.
+            with self._emergency_signal_lock:
+                if self._freeze_generation != disengage_freeze_generation:
+                    return ControllerOperationResult(
+                        False, "EMERGENCY_FREEZE_SUPERSEDED_DISENGAGE",
+                        self._snapshot_locked(),
+                    )
+                if not is_transition_allowed(
+                    self._state,
+                    GuardianState.DISENGAGING,
+                    disengage_confirmed=True,
+                ):
+                    return ControllerOperationResult(
+                        False, "TRANSITION_REJECTED", self._snapshot_locked()
+                    )
 
-            cancelled = tuple(item.request_id for item in self._queued)
-            self._queued.clear()
+                cancelled = tuple(item.request_id for item in self._queued)
+                self._queued.clear()
 
-            # Close the gate before persistence. Failure leaves the live
-            # controller irreversibly DISENGAGING, never RUNNING/FROZEN.
-            self._state = GuardianState.DISENGAGING
-            self._epoch += 1
-            self._revoke_action_capabilities_locked()
-            self._disengage_request_id = request_id
-            self._shutdown_start_ready = False
+                # Close the gate before persistence. Failure leaves the live
+                # controller irreversibly DISENGAGING, never RUNNING/FROZEN.
+                self._state = GuardianState.DISENGAGING
+                self._epoch += 1
+                self._revoke_action_capabilities_locked()
+                self._disengage_request_id = request_id
+                self._shutdown_start_ready = False
             committed = self._commit_record(
                 next_state=GuardianState.DISENGAGING,
                 next_epoch=self._epoch,
