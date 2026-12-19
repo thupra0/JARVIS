@@ -181,3 +181,10 @@ No AI model may override Guardian, authentication, permission enforcement or eme
 ## 10. Guardian completion tracking
 
 The engineering completion order, evidence boundaries and owner acceptance gates are tracked in `docs/GUARDIAN_COMPLETION_WORKLIST.md`. That worklist is authoritative for implementation sequencing; a checked foundation does not imply production readiness.
+
+
+## 11. Security threat model and explicit exclusions
+
+The approved initial threat model includes malicious software already running under the same standard Windows user account as JARVIS. A shared user SID, session ID, PID, executable path, command line, caller-supplied role label or shared secret is not proof of a trusted Guardian/Core/Executor identity. The OS-enforced role boundary must be demonstrated by adversarial tests before protected actions are enabled.
+
+The following are explicit exclusions from this initial user-mode threat model: local-administrator compromise, kernel compromise and arbitrary code execution inside Guardian itself. These exclusions are limitations, not evidence that the remaining threat model is already satisfied. The owner-approved scope is recorded in `DECISIONS.md` §9 and `OWNER_REVIEW.md` §F1.
