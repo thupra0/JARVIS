@@ -199,9 +199,10 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             patch.object(self.gateway, "serve_once") as serve,
             patch.object(self.gateway, "drop_connection", return_value=0) as drop,
         ):
-            result = service.serve_next_connection(timeout_ms=900, max_messages=7)
+            result = service.serve_next_connection(timeout_ms=900, max_messages=7, receive_timeout_ms=1800)
         self.assertTrue(result.accepted)
         self.assertEqual(result.messages_processed, 4)
+        self.assertEqual(service._control_coordinator._timeout_ms, 750)
         self.assertEqual(result.reason_code, "CONNECTION_MESSAGE_LIMIT_REACHED")
         serve.assert_not_called()
         drop.assert_called_once_with(self.channel.executor_connection)
