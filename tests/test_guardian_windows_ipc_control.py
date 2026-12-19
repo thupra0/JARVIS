@@ -573,6 +573,26 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
             ResumeNotificationDecision.UNAVAILABLE,
         )
 
+    def test_control_methods_reject_mismatched_guardian_states(self):
+        mux = _FakeMultiplexer()
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot(GuardianState.RUNNING, 5)),
+            FreezeNotificationDecision.UNAVAILABLE,
+        )
+        self.assertIs(
+            coordinator.notify_resumed(_snapshot(GuardianState.FROZEN, 4)),
+            ResumeNotificationDecision.UNAVAILABLE,
+        )
+        self.assertIs(
+            coordinator.begin_graceful_shutdown(
+                _snapshot(GuardianState.FROZEN, 4), request_id="wrong-state"
+            ),
+            ShutdownStartDecision.UNAVAILABLE,
+        )
+        self.assertEqual(mux.calls, [])
+
     def test_invalid_shutdown_request_id_is_rejected(self):
         coordinator = GuardianIpcControlCoordinator()
         coordinator.attach(_FakeMultiplexer())
