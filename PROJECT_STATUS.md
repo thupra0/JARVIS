@@ -38,6 +38,19 @@
 - `tests/test_guardian_controller.py`
 
 
+
+## 2026-12-20 — Same-process pre-auth pipe flood mitigation (CI pending)
+
+- `guardian/windows_identity.py`: added an OS-derived admission callback after obtaining the connected client's PID, process creation FILETIME and Windows session, but before AppContainer token inspection and before reading HELLO.
+- `guardian/windows_ipc.py`: carries the optional admission callback through the named-pipe handshake without changing the legacy no-callback call contract.
+- `guardian/windows_ipc_service.py`: adds a thread-safe, bounded per-process-instance sliding-window limiter. Default: **16 attempts per 60 seconds**, keyed by (PID, process creation FILETIME, session), with at most 1,024 tracked process keys.
+- Tests cover per-process attempt limits, expiry, bounded-key churn, callback invocation before token inspection and callback propagation through the pipe handshake.
+- Latest implementation/test commit: `aa631ca51eea065a7fa9915f035eaaf35fe03da0988e0bbe419fc43da1f56db4`. GitHub Actions safety-core run **1138** is pending; do not claim these new tests passed yet.
+- Full-history secret scan run **225** passed on the same commit: **2,210 commits scanned**, about **3.91 MB**, no leaks.
+- This is only a same-process throttle. A same-user attacker that spawns many distinct processes can create new keys; global flood, endpoint squatting and native multi-process stress remain open. This does not make the pipe inaccessible to same-user full-trust clients.
+- No production service installation, elevation, protected-action activation or merge to `main`.
+
+
 ## 2026-12-19 — Authenticated Guardian IPC transport and control-contract checkpoint (historical; superseded by 2026-12-20)
 
 - Reviewed the current named-pipe/HMAC prototype, Guardian action gateway, Executor client, service-host adapter, protocol framing, IPC tests, owner decisions and IPC threat model on `chatgpt-work`.
