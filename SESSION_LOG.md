@@ -143,3 +143,14 @@
 - Updated the RT-49 status in docs/GUARDIAN_RED_TEAM_2026-12-11.md from verification pending to hosted CI passed.
 - Source/test commits: f8aa0746e285bd0af35b95278e1da82e022027cd09c2609c7db453b0045ab7ed, 794ddd84a4557c6ee06a225a4d0543267f8a1df94a349fbe91f6a2b7977e258f, and lock-scope refinement 10937acf5d652bf6459e9064b56987bdde417cec97ddbc05f67a678b48d35033.
 - Previous session notes that described the workflow as pending are historical snapshots and are superseded by this verification entry. No merge to main, local machine test, service installation, administrator elevation or protected-action enablement occurred. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — Guardian IPC availability red-team (Claude)
+
+- Attached `thupra0/JARVIS`, checked out `chatgpt-work` at `8e2e35a0f313bb36804076449822c11ad73a496eea735d3027ec5b6c21fdbfd1`, and read PROJECT_RULES, DECISIONS, OWNER_REVIEW, NEXT_ACTIONS and the Guardian IPC ADR before editing. **Ordering lapse:** ARCHITECTURE.md was not read until after the fixes were implemented and committed, contrary to the assignment's read-first rule; the IPC transport ADR and red-team record were used as the architectural source before that. Read afterwards, it contains nothing that conflicts with RT-50/51/52 — §2 "Duplex Guardian↔Executor IPC invariants" confirms each new session forces FROZEN (the consequence behind RT-51), assigns the bounded receive deadline to the multiplexer, and lists flood, endpoint-squatting and under-load responsiveness as unproven.
+- Inspected `guardian/windows_ipc_service.py`, `windows_ipc.py`, `windows_ipc_control.py`, `windows_identity.py` (pipe creation, connect, read/write, preflight, HELLO), `ipc/multiplexer.py`, `executor/windows_client.py`, `guardian/controller.py` (`freeze`), `guardian/action_gateway.py`, and `tests/test_guardian_windows_ipc_service.py`.
+- Wrote the regression tests first and confirmed they failed on the unmodified code for the predicted reasons, then fixed RT-50, RT-51 and RT-52. Fix and tests: commit `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48`.
+- A `git stash` attempt to build a baseline silently did nothing; the working tree was confirmed intact and a pristine `git archive` export of `HEAD` was used for the baseline instead.
+- Linux results: pristine 742 tests / 7 errors (Windows-only imports) / 9 skipped; after the fix 750 tests with the identical 7 errors on Python 3.11.18, 3.12.3 and 3.13.18. 40 + 25 repeat runs showed no flakiness. The Guardian smoke test cannot run on Linux (same on pristine HEAD) and was not run.
+- Hosted Windows CI had not been inspected when this entry was written. No owner-gated Windows stage, administrator operation, service installation, protected-action enablement or merge to `main` occurred.
+- Open items O1–O7 and the single best next task are in `CLAUDE_TO_CHATGPT_HANDOFF.md`.

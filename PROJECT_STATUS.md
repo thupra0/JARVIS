@@ -1,5 +1,18 @@
 # JARVIS Current Project Status
 
+## 2026-12-20 — Guardian IPC availability red-team (Claude session)
+
+**Working branch: `chatgpt-work`; no merge to `main`. Guardian remains NOT PRODUCTION-READY.**
+
+- Reviewed the Guardian named-pipe service loop against nine availability scenarios (details and per-scenario results in `docs/GUARDIAN_RED_TEAM_2026-12-11.md`).
+- Confirmed and fixed three Python-level defects in `guardian/windows_ipc_service.py` (commit `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48`): **RT-50** squatting and expired native waits were reported as peer rejection; **RT-51** active sessions were force-closed at about 122 s, which would re-FREEZE Guardian on every reconnect; **RT-52** a stopping service still published a new endpoint.
+- Added 8 mocked-transport regression/characterisation tests, including FREEZE completing while a handshake is stalled.
+- **Verification actually performed:** Linux, Python 3.11.18 / 3.12.3 / 3.13.18, 750 tests each, 7 errors that are the same Windows-only imports present before the change, 9 skipped. `compileall` passed. The Guardian smoke test cannot run on Linux and was not run.
+- **Not verified:** hosted Windows CI for these commits (not inspected when written), any native named-pipe behaviour, Python 3.14, and the owner's Windows 11 laptop.
+- **Not closed:** native flood/endpoint-squatting/starvation acceptance, the instance-recreate gap, the missing production accept loop, Executor reconnect policy, session-lifetime policy, and all earlier production blockers. These are listed as O1–O7 in the red-team document and in `NEXT_ACTIONS.md`.
+
+---
+
 ## 2026-12-20 — Guardian duplex IPC hardening continuation
 
 **Working branch: `chatgpt-work`; no merge to `main`.** The implementation/test checkpoint `9f522954cadf6e1e70dd65a7c21a468bf8736790d1cc9b0bd771bb593cc372fd` passed hosted verification. A later contract-docstring-only commit `0b0f5e68310da40b3d083208635eb98668c2df2a2c330cbe2fe0f5fe0cbf1530` clarifies the already-tested PENDING semantics.

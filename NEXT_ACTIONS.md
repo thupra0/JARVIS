@@ -18,6 +18,13 @@ This is the execution queue, not approval to perform gated actions. Continue saf
 - [ ] Run the actual named-pipe service/client handshake and acceptance matrix on the owner's Windows 11 laptop.
 - [ ] Add and verify logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
 - [ ] Run sustained/concurrent same-user flood including process churn, slow-client starvation, endpoint-squatting and emergency-responsiveness tests. The current per-process throttle does not close these gaps.
+- [x] Service-loop availability red-team RT-50/RT-51/RT-52 (commit `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48`): distinct `ENDPOINT_CREATE_FAILED` / timeout reason codes, idle (not fixed wall-clock) session backstop, no endpoint published once stop is requested. 750 tests on Linux Python 3.11–3.13 with mocked transport only; see `docs/GUARDIAN_RED_TEAM_2026-12-11.md`.
+- [ ] Inspect the hosted Windows CI result for `81dd0c7` and the later documentation/handoff commits; none had been inspected when this entry was written.
+- [ ] Owner/ChatGPT review of RT-51: it changes session-lifetime semantics. Decide whether an explicit maximum session lifetime / key-rotation policy is required (none exists today).
+- [ ] Windows-only: test the instance-recreate gap and first-instance squat window with a native client and a native squatting process (O2 in the red-team doc); evaluate holding the first instance for the service lifetime and recycling it with `DisconnectNamedPipe`/`ConnectNamedPipe`. Do not add long post-rejection sleeps to any accept loop.
+- [ ] Design and implement the production accept loop that calls `serve_next_connection()` (nothing outside tests does today), including SCM stop handling and fail-closed FROZEN restart.
+- [ ] Decide the Executor reconnect policy: `ExecutorGuardianClient.connect()` is single-shot and permanently closes the client on any failure (O3).
+- [ ] Make an in-progress native connect/read wait interruptible by `stop_event` using sliced waits, then validate natively (O4).
 - [ ] Complete protected production identity/key provisioning, rotation/revocation, persistence integrity, anti-rollback and backup/restore.
 - [ ] Obtain independent integrated security review before any production action is enabled.
 Gate: do not install the SCM service, elevate, enable protected actions or merge to `main` without the required owner approval and acceptance evidence. The hosted end-to-end tests use in-memory channel callbacks and do not substitute for Windows 11 cross-process acceptance.

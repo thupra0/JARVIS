@@ -663,3 +663,84 @@ Static review found a narrow stale-confirmation race in GuardianController.reque
 **Verification:** hosted safety-core workflow run [50532399472](https://github.com/thupra0/JARVIS/actions/runs/50532399472) completed successfully: **12/12 Windows jobs passed** across Python 3.11, 3.12, 3.13 and 3.14, with three runs per version. All jobs reported success and no failed steps. This run includes the controller and regression commits; a subsequent lock-scope refinement was pushed as commit 10937acf5d652bf6459e9064b56987bdde417cec97ddbc05f67a678b48d35033 and was also present on the branch when the workflow ran. No local test was run in this session.
 
 **Boundary:** this is a controller-level race fix. It does not close any production Guardian service, IPC, key provisioning, persistence-integrity, process-containment or Windows 11 acceptance gate. Operational status remains **NOT READY**.
+
+
+## Guardian IPC availability red-team — 2026-12-20 (Claude session, RT-50 to RT-52)
+
+**Scope:** `guardian/windows_ipc_service.py`, `guardian/windows_ipc.py`, `guardian/windows_identity.py` (pipe creation, connect, read/write, HELLO, preflight), `guardian/windows_ipc_control.py`, `ipc/multiplexer.py`, `executor/windows_client.py`, and the existing tests. Branch `chatgpt-work`, starting commit `8e2e35a0f313bb36804076449822c11ad73a496eea735d3027ec5b6c21fdbfd1`.
+
+**Method and limits:** static code inspection plus mocked-transport unit tests on Linux (the sandbox has no Windows). Nothing here exercised a real named pipe, a real Windows scheduler, or a second process. Findings below are Python control-flow findings. Native behaviour is listed separately as OPEN and is **not** claimed either way.
+
+### Scenario outcomes
+
+| # | Scenario | Result |
+|---|---|---|
+| 1 | Repeated unauthenticated same-user connections | Per-process (16/60 s) and aggregate (64/60 s) limiter exists and is tested. Abandoned connections whose PID query fails are not counted, but do no token inspection and are cheap. No defect found. Native flood remains OPEN. |
+| 2 | Simultaneous connections / starvation | Endpoint is one instance (`nMaxInstances=1`). **OPEN, Windows-only:** see O2. |
+| 3 | Endpoint squatting | Server side fails closed (`FILE_FLAG_FIRST_PIPE_INSTANCE`); client verifies the server token before HELLO. **Finding RT-50:** squatting was reported as a peer rejection. Native squat test remains OPEN. |
+| 4 | Slow or malformed HELLO | Non-Executor peers are rejected by the process preflight **before** HELLO is read, so they cannot hold the instance waiting for a message. The exact Executor's HELLO is bounded by `timeout_ms`, `max_bytes=len(HELLO)` and exact-match. No defect found. |
+| 5 | Disconnects / abandoned connections | Handshake owns and closes the handle on every failure path; service host does not close it again (pinned by test). No defect found. |
+| 6 | Delay of legitimate Executor authentication | The exact supervised Executor is exempt from the limiter (creation time and PID are provisioned together, so the exemption cannot silently become inactive). **OPEN, Windows-only:** O2, O3. |
+| 7 | FREEZE under connection pressure | `freeze()` takes only `_emergency_signal_lock` and the controller lock; neither is held by accept/handshake. A test holds the serve lock inside a stalled handshake and shows FREEZE completes. Mocked-transport evidence only; native load responsiveness OPEN. |
+| 8 | Stale sessions / reusable handles after failed auth | No `AuthenticatedExecutorConnection` or grant exists until the full handshake succeeds; failed auth closes the handle once. No defect found. |
+| 9 | Error paths leaking resources / unsafe state | **Finding RT-51** (self-inflicted session teardown). Other paths reviewed without defect. |
+
+### RT-50 — Endpoint squatting and expired native waits were reported as peer rejection
+
+**Severity: Low/Medium (detection and response integrity; no authentication bypass). Status: Fixed and regression-tested on Linux (mocked transport); hosted Windows CI NOT yet verified.**
+
+**Root cause:** the native pipe layer raises `WindowsPeerIdentityError` for endpoint-creation failure (`PIPE_CREATE_FAILED:WIN32_n`, the signature of a pre-created first instance) and for expired bounded waits (`PIPE_CONNECT_TIMEOUT`, `PIPE_READ_TIMEOUT`, `PIPE_WRITE_TIMEOUT`). `serve_next_connection()` mapped every `WindowsPeerIdentityError` to `PEER_OR_HANDSHAKE_REJECTED`; its `OSError`/`TimeoutError` branch was never reached by the real transport. The existing squatting test simulated the failure as `OSError`, which the real code does not raise, so it exercised a path production never takes. Squatting, an idle service and a hostile peer were therefore indistinguishable to an operator or any future accept loop.
+
+**Fix:** phase-track endpoint creation and classify by exact code. Endpoint-creation failure returns `ENDPOINT_CREATE_FAILED`; the three exact timeout codes return `CONNECTION_CLOSED_OR_TIMED_OUT`; everything else, including `*_DISCONNECT_FAILED` teardown failures, stays `PEER_OR_HANDSHAKE_REJECTED`. Result codes are informational; nothing grants permission from them and every path still fails closed.
+
+### RT-51 — Active Executor sessions were force-closed at about receive_timeout + 2 s
+
+**Severity: Medium (availability; fails safe). Status: Fixed and regression-tested on Linux (mocked transport); hosted Windows CI NOT yet verified. Needs owner/ChatGPT review because it changes session-lifetime semantics.**
+
+**Root cause:** the multiplexer's `receive_timeout_ms` is a per-read idle deadline that restarts on every message. The service wait loop computed its backstop `deadline` once, after the handshake, and never extended it. Every session, however active, ended with `SERVICE_WAIT_TIMEOUT` after about 122 s at the default setting. A new authenticated session then calls `freeze_for_new_executor_session()` when Guardian is RUNNING, so a healthy Executor would have driven a periodic FREEZE and a required human RESUME. `SERVICE_WAIT_TIMEOUT` appears in no test or document, so no approved lifetime policy was found; this is treated as an unintended defect, not a rekey control.
+
+**Fix:** the backstop is now an idle deadline that restarts whenever `received_count` advances. An idle peer is still closed at `receive_timeout_ms + 2 s` (pinned by test). Total volume stays bounded by `max_messages_per_connection` and the multiplexer's idle deadline. **No explicit maximum session lifetime or key-rotation policy exists in the repository; that is an owner decision (O5), and this change does not invent one.**
+
+### RT-52 — A stopping service still published a fresh endpoint and blocked in a handshake wait
+
+**Severity: Low. Status: Partially fixed (pre-serve check only); hosted Windows CI NOT yet verified.**
+
+**Root cause:** `stop_event` was consulted only after a successful handshake. With it already set, `serve_next_connection()` still created a new first-instance pipe and waited up to the handshake timeouts.
+
+**Fix:** return `SERVICE_STOP_REQUESTED` before the lock and endpoint creation when `stop_event` is set. **Not fixed:** interrupting an in-progress native connect/read wait (O4) needs sliced native waits and Windows validation.
+
+### Reviewed and NOT confirmed as defects
+
+- **Unguarded `detach()` in the service `finally` block.** It looks like it could skip lock release and handle cleanup if it raised, but it is only RLock-guarded assignments on an exact-typed coordinator (the constructor rejects subclasses). No realistic raising path found; not reported as a vulnerability. Wrapping it is optional defence in depth.
+- **Limiter exemption inactive when creation time is unset.** `WindowsPipePeerExpectation` rejects a process ID without a creation time, so this cannot occur.
+- **Uncounted abandoned connections.** Cheap, no token work; limiter coverage is not needed.
+
+### Open items (NOT fixed; evidence-gated or owner-gated)
+
+- **O1 — No production accept loop.** Nothing outside tests calls `serve_next_connection()`. Any loop must not add long sleeps after a rejection: that lengthens the interval with no listening instance for the legitimate Executor.
+- **O2 — Instance recreate gap and squat window (Windows-only).** After every session the handle is closed and a new first-instance pipe is created, so the name briefly does not exist. During that gap the Executor's `WaitNamedPipe` is expected to fail immediately, and a same-user process might create the name first. Whether the AppContainer object directory permits that, and the real starvation odds under a connect loop, are **unverified**. Candidate design: hold the first instance for the service lifetime and recycle with `DisconnectNamedPipe` + `ConnectNamedPipe`. This needs native work and a Windows test, so it was not attempted.
+- **O3 — Executor client has no reconnect policy.** `ExecutorGuardianClient.connect()` is single-shot and marks the client closed on any failure; `guardian_runtime.py` calls it once. Safe (fails closed) but one induced transient failure can end Guardian connectivity for that Executor process. Retry versus restart is a design/owner decision.
+- **O4 — Mid-handshake stop latency.** Up to roughly three sequential `timeout_ms` waits, longer than a typical SCM stop budget at larger settings.
+- **O5 — No session-lifetime / key-rotation policy** (owner decision).
+- **O6 — Native acceptance still required:** sustained same-user connect flood with process churn, endpoint squatting against the installed service, slow-client starvation, FREEZE latency under load, and the Executor connect success rate during a flood.
+- **O7 — DACL grants the Executor user SID data I/O**, so a same-user non-AppContainer process can open the endpoint; it is rejected after connect by the process preflight. This is the existing documented design (RT-30) and remains an availability exposure until O2/O6 are tested natively.
+
+### Verification evidence (this session, Linux, mocked transport)
+
+Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available locally). Not Windows; not the owner's laptop; hosted CI not yet inspected for this commit.
+
+| Command | Result |
+|---|---|
+| `python3.13 -m unittest discover -s tests -t .` on pristine `8e2e35a` | Ran 742, errors=7, skipped=9. All 7 errors are Windows-only imports (`WindowsJobSupervisor`, `ctypes.WinDLL`). |
+| Same command on `81dd0c7`, Python 3.11 / 3.12 / 3.13 | Ran 750 each, errors=7 (identical set), skipped=9, no failures. |
+| New 8 tests against unfixed code | 4 tests failed for the predicted reasons (6 failure lines incl. 3 subtests); 4 guards passed. |
+| `python3.x -m unittest tests.test_guardian_windows_ipc_service` after fix, 3.11/3.12/3.13 | 29 tests OK each (21 existing + 8 new). |
+| 40 repeats of the new class (3.13); 25 repeats of service+control+multiplexer modules (3.11) | 0 failures. |
+| `python3.13 -m compileall -q guardian core executor ipc tests tools` | OK. |
+| `python3.13 -m tools.guardian_smoke_test` | Cannot run on Linux; prints `Could not load tests.test_guardian_windows_job_reference ... require Windows`. Identical on pristine `8e2e35a`. Not run, not claimed. |
+
+**Regression tests added** (`tests/test_guardian_windows_ipc_service.py`, class `GuardianWindowsIpcAvailabilityRedTeamTests`): native endpoint-create failure; native timeout codes (3 subtests); disconnect-failed and identity failures stay rejections; active session not cut off; idle session still closed; stop before serving creates no endpoint; FREEZE completes during a stalled handshake; 50 rejected peers leave no lock, grant or double close.
+
+**Changes:** commit `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48` on `chatgpt-work` changes `guardian/windows_ipc_service.py` and `tests/test_guardian_windows_ipc_service.py`.
+
+**Operational verdict: NOT PRODUCTION-READY.** These are mocked-transport fixes. No native flood, squatting, cross-process, Session 0, logon-SID, installed-service, owner Windows 11 or independent-review gate was closed.
