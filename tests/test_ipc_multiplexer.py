@@ -235,7 +235,8 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             left,
             inbound_handler=lambda m: _message("ACK", m["request_id"]),
             response_types={"REQUEST": "ACK"},
-            default_timeout_ms=20,
+            default_timeout_ms=100,
+            receive_timeout_ms=20,
         )
         try:
             deadline = time.monotonic() + 1
