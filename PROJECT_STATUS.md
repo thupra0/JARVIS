@@ -1,3 +1,16 @@
+## 2026-12-19 — Guardian master recovery verifier coverage and red-team checkpoint
+
+- Latest source/test commit: `d52e76162a15145a42409c1d5bfd8425bfb36e75877ce54bd8312306da68ca46`; documentation follow-ups are recorded on `chatgpt-work`.
+- Added 11 direct tests in `tests/test_guardian_recovery_password.py` for the scrypt master recovery-password adapter, including invalid/malformed inputs, fail-closed storage/attempt-guard paths, wrong-password handling, reset failure, and concurrent single-flight protection.
+- Hosted Windows Actions run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083) completed **12/12 jobs successfully**, Python 3.11–3.14, three repetitions each, **699 full-suite tests per job**. Focused security tests, compileall, Windows Job Object harnesses, AppContainer identity/process-object probes, native named-pipe peer probe and AppContainer launch probe passed.
+- Static review and the remaining production blockers are documented in [Guardian production-gap review](docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md).
+- Production blockers remain: no installed SCM Guardian service or accepted service DACL; no proven Session 0-to-interactive production IPC; no authenticated cross-process FREEZE/RESUME; no production identity/key provisioning or protected credential store/durable attempt guard; no authenticated anti-rollback state store; no complete crash recovery; no integrated supervisor/complete descendant accounting; no independent proof of in-flight side-effect termination; and no complete same-user zero-side-effect acceptance proof.
+- Owner-approved distinct AppContainer identities remain an offline prototype direction only. Same-user malware remains in scope. No independent reviewer has been appointed.
+- No local Windows 11 acceptance, service installation, administrator elevation, real desktop/browser/ERP action, branch protection change, history rewrite, or merge to `main` was performed. Default Guardian/Executor operation registries remain empty.
+- **Operational verdict: NOT PRODUCTION-READY.** Both primary acceptance goals remain open: validate rules against real running production components and prove unauthorized actions cannot bypass Guardian with zero side effects.
+
+---
+
 # JARVIS Current Project Status
 
 ## 2026-12-12 — Guardian authenticated IPC preflight and same-user red-team update
