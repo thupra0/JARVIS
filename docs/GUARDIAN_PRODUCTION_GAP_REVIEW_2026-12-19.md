@@ -5,7 +5,7 @@
 - Repository: `thupra0/JARVIS`
 - Branch: `chatgpt-work`
 - Reviewed source snapshot: `c25fa6bdfbc6f655896d710d3f381cc10d1be17053c93e0620bc75406fa47305`
-- Follow-up test commit: `d52e76162a15145a42409c1d5bfd8425bfb36e75877ce54bd8312306da68ca46`
+- Follow-up cleanup commit: `652ec39618d07cfe81e2d5e0e19c4af2ee6bc9b48b09816b76e692506f9f8855`
 - Review type: static source/configuration review plus verification of hosted GitHub Actions evidence. This is not an independent external security review and is not local Windows 11 acceptance.
 - No merge, rebase, force-push, branch-protection change, service installation, administrator elevation, or protected-action enablement was performed.
 
@@ -44,6 +44,8 @@
 - `tests/test_guardian_windows_job_reference.py`
 - `tests/test_guardian_sqlite_backup_recovery.py`
 - `tests/test_guardian_executor_end_to_end.py`
+- `tests/test_recovery_password.py`
+- `tests/test_disengaged_recovery.py`
 - `tests/test_windows_appcontainer_launch_contract.py`
 - `.github/workflows/guardian-policy-tests.yml`
 
@@ -58,40 +60,15 @@
 
 ## Work completed in this checkpoint
 
-### 1. Added missing direct coverage for the master recovery-password adapter
+### 1. Confirmed existing master recovery-password coverage; removed a duplicate
 
-The source contained `guardian/recovery_password.py`, including versioned salted scrypt records, constant-time digest comparison, a protected credential-store interface, a durable attempt-guard interface, and a single-flight verification lock. No dedicated test module for this adapter existed in the inspected tree.
+The first pass briefly added `tests/test_guardian_recovery_password.py` before the complete test-file inventory had been checked. A subsequent full-tree inspection found the existing `tests/test_recovery_password.py` (12 tests) and `tests/test_disengaged_recovery.py` (12 controller-recovery tests), which already cover the KDF/verifier and controller recovery paths.
 
-Added `tests/test_guardian_recovery_password.py` with 11 tests covering:
-- Salted versioned record creation and valid/invalid password verification.
-- Invalid password types and length boundaries.
-- Malformed and non-string credential records.
-- Rejection unless the Guardian snapshot is exactly DISENGAGED.
-- Attempt-guard denial before credential-store access.
-- Wrong-password handling without resetting the attempt guard.
-- Credential-store and attempt-guard failures.
-- Fail-closed handling if successful-attempt reset cannot be persisted.
-- Single-flight protection against concurrent memory-hard verification.
-- Composite verifier delegation for normal authorization and DISENGAGED recovery.
-
-This tests the verifier seam; it does not supply the protected Windows credential store or durable cross-process attempt guard.
+The newly added duplicate test file was removed in cleanup commit `652ec39618d07cfe81e2d5e0e19c4af2ee6bc9b48b09816b76e692506f9f8855`. No new test file is retained and no production Guardian module was changed. The existing suite covers salted scrypt records, malformed records, invalid enrollment inputs, durable attempt-guard semantics, wrong-password handling, lockout refusal, storage/guard failures, composite authorization separation, exact-true guard decisions, reset failure, process-wide single-flight verification, and the controller's DISENGAGED-to-FROZEN evidence gate.
 
 ### 2. Hosted verification
 
-GitHub Actions run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083) completed successfully:
-
-- **12/12 jobs passed**
-- Windows runners, Python 3.11, 3.12, 3.13 and 3.14
-- Three repetitions per Python version
-- **699 full-suite tests per job**
-- Focused Guardian backup/recovery, smoke, authenticated IPC framing, static-boundary, Windows identity, AppContainer, IPC service, action gateway, Executor lifecycle and end-to-end tests passed.
-- Repository-wide Python compile step passed.
-- Windows Job Object adapter and failure-path harnesses passed.
-- Disposable AppContainer identity and process-object access probes passed.
-- Native AppContainer named-pipe peer probe built and ran successfully.
-- AppContainer creation-time Job Object/DACL launch probe passed.
-
-The run verifies the checked-in prototype paths on hosted Windows runners. It does not certify the owner's Windows 11 machine, an installed SCM service, production key custody, Session 0 service-to-interactive IPC, or complete resistance to same-user malware.
+The initial hosted run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083) passed 12/12 jobs and 699 tests per job on the temporary tree containing the duplicate test module. That run is superseded for the final tree by the post-cleanup run [50515330254](https://github.com/thupra0/JARVIS/actions/runs/50515330254), which is currently the verification target for the cleaned branch.
 
 ## Production blockers confirmed by source review
 
@@ -125,10 +102,10 @@ These are not cleared by the new tests.
 
 ## Exact change and test record
 
-- Created: `tests/test_guardian_recovery_password.py`
-- Modified: none of the production Guardian modules.
-- Documentation follow-up is recorded in `PROJECT_STATUS.md`, `NEXT_ACTIONS.md`, `docs/GUARDIAN_COMPLETION_WORKLIST.md` and `docs/GUARDIAN_READINESS_MATRIX.md`.
-- Test evidence: GitHub Actions run [50514893083](https://github.com/thupra0/JARVIS/actions/runs/50514893083), 12/12 jobs successful, 699 tests/job.
+- Created and removed: temporary duplicate `tests/test_guardian_recovery_password.py`; it is not present in the final tree.
+- Final retained test coverage: existing `tests/test_recovery_password.py` and `tests/test_disengaged_recovery.py`.
+- Modified: no production Guardian modules and no retained test modules. Documentation files record this review and the corrected evidence.
+- Final-tree CI target: [run 50515330254](https://github.com/thupra0/JARVIS/actions/runs/50515330254); the result will be recorded after all jobs complete.
 - Not run here: local Windows 11 acceptance, real SCM service installation, administrator-only setup, real Core/Executor deployment, external ERP access, and independent third-party review.
 
 ## Verdict
