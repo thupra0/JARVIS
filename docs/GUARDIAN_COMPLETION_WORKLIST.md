@@ -17,7 +17,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 ## Current evidence baseline
 
 - Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
-- Latest verified source/test snapshot: `d52e76162a15145a42409c1d5bfd8425bfb36e75877ce54bd8312306da68ca46` on `chatgpt-work`. The Guardian implementation baseline is `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511`; the later harness change adds three sequential same-user pipe attempts.
+- Latest cleaned source/test snapshot: `652ec39618d07cfe81e2d5e0e19c4af2ee6bc9b48b09816b76e692506f9f8855` on `chatgpt-work`. The Guardian implementation baseline is `f2ddcfa5482707772cbd48c612f056e3c43a3c6f286cd03c41d974308807f511`; the later harness change adds three sequential same-user pipe attempts.
 - Latest hosted Windows CI run [50515330254](https://github.com/thupra0/JARVIS/actions/runs/50515330254) validates the cleaned tree: **12/12 jobs passed**, Python 3.11–3.14, three repetitions per version, **688 full-suite tests per job**, plus focused Guardian recovery, Windows identity, named-pipe, IPC, Guardian/Executor lifecycle, Job Object and AppContainer probes.
 - Hosted run [48963742011](https://github.com/thupra0/JARVIS/actions/runs/48963742011) also passed 12/12 jobs with 686 tests per job after the FREEZE-versus-STARTED race regression.
 - Hosted run [48963898578](https://github.com/thupra0/JARVIS/actions/runs/48963898578) confirmed that a same-user full-trust process can open the AppContainer-qualified pipe path but is rejected before authenticated session establishment. The pre-HELLO process-token preflight was subsequently validated in run [48964478504](https://github.com/thupra0/JARVIS/actions/runs/48964478504).
@@ -71,7 +71,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 **Remaining**
 
 - [x] Implement the versioned salted scrypt master-recovery-password record and fail-closed verifier adapter.
-- [x] Add direct tests for KDF records, invalid input, wrong-password handling, lockout refusal, storage failures, success-reset failure, and single-flight verification.
+- [x] Verify existing direct tests for KDF records, invalid input, wrong-password handling, lockout refusal, storage failures, success-reset failure, and single-flight verification (`tests/test_recovery_password.py`).
 - [ ] Implement protected first-time credential/key generation and enrollment.
 - [ ] Secure credential/key delivery to authorised components.
 - [ ] Implement OS-protected credential/key storage.
