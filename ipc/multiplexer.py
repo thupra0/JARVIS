@@ -73,7 +73,7 @@ class AuthenticatedMessageMultiplexer:
         self._channel = channel
         self._inbound_handler = inbound_handler
         self._response_types = normalized
-        self._max_pending = max_pending
+        self._known_response_types = frozenset(normalized.values())        self._max_pending = max_pending
         self._default_timeout_ms = default_timeout_ms
         self._lock = threading.RLock()
         self._pending: dict[str, _PendingResponse] = {}
@@ -166,8 +166,11 @@ class AuthenticatedMessageMultiplexer:
                     if self._closed:
                         return
                     pending = self._pending.get(request_id)
-                    if pending is not None:
-                        if envelope["message_type"] != pending.expected_type:
+                    incoming_type = envelope["message_type"]
+                    if incoming_type in self._known_response_types:
+                        if pending is None:
+                            raise MultiplexerRejected("UNMATCHED_RESPONSE")
+                        if incoming_type != pending.expected_type:
                             pending.error = MultiplexerRejected("RESPONSE_TYPE_MISMATCH")
                             pending.event.set()
                             self._fail_closed("RESPONSE_TYPE_MISMATCH")
@@ -177,8 +180,9 @@ class AuthenticatedMessageMultiplexer:
                         del self._pending[request_id]
                         continue
 
-                # A message with no matching pending request is a peer-initiated
-                # request. The handler must return a response with the same ID.
+                # A message whose type is not a response type is a
+                # peer-initiated request. Request IDs may overlap across
+                # directions; response type plus ID determines correlation.
                 response = self._inbound_handler(envelope)
                 response_envelope = self._validate_envelope(response)
                 if response_envelope["request_id"] != request_id:
