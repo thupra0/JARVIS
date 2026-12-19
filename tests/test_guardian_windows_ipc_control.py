@@ -257,6 +257,45 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         coordinator.detach(first)
         coordinator.attach(second)
 
+    def test_late_freeze_ack_cannot_regress_a_newer_successful_resume(self):
+        class BlockingFirstFreezeMultiplexer:
+            closed = False
+            def __init__(self):
+                self.freeze_calls = 0
+                self.first_freeze_entered = threading.Event()
+                self.release_first_freeze = threading.Event()
+            def request(self, message, *, expected_response_type, timeout_ms):
+                request = parse_guardian_control_message(message)
+                if expected_response_type == "CONTROL_FREEZE_ACK":
+                    self.freeze_calls += 1
+                    if self.freeze_calls == 1:
+                        self.first_freeze_entered.set()
+                        self.release_first_freeze.wait(1)
+                return make_guardian_control_ack(
+                    request, accepted=True, reason_code="ACKNOWLEDGED"
+                ).to_wire()
+
+        coordinator = GuardianIpcControlCoordinator()
+        mux = BlockingFirstFreezeMultiplexer()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.PENDING,
+        )
+        self.assertTrue(mux.first_freeze_entered.wait(1))
+        self.assertIs(
+            coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
+            ResumeNotificationDecision.DELIVERED,
+        )
+        self.assertTrue(coordinator.action_gate_ready)
+        mux.release_first_freeze.set()
+        deadline = time.monotonic() + 1
+        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertTrue(coordinator.action_gate_ready)
+        self.assertEqual(coordinator._peer_state, "RUNNING")
+        self.assertEqual(coordinator._peer_epoch, 5)
+
     def test_late_resume_ack_from_detached_session_cannot_open_replacement(self):
         class BlockingResumeMultiplexer:
             closed = False
