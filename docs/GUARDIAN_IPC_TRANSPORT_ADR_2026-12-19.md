@@ -69,7 +69,9 @@ If the owner approves named pipes, the production design must retain and prove a
 
 The current authenticated channel handles Executor action lifecycle messages (`ACTION_AUTHORIZE`, `ACTION_EXECUTE`, `ACTION_ABORT`, `ACTION_COMPLETE`). It does **not** yet carry the Guardian coordinator ports as a complete, integrated cross-process control protocol.
 
-The transport-neutral envelope contract now exists in `guardian/ipc_control.py`, with focused tests in `tests/test_guardian_ipc_control.py`. It strictly models FREEZE, RESUME and SHUTDOWN requests/acknowledgements, binds each message to runtime ID/epoch/request ID, rejects mismatched acknowledgements, and explicitly does not treat SHUTDOWN_ACK as termination evidence. An isolated local execution of the contract logic passed 12 focused tests; this was not a full repository test run or hosted CI result. The contract is not yet wired to the controller coordinator ports or Windows transport.\n\nThe next protocol increment must implement and test these distinct transitions:
+The transport-neutral envelope contract now exists in `guardian/ipc_control.py`, with focused tests in `tests/test_guardian_ipc_control.py`. It strictly models FREEZE, RESUME and SHUTDOWN requests/acknowledgements, binds each message to runtime ID/epoch/request ID, rejects mismatched acknowledgements, and explicitly does not treat SHUTDOWN_ACK as termination evidence. An isolated local execution of the contract logic passed 12 focused tests; this was not a full repository test run or hosted CI result. The contract is not yet wired to the controller coordinator ports or Windows transport.
+
+The next protocol increment must implement and test these distinct transitions:
 
 ### FREEZE
 
@@ -129,4 +131,6 @@ No production service installation, elevation, production key provisioning, real
 
 **Authenticated Executor action IPC prototype: implemented and covered by hosted tests for the exercised same-session paths.**
 
-**Transport-neutral emergency-control message contract: implemented as a tested reference contract; transport integration remains open.**\n\n**Production authenticated Guardian IPC: NOT COMPLETE.** The open transport decision, missing cross-process FREEZE/RESUME/DISENGAGE channel, production identity/key provisioning, logon-SID and availability acceptance, installed service and Session 0 validation prevent a production-ready claim.
+**Transport-neutral emergency-control message contract: implemented as a tested reference contract; transport integration remains open.**
+
+**Production authenticated Guardian IPC: NOT COMPLETE.** The open transport decision, missing cross-process FREEZE/RESUME/DISENGAGE channel, production identity/key provisioning, logon-SID and availability acceptance, installed service and Session 0 validation prevent a production-ready claim.
