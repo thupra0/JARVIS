@@ -49,6 +49,7 @@ class AuthenticatedMessageMultiplexer:
         max_pending: int = 32,
         max_inbound_queue: int = 32,
         max_requests_per_connection: int = 4096,
+        max_messages_per_connection: int = 512,
         default_timeout_ms: int = 5000,
         receive_timeout_ms: int = 120000,
     ) -> None:
@@ -59,6 +60,7 @@ class AuthenticatedMessageMultiplexer:
         if not callable(inbound_handler):
             raise TypeError("inbound_handler must be callable")
         self._response_types = self._type_map(response_types, "response_types", False)
+        self._known_response_types = frozenset().union(*self._response_types.values())
         self._inbound_request_types = self._type_map(
             {} if inbound_request_types is None else inbound_request_types,
             "inbound_request_types", True,
@@ -67,6 +69,7 @@ class AuthenticatedMessageMultiplexer:
             ("max_pending", max_pending, 1024),
             ("max_inbound_queue", max_inbound_queue, 1024),
             ("max_requests_per_connection", max_requests_per_connection, 1_000_000),
+            ("max_messages_per_connection", max_messages_per_connection, 1_000_000),
             ("default_timeout_ms", default_timeout_ms, 120000),
             ("receive_timeout_ms", receive_timeout_ms, 120000),
         ):
@@ -76,6 +79,8 @@ class AuthenticatedMessageMultiplexer:
         self._handler = inbound_handler
         self._max_pending = max_pending
         self._max_requests = max_requests_per_connection
+        self._max_messages = max_messages_per_connection
+        self._received_count = 0
         self._timeout = default_timeout_ms
         self._receive_timeout = receive_timeout_ms
         self._lock = threading.RLock()
@@ -96,15 +101,29 @@ class AuthenticatedMessageMultiplexer:
         self._reader.start()
 
     @staticmethod
-    def _type_map(value: Mapping[str, str], name: str, allow_empty: bool) -> dict[str, str]:
+    def _type_map(value: Mapping[str, Any], name: str, allow_empty: bool) -> dict[str, frozenset[str]]:
         if not isinstance(value, Mapping) or (not allow_empty and not value):
             raise ValueError(f"{name} must be a {'possibly empty' if allow_empty else 'non-empty'} mapping")
-        result: dict[str, str] = {}
-        for request_type, response_type in value.items():
-            if type(request_type) is not str or not request_type or type(response_type) is not str or not response_type:
-                raise ValueError(f"{name} keys and values must be non-empty exact strings")
-            result[request_type] = response_type
+        result: dict[str, frozenset[str]] = {}
+        for request_type, response_types in value.items():
+            if type(request_type) is not str or not request_type:
+                raise ValueError(f"{name} keys must be non-empty exact strings")
+            candidates = (response_types,) if type(response_types) is str else response_types
+            if not isinstance(candidates, (tuple, list, set, frozenset)) or not candidates:
+                raise ValueError(f"{name} values must be response-type strings or non-empty collections")
+            if any(type(item) is not str or not item for item in candidates):
+                raise ValueError(f"{name} response types must be non-empty exact strings")
+            result[request_type] = frozenset(candidates)
         return result
+
+    @staticmethod
+    def _expected_types(value: str | tuple[str, ...] | set[str] | frozenset[str]) -> frozenset[str]:
+        candidates = (value,) if type(value) is str else value
+        if not isinstance(candidates, (tuple, list, set, frozenset)) or not candidates:
+            raise ValueError("expected_response_type must be a string or non-empty collection")
+        if any(type(item) is not str or not item for item in candidates):
+            raise ValueError("expected response types must be non-empty exact strings")
+        return frozenset(candidates)
 
     @property
     def closed(self) -> bool:
@@ -117,19 +136,18 @@ class AuthenticatedMessageMultiplexer:
             return len(self._pending)
 
     def request(
-        self, message: Mapping[str, Any], *, expected_response_type: str,
+        self, message: Mapping[str, Any], *, expected_response_type: str | tuple[str, ...] | set[str] | frozenset[str],
         timeout_ms: int | None = None,
     ) -> Mapping[str, Any]:
         envelope = self._validate_envelope(message)
-        if type(expected_response_type) is not str or not expected_response_type:
-            raise ValueError("expected_response_type must be a non-empty string")
+        expected_types = self._expected_types(expected_response_type)
         request_id, kind = envelope["request_id"], envelope["message_type"]
-        if self._response_types.get(kind) != expected_response_type:
+        if self._response_types.get(kind) != expected_types:
             raise MultiplexerRejected("UNEXPECTED_RESPONSE_CONTRACT")
         wait_ms = self._timeout if timeout_ms is None else timeout_ms
         if type(wait_ms) is not int or not 1 <= wait_ms <= 120000:
             raise ValueError("timeout_ms is out of range")
-        pending = _PendingResponse(expected_response_type, threading.Event())
+        pending = _PendingResponse(expected_types, threading.Event())
         with self._lock:
             if self._closed:
                 raise MultiplexerRejected(self._close_reason)
@@ -187,13 +205,16 @@ class AuthenticatedMessageMultiplexer:
                 with self._lock:
                     if self._closed:
                         return
+                    self._received_count += 1
+                    if self._received_count > self._max_messages:
+                        raise MultiplexerRejected("CONNECTION_MESSAGE_LIMIT_REACHED")
                     pending = self._pending.get(request_id)
-                    if pending is not None and kind == pending.expected_type:
+                    if pending is not None and kind in pending.expected_types:
                         pending.response = dict(envelope)
                         pending.event.set()
                         del self._pending[request_id]
                         continue
-                    if kind in self._response_types.values():
+                    if kind in self._known_response_types:
                         if pending is None:
                             raise MultiplexerRejected("UNMATCHED_RESPONSE")
                         pending.error = MultiplexerRejected("RESPONSE_TYPE_MISMATCH")
@@ -228,7 +249,7 @@ class AuthenticatedMessageMultiplexer:
                 response = self._validate_envelope(self._handler(request))
                 if response["request_id"] != request["request_id"]:
                     raise MultiplexerRejected("INBOUND_RESPONSE_ID_MISMATCH")
-                if response["message_type"] != self._inbound_request_types[request["message_type"]]:
+                if response["message_type"] not in self._inbound_request_types[request["message_type"]]:
                     raise MultiplexerRejected("INBOUND_RESPONSE_TYPE_MISMATCH")
                 self._send(response, self._timeout)
             except BaseException:
