@@ -161,8 +161,6 @@ class GuardianExecutorPipeService:
             raise ValueError("Guardian service requires the exact launched Executor process instance")
         if expected_executor.session_id is None:
             raise ValueError("Guardian service requires the Executor's verified Windows session ID")
-        if expected_executor.process_creation_time_100ns is None:
-            raise ValueError("Guardian service requires the Executor's exact process creation time")
         if type(gateway) is not GuardianActionGateway:
             raise TypeError("gateway must be an exact GuardianActionGateway")
         if type(allow_action_only_compatibility) is not bool:
