@@ -227,3 +227,12 @@ Latest follow-up run [50517255474](https://github.com/thupra0/JARVIS/actions/run
 | Production transport selection | `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`; named pipes recommended after comparison with AF_UNIX and RPC. | OWNER DECISION REQUIRED under `OWNER_REVIEW.md` §F3. |
 | Cross-process emergency controls | Guardian coordinator ports remain unwired to the authenticated transport. | OPEN. |
 | Production Windows IPC boundary | SCM service, logon-SID DACL, protected key/role provisioning, availability stress, Session 0 integration and owner-laptop acceptance. | OPEN; no production-readiness claim. |
+
+
+### Duplex IPC multiplexer foundation — 2026-12-19
+
+| Requirement | Evidence | Status |
+|---|---|---|
+| Concurrent request/response correlation | `ipc/multiplexer.py` maps responses by request ID and expected response type; supports peer-initiated requests while a local request is pending. | Generic foundation implemented; integration pending. |
+| Bounded and fail-closed dispatch | Configurable pending limit; request-ID reuse rejection; timeout, malformed envelope, unmatched response and response-type mismatch close the authenticated channel. | Seven focused tests added and CI step wired; exact test/hosted CI result not yet verified. |
+| Live Guardian emergency controls | Existing Guardian service and Executor client still call synchronous receive/send directly. | OPEN. Must integrate multiplexer with action gateway and Executor emergency-state gate before control messages are considered live. |
