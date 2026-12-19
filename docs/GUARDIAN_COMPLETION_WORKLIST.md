@@ -61,7 +61,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [x] Establish a fresh per-connection HMAC session with strict framing, sequence, sender/recipient binding, replay and tamper rejection.
 - [x] Bind one-use action grants to exact Executor connection, request, operation, canonical action digest, epoch, runtime and expiry.
 - [x] Require authenticated Guardian ACTION_STARTED before the synthetic Executor handler may run; preserve ambiguous outcomes without automatic retry.
-- [ ] Owner decision: approve or reject Windows named pipes as the production IPC transport (OWNER_REVIEW.md §F3).
+- [x] Owner decision: Windows named pipes selected as the production IPC transport (OWNER_REVIEW.md §F3; DECISIONS.md §12).
 - [ ] Add and verify logon-SID endpoint scoping and installed-service endpoint ownership.
 - [x] Define a strict transport-neutral FREEZE/RESUME/SHUTDOWN envelope and correlated acknowledgement contract in `guardian/ipc_control.py`; add focused tests for schema, epoch, correlation and fail-closed denial.
 - [ ] Wire the control contract to authenticated cross-process FREEZE/RESUME/DISENGAGE peer control with a receive multiplexer, correlation, epoch and restart semantics.
