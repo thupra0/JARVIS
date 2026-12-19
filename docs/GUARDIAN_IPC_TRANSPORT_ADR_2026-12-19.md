@@ -69,7 +69,7 @@ If the owner approves named pipes, the production design must retain and prove a
 
 The current authenticated channel handles Executor action lifecycle messages (`ACTION_AUTHORIZE`, `ACTION_EXECUTE`, `ACTION_ABORT`, `ACTION_COMPLETE`). It does **not** yet carry the Guardian coordinator ports as a complete, integrated cross-process control protocol.
 
-The transport-neutral envelope contract now exists in `guardian/ipc_control.py`, with focused tests in `tests/test_guardian_ipc_control.py`. It strictly models FREEZE, RESUME and SHUTDOWN requests/acknowledgements, binds each message to runtime ID/epoch/request ID, rejects mismatched acknowledgements, and explicitly does not treat SHUTDOWN_ACK as termination evidence. An isolated local execution of the contract logic passed 12 focused tests; this was not a full repository test run or hosted CI result. The contract is not yet wired to the controller coordinator ports or Windows transport.
+The transport-neutral envelope contract now exists in `guardian/ipc_control.py`, with focused tests in `tests/test_guardian_ipc_control.py`. It strictly models FREEZE, RESUME and SHUTDOWN requests/acknowledgements, binds each message to runtime ID/epoch/request ID, rejects mismatched acknowledgements, and explicitly does not treat SHUTDOWN_ACK as termination evidence. A local isolated test harness using a mirrored copy of the contract logic passed 12 focused cases; this was not execution of the exact repository test module, a full repository test run or hosted CI result. The contract is not yet wired to the controller coordinator ports or Windows transport.
 
 The next protocol increment must implement and test these distinct transitions:
 
