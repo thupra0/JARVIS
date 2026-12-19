@@ -789,6 +789,12 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "STALE_FREEZE_COORDINATOR_RESPONSE", self._snapshot_locked()
                 )
+            if decision is FreezeNotificationDecision.PENDING:
+                self._freeze_notification_ready = False
+                self._startup_reason = "FREEZE_COORDINATOR_PENDING"
+                return ControllerOperationResult(
+                    True, "FROZEN_COORDINATOR_PENDING", self._snapshot_locked()
+                )
             if decision is not FreezeNotificationDecision.DELIVERED:
                 self._freeze_notification_ready = False
                 self._startup_reason = "FREEZE_COORDINATOR_UNAVAILABLE"
