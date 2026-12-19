@@ -1,0 +1,132 @@
+import unittest
+
+from guardian.contracts import (
+    FreezeNotificationDecision,
+    GuardianSnapshot,
+    ResumeNotificationDecision,
+    ShutdownStartDecision,
+)
+from guardian.ipc_control import (
+    GuardianControlMessage,
+    GuardianControlType,
+    make_guardian_control_ack,
+    parse_guardian_control_message,
+)
+from guardian.state import GuardianState
+from guardian.windows_ipc_control import GuardianIpcControlCoordinator
+
+
+class _FakeMultiplexer:
+    def __init__(self, *, accepted=True):
+        self.closed = False
+        self.accepted = accepted
+        self.calls = []
+
+    def request(self, message, *, expected_response_type, timeout_ms):
+        request = parse_guardian_control_message(message)
+        self.calls.append((request, expected_response_type, timeout_ms))
+        ack = make_guardian_control_ack(
+            request,
+            accepted=self.accepted,
+            reason_code="ACKNOWLEDGED" if self.accepted else "PEER_REJECTED",
+        )
+        return ack.to_wire()
+
+
+def _snapshot(state=GuardianState.FROZEN, epoch=4):
+    return GuardianSnapshot(
+        state=state,
+        epoch=epoch,
+        revision=7,
+        runtime_id="runtime-jarvis-1",
+        action_gate_open=False,
+        startup_recovery_required=False,
+        interrupted_shutdown=False,
+        queued_request_ids=(),
+    )
+
+
+class GuardianIpcControlCoordinatorTests(unittest.TestCase):
+    def test_freeze_uses_authenticated_duplex_request_and_exact_ack(self):
+        mux = _FakeMultiplexer()
+        coordinator = GuardianIpcControlCoordinator(timeout_ms=300)
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.DELIVERED,
+        )
+        request, response_type, timeout = mux.calls[0]
+        self.assertIs(request.message_type, GuardianControlType.FREEZE)
+        self.assertEqual(request.runtime_id, "runtime-jarvis-1")
+        self.assertEqual(request.epoch, 4)
+        self.assertEqual(response_type, "CONTROL_FREEZE_ACK")
+        self.assertEqual(timeout, 300)
+
+    def test_resume_binds_prior_frozen_epoch_and_new_epoch(self):
+        mux = _FakeMultiplexer()
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
+            ResumeNotificationDecision.DELIVERED,
+        )
+        request = mux.calls[0][0]
+        self.assertIs(request.message_type, GuardianControlType.RESUME)
+        self.assertEqual(request.epoch, 5)
+        self.assertEqual(request.body["prior_frozen_epoch"], 4)
+
+    def test_shutdown_ack_is_only_request_acceptance(self):
+        mux = _FakeMultiplexer()
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.begin_graceful_shutdown(_snapshot(), request_id="owner-confirmed-9"),
+            ShutdownStartDecision.REQUESTED,
+        )
+        request = mux.calls[0][0]
+        self.assertIs(request.message_type, GuardianControlType.SHUTDOWN)
+        self.assertEqual(request.request_id, "shutdown:owner-confirmed-9")
+        # The adapter reports REQUESTED, never process termination evidence.
+
+    def test_missing_closed_or_rejecting_peer_fails_closed(self):
+        coordinator = GuardianIpcControlCoordinator()
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.UNAVAILABLE,
+        )
+        mux = _FakeMultiplexer(accepted=False)
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.UNAVAILABLE,
+        )
+        coordinator.detach(mux)
+        self.assertIs(
+            coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
+            ResumeNotificationDecision.UNAVAILABLE,
+        )
+
+    def test_detach_does_not_detach_a_replacement_session(self):
+        coordinator = GuardianIpcControlCoordinator()
+        first, second = _FakeMultiplexer(), _FakeMultiplexer()
+        coordinator.attach(first)
+        coordinator.detach(second)
+        self.assertIs(
+            coordinator.notify_frozen(_snapshot()),
+            FreezeNotificationDecision.DELIVERED,
+        )
+        coordinator.detach(first)
+        with self.assertRaises(RuntimeError):
+            coordinator.attach(first)
+
+    def test_invalid_shutdown_request_id_is_rejected(self):
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(_FakeMultiplexer())
+        self.assertIs(
+            coordinator.begin_graceful_shutdown(_snapshot(), request_id=""),
+            ShutdownStartDecision.UNAVAILABLE,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
