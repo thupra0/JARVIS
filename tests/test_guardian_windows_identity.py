@@ -1835,11 +1835,15 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             def CloseHandle(self, handle):
                 return True
 
+        admission = mock.Mock(return_value=True)
         with patch(
             "guardian.windows_identity._windows_api",
             return_value=(Kernel(), None),
         ):
-            identity = verify_named_pipe_client_process(88, expected)
+            identity = verify_named_pipe_client_process(
+                88, expected, preflight_admission=admission
+            )
+        admission.assert_called_once_with(4321, 111, 9)
         self.assertEqual(identity.process_id, 4321)
         self.assertEqual(identity.process_creation_time_100ns, 111)
         self.assertEqual(identity.session_id, 9)
