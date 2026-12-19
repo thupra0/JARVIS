@@ -158,8 +158,13 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         coordinator.attach(mux)
         self.assertIs(
             coordinator.notify_frozen(_snapshot()),
-            FreezeNotificationDecision.UNAVAILABLE,
+            FreezeNotificationDecision.PENDING,
         )
+        deadline = time.monotonic() + 1
+        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertIsNone(coordinator._freeze_pending)
+        self.assertFalse(coordinator.action_gate_ready)
         coordinator.detach(mux)
         self.assertIs(
             coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
@@ -177,8 +182,11 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         coordinator.attach(mux)
         self.assertIs(
             coordinator.notify_frozen(_snapshot()),
-            FreezeNotificationDecision.UNAVAILABLE,
+            FreezeNotificationDecision.PENDING,
         )
+        deadline = time.monotonic() + 1
+        while not mux.closed and time.monotonic() < deadline:
+            time.sleep(0.005)
         self.assertTrue(mux.closed)
         self.assertFalse(coordinator.action_gate_ready)
 
@@ -193,8 +201,11 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         coordinator.attach(mux)
         self.assertIs(
             coordinator.notify_frozen(_snapshot()),
-            FreezeNotificationDecision.UNAVAILABLE,
+            FreezeNotificationDecision.PENDING,
         )
+        deadline = time.monotonic() + 1
+        while not mux.closed and time.monotonic() < deadline:
+            time.sleep(0.005)
         self.assertTrue(mux.closed)
         self.assertFalse(coordinator.action_gate_ready)
 
@@ -204,8 +215,12 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         coordinator.attach(mux)
         self.assertIs(
             coordinator.notify_frozen(_snapshot()),
-            FreezeNotificationDecision.UNAVAILABLE,
+            FreezeNotificationDecision.PENDING,
         )
+        deadline = time.monotonic() + 1
+        while coordinator._freeze_pending is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertIsNone(coordinator._freeze_pending)
         self.assertFalse(mux.closed)
         self.assertFalse(coordinator.action_gate_ready)
 
