@@ -234,6 +234,12 @@ class GuardianBoundExecutor:
                     accepted, reason = prior_accepted, prior_reason
                 else:
                     reason = "CONTROL_REQUEST_ID_REUSED"
+                    if request.message_type is GuardianControlType.SHUTDOWN:
+                        self._control_state = "DISENGAGED"
+                    elif self._control_state != "DISENGAGED":
+                        self._control_state = "FROZEN"
+                    self._control_running.clear()
+                    remember_request = False
             elif len(self._control_seen) >= 512:
                 # Never let exhausted deduplication state leave the Executor
                 # admission gate open. A negative ACK keeps Guardian fail-closed;
