@@ -305,6 +305,10 @@ class GuardianBoundExecutorTests(unittest.TestCase):
 
     def test_control_deduplication_budget_exhaustion_closes_executor_gate(self):
         runtime = self.runtime()
+        runtime._control_state = "RUNNING"
+        runtime._control_runtime_id = "runtime-4"
+        runtime._control_epoch = 4
+        runtime._control_running.set()
         runtime._control_seen = {
             f"prior-{index}": (("CONTROL_FREEZE", "runtime-4", 4, ()), True, "ACKNOWLEDGED")
             for index in range(512)
@@ -316,6 +320,12 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(ack.body["reason_code"], "CONTROL_REQUEST_BUDGET_EXHAUSTED")
         self.assertEqual(runtime._control_state, "FROZEN")
         self.assertFalse(runtime._control_running.is_set())
+        self.assertEqual(len(runtime._control_seen), 512)
+        second = self.deliver_control(make_freeze_message(
+            request_id="budget-exhausted-freeze-again", runtime_id="runtime-4", epoch=5
+        ))
+        self.assertFalse(second.body["accepted"])
+        self.assertEqual(len(runtime._control_seen), 512)
         result = runtime.dispatch(make_proposal())
         self.assertEqual(result.status, DispatchStatus.DENIED)
         self.assertEqual(result.rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
@@ -323,6 +333,10 @@ class GuardianBoundExecutorTests(unittest.TestCase):
 
     def test_shutdown_at_control_budget_exhaustion_is_terminal_and_closed(self):
         runtime = self.runtime()
+        runtime._control_state = "RUNNING"
+        runtime._control_runtime_id = "runtime-4"
+        runtime._control_epoch = 4
+        runtime._control_running.set()
         runtime._control_seen = {
             f"prior-{index}": (("CONTROL_FREEZE", "runtime-4", 4, ()), True, "ACKNOWLEDGED")
             for index in range(512)
@@ -334,6 +348,12 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(ack.body["reason_code"], "CONTROL_REQUEST_BUDGET_EXHAUSTED")
         self.assertEqual(runtime._control_state, "DISENGAGED")
         self.assertFalse(runtime._control_running.is_set())
+        self.assertEqual(len(runtime._control_seen), 512)
+        second_shutdown = self.deliver_control(make_shutdown_message(
+            request_id="budget-exhausted-shutdown-again", runtime_id="runtime-4", epoch=5
+        ))
+        self.assertFalse(second_shutdown.body["accepted"])
+        self.assertEqual(len(runtime._control_seen), 512)
         resume = self.deliver_control(make_resume_message(
             request_id="after-budget-shutdown", runtime_id="runtime-4",
             epoch=6, prior_frozen_epoch=5,
