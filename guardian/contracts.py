@@ -48,6 +48,7 @@ class ShutdownStartDecision(Enum):
 
 class FreezeNotificationDecision(Enum):
     DELIVERED = "DELIVERED"
+    PENDING = "PENDING"
     UNAVAILABLE = "UNAVAILABLE"
 
 
