@@ -31,9 +31,9 @@ No merge to `main`, rebase, force-push, history rewrite, service installation, a
   - Adds governance requirements for PR-based main integration, required checks, full-history secret scanning, evidence traceability, release metadata, rollback backups and the ₹0 budget.
 - `.github/workflows/secret-scan.yml` (new)
   - Adds Gitleaks scanning on branch pushes, pull requests, weekly schedule and manual dispatch.
-  - Uses full-depth checkout (`fetch-depth: 0`) and immutable action commit pins.
-  - Uses read-only repository permission.
-  - Disables PR comments and SARIF artifact upload to reduce accidental exposure.
+  - Uses full-depth checkout (`fetch-depth: 0`), fetches tags and uses immutable action pins.
+  - Downloads Gitleaks CLI v8.30.1, verifies the binary against the official SHA-256 checksum manifest, then runs `gitleaks git --log-opts="--full-history --all"`.
+  - Uses read-only repository permission; no PR comments or SARIF artifacts are produced.
 - `.github/workflows/guardian-policy-tests.yml`
   - Removes pull-request path filters so the safety workflow can report a result on documentation-only PRs if selected as a required check.
   - Retains the existing path-filtered push trigger.
@@ -62,7 +62,7 @@ No Guardian production source or test module was modified.
 | Work on approved branch and preserve Git history | **Confirmed for this checkpoint** | All edits are on chatgpt-work. No rebase, force-push or history rewrite. |
 | Owner approval before merge to main | **Policy confirmed; no merge performed** | PROJECT_RULES.md, DECISIONS.md §6 and README contribution policy. |
 | Branch protection and required review/CI policies configured | **OPEN / BLOCKED** | GitHub API reported protected=false for main and chatgpt-work; branch listing showed all returned branches unprotected; repository rulesets endpoint returned an empty list. The branch-protection endpoint returned HTTP 403 to the connected integration. No settings were changed. |
-| Full-history secret scan completed and findings resolved | **PENDING** | The workflow was added, but no successful run is available in this checkpoint. A workflow file is not scan evidence. |
+| Full-history secret scan completed and findings resolved | **PASSED for fetched refs** | GitHub Actions run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) completed successfully. Gitleaks reported **1,996 commits scanned; no leaks found**. The first wrapper-based run scanned only one commit and was not counted; the workflow was corrected to use the Gitleaks CLI with `--full-history --all`. |
 | No credentials/private/school/ERP data in source or logs | **PARTIAL** | Repository policy and .gitignore protections were reviewed/updated. Gitleaks will scan detectable secret patterns in Git history after it runs. This does not prove absence of all private/personal data and cannot inspect unprovided local runtime logs or connected services. |
 | Exact release commit/dependency versions recorded | **Policy added; no release candidate** | PROJECT_RULES.md now requires exact commit and dependency/tool versions for each release candidate. No production release candidate currently exists. |
 | Rollback plan and verified release-config backup | **OPEN before deployment** | No production installer/configuration or release candidate currently exists; backup and restore drill must be completed before production deployment. |
@@ -92,31 +92,34 @@ The safety-test workflow's pull-request path filters were removed so documentati
 
 ## Secret-scan status
 
-The new workflow is:
+The final workflow is:
 
 - `.github/workflows/secret-scan.yml`
 - Triggers on branch pushes, pull requests, weekly schedule and manual dispatch.
-- Checks out full history with `fetch-depth: 0`.
-- Pins `actions/checkout` and `gitleaks/gitleaks-action` to immutable commit SHAs.
-- Uses `contents: read`.
-- Disables PR comments and SARIF artifact uploads.
+- Checks out all branches/tags with `fetch-depth: 0` and `fetch-tags: true`.
+- Pins `actions/checkout` to an immutable commit SHA.
+- Downloads Gitleaks CLI v8.30.1 from the official release and verifies its binary checksum against the published SHA-256 manifest.
+- Runs `gitleaks git --redact --verbose --log-opts="--full-history --all"` to inspect commits reachable from fetched refs.
+- Uses `contents: read`; no PR comments or SARIF artifacts are produced.
 
-**No successful scan result is claimed.** The connected integration did not expose a workflow-dispatch action, and commits made through the repository connector did not produce a retrievable workflow run in this review. The owner should trigger `workflow_dispatch` from GitHub Actions or make a normal Git push, then inspect the completed run.
+**Verified result:** run [50516846006](https://github.com/thupra0/JARVIS/actions/runs/50516846006) completed successfully. Its logs report **1,996 commits scanned** and **no leaks found**.
 
-If a confirmed live credential is found, revoke/rotate it immediately. Do not paste the secret into an issue, chat, commit, log or report. Do not rewrite public Git history without explicit owner approval.
+The first implementation used Gitleaks Action; run [50516756888](https://github.com/thupra0/JARVIS/actions/runs/50516756888) reported `--log-opts=-1` and scanned only one commit. It was not accepted as a full-history scan. The workflow was corrected to use the CLI and the later full-history run is the accepted evidence.
+
+If a future confirmed live credential is found, revoke/rotate it immediately. Do not paste the secret into an issue, chat, commit, log or report. Do not rewrite public Git history without explicit owner approval.
 
 ## Required owner actions
 
 - [ ] Configure and verify `main` branch protection/rulesets.
 - [ ] Decide reviewer/approval policy; no independent reviewer is currently appointed.
-- [ ] Trigger and review a successful Gitleaks full-history scan.
-- [ ] Investigate and resolve every finding; rotate any confirmed live credential.
+- [x] Trigger and review the full-history Gitleaks scan: run 50516846006, 1,996 commits scanned, no leaks found.
+- [ ] Continue triaging future findings and rotate any confirmed live credential.
 - [ ] Manually inspect private/personal/school/ERP data and relevant runtime logs; secret-pattern scanning is not a semantic privacy audit.
 - [ ] Create and restore-test release-configuration backups and rollback procedures before deployment.
 - [ ] Record exact commit, dependency versions, Windows build, CI results and residual risks for each release candidate.
 
 ## Verdict
 
-Section 0 is **partially completed**. Documentation alignment, traceability, branch-work discipline and ₹0 policy were updated/confirmed. The full-history scan still needs a successful run; branch protection is currently disabled and could not be configured through the available integration; privacy/log review and release rollback evidence remain open.
+Section 0 is **partially completed**. Documentation alignment, traceability, branch-work discipline, ₹0 policy and the first full-history secret scan were completed/verified. Branch protection is currently disabled and could not be configured through the available integration; semantic privacy/log review and release rollback evidence remain open.
 
 These governance changes do not make Guardian production-ready. The operational verdict remains **NOT PRODUCTION-READY**.
