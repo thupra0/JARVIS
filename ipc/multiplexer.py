@@ -151,9 +151,15 @@ class AuthenticatedMessageMultiplexer:
                 with self._lock:
                     if self._closed:
                         return
-                incoming = self._channel.receive_message(
-                    timeout_ms=self._default_timeout_ms
-                )
+                try:
+                    incoming = self._channel.receive_message(
+                        timeout_ms=self._default_timeout_ms
+                    )
+                except TimeoutError:
+                    # Idle receive timeouts are not peer failure. A request's
+                    # own deadline is enforced by request(), which closes the
+                    # channel when its outcome becomes ambiguous.
+                    continue
                 envelope = self._validate_envelope(incoming)
                 request_id = envelope["request_id"]
                 with self._lock:
