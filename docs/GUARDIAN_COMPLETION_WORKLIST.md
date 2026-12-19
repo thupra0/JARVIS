@@ -63,7 +63,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [x] Require authenticated Guardian ACTION_STARTED before the synthetic Executor handler may run; preserve ambiguous outcomes without automatic retry.
 - [ ] Owner decision: approve or reject Windows named pipes as the production IPC transport (OWNER_REVIEW.md §F3).
 - [ ] Add and verify logon-SID endpoint scoping and installed-service endpoint ownership.
-- [ ] Implement authenticated cross-process FREEZE/RESUME/DISENGAGE peer control with correlation, epoch and restart semantics.
+- [x] Define a strict transport-neutral FREEZE/RESUME/SHUTDOWN envelope and correlated acknowledgement contract in `guardian/ipc_control.py`; add focused tests for schema, epoch, correlation and fail-closed denial.\n- [ ] Wire the control contract to authenticated cross-process FREEZE/RESUME/DISENGAGE peer control with a receive multiplexer, correlation, epoch and restart semantics.
 - [ ] Prove sustained/concurrent same-user flood resistance, endpoint-squatting resistance and emergency responsiveness.
 - [ ] Prove real Session 0 Guardian service ↔ interactive-session Executor communication on Windows 11.
 - [ ] Complete production identity/key provisioning, rotation/revocation and independent review.
