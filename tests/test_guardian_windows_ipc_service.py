@@ -210,7 +210,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             patch("guardian.windows_ipc_service.accept_guardian_executor_channel", return_value=self.channel),
             patch("guardian.windows_ipc_service.AuthenticatedMessageMultiplexer", FakeMultiplexer),
             patch.object(self.gateway, "serve_once") as serve,
-            patch.object(self.gateway, "drop_connection", return_value=0) as drop,
+            patch.object(gateway, "drop_connection", return_value=0) as drop,
         ):
             result = service.serve_next_connection(timeout_ms=900, max_messages=7, receive_timeout_ms=1800)
         self.assertTrue(result.accepted)
