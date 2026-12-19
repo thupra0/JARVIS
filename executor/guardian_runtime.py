@@ -283,6 +283,9 @@ class GuardianBoundExecutor:
         exchange = self._current
         if exchange is None or type(proposal) is not ValidatedOperationProposal:
             return False
+        if not self._control_running.is_set():
+            exchange.authorization_error = "EXECUTOR_CONTROL_GATE_CLOSED"
+            return False
         try:
             result = self._client.authorize_read_only(
                 request_id=exchange.request_id,
@@ -309,6 +312,14 @@ class GuardianBoundExecutor:
             exchange.authorization_error = "GUARDIAN_OPERATION_MISMATCH"
             return False
         exchange.grant = result
+        with self._control_lock:
+            if (
+                not self._control_running.is_set()
+                or result.runtime_id != self._control_runtime_id
+                or result.state_epoch != self._control_epoch
+            ):
+                exchange.authorization_error = "GUARDIAN_GRANT_CONTROL_EPOCH_MISMATCH"
+                return False
         return True
 
     def _start(self, proposal: ValidatedOperationProposal) -> bool:
@@ -320,6 +331,15 @@ class GuardianBoundExecutor:
             or proposal.operation_id != exchange.grant.operation_id
         ):
             return False
+
+        with self._control_lock:
+            if (
+                not self._control_running.is_set()
+                or exchange.grant.runtime_id != self._control_runtime_id
+                or exchange.grant.state_epoch != self._control_epoch
+            ):
+                exchange.start_denial = "EXECUTOR_CONTROL_GATE_CLOSED"
+                return False
 
         # Set before the transport call. If the reply is lost, Guardian may
         # already have started the reservation, so the runtime must not abort.
