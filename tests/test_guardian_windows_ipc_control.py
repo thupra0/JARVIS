@@ -70,10 +70,20 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
             coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
             ResumeNotificationDecision.DELIVERED,
         )
-        request = mux.calls[0][0]
-        self.assertIs(request.message_type, GuardianControlType.RESUME)
-        self.assertEqual(request.epoch, 5)
-        self.assertEqual(request.body["prior_frozen_epoch"], 4)
+        self.assertEqual(len(mux.calls), 2)
+        sync_freeze = mux.calls[0][0]
+        resume = mux.calls[1][0]
+        self.assertIs(sync_freeze.message_type, GuardianControlType.FREEZE)
+        self.assertEqual(sync_freeze.epoch, 4)
+        self.assertIs(resume.message_type, GuardianControlType.RESUME)
+        self.assertEqual(resume.epoch, 5)
+        self.assertEqual(resume.body["prior_frozen_epoch"], 4)
+        self.assertTrue(coordinator.action_gate_ready)
+        self.assertIs(
+            coordinator.notify_resumed(_snapshot(GuardianState.RUNNING, 5)),
+            ResumeNotificationDecision.DELIVERED,
+        )
+        self.assertEqual(len(mux.calls), 2)
 
     def test_shutdown_ack_is_only_request_acceptance(self):
         mux = _FakeMultiplexer()
