@@ -175,11 +175,10 @@ class AuthenticatedMessageMultiplexer:
                 with self._lock:
                     if self._closed:
                         return
-                try:
-                    incoming = self._channel.receive_message(timeout_ms=self._timeout)
-                except TimeoutError:
-                    # Channel contract must reserve TimeoutError for idle reads.
-                    continue
+                # GuardianExecutorChannel closes itself on any receive error,
+                # including TimeoutError. Treat an idle read deadline as a
+                # terminal session timeout; never pretend the channel survived.
+                incoming = self._channel.receive_message(timeout_ms=self._timeout)
                 envelope = self._validate_envelope(incoming)
                 request_id, kind = envelope["request_id"], envelope["message_type"]
                 with self._lock:
