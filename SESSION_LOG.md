@@ -130,3 +130,6 @@
 - Commits: f8aa0746e285bd0af35b95278e1da82e022027cd09c2609c7db453b0045ab7ed and 794ddd84a4557c6ee06a225a4d0543267f8a1df94a349fbe91f6a2b7977e258f.
 - Hosted GitHub Actions run [50532290099](https://github.com/thupra0/JARVIS/actions/runs/50532290099) was pending when recorded; the full-history secret scan run [50532290016](https://github.com/thupra0/JARVIS/actions/runs/50532290016) was in progress. No test result is claimed until the run completes and logs are checked. No local Python execution was available in this session.
 - No merge, rebase, force-push, main modification, service installation, administrator elevation, production key provisioning or protected-action enablement was performed. Guardian remains NOT PRODUCTION-READY.
+
+- Follow-up lock-scope review produced commit 10937acf5d652bf6459e9064b56987bdde417cec97ddbc05f67a678b48d35033: capability revocation was moved outside the emergency-signal lock (while retaining the controller lock), ensuring a contended capability ledger cannot delay FREEZE from raising its latch. This refinement is part of the RT-49 fix.
+- The latest source commit's workflow run was not yet visible when checked; run 50532290099 for the preceding source/test commits was still pending. Hosted verification therefore remains OPEN.
