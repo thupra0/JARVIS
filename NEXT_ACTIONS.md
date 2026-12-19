@@ -11,7 +11,7 @@ This is the execution queue, not approval to perform gated actions. Continue saf
 - [x] Make new Executor sessions fail closed: force/synchronize Guardian FROZEN or terminal state; deny actions until peer RESUME acknowledgement.
 - [x] Start Executor local admission closed; enforce runtime/epoch-bound FREEZE/RESUME, terminal DISENGAGED and duplicate control-ID rejection.
 - [x] Test queued-action rejection, in-flight preservation, disconnect, stale/wrong epoch, duplicate IDs, peer restart synchronization and service-stop handling.
-- [x] Pass hosted Windows/Python CI run 1082 (12/12 jobs, 733 full-suite tests and 129 smoke tests per job) and full-history secret scan run 134 (2,120 commits, no leaks).
+- [x] Pass hosted Windows/Python CI run 1129 (12/12 jobs, 751 full-suite tests and 130 smoke tests per job) and full-history secret scan run 212 (2,197 commits, no leaks).
 - [ ] Run the actual named-pipe service/client handshake and acceptance matrix on the owner's Windows 11 laptop.
 - [ ] Add and verify logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
 - [ ] Run sustained/concurrent same-user flood, slow-client starvation, endpoint-squatting and emergency-responsiveness tests.
