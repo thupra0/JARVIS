@@ -42,6 +42,7 @@ class GuardianIpcControlCoordinator:
         self._peer_runtime_id: str | None = None
         self._peer_epoch: int | None = None
         self._peer_state = "UNKNOWN"
+        self._freeze_pending: tuple[Any, GuardianSnapshot, GuardianControlMessage] | None = None
 
     def attach(self, multiplexer: Any) -> None:
         if not callable(getattr(multiplexer, "request", None)):
@@ -57,6 +58,7 @@ class GuardianIpcControlCoordinator:
             self._peer_runtime_id = None
             self._peer_epoch = None
             self._peer_state = "UNKNOWN"
+            self._freeze_pending = None
 
     @property
     def action_gate_ready(self) -> bool:
@@ -76,8 +78,10 @@ class GuardianIpcControlCoordinator:
                 self._peer_runtime_id = None
                 self._peer_epoch = None
                 self._peer_state = "UNKNOWN"
+                self._freeze_pending = None
 
     def notify_frozen(self, snapshot: GuardianSnapshot) -> FreezeNotificationDecision:
+        """Queue a peer FREEZE without waiting for the IPC acknowledgement."""
         if not self._valid_snapshot(snapshot):
             return FreezeNotificationDecision.UNAVAILABLE
         with self._lock:
@@ -90,23 +94,49 @@ class GuardianIpcControlCoordinator:
                 and self._peer_epoch == snapshot.epoch
             ):
                 return FreezeNotificationDecision.DELIVERED
+            pending = self._freeze_pending
+            if pending is not None and pending[0] is session:
+                return FreezeNotificationDecision.PENDING
             self._peer_ready = False
-        message = make_freeze_message(
-            request_id=f"freeze:{secrets.token_hex(16)}",
-            runtime_id=snapshot.runtime_id,
-            epoch=snapshot.epoch,
-        )
-        if not self._request(message, "CONTROL_FREEZE_ACK", expected_session=session):
+            message = make_freeze_message(
+                request_id=f"freeze:{secrets.token_hex(16)}",
+                runtime_id=snapshot.runtime_id,
+                epoch=snapshot.epoch,
+            )
+            token = (session, snapshot, message)
+            self._freeze_pending = token
+
+        def deliver() -> None:
+            delivered = self._request(
+                message, "CONTROL_FREEZE_ACK", expected_session=session
+            )
+            with self._lock:
+                if self._freeze_pending is not token:
+                    return
+                self._freeze_pending = None
+                if (
+                    delivered
+                    and self._multiplexer is session
+                    and not getattr(session, "closed", False)
+                ):
+                    self._peer_frozen_acknowledged = True
+                    self._peer_ready = False
+                    self._peer_runtime_id = snapshot.runtime_id
+                    self._peer_epoch = snapshot.epoch
+                    self._peer_state = "FROZEN"
+
+        try:
+            threading.Thread(
+                target=deliver,
+                name="jarvis-guardian-freeze-notify",
+                daemon=True,
+            ).start()
+        except Exception:
+            with self._lock:
+                if self._freeze_pending is token:
+                    self._freeze_pending = None
             return FreezeNotificationDecision.UNAVAILABLE
-        with self._lock:
-            if self._multiplexer is not session or getattr(session, "closed", False):
-                return FreezeNotificationDecision.UNAVAILABLE
-            self._peer_frozen_acknowledged = True
-            self._peer_ready = False
-            self._peer_runtime_id = snapshot.runtime_id
-            self._peer_epoch = snapshot.epoch
-            self._peer_state = "FROZEN"
-        return FreezeNotificationDecision.DELIVERED
+        return FreezeNotificationDecision.PENDING
 
     def notify_resumed(self, snapshot: GuardianSnapshot) -> ResumeNotificationDecision:
         if not self._valid_snapshot(snapshot) or snapshot.epoch < 1:
