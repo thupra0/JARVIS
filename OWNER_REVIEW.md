@@ -212,7 +212,7 @@ This approval selects the transport candidate only. It does not approve producti
 
 ### F5. Human authentication and emergency UI
 
-**Status: OPEN.** The existing FREEZE/DISENGAGE semantics remain owner-approved. The exact Guardian-controlled UI/authentication mechanism, resume authentication, DISENGAGE confirmation, lockout and recovery remain unresolved as listed in `DECISIONS.md`.
+**Policy selected under owner delegation (2026-12-20):** Windows Hello with a fresh nonce-bound Guardian-verifiable assertion for normal RESUME and DISENGAGE authentication; DISENGAGE additionally requires the exact typed phrase DISENGAGE JARVIS and a 60-second pre-transition confirmation expiry. The DISENGAGED master recovery password remains exclusive to DISENGAGED recovery. Implementation remains open.
 
 
 ### F6. FREEZE handling for already-started actions
@@ -254,14 +254,7 @@ Some earlier status text in this brief predates the current source tree. This re
 
 ## F8. Authenticated IPC session lifetime and key rotation
 
-**Status: OPEN.** RT-51 removes an unintended fixed wall-clock teardown and uses an idle deadline refreshed by valid inbound message progress. The multiplexer also enforces an idle read timeout and a bounded message count. The current design does not define an absolute maximum session lifetime or an in-session HMAC key-rotation/rekey policy.
-
-Owner decision required before production acceptance:
-- Should an authenticated Executor session have an absolute wall-clock lifetime in addition to the idle timeout and message-count cap?
-- If yes, should expiry require a fresh OS-authenticated reconnect, or should the protocol support an explicit authenticated rekey?
-- What should happen to pending requests, grants and ambiguous action outcomes at expiry? They must remain fail-closed and must not be automatically retried.
-
-No default lifetime, rekey interval or reconnect behavior is approved by this note. RT-51 remains prototype-level until this policy and its tests are reviewed.
+**Policy selected under owner delegation (2026-12-20):** one-hour absolute lifetime in addition to the idle deadline and bounded message count. Expiry closes the session and requires a fresh OS-authenticated reconnect and HMAC handshake; no in-session rekey in protocol v1. Revoke unused grants, cancel work not yet STARTED, retain started/ambiguous work as in-flight/outcome-unknown and never automatically retry. RT-51 remains prototype-level until this policy is implemented and tested.
 
 
 ## G. Technical design decisions selected under owner delegation — 2026-12-20
