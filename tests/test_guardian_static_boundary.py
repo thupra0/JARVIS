@@ -41,6 +41,7 @@ AUTHORITY_MODULES = (
     "guardian/action_policy.py",
     "guardian/sqlite_repository.py",
     "guardian/sqlite_backup.py",
+    "guardian/authenticated_sqlite.py",
     "guardian/unavailable.py",
     "core/task_graph.py",
     "core/conversation.py",
