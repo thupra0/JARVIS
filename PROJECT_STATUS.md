@@ -355,4 +355,4 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 ## 2026-12-20 — RT-66 multiplexer partial thread-start cleanup
 
 - Multiplexer construction now cleans up any reader/worker threads that started before a later `Thread.start()` failure: mark closed, signal closure, close the channel and join started threads before re-raising.
-- Added a synthetic second-worker-start failure regression. Exact code/test commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3`; hosted CI pending. Guardian remains NOT PRODUCTION-READY.
+- Added a synthetic second-worker-start failure regression. Hosted Windows safety-core run [50614581141](https://github.com/thupra0/JARVIS/actions/runs/50614581141) passed 12/12 jobs, Python 3.11–3.14 × 3, with 888 full-suite tests per job; full-history secret scan [50614581070](https://github.com/thupra0/JARVIS/actions/runs/50614581070) passed. Guardian remains NOT PRODUCTION-READY.
