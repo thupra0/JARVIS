@@ -469,7 +469,7 @@ Windows Job Object accounting is not interpreted while the supervisor still reta
 - Added `tests/test_interrupted_shutdown_recovery.py` covering success, new runtime/epoch, missing ports, denied human auth, incomplete evidence, unresolved/in-flight actions, registry/provider failures, serialization and the interrupted verify-shutdown guard. Updated the existing reason-code regression in `tests/test_guardian_controller.py`.
 
 ### Hosted verification
-- Run [50594175934](https://github.com/thupra0/JARVIS/actions/runs/50594175934): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3; **812 full-suite tests per job**.
+- Run [50594175934](https://github.com/thupra0/JARVIS/actions/runs/50594175934): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3; **813 full-suite tests per job**.
 - The first run 50594043066 failed only because an existing test still expected the old `INTERRUPTED_SHUTDOWN_RECOVERY_NOT_IMPLEMENTED` reason code. Updated it to `INTERRUPTED_SHUTDOWN_RECOVERY_REQUIRED`; final run passed.
 
 ### Remaining blockers
