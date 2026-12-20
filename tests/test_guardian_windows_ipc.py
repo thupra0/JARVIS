@@ -124,8 +124,8 @@ class GuardianWindowsIpcTests(unittest.TestCase):
 
     def test_executor_principal_binds_role_sids_integrity_and_process_instance(self):
         baseline = _executor_principal_id(EXECUTOR_IDENTITY)
-        self.assertTrue(baseline.startswith("executor:"))
-        self.assertEqual(len(baseline), len("executor:") + 64)
+        self.assertTrue(baseline.startswith("executor:v1:"))
+        self.assertEqual(len(baseline), len("executor:v1:") + 64)
         self.assertEqual(_executor_principal_id(EXECUTOR_IDENTITY), baseline)
 
         altered_identities = (
