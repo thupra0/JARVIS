@@ -285,7 +285,11 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         second.join(1)
         self.assertFalse(first.is_alive())
         self.assertFalse(second.is_alive())
-        self.assertEqual(first_results[0].status, DispatchStatus.CANCELLED)
+        self.assertEqual(first_results[0].status, DispatchStatus.AUTHORITY_UNRESOLVED)
+        self.assertEqual(
+            first_results[0].rejection_code,
+            "EXECUTOR_TERMINAL_CANCELLED_OUTCOME_UNKNOWN",
+        )
         self.assertEqual(second_results[0].status, DispatchStatus.DENIED)
         self.assertEqual(second_results[0].rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
         self.assertEqual(self.handlers_called, [])
@@ -464,16 +468,42 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.client.complete_action.assert_called_once()
         self.channel.close.assert_called_once()
 
-    def test_handler_failure_is_reported_as_terminal_handler_return(self):
+    def test_handler_failure_after_started_remains_outcome_unknown(self):
         self.install_successful_guardian_exchange()
         def failing_handler(context, parameters):
             self.events.append("HANDLER")
             raise RuntimeError("private handler detail")
         result = self.runtime(failing_handler).dispatch(make_proposal())
-        self.assertEqual(result.status, DispatchStatus.HANDLER_FAILED)
-        self.assertEqual(self.events, ["AUTHORIZE", "START_ACK", "HANDLER", "COMPLETE"])
-        self.assertIn("COMPLETE", self.events)
-        self.assertEqual(self.events[-1], "COMPLETE")
+        self.assertEqual(result.status, DispatchStatus.AUTHORITY_UNRESOLVED)
+        self.assertEqual(
+            result.rejection_code,
+            "EXECUTOR_TERMINAL_HANDLER_FAILED_OUTCOME_UNKNOWN",
+        )
+        self.assertEqual(self.events, ["AUTHORIZE", "START_ACK", "HANDLER"])
+        self.assertNotIn("COMPLETE", self.events)
+        self.channel.close.assert_called_once()
+
+    def test_timeout_after_started_remains_outcome_unknown_without_completion(self):
+        self.install_successful_guardian_exchange()
+
+        def slow_handler(context, parameters):
+            self.events.append("HANDLER")
+            context.checkpoint()
+            time.sleep(0.55)
+            return b"late-result"
+
+        short_proposal = OperationProposal(
+            "files.read", 1, {"path": r"C:\\safe\\readme.txt"}, 500, 512
+        )
+        result = self.runtime(slow_handler).dispatch(short_proposal)
+        self.assertEqual(result.status, DispatchStatus.AUTHORITY_UNRESOLVED)
+        self.assertEqual(
+            result.rejection_code,
+            "EXECUTOR_TERMINAL_TIMED_OUT_OUTCOME_UNKNOWN",
+        )
+        self.assertEqual(self.events, ["AUTHORIZE", "START_ACK", "HANDLER"])
+        self.assertNotIn("COMPLETE", self.events)
+        self.channel.close.assert_called_once()
 
     def test_completion_denial_does_not_report_local_success(self):
         self.install_successful_guardian_exchange()
