@@ -38,7 +38,8 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Implement recovery-only handling for interrupted DISENGAGING and the evidence gate to a new FROZEN runtime.
 - [ ] Complete authenticated SQLite integrity, tamper-evident audit, protected key custody, anti-rollback anchor, ACLs and authenticated backup/restore.
 - [x] Add active-dispatch cancellation tokens to GuardianBoundExecutor; FREEZE, SHUTDOWN, fail-closed control deduplication and close signal all active tokens through the normal cooperative checkpoint path.
-- [ ] Define and test each operation's safe points, maximum cancellation latency, containment/escalation and independent terminal evidence before registering any real operation. Non-cooperative handlers remain non-preemptible and must stay disabled.
+- [x] Add registry-level `CancellationContract`: named safe-point IDs, bounded maximum interval no greater than operation timeout, explicit cancellation mode/escalation, mandatory terminal evidence, outcome-unknown timeout and no rollback claim. The registry rejects missing/unsupported contracts. Hosted Windows run 50593150456 passed 12/12 jobs and 803 full-suite tests/job.
+- [ ] Enforce declared safe-point IDs and maximum latency in the Executor runtime; propagate cancellation metadata, preserve outcome-unknown on timeout and obtain independent terminal evidence. Non-cooperative handlers remain non-preemptible and must stay disabled.
 
 ### P0 — Complete real Guardian acceptance (still not production-ready)
 - [ ] Implement the production accept loop and SCM stop handling; test fail-closed restart.
@@ -125,7 +126,7 @@ Gate: do not represent the prior partial Gemini review as complete.
 - [x] Add lifecycle, concurrency, evidence, persistence-failure and queue tests.
 - [x] Update the requirements-to-evidence traceability matrix and controller implementation record.
 - [x] Verify the expanded disabled-assembly test suite: run 48123111382 passed 59 tests on Python 3.11, 3.12 and 3.13.
-- [ ] Resolve owner decisions for human authentication, confirmation, interrupted-shutdown recovery and in-flight FREEZE cancellation.
+- [x] Owner selected the human-authentication, confirmation, interrupted-shutdown recovery and per-operation FREEZE policy defaults on 2026-12-20; implementation tasks remain tracked above.
 - [ ] Review and approve the SQLite candidate's path, Windows ACL, authenticated integrity/anti-rollback, key custody, backup and first-install/recovery semantics.
 - [x] Select Windows named pipes as the Guardian ↔ Executor IPC transport (owner-approved); prototype OS process/AppContainer identity checks are implemented.
 - [ ] Complete production role/key provisioning, logon-SID scope, service ACLs and Windows 11 cross-process acceptance.
@@ -268,7 +269,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Reconcile the security audit with Antigravity's second pass and correct stale test evidence and independence wording.
 - [x] Obtain a green run of the updated Gemini batch-tooling workflow after the latest archive-entry fix: run 48117016999 verified all three archives.
 - [ ] Owner decides same-user attacker scope, Guardian privilege model and Core/Executor role boundary.
-- [ ] Owner decides operation-specific in-flight FREEZE cancellation/containment policy.
+- [x] Owner selected per-operation in-flight FREEZE cancellation/containment policy on 2026-12-20; runtime enforcement remains open.
 - [ ] Define typed shutdown evidence, persistence and interrupted-shutdown recovery without pre-empting owner decisions.
 - [ ] Coordinate the duplicate T07-5 correction with the owner of claude-work; do not edit that branch here.
 - [ ] Do not operationalize the reference Guardian core until real authentication, authenticated IPC/role identity, authenticated persistent storage, live process evidence and a separately reviewed Executor dispatcher exist. Process experiments and real ERP integration remain separately gated.
@@ -311,7 +312,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [x] Add hard queue-capacity ceiling and tests for invalid configuration.
 - [x] Verify run 48133375570: 136 tests per Python 3.11/3.12/3.13 (408 hosted executions).
 - [ ] Owner resolves same-user attacker scope, Guardian privilege, IPC transport and Core/Executor OS role identity.
-- [ ] Owner resolves per-operation in-flight FREEZE cancellation/containment policy.
+- [x] Owner selected per-operation in-flight FREEZE cancellation/containment policy on 2026-12-20; runtime enforcement remains open.
 - [ ] Select and implement authenticated storage integrity/anti-rollback and Windows ACL strategy before wiring SQLite candidate into default assembly.
 - [ ] Build an Executor canonicalizer and action dispatcher only after path/input boundary review and authenticated IPC selection.
 - [ ] Implement real authenticated Core/Executor FREEZE/RESUME/DISENGAGE notification receivers after transport/role decisions.
@@ -344,7 +345,7 @@ This section supersedes stale checklist statements above where later commits hav
 - [ ] Owner selects same-user attacker scope, Guardian privilege model, Core/Executor role binding and IPC transport.
 - [ ] Owner selects human authentication, resume, DISENGAGE confirmation and recovery UX.
 - [ ] Owner selects persistence integrity/anti-rollback, Windows ACL, key custody and backup semantics before SQLite can become production storage.
-- [ ] Owner approves per-operation in-flight FREEZE cancellation/containment policy.
+- [x] Owner selected per-operation in-flight FREEZE cancellation/containment policy on 2026-12-20; runtime enforcement remains open.
 - [ ] Resolve creator-death and complete descendant-accounting blockers before production process supervision.
 - [ ] Obtain independent security review of concrete IPC, canonical action model and process-supervision integration.
 - [ ] Obtain separate owner approval for each local Windows harness stage and optional/race test.
