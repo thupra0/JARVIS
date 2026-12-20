@@ -320,6 +320,11 @@ class WindowsJobSupervisor:
         suspended until membership is verified and its retained handles are
         registered. This does not resolve creator death while CreateProcessW
         itself is in progress.
+
+        SECURITY LIMIT: this generic same-token path does not apply the
+        AppContainer process/thread DACLs and is not a same-user isolation
+        boundary. It is reference/test-only and must not launch protected
+        Core/Executor roles or perform protected user actions.
         """
         with self._lock:
             self._ensure_launchable()

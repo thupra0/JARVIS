@@ -107,7 +107,7 @@ Process termination and resource release are distinct. The process supervisor ca
 
 ## 4. Launch protocol contract
 
-The following is an abstract sequence. The current reference adapter uses `PROC_THREAD_ATTRIBUTE_JOB_LIST` during `CreateProcessW` for both generic and AppContainer launches. This is implementation evidence only; it is not an owner-approved production launch selection, production integration or acceptance.
+The following is an abstract sequence. The current reference adapter uses `PROC_THREAD_ATTRIBUTE_JOB_LIST` during `CreateProcessW` for both generic and AppContainer launches. This is implementation evidence only; it is not an owner-approved production launch selection, production integration or acceptance. The generic same-token path is reference/test-only and does not provide same-user process/thread isolation; it must not be used for protected Core/Executor roles.
 
 1. Guardian checks that the runtime is in a state that permits the requested action.
 2. Guardian checks authorization and validates a bounded launch specification (executable, arguments, working directory, environment, limits and run identifier).
@@ -219,6 +219,7 @@ No production process supervisor may be approved until all applicable items are 
 ## 9. Known limitations and explicit non-claims
 
 - A Windows Job Object is a process-management mechanism, not a complete sandbox.
+- The generic same-token `launch()` path does not apply the AppContainer process/thread DACLs and is not a same-user isolation boundary; it is reference/test-only and must not be used for protected Core/Executor roles. The AppContainer path's role identity and DACL design remain prototype-only, not production accepted.
 - The harness plan is a bounded benign experiment, not proof against hostile same-user code.
 - Job Object inheritance does not cover every possible process-creation API or external service.
 - A process snapshot is not an exhaustive process-tree oracle.
