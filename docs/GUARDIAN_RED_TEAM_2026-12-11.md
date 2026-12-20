@@ -769,7 +769,7 @@ Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available 
 ### Verification status
 
 - GitHub Actions run 1160 (run ID `50531484011`) is verified as 12/12 Windows matrix jobs successful, with 762 full-suite tests per job. It ran on commit `80efb91813adddb748cb2ac521510b5315c627a4bba8ba116d1a466db1867ba6`, before RT-50/51/52.
-- No workflow run or commit status was returned for code/test commit `81dd0c7` or documentation commit `9fac2c2`. Therefore hosted Windows CI for RT-50/51/52 is **not verified**. Run 1160 must not be presented as verification of these changes.
+- No run/status is attached directly to code/test commit `81dd0c7` or documentation commit `9fac2c2`. However, branch-tip handoff commit `362576886392d069f4ef70d6460ca9fddd01d2744e13631e0fd207163a2d27ba` triggered safety-core run 1164 (GitHub run ID `50585747748`). GitHub comparison confirms the handoff commit is two commits after `81dd0c7`, so the checked-out branch tip includes the RT-50/51/52 code and tests. All 12 Windows matrix jobs completed successfully. An inspected Python 3.12 job log reports 29 Guardian IPC service tests, 771 full-suite tests, and 131 Guardian smoke tests. **Hosted Windows CI for the branch tip including RT-50/51/52 is therefore verified.** Run 1160 remains only the earlier baseline.
 - Claude's handoff reports 29 focused service tests passing on Linux Python 3.11–3.13, plus repeated runs and compileall. It reports 750 full-suite tests per interpreter with 7 pre-existing Windows-only import errors and 9 skips. These are contributor-reported results, not tests independently run in this review.
 - No native named-pipe flood, endpoint-squatting, cross-process, Session 0, or owner-laptop Windows 11 test was performed by ChatGPT.
 
