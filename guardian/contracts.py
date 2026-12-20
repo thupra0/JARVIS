@@ -86,6 +86,10 @@ class AuditEventType(Enum):
     DISENGAGED_RECOVERY_DENIED = "DISENGAGED_RECOVERY_DENIED"
     DISENGAGED_RECOVERY_EVIDENCE_REJECTED = "DISENGAGED_RECOVERY_EVIDENCE_REJECTED"
     DISENGAGED_RECOVERY_COMPLETED = "DISENGAGED_RECOVERY_COMPLETED"
+    INTERRUPTED_SHUTDOWN_RECOVERY_AUTHORIZED = "INTERRUPTED_SHUTDOWN_RECOVERY_AUTHORIZED"
+    INTERRUPTED_SHUTDOWN_RECOVERY_DENIED = "INTERRUPTED_SHUTDOWN_RECOVERY_DENIED"
+    INTERRUPTED_SHUTDOWN_RECOVERY_EVIDENCE_REJECTED = "INTERRUPTED_SHUTDOWN_RECOVERY_EVIDENCE_REJECTED"
+    INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED = "INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED"
     PERSISTENCE_FAILURE = "PERSISTENCE_FAILURE"
 
 
@@ -416,6 +420,98 @@ class DisengagedRecoveryCoordinator(Protocol):
     def collect_evidence(
         self, snapshot: GuardianSnapshot, *, unresolved_action_ids: FrozenSet[str]
     ) -> DisengagedRecoveryEvidence:
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class InterruptedShutdownRecoveryEvidence:
+    """Evidence required to recover an interrupted DISENGAGING runtime to FROZEN."""
+
+    captured_runtime_id: str
+    captured_epoch: int
+    recovered_runtime_id: str
+    recovery_only_mode_verified: bool
+    all_workers_stopped: bool
+    all_descendants_accounted: bool
+    all_process_handles_released: bool
+    launch_gate_closed: bool
+    actions_reconciled: bool
+    no_unresolved_actions: bool
+    storage_integrity_verified: bool
+    anti_rollback_verified: bool
+    old_capabilities_invalidated: bool
+    old_sessions_invalidated: bool
+    core_identity_reestablished: bool
+    executor_identity_reestablished: bool
+    peers_reauthenticated: bool
+
+    def __post_init__(self) -> None:
+        for name in ("captured_runtime_id", "recovered_runtime_id"):
+            value = getattr(self, name)
+            if type(value) is not str or not _IDENTIFIER_RE.fullmatch(value):
+                raise ValueError(f"{name} must be a safe identifier of 1 to 128 characters")
+        if type(self.captured_epoch) is not int or not 0 <= self.captured_epoch <= _MAX_EPOCH:
+            raise ValueError("captured_epoch must be a non-negative signed 64-bit integer")
+        for name in (
+            "recovery_only_mode_verified", "all_workers_stopped",
+            "all_descendants_accounted", "all_process_handles_released",
+            "launch_gate_closed", "actions_reconciled", "no_unresolved_actions",
+            "storage_integrity_verified", "anti_rollback_verified",
+            "old_capabilities_invalidated", "old_sessions_invalidated",
+            "core_identity_reestablished", "executor_identity_reestablished",
+            "peers_reauthenticated",
+        ):
+            if type(getattr(self, name)) is not bool:
+                raise TypeError(f"{name} must be an exact bool")
+
+    def is_complete_for(
+        self, snapshot: GuardianSnapshot, *, next_runtime_id: str
+    ) -> bool:
+        return (
+            type(snapshot) is GuardianSnapshot
+            and snapshot.state is GuardianState.DISENGAGING
+            and self.captured_runtime_id == snapshot.runtime_id
+            and self.captured_epoch == snapshot.epoch
+            and type(next_runtime_id) is str
+            and self.recovered_runtime_id == next_runtime_id
+            and all((
+                self.recovery_only_mode_verified,
+                self.all_workers_stopped,
+                self.all_descendants_accounted,
+                self.all_process_handles_released,
+                self.launch_gate_closed,
+                self.actions_reconciled,
+                self.no_unresolved_actions,
+                self.storage_integrity_verified,
+                self.anti_rollback_verified,
+                self.old_capabilities_invalidated,
+                self.old_sessions_invalidated,
+                self.core_identity_reestablished,
+                self.executor_identity_reestablished,
+                self.peers_reauthenticated,
+            ))
+        )
+
+
+class InterruptedShutdownRecoveryCoordinator(Protocol):
+    """Trusted recovery-only coordinator; it must not open the action gate."""
+
+    def collect_evidence(
+        self,
+        snapshot: GuardianSnapshot,
+        *,
+        next_runtime_id: str,
+        unresolved_action_ids: FrozenSet[str],
+    ) -> InterruptedShutdownRecoveryEvidence:
+        ...
+
+
+class InterruptedShutdownRecoveryAuthorizer(Protocol):
+    """Guardian-owned human authenticator for interrupted-shutdown recovery."""
+
+    def verify_interrupted_shutdown_recovery(
+        self, snapshot: GuardianSnapshot
+    ) -> AuthorizationDecision:
         ...
 
 
