@@ -167,3 +167,14 @@ Complete evidence is committed atomically to a **new FROZEN runtime** at the nex
 Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 jobs and 813 full-suite tests per job, including stale revision/runtime binding regressions.
 
 This closes the controller reference-state-machine gap only. Production Windows Hello authorization, process/descendant/handle evidence, anti-rollback and key custody, installed service integration, owner Windows 11 acceptance and independent review remain open. Guardian remains **NOT PRODUCTION-READY**.
+
+
+## Addendum — absolute authenticated IPC session lifetime (2026-12-20)
+
+The one-hour absolute authenticated session lifetime is implemented in the reference multiplexer and wired through both the Guardian service and Executor client. It is monotonic and not refreshed by valid traffic. Expiry closes the session, fails pending requests and requires a fresh OS-authenticated/HMAC connection; protocol v1 has no in-session rekey.
+
+On disconnect, pending pre-STARTED work is removed and unused grants for that exact connection are revoked. STARTED work remains in-flight for trusted reconciliation; no automatic retry is performed. The sequential service accept loop resets peer readiness and synchronizes or re-freezes Guardian before new action admission.
+
+Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 jobs and 813 full-suite tests per job.
+
+Production gaps remain: HMAC key provisioning/rotation, client-process recreation orchestration, durable reconciliation of STARTED actions, SCM hosting, interruptible native handshake waits, first-instance pipe availability, owner Windows 11 acceptance and independent review.
