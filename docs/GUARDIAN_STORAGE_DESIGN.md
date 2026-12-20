@@ -128,7 +128,7 @@ The audit chain is recomputed in sequence on verification. Audit rows are stream
 - Initial authenticated-storage Windows run [50595719037](https://github.com/thupra0/JARVIS/actions/runs/50595719037): 12/12 jobs passed, Python 3.11–3.14 × 3, 844 full-suite tests per job. Full-history secret scan [50595719034](https://github.com/thupra0/JARVIS/actions/runs/50595719034) passed.
 - The earlier run [50595643532](https://github.com/thupra0/JARVIS/actions/runs/50595643532) failed on a stale expected error message in the new anchor test; the expectation was corrected and the later 50595719037 run passed.
 - Authenticated backup preflight/empty-state regression run [50595985385](https://github.com/thupra0/JARVIS/actions/runs/50595985385): 12/12 jobs passed, 850 full-suite tests per job. It covers tampered state/audit rejection before commit, first-install anchor mismatch, empty backup rejection and missing-backup no-create behaviour.
-- Additional latest changes (all-declared-safe-point enforcement, Core/authenticated-storage static-boundary coverage, streamed audit iteration and its test) require the newest hosted run to complete before they can be called verified.
+- Hosted run [50596253267](https://github.com/thupra0/JARVIS/actions/runs/50596253267) passed 12/12 Windows jobs and 852 full-suite tests per job; this includes streamed audit verification and its regression test, plus the all-declared-safe-point and static-boundary updates.
 
 ### Production non-claims
 
