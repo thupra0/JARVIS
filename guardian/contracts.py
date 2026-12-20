@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 import re
 from typing import Protocol, FrozenSet, Callable
 
@@ -637,12 +638,19 @@ class AuthenticatedExecutorConnection:
 
     principal_id: str
     connection_id: str
+    expires_at_monotonic: float | None = None
 
     def __post_init__(self) -> None:
         if type(self.principal_id) is not str or not _IDENTIFIER_RE.fullmatch(self.principal_id):
             raise ValueError("principal_id must be a safe authenticated principal identifier")
         if type(self.connection_id) is not str or not _IDENTIFIER_RE.fullmatch(self.connection_id):
             raise ValueError("connection_id must be a safe connection identifier")
+        if self.expires_at_monotonic is not None and (
+            type(self.expires_at_monotonic) not in (int, float)
+            or not math.isfinite(self.expires_at_monotonic)
+            or self.expires_at_monotonic <= 0
+        ):
+            raise ValueError("expires_at_monotonic must be a finite positive monotonic deadline")
 
 
 @dataclass(frozen=True, slots=True)
