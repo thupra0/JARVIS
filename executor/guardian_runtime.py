@@ -93,6 +93,7 @@ class GuardianBoundExecutor:
         self._lock = threading.Lock()
         self._control_lock = threading.RLock()
         self._control_running = threading.Event()
+        self._active_cancel_events: set[threading.Event] = set()
         self._control_state = "FROZEN"
         self._control_runtime_id: str | None = None
         self._control_epoch: int | None = None
@@ -120,6 +121,8 @@ class GuardianBoundExecutor:
         self._client.connect()
 
     def close(self) -> None:
+        with self._control_lock:
+            self._cancel_active_dispatches_locked()
         self._client.close()
 
     def dispatch(
@@ -132,14 +135,19 @@ class GuardianBoundExecutor:
         with self._lock:
             if not self._client.connected:
                 return self._denied_result(proposal, "GUARDIAN_NOT_CONNECTED")
-            if not self._control_running.is_set():
-                return self._denied_result(proposal, "EXECUTOR_CONTROL_GATE_CLOSED")
+            if cancel_event is not None and type(cancel_event) is not threading.Event:
+                return self._denied_result(proposal, "INVALID_CANCELLATION_TOKEN")
+            active_cancel_event = cancel_event or threading.Event()
+            with self._control_lock:
+                if not self._control_running.is_set():
+                    return self._denied_result(proposal, "EXECUTOR_CONTROL_GATE_CLOSED")
+                self._active_cancel_events.add(active_cancel_event)
             exchange = _DispatchExchange(request_id=secrets.token_hex(16))
             self._current = exchange
             try:
                 result = self._dispatcher.dispatch(
                     proposal,
-                    cancel_event=cancel_event,
+                    cancel_event=active_cancel_event,
                 )
             except Exception:
                 # If a start was acknowledged, but the dispatcher itself fails
@@ -153,6 +161,8 @@ class GuardianBoundExecutor:
                 return self._denied_result(proposal, "EXECUTOR_DISPATCH_FAILED")
             finally:
                 self._current = None
+                with self._control_lock:
+                    self._active_cancel_events.discard(active_cancel_event)
 
             if exchange.authorization_denial is not None:
                 return self._denied_result(proposal, exchange.authorization_denial)
@@ -215,6 +225,16 @@ class GuardianBoundExecutor:
             return handler(context, parameters)
         return guarded
 
+    def _cancel_active_dispatches_locked(self) -> None:
+        """Close admission and signal every operation's cooperative cancel token.
+
+        Caller must hold _control_lock. This never claims to preempt a handler;
+        operation handlers must checkpoint before/after side effects.
+        """
+        self._control_running.clear()
+        for cancel_event in tuple(self._active_cancel_events):
+            cancel_event.set()
+
     def _handle_guardian_control(self, value):
         request = parse_guardian_control_message(value)
         accepted = False
@@ -238,7 +258,7 @@ class GuardianBoundExecutor:
                         self._control_state = "DISENGAGED"
                     elif self._control_state != "DISENGAGED":
                         self._control_state = "FROZEN"
-                    self._control_running.clear()
+                    self._cancel_active_dispatches_locked()
                     remember_request = False
             elif len(self._control_seen) >= 512:
                 # Never let exhausted deduplication state leave the Executor
@@ -262,7 +282,7 @@ class GuardianBoundExecutor:
                     self._control_runtime_id = request.runtime_id
                     self._control_epoch = request.epoch
                     self._control_state = "FROZEN"
-                    self._control_running.clear()
+                    self._cancel_active_dispatches_locked()
                     accepted, reason = True, "ACKNOWLEDGED"
             elif request.message_type is GuardianControlType.RESUME:
                 prior_epoch = request.body["prior_frozen_epoch"]
@@ -288,7 +308,7 @@ class GuardianBoundExecutor:
                     self._control_runtime_id = request.runtime_id
                     self._control_epoch = request.epoch
                     self._control_state = "DISENGAGED"
-                    self._control_running.clear()
+                    self._cancel_active_dispatches_locked()
                     accepted, reason = True, "ACKNOWLEDGED"
             else:
                 reason = "CONTROL_REQUEST_TYPE_INVALID"
