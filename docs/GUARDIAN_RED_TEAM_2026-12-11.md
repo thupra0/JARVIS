@@ -887,3 +887,16 @@ The initial concern that AuthenticatedSQLiteGuardianRepository might skip integr
 ### Verification caveat
 
 These are hosted Windows GitHub Actions runs against reference adapters and mocked IPC boundaries. They do not establish production DPAPI/TPM key custody, a real non-rollbackable anchor, installed-service ACLs, native same-user attacker resistance, owner Windows 11 acceptance or independent review. Guardian remains NOT PRODUCTION-READY.
+## RT-56 — Completion audit failure was acknowledged as success
+
+**Severity: High for audit integrity and lifecycle reporting; current exposure remains limited to the reference read-only operation path. Status: Fix and regression committed; final hosted test run pending at this checkpoint.**
+
+**Root cause:** `GuardianController.complete_authorized_action()` removes the in-memory action reservation before appending the durable `ACTION_COMPLETED` audit event. If the repository commit fails, it returns `applied=True` with reason `ACTION_COMPLETED_AUDIT_FAILED`; the durable unresolved-action marker remains. `GuardianActionGateway._complete()` checked only `applied`, deleted its own in-flight entry and returned `ACTION_COMPLETED`, despite the failed audit commit.
+
+**Fix:** the gateway now requires both `applied=True` and the exact `ACTION_COMPLETED` reason before deleting its in-flight record or acknowledging success. An audit failure is denied as `ACTION_COMPLETION_UNVERIFIED`; the gateway's in-flight record and controller's recovery-pending marker remain available to block shutdown/recovery.
+
+**Regression:** `tests/test_guardian_action_gateway.py::test_audit_failure_does_not_acknowledge_or_drop_started_action` injects an `ACTION_COMPLETED` persistence failure and verifies denial, retained gateway in-flight tracking and retained recovery-pending state.
+
+**Evidence at this checkpoint:** source fix commit `9c5046ef21d3952ab961b12be964b18c854e133254e1d97bef9dc6c16e76555d` passed hosted Windows safety-core run [50600726329](https://github.com/thupra0/JARVIS/actions/runs/50600726329), 12/12 jobs across Python 3.11–3.14 (this run preceded the regression-test commit). Regression-test commit `bf78df5f45f46b0fb5345d7bc71a80eaf57cf7842bc1d50000e5777cc73296a5` has safety-core run [50600729418](https://github.com/thupra0/JARVIS/actions/runs/50600729418) in progress. Full-history secret scan [50600729468](https://github.com/thupra0/JARVIS/actions/runs/50600729468) passed on the regression-test commit.
+
+**Limit:** the action registry reservation has already been removed when the audit append fails, but the controller's durable unresolved-action marker and gateway's retained in-flight entry keep the operation unresolved. This is not a production reconciliation implementation. Guardian remains NOT PRODUCTION-READY.

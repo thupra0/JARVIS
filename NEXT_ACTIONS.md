@@ -544,3 +544,14 @@ The connected GitHub integration used for the checkpoint could read branch metad
 - [ ] Keep all production readiness gates, empty default operation registries and owner approvals intact.
 
 Hosted CI success does not close real-component validation or the zero-unauthorized-side-effect acceptance goal. Guardian remains NOT PRODUCTION-READY.
+
+ 
+## 2026-12-20 — Guardian completion-audit acknowledgement fix
+
+- Re-fetched and inspected the live GitHub `chatgpt-work` source before editing; baseline was `b2b3ab63e1a761de933b18bc1132547010eec52c0bfa2e18ccc23ecda0ea34c9`.
+- Static review found that `GuardianController.complete_authorized_action()` can return `applied=True` with `ACTION_COMPLETED_AUDIT_FAILED` after the registry reservation has been removed but the durable audit append fails. `GuardianActionGateway._complete()` previously checked only `applied`, dropped its in-flight entry and acknowledged `ACTION_COMPLETED`.
+- Fixed the gateway to require the exact `ACTION_COMPLETED` reason as well as `applied=True`; on audit failure it denies and retains gateway in-flight tracking. Added a deterministic injected-persistence-failure regression asserting the denied response and retained recovery-pending marker.
+- Source fix commit: `9c5046ef21d3952ab961b12be964b18c854e133254e1d97bef9dc6c16e76555d`. Its hosted Windows safety-core run [50600726329](https://github.com/thupra0/JARVIS/actions/runs/50600726329) passed 12/12 jobs across Python 3.11–3.14.
+- Regression test commit/current source-test tip at this checkpoint: `bf78df5f45f46b0fb5345d7bc71a80eaf57cf7842bc1d50000e5777cc73296a5`. Safety-core run [50600729418](https://github.com/thupra0/JARVIS/actions/runs/50600729418) is pending/in progress; do not claim the new regression passed until that run completes. Full-history secret scan [50600729468](https://github.com/thupra0/JARVIS/actions/runs/50600729468) passed.
+- Owner-reported local baseline before this patch: 856 unit tests passed on commit `b2b3ab63e1a761de933b18bc1132547010eec52c0bfa2e18ccc23ecda0ea34c9`; Python 3.13 `compileall` exited 0. These are not tests of the new patch.
+- No local tests, Windows native experiments, service installation/elevation, protected action, real ERP access, main-branch write or merge were performed by this session. Guardian remains NOT PRODUCTION-READY.
