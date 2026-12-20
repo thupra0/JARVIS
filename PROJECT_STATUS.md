@@ -361,4 +361,4 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 ## 2026-12-20 — RT-67 post-sync Guardian state verification
 
 - Service setup now re-reads the authoritative Guardian snapshot after peer synchronization. A newly frozen session must show FROZEN, a strictly advanced epoch and the same runtime ID; already FROZEN/terminal sessions must retain the exact state, epoch and runtime ID. Any mismatch aborts the session.
-- Added regression for a freeze coordinator that reports success while the authoritative state remains RUNNING. Exact code/test commit `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb`; hosted CI pending. Guardian remains NOT PRODUCTION-READY.
+- Added regression for a freeze coordinator that reports success while the authoritative state remains RUNNING. Hosted Windows safety-core run [50614930437](https://github.com/thupra0/JARVIS/actions/runs/50614930437) passed 12/12 jobs, Python 3.11–3.14 × 3, with 889 full-suite tests per job; full-history secret scan [50614930428](https://github.com/thupra0/JARVIS/actions/runs/50614930428) passed. Guardian remains NOT PRODUCTION-READY.
