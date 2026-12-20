@@ -124,6 +124,7 @@ class GuardianExecutorChannel:
     session: AuthenticatedSession
     peer_identity: WindowsPipePeerIdentity | WindowsPipeServerIdentity
     executor_connection: AuthenticatedExecutorConnection | None = None
+    stop_event: threading.Event | None = None
 
     def __post_init__(self) -> None:
         if type(self.pipe_handle) is not int or self.pipe_handle <= 0:
@@ -138,39 +139,49 @@ class GuardianExecutorChannel:
             self.executor_connection
         ) is not AuthenticatedExecutorConnection:
             raise TypeError("executor_connection must be an exact authenticated connection")
+        if self.stop_event is not None and not isinstance(self.stop_event, threading.Event):
+            raise TypeError("stop_event must be a threading.Event or None")
         self._send_lock = threading.Lock()
         self._receive_lock = threading.Lock()
         self._state_lock = threading.Lock()
+        self._close_complete = threading.Event()
         self._closed = False
 
     def send_message(self, message: dict, *, timeout_ms: int = 5000) -> None:
         if type(timeout_ms) is not int or not 1 <= timeout_ms <= _MAX_HANDSHAKE_TIMEOUT_MS:
             raise ValueError("timeout_ms is out of range")
-        with self._send_lock:
-            handle = self._get_open_handle()
-            try:
+        try:
+            with self._send_lock:
+                handle = self._get_open_handle()
                 frame = self.session.encode(message)
-                write_guardian_pipe_message(handle, frame, timeout_ms=timeout_ms)
+                write_options = {"timeout_ms": timeout_ms}
+                if self.stop_event is not None:
+                    write_options["stop_event"] = self.stop_event
+                write_guardian_pipe_message(handle, frame, **write_options)
+        except BaseException:
+            try:
+                self.close()
             except BaseException:
-                try:
-                    self.close()
-                except BaseException:
-                    pass
-                raise
+                pass
+            raise
 
     def receive_message(self, *, timeout_ms: int = 5000) -> Mapping[str, Any]:
         if type(timeout_ms) is not int or not 1 <= timeout_ms <= _MAX_HANDSHAKE_TIMEOUT_MS:
             raise ValueError("timeout_ms is out of range")
-        with self._receive_lock:
-            handle = self._get_open_handle()
-            try:
-                frame = read_guardian_pipe_message(
-                    handle, timeout_ms=timeout_ms
-                )
+        try:
+            with self._receive_lock:
+                handle = self._get_open_handle()
+                read_options = {"timeout_ms": timeout_ms}
+                if self.stop_event is not None:
+                    read_options["stop_event"] = self.stop_event
+                frame = read_guardian_pipe_message(handle, **read_options)
                 return self.session.decode(frame)
-            except BaseException:
+        except BaseException:
+            try:
                 self.close()
-                raise
+            except BaseException:
+                pass
+            raise
 
     def _get_open_handle(self) -> int:
         with self._state_lock:
@@ -180,11 +191,23 @@ class GuardianExecutorChannel:
 
     def close(self) -> None:
         with self._state_lock:
-            if self._closed:
-                return
-            self._closed = True
-            handle = self.pipe_handle
-        close_guardian_named_pipe(handle)
+            already_closing = self._closed
+            if not already_closing:
+                self._closed = True
+                handle = self.pipe_handle
+        if already_closing:
+            self._close_complete.wait()
+            return
+        try:
+            # Do not release the pipe handle while a native overlapped read or
+            # write still owns its OVERLAPPED/event/buffer state. Service-side
+            # stop events make these waits cancel and drain before the locks
+            # become available.
+            with self._send_lock:
+                with self._receive_lock:
+                    close_guardian_named_pipe(handle)
+        finally:
+            self._close_complete.set()
 
 
 def create_guardian_executor_pipe(
@@ -326,6 +349,7 @@ def accept_guardian_executor_channel(
             session=session,
             peer_identity=identity,
             executor_connection=connection,
+            stop_event=stop_event,
         )
     except BaseException:
         try:
