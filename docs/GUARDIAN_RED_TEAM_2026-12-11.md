@@ -930,3 +930,17 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Final evidence:** hosted Windows safety-core run [50605583129](https://github.com/thupra0/JARVIS/actions/runs/50605583129) passed 12/12 jobs (Python 3.11–3.14 × 3), with 868 full-suite tests per job, compileall and existing Job Object/AppContainer harness stages. Full-history secret scan [50605583147](https://github.com/thupra0/JARVIS/actions/runs/50605583147) passed.
 
 **Remaining:** mocked Windows API tests do not prove real connection churn/flood resistance or endpoint availability. Run owner-approved native same-user connect/disconnect churn, PID-query failure and service-recovery tests before making any production availability claim. This does not close endpoint squatting or installed SCM service gates.
+
+## RT-59 — Parallel inbound workers could reorder action lifecycle handlers
+
+**Severity: Medium (protocol correctness/availability; no demonstrated authorization bypass). Status: Guardian service reference fix and hosted regression complete; native acceptance OPEN.**
+
+**Finding:** `ipc/multiplexer.py` read inbound frames in order and placed them in a FIFO queue, but four workers could execute handlers concurrently. The later worker could acquire the gateway/controller lock before the earlier worker. Thus a pipelined ACTION_EXECUTE could be processed before ACTION_AUTHORIZE completed, or ACTION_ABORT could race ACTION_EXECUTE. Expected result is fail-closed denial or an ambiguous pending grant, not authorization without Guardian approval; however, lifecycle semantics were nondeterministic.
+
+**Fix:** The generic multiplexer now accepts a bounded `max_inbound_workers` setting (default four). The Guardian service sets it to one for its single authenticated Executor connection, preserving inbound action lifecycle order. The independent reader still correlates control responses while the action handler runs. Other generic consumers can retain parallel dispatch where message order is not a contract.
+
+**Regression:** a deterministic test blocks the first inbound handler, queues a second request and verifies that the second cannot overtake it. The Guardian service host test asserts the one-worker configuration. Architecture and transport ADR now document the distinction.
+
+**Evidence:** hosted Windows safety-core run [50606149751](https://github.com/thupra0/JARVIS/actions/runs/50606149751) passed 12/12 jobs (Python 3.11–3.14 × 3), with 869 full-suite tests per job, compileall and existing Windows harness stages. Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
+
+**Remaining:** native pipe ordering and installed-service behavior are not tested on the owner's machine. This closes a reference dispatcher ordering ambiguity only; it does not establish production IPC, same-user isolation, service availability or protected-action readiness.
