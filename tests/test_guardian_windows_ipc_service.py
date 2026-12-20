@@ -542,6 +542,63 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertFalse(service._fatal_shutdown.is_set())
         self.assertTrue(self.channel.closed)
 
+    def test_service_rechecks_frozen_state_after_freeze_reports_success(self):
+        coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=gateway,
+            control_coordinator=coordinator,
+        )
+        running = GuardianSnapshot(
+            state=GuardianState.RUNNING,
+            epoch=3,
+            revision=5,
+            runtime_id="runtime-sync-test",
+            action_gate_open=True,
+            startup_recovery_required=False,
+            interrupted_shutdown=False,
+            queued_request_ids=(),
+        )
+        unchanged = GuardianSnapshot(
+            state=GuardianState.RUNNING,
+            epoch=3,
+            revision=5,
+            runtime_id="runtime-sync-test",
+            action_gate_open=True,
+            startup_recovery_required=False,
+            interrupted_shutdown=False,
+            queued_request_ids=(),
+        )
+        with (
+            patch(
+                "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                return_value=107,
+            ),
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                return_value=self.channel,
+            ),
+            patch(
+                "guardian.windows_ipc_service.AuthenticatedMessageMultiplexer",
+                AckingMultiplexer,
+            ),
+            patch.object(
+                gateway._controller, "snapshot", side_effect=[running, unchanged]
+            ),
+            patch.object(
+                gateway, "freeze_for_new_executor_session",
+                return_value=mock.Mock(applied=True),
+            ),
+        ):
+            result = service.serve_next_connection()
+
+        self.assertEqual(result.reason_code, "SESSION_FAILED_CLOSED")
+        self.assertFalse(service._fatal_shutdown.is_set())
+        self.assertTrue(self.channel.closed)
+
     def test_connection_revocation_failure_latches_fatal_shutdown(self):
         coordinator = GuardianIpcControlCoordinator()
         gateway = make_gateway(coordinator)
