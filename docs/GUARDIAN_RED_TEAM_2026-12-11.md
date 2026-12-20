@@ -720,7 +720,7 @@ Static review found a narrow stale-confirmation race in GuardianController.reque
 - **O1 — No production accept loop.** Nothing outside tests calls `serve_next_connection()`. Any loop must not add long sleeps after a rejection: that lengthens the interval with no listening instance for the legitimate Executor.
 - **O2 — Instance recreate gap and squat window (Windows-only).** After every session the handle is closed and a new first-instance pipe is created, so the name briefly does not exist. During that gap the Executor's `WaitNamedPipe` is expected to fail immediately, and a same-user process might create the name first. Whether the AppContainer object directory permits that, and the real starvation odds under a connect loop, are **unverified**. Candidate design: hold the first instance for the service lifetime and recycle with `DisconnectNamedPipe` + `ConnectNamedPipe`. This needs native work and a Windows test, so it was not attempted.
 - **O3 — Executor client has no reconnect policy.** `ExecutorGuardianClient.connect()` is single-shot and marks the client closed on any failure; `guardian_runtime.py` calls it once. Safe (fails closed) but one induced transient failure can end Guardian connectivity for that Executor process. Retry versus restart is a design/owner decision.
-- **O4 — Mid-handshake stop latency.** Up to roughly three sequential `timeout_ms` waits, longer than a typical SCM stop budget at larger settings.
+- **O4 — Mid-handshake stop latency.** Reference connect/read waits now poll `stop_event` in at-most-50-ms slices and cancel/drain pending I/O. Native latency, cancellation-race and handle-cleanup acceptance remains open; native writes remain bounded by their configured timeout only.
 - **O5 — No session-lifetime / key-rotation policy** (owner decision).
 - **O6 — Native acceptance still required:** sustained same-user connect flood with process churn, endpoint squatting against the installed service, slow-client starvation, FREEZE latency under load, and the Executor connect success rate during a flood.
 - **O7 — DACL grants the Executor user SID data I/O**, so a same-user non-AppContainer process can open the endpoint; it is rejected after connect by the process preflight. This is the existing documented design (RT-30) and remains an availability exposure until O2/O6 are tested natively.
@@ -763,7 +763,7 @@ Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available 
 
 - The current service source matches the RT-50/51/52 test expectations on static inspection. RT-50 now distinguishes endpoint-creation failure and exact native timeout codes from peer-authentication failures while remaining fail-closed.
 - RT-51 now resets the service backstop when the multiplexer receives another valid message. The multiplexer independently enforces the per-read idle timeout and a bounded inbound-message count. The change removes the unintended fixed wall-clock cutoff, but it does not define an absolute session lifetime or key-rotation policy.
-- RT-52 returns before endpoint creation when the stop event is already set. It does not interrupt an in-progress native connect/read/HELLO sequence; O4 remains open.
+- RT-52 returned before endpoint creation when the stop event was already set. At the time of this independent review, it did not interrupt an in-progress native connect/read/HELLO sequence; that gap was later addressed by RT-57. Native owner-machine acceptance remains open.
 - No additional RT-50/51/52 code defect was confirmed in this read-only review. This is not a full security audit or native Windows acceptance.
 
 ### Verification status
@@ -778,7 +778,7 @@ Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available 
 1. **RT-51 / O5:** owner review is required for absolute session lifetime and HMAC key rotation/rekey semantics. The default 512-message cap bounds message count, not wall-clock lifetime; a peer can keep a session alive by sending valid traffic before each idle timeout. No policy is inferred.
 2. **O1/O2/O6:** no production accept loop exists in the inspected service adapter. The server closes and recreates its first-instance pipe after each session, leaving a name-availability/recreation window. Native sustained flood, process churn, endpoint squatting, slow-client starvation, FREEZE latency and legitimate Executor connection success remain unverified.
 3. **O3:** `ExecutorGuardianClient.connect()` is single-shot and permanently closes the client after a connection failure. Reconnect versus process restart remains an open design decision.
-4. **O4:** a stop request during native handshake waits is not promptly interruptible; bounded sequential waits can delay service stop.
+4. **O4:** reference connect/read waits now poll `stop_event` in at-most-50-ms slices, cancel and drain pending I/O. Owner-machine latency/race/handle-cleanup acceptance remains open; writes remain timeout-bounded and not stop-event-interruptible.
 5. **O7:** the current pipe DACL includes the Executor user SID for data I/O. Same-user non-AppContainer processes can reach the connection path and are rejected by preflight; this is still an availability exposure, not proof of endpoint isolation.
 6. No service installation, elevation, production key provisioning, protected action, real ERP access or merge to `main` is authorized by this review.
 
@@ -842,7 +842,7 @@ Residual risks: the Windows Hello authorizer, trusted production recovery eviden
 - Disconnect cleanup removes pending pre-STARTED requests and revokes unused grants bound to the exact connection. STARTED work remains in-flight for trusted reconciliation. The Executor client does not automatically retry.
 - A new session does not inherit prior readiness; Guardian synchronizes or re-freezes before accepting new actions.
 - Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 jobs and 813 full-suite tests per job, including absolute-expiry/non-refresh and sequential accept-loop tests.
-- Residual risks: HMAC key provisioning/rotation, integrated client-process recreation, durable STARTED-action reconciliation, SCM service hosting, interruptible native handshake waits, first-instance pipe availability, owner Windows 11 acceptance and independent review remain open.
+- Residual risks: HMAC key provisioning/rotation, integrated client-process recreation, durable STARTED-action reconciliation, SCM service hosting, native stop-race/latency acceptance (connect/read cancellation is implemented; write cancellation remains open), first-instance pipe availability, owner Windows 11 acceptance and independent review remain open.
 
 
 ## RT-53 — Non-success Executor completion could resolve a started action with unknown side effects
