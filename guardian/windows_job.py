@@ -1009,6 +1009,11 @@ class WindowsJobSupervisor:
         if self._closed or not self._job:
             raise RuntimeError("supervisor is closed")
 
+    def _ensure_launchable(self) -> None:
+        self._ensure_open()
+        if self._shutdown_requested:
+            raise RuntimeError("supervisor shutdown has started; new launches are denied")
+
 
 def get_appcontainer_local_data_path(package_sid: str) -> str:
     """Resolve LOCALAPPDATA for a provisioned AppContainer SID via Userenv."""
