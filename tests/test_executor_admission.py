@@ -6,6 +6,9 @@ import unittest
 from executor.admission import TokenBucket
 from executor.dispatcher import DispatchStatus, InProcessDispatcher
 from executor.registry import (
+    CancellationContract,
+    CancellationEscalation,
+    CancellationMode,
     OperationProposal,
     OperationRegistry,
     OperationRisk,
@@ -105,6 +108,9 @@ def dispatcher(*, clock, burst, authorize):
         operation_id="fixture.echo", schema_version=1, description="Echo fixture",
         risk=OperationRisk.READ_ONLY, retry_policy=RetryPolicy.IDEMPOTENT,
         requires_human_approval=False, max_timeout_ms=1000, max_output_bytes=16,
+        cancellation=CancellationContract(
+            CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE
+        ),
         parameters=(ParameterRule("value", ParameterKind.STRING, min_length=1, max_length=8),),
     )
     return InProcessDispatcher(
