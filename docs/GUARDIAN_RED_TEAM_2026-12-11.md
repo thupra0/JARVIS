@@ -987,7 +987,7 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 ## RT-63 — Executor-side close could wait for long receive timeout; client/server teardown ownership was conflated
 
-**Severity: Medium (shutdown availability / native handle lifetime). Status: Reference cancellation and regression coverage implemented; hosted CI pending; native owner-machine acceptance OPEN.**
+**Severity: Medium (shutdown availability / native handle lifetime). Status: Reference cancellation and regression coverage implemented; hosted Windows CI PASSED; native owner-machine acceptance OPEN.**
 
 **Finding:** After RT-61, `GuardianExecutorChannel.close()` waited for both I/O locks, but Executor channels had no stop event. Closing a client with an active 120-second receive could therefore wait for the full receive timeout. Reusing the Guardian service-wide stop event would be unsafe because closing one failed server session must not stop the service. In addition, the generic pipe read/write helpers attempted `DisconnectNamedPipe` on client handles for certain errors.
 
@@ -995,6 +995,6 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Regression:** tests cover client-side WaitNamedPipe/read/write stop behavior, absence of client-side DisconnectNamedPipe, server-side disconnect ownership, per-channel close cancellation of pending reads and writes, and concurrent close during connect. Hosted CI for the latest exact code/test commit is pending.
 
-**Test corrections:** first hosted run [50612173504](https://github.com/thupra0/JARVIS/actions/runs/50612173504) found a missing helper import and an incomplete server-side test fixture; corrected. Follow-up [50612269437](https://github.com/thupra0/JARVIS/actions/runs/50612269437) found a stale assertion about the client channel's stop event; corrected in commit `117104f305d337a6827a70965689e645dbeeb778446a9af676b1507933f31bb5`. The corrected hosted run is pending.
+**Test corrections:** first hosted run [50612173504](https://github.com/thupra0/JARVIS/actions/runs/50612173504) found a missing helper import and an incomplete server-side test fixture; corrected. Follow-up [50612269437](https://github.com/thupra0/JARVIS/actions/runs/50612269437) found a stale assertion about the client channel's stop event; corrected in commit `117104f305d337a6827a70965689e645dbeeb778446a9af676b1507933f31bb5`. The corrected code/test checkpoint `3de8a439e0cb32eaff5e66f05620bf77d0a2045cb3520e18806eaa24dce9cff8` passed final hosted Windows safety-core run [50612623223](https://github.com/thupra0/JARVIS/actions/runs/50612623223): 12/12 jobs, Python 3.11–3.14 × 3, 882 full-suite tests per job, including Job Object and AppContainer CI stages. Full-history secret scan [50612623210](https://github.com/thupra0/JARVIS/actions/runs/50612623210) passed.
 
 **Remaining:** real Windows cancellation, driver completion races, service stop latency and native handle cleanup remain open under owner-approved A7 testing. No production readiness is inferred.
