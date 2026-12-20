@@ -833,3 +833,13 @@ The controller now has a reference recovery path for a persisted interrupted DIS
 Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed **12/12 jobs**, Python 3.11–3.14 × 3, with **813 full-suite tests per job**, including stale revision/new-runtime evidence binding tests.
 
 Residual risks: the Windows Hello authorizer, trusted production recovery evidence provider, TPM/anti-rollback and DPAPI key custody, installed service/Session 0 integration, owner Windows 11 acceptance and independent integrated red-team review remain open. The reference state machine is not production acceptance.
+
+
+## Absolute IPC session lifetime follow-up — 2026-12-20
+
+- The authenticated multiplexer enforces a one-hour absolute monotonic lifetime in addition to idle, message and request limits. Valid traffic does not refresh the absolute deadline.
+- Expiry closes the authenticated session and fails pending requests. The sequential Guardian service loop requires a new OS peer-identity check and HMAC handshake; no in-session rekey is used in protocol v1.
+- Disconnect cleanup removes pending pre-STARTED requests and revokes unused grants bound to the exact connection. STARTED work remains in-flight for trusted reconciliation. The Executor client does not automatically retry.
+- A new session does not inherit prior readiness; Guardian synchronizes or re-freezes before accepting new actions.
+- Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 jobs and 813 full-suite tests per job, including absolute-expiry/non-refresh and sequential accept-loop tests.
+- Residual risks: HMAC key provisioning/rotation, integrated client-process recreation, durable STARTED-action reconciliation, SCM service hosting, interruptible native handshake waits, first-instance pipe availability, owner Windows 11 acceptance and independent review remain open.
