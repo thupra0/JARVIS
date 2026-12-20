@@ -223,9 +223,9 @@ class GuardianExecutorChannel:
         self._io_stop_event.set()
         try:
             # Do not release the pipe handle while a native overlapped read or
-            # write still owns its OVERLAPPED/event/buffer state. Service-side
-            # stop events make these waits cancel and drain before the locks
-            # become available.
+            # write still owns its OVERLAPPED/event/buffer state. The private
+            # channel event and any owner stop event cancel/drain sibling I/O
+            # before the locks become available.
             with self._send_lock:
                 with self._receive_lock:
                     close_guardian_named_pipe(handle)
