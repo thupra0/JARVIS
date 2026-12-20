@@ -954,7 +954,7 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Fix:** the native write helper now accepts an optional `threading.Event`, rejects a pre-set event before issuing I/O, polls pending writes in at-most-50-ms slices, cancels the exact OVERLAPPED operation with CancelIoEx, drains completion through the bounded GetOverlappedResultEx path, and disconnects/rejects the session on stop. The Guardian handshake propagates the event to SESSION_BOOTSTRAP and SESSION_ACCEPTED. Callers without a stop event retain the existing timeout behavior.
 
-**Regression:** mocked-kernel tests verify pending-write cancellation, pre-set-stop rejection and propagation to both handshake writes. Hosted Windows safety-core and full-history secret-scan evidence will be recorded after the final test commit completes CI.
+**Regression:** mocked-kernel tests verify pending-write cancellation, pre-set-stop rejection and propagation to both handshake writes. Hosted Windows safety-core run [50610057267](https://github.com/thupra0/JARVIS/actions/runs/50610057267) passed 12/12 jobs (Python 3.11–3.14 × 3), with 871 full-suite tests per job; full-history secret scan [50610057296](https://github.com/thupra0/JARVIS/actions/runs/50610057296) passed.
 
 **Remaining:** native Windows write cancellation, completion races, service-stop latency and handle cleanup remain unverified. Active-session multiplexer write/stop concurrency also requires owner-machine acceptance and integrated service lifecycle review. Guardian remains NOT PRODUCTION-READY.
 
