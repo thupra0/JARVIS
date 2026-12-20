@@ -777,3 +777,18 @@ The worker deadline is a reference fail-closed policy. It does not forcibly stop
 - Track each successfully started thread. On any `BaseException` during worker/reader startup, set the multiplexer closed, record `MULTIPLEXER_THREAD_START_FAILED`, signal the closed event, close the channel to unblock a reader if it did start, join all started threads for a bounded second, and re-raise.
 - Added a regression that lets the first worker start, forces the second start to fail, and verifies the first worker is stopped and the channel closed.
 - Exact code/test commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3` passed hosted Windows safety-core run [50614581141](https://github.com/thupra0/JARVIS/actions/runs/50614581141): 12/12 jobs, Python 3.11–3.14 × 3, 888 full-suite tests per job. Full-history secret scan [50614581070](https://github.com/thupra0/JARVIS/actions/runs/50614581070) passed.
+
+
+## 2026-12-20 — RT-67 session synchronization did not revalidate the authoritative snapshot
+
+### Finding
+The service selected a synchronization path from an initial Guardian snapshot, but did not re-read the controller state after the peer synchronization. A concurrent state/epoch change during freeze or peer notification could leave the service continuing with a stale synchronization decision.
+
+### Fix
+- After RUNNING → FROZEN, re-read the snapshot and require FROZEN, a strictly advanced epoch and unchanged runtime ID.
+- After synchronizing an already FROZEN, DISENGAGING or DISENGAGED snapshot, require state, epoch and runtime ID to remain unchanged.
+- Abort setup with `GUARDIAN_FREEZE_STATE_NOT_CONFIRMED` or `GUARDIAN_SESSION_SYNC_STATE_CHANGED` on mismatch.
+
+### Regression
+- Simulate a freeze coordinator returning `applied=True` while the authoritative snapshot remains RUNNING; the service must close the session before processing requests.
+- Exact code/test commit `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb`; hosted CI pending.
