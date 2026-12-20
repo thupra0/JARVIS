@@ -53,9 +53,12 @@ class _DispatchExchange:
 class GuardianBoundExecutor:
     """Execute registered local handlers only after Guardian confirms STARTED.
 
-    Only READ_ONLY/IDEMPOTENT operations are admitted. The completion message
-    is an Executor attestation that its handler call returned; it is not a
-    cryptographic proof that a compromised process did not create child work.
+    Only READ_ONLY/IDEMPOTENT operations are admitted. FREEZE and SHUTDOWN
+    signal every active dispatch cancellation token; handlers must checkpoint
+    before and after side effects because Python cannot safely preempt arbitrary
+    in-flight code. The completion message is an Executor attestation that its
+    handler call returned; it is not proof that a compromised process did not
+    create child work.
     """
 
     def __init__(
