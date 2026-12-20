@@ -97,3 +97,18 @@ The human project owner makes all final decisions, including the selection of AI
 10. Never invent another AI's approval or claim to have communicated with it.
 11. For read-only reviews, identify the exact branch/commit or uploaded snapshot inspected and distinguish verified code from reported context.
 12. Do not assign an independent reviewer or treat a candidate tool as selected without the human owner's explicit decision.
+
+
+## Scoped owner delegation — 2026-12-20
+
+The owner explicitly delegated selection of the best technical design defaults for unresolved JARVIS decisions to ChatGPT on 2026-12-20. The resulting decisions are recorded in DECISIONS.md §13 and docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md.
+
+This is a scoped design-decision delegation, not a transfer of final project authority. It does not authorize an AI contributor to:
+- merge into main, rewrite history, force-push or change branch protection;
+- install services, elevate, change machine security settings or provision production secrets;
+- run individually gated native Windows test stages;
+- enable protected operations or access real browser/ERP accounts or data;
+- appoint a named external reviewer without the owner's appointment;
+- claim production readiness without the specified independent and owner-machine evidence.
+
+All existing owner-approved security invariants and approval gates remain controlling.
