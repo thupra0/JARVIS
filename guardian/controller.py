@@ -1261,6 +1261,21 @@ class GuardianController:
                 return ControllerOperationResult(False, "PERSISTENCE_UNAVAILABLE", snapshot)
             if self._disengaged_recovery is None:
                 return ControllerOperationResult(False, "DISENGAGED_RECOVERY_COORDINATOR_UNAVAILABLE", snapshot)
+            try:
+                in_flight = self._action_registry.in_flight_action_ids()
+                if type(in_flight) is not frozenset or any(
+                    type(item) is not str or not item for item in in_flight
+                ):
+                    raise TypeError("action registry returned invalid in-flight evidence")
+            except Exception:
+                return ControllerOperationResult(
+                    False, "ACTION_REGISTRY_UNAVAILABLE", snapshot
+                )
+            if in_flight:
+                return ControllerOperationResult(
+                    False, "IN_FLIGHT_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION",
+                    snapshot,
+                )
 
         try:
             decision = self._authorization.verify_disengaged_recovery(
@@ -1327,6 +1342,21 @@ class GuardianController:
                 return ControllerOperationResult(False, "STALE_DISENGAGED_RECOVERY_EVIDENCE", self._snapshot_locked())
             if self._unresolved_action_ids:
                 return ControllerOperationResult(False, "UNRESOLVED_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION", self._snapshot_locked())
+            try:
+                final_in_flight = self._action_registry.in_flight_action_ids()
+                if type(final_in_flight) is not frozenset or any(
+                    type(item) is not str or not item for item in final_in_flight
+                ):
+                    raise TypeError("action registry returned invalid in-flight evidence")
+            except Exception:
+                return ControllerOperationResult(
+                    False, "ACTION_REGISTRY_UNAVAILABLE", self._snapshot_locked()
+                )
+            if final_in_flight:
+                return ControllerOperationResult(
+                    False, "IN_FLIGHT_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION",
+                    self._snapshot_locked(),
+                )
             if not self._commit_record(
                 next_state=GuardianState.FROZEN,
                 next_epoch=self._epoch + 1,
