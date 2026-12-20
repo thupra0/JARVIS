@@ -120,9 +120,32 @@ class AuthenticatedMessageMultiplexer:
             for i in range(max_inbound_workers)
         ]
         self._reader = threading.Thread(target=self._reader_loop, name="jarvis-ipc-receive-pump", daemon=True)
-        for worker in self._workers:
-            worker.start()
-        self._reader.start()
+        started_threads: list[threading.Thread] = []
+        try:
+            for worker in self._workers:
+                worker.start()
+                started_threads.append(worker)
+            self._reader.start()
+            started_threads.append(self._reader)
+        except BaseException:
+            # A partially-started pool must not leak idle daemon workers or a
+            # receive thread after construction has failed.
+            with self._lock:
+                self._closed = True
+                self._close_reason = "MULTIPLEXER_THREAD_START_FAILED"
+            self._closed_event.set()
+            if self._reader.is_alive() and self._reader not in started_threads:
+                started_threads.append(self._reader)
+            close_channel = getattr(self._channel, "close", None)
+            if callable(close_channel):
+                try:
+                    close_channel()
+                except Exception:
+                    pass
+            for thread in started_threads:
+                if thread is not threading.current_thread():
+                    thread.join(timeout=1.0)
+            raise
 
     @staticmethod
     def _type_map(value: Mapping[str, Any], name: str, allow_empty: bool) -> dict[str, frozenset[str]]:
