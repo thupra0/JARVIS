@@ -961,20 +961,20 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 ## RT-61 — Established channel close could race pending overlapped I/O
 
-**Severity: Medium (shutdown reliability / native handle lifetime; fail-closed). Status: Reference synchronization and regression tests implemented; hosted CI pending; native owner-machine acceptance OPEN.**
+**Severity: Medium (shutdown reliability / native handle lifetime; fail-closed). Status: Reference synchronization and regression tests implemented; hosted Windows CI PASSED; native owner-machine acceptance OPEN.**
 
 **Finding:** The service loop closes the multiplexer on stop. Before this change, the authenticated server channel did not retain the service stop event after the handshake, and `GuardianExecutorChannel.close()` closed the pipe handle without waiting for its send/receive critical sections. A pending native read/write could therefore overlap handle close, weakening the guarantee that OVERLAPPED/event/buffer state is drained before release.
 
 **Fix:** The server channel now retains the service stop event and propagates it into active-session reads/writes. `close()` first prevents new operations, then waits for send and receive locks in a fixed order before closing the native handle. Send/receive failure paths initiate close only after releasing their own lock. Concurrent close callers wait for the first teardown to complete.
 
-**Regression:** mocked channel tests assert the service stop event reaches active reads and writes and that the pipe handle is closed only after the pending receive exits. The first hosted run [50610297278](https://github.com/thupra0/JARVIS/actions/runs/50610297278) found a test-only assertion against a nonexistent public `closed` property; the assertion was corrected to inspect the channel's internal `_closed` state. Corrected commit `974e1edf0bc39bfb5ff8f375c8012806efeaf3c2cd31de8a925a6f1e683fc9db` is undergoing hosted CI.
+**Regression:** mocked channel tests assert the service stop event reaches active reads and writes and that the pipe handle is closed only after the pending receive exits. The first hosted run [50610297278](https://github.com/thupra0/JARVIS/actions/runs/50610297278) found a test-only assertion against a nonexistent public `closed` property; the assertion was corrected to inspect the channel's internal `_closed` state. Corrected commit `974e1edf0bc39bfb5ff8f375c8012806efeaf3c2cd31de8a925a6f1e683fc9db` passed hosted Windows safety-core run [50610444079](https://github.com/thupra0/JARVIS/actions/runs/50610444079): 12/12 jobs. Full-history secret scan [50610444086](https://github.com/thupra0/JARVIS/actions/runs/50610444086) passed.
 
 **Remaining:** real Windows overlapped-I/O cancellation, normal-completion-vs-cancel races, handle cleanup and installed SCM stop behavior require the owner-approved A7 native test on Windows 11. This does not authorize service installation or production readiness.
 
 
 ## RT-62 — DISENGAGED recovery did not independently check live action registry
 
-**Severity: Medium (recovery correctness; fail-closed). Status: Reference guard and regression tests implemented; hosted CI pending; production recovery acceptance OPEN.**
+**Severity: Medium (recovery correctness; fail-closed). Status: Reference guard and regression tests implemented; hosted Windows CI PASSED; production recovery acceptance OPEN.**
 
 **Finding:** The DISENGAGED recovery path required the unresolved-action marker to be empty and trusted evidence to claim all actions reconciled, but it did not independently query `GuardianActionRegistry.in_flight_action_ids()`. The normal lifecycle should keep these aligned, but a stale/missing unresolved marker or registry inconsistency could otherwise allow recovery to proceed without the controller itself checking live registry state.
 
@@ -993,7 +993,7 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Fix:** Each channel now owns a private close event; its read/write helpers combine that event with the owning service/client stop event. Channel close sets only its private event, cancels sibling I/O, drains completion, then closes the handle. Client and server read/write paths explicitly distinguish whether `DisconnectNamedPipe` is valid. Executor client close also interrupts connection setup without holding its lock across the handshake.
 
-**Regression:** tests cover client-side WaitNamedPipe/read/write stop behavior, absence of client-side DisconnectNamedPipe, server-side disconnect ownership, per-channel close cancellation of pending reads and writes, and concurrent close during connect. Hosted CI for the latest exact code/test commit is pending.
+**Regression:** tests cover client-side WaitNamedPipe/read/write stop behavior, absence of client-side DisconnectNamedPipe, server-side disconnect ownership, per-channel close cancellation of pending reads and writes, and concurrent close during connect. Corrected checkpoint `3de8a439e0cb32eaff5e66f05620bf77d0a2045cb3520e18806eaa24dce9cff8` passed hosted Windows safety-core run [50612623223](https://github.com/thupra0/JARVIS/actions/runs/50612623223): 12/12 jobs, Python 3.11–3.14 × 3, 882 full-suite tests per job. Full-history secret scan [50612623210](https://github.com/thupra0/JARVIS/actions/runs/50612623210) passed.
 
 **Test corrections:** first hosted run [50612173504](https://github.com/thupra0/JARVIS/actions/runs/50612173504) found a missing helper import and an incomplete server-side test fixture; corrected. Follow-up [50612269437](https://github.com/thupra0/JARVIS/actions/runs/50612269437) found a stale assertion about the client channel's stop event; corrected in commit `117104f305d337a6827a70965689e645dbeeb778446a9af676b1507933f31bb5`. The corrected code/test checkpoint `3de8a439e0cb32eaff5e66f05620bf77d0a2045cb3520e18806eaa24dce9cff8` passed final hosted Windows safety-core run [50612623223](https://github.com/thupra0/JARVIS/actions/runs/50612623223): 12/12 jobs, Python 3.11–3.14 × 3, 882 full-suite tests per job, including Job Object and AppContainer CI stages. Full-history secret scan [50612623210](https://github.com/thupra0/JARVIS/actions/runs/50612623210) passed.
 
@@ -1047,4 +1047,19 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Regression:** a freeze coordinator claims success but the authoritative snapshot remains RUNNING; the service must fail closed. Exact checkpoint `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb` passed hosted Windows safety-core run [50614930437](https://github.com/thupra0/JARVIS/actions/runs/50614930437): 12/12 jobs, 889 full-suite tests per job. Full-history secret scan [50614930428](https://github.com/thupra0/JARVIS/actions/runs/50614930428) passed.
 
-**RT-65 follow-up:** connection-revocation failure now attempts a Guardian freeze unconditionally and verifies the post-attempt state is not RUNNING. Regression asserts the freeze attempt. Exact checkpoint `dec846d009516e88cdca7cbe3020fbd2d16cea4d5536cacd9091d501622f256d`; hosted safety-core run [50615385889](https://github.com/thupra0/JARVIS/actions/runs/50615385889) pending; full-history scan [50615385909](https://github.com/thupra0/JARVIS/actions/runs/50615385909) passed.
+**RT-65 follow-up:** connection-revocation failure now attempts a Guardian freeze unconditionally and verifies the post-attempt state is not RUNNING. Regression asserts the freeze attempt. Exact checkpoint `dec846d009516e88cdca7cbe3020fbd2d16cea4d5536cacd9091d501622f256d`; hosted safety-core run [50615385889](https://github.com/thupra0/JARVIS/actions/runs/50615385889) passed 12/12 jobs, Python 3.11–3.14 × 3, 889 full-suite tests per job; full-history scan [50615385909](https://github.com/thupra0/JARVIS/actions/runs/50615385909) passed.
+
+
+## RT-68 — Generic worker launch used post-return Job Object assignment
+
+**Severity: High (process containment / creator-death window). Status: Deterministic post-return gap fixed in the reference adapter; hosted Windows CI PASSED; production acceptance OPEN.**
+
+**Finding:** The generic `WindowsJobSupervisor.launch()` path created a suspended process with `CreateProcessW`, then called `AssignProcessToJobObject` after the API returned. If Guardian died in that interval, the suspended child could remain outside the Job Object. The AppContainer launch path already used `PROC_THREAD_ATTRIBUTE_JOB_LIST`, but the generic path did not.
+
+**Fix:** Generic launch now supplies `PROC_THREAD_ATTRIBUTE_JOB_LIST` during `CreateProcessW`, registers the original process/thread handles before resumption, verifies `IsProcessInJob` through the retained process handle, and resumes only after verification. Both generic and AppContainer launch paths now use creation-time assignment. A shared failed-launch cleanup helper preserves unresolved process/thread handles for retry. The old generic post-return `AssignProcessToJobObject` call is removed.
+
+**Regression:** `test_generic_launch_uses_creation_time_job_list_before_resume` verifies the attribute, exact Job Object handle, membership check and handle registration all occur before resume. The hosted failure-path harness now injects a negative membership result and verifies the suspended child is terminated, waited and reaped, instead of mocking the removed `AssignProcessToJobObject` call.
+
+**Hosted evidence:** exact code/test checkpoint `1f12fef18fd25af46e96152b6935b03e34d2c0c9aa924961dd0e59d21305cecc` passed [run 1400](https://github.com/thupra0/JARVIS/actions/runs/50626145334): 12/12 Windows/Python jobs, Python 3.11–3.14 × 3, 890 full-suite tests per job. The supervisor adapter, 6-test failure-path harness and AppContainer probes passed. Full-history secret scan [50626145328](https://github.com/thupra0/JARVIS/actions/runs/50626145328) passed.
+
+**Remaining:** creator termination while inside `CreateProcessW`/JOB_LIST remains unresolved. This change does not establish a general API atomicity guarantee, complete descendant accounting, external handle theft/inheritance resistance, or protection against alternate process-creation routes. The supervisor remains unintegrated with GuardianController and the installed SCM service. Owner Windows 11 acceptance and independent human security review remain mandatory. No protected action is enabled; Guardian remains NOT PRODUCTION-READY.
