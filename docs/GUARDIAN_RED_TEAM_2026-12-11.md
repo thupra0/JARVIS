@@ -998,3 +998,16 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Test corrections:** first hosted run [50612173504](https://github.com/thupra0/JARVIS/actions/runs/50612173504) found a missing helper import and an incomplete server-side test fixture; corrected. Follow-up [50612269437](https://github.com/thupra0/JARVIS/actions/runs/50612269437) found a stale assertion about the client channel's stop event; corrected in commit `117104f305d337a6827a70965689e645dbeeb778446a9af676b1507933f31bb5`. The corrected code/test checkpoint `3de8a439e0cb32eaff5e66f05620bf77d0a2045cb3520e18806eaa24dce9cff8` passed final hosted Windows safety-core run [50612623223](https://github.com/thupra0/JARVIS/actions/runs/50612623223): 12/12 jobs, Python 3.11–3.14 × 3, 882 full-suite tests per job, including Job Object and AppContainer CI stages. Full-history secret scan [50612623210](https://github.com/thupra0/JARVIS/actions/runs/50612623210) passed.
 
 **Remaining:** real Windows cancellation, driver completion races, service stop latency and native handle cleanup remain open under owner-approved A7 testing. No production readiness is inferred.
+
+
+## RT-64 — Inbound handler workers could outlive an authenticated session
+
+**Severity: Medium (session isolation / resource exhaustion). Status: Bounded drain API and service fatal-stop gate implemented; hosted CI pending; native integration acceptance OPEN.**
+
+**Finding:** Multiplexer close shut down the channel and queued stop sentinels but did not join handler workers. A handler already running could remain alive after `serve_next_connection` returned, while the service accepted a new authenticated session. Repeated stuck handlers could accumulate across sessions.
+
+**Fix:** Add a monotonic-deadline `wait_threads_stopped()` for the reader and inbound workers. After revoking the old connection and closing its channel, the service waits up to five seconds. If drain cannot be proven, it latches fatal shutdown, sets the service stop event and rejects all subsequent sessions on that service instance. No thread is force-killed.
+
+**Regression:** tests cover a blocked handler, a later successful drain, and service refusal to create a second endpoint after a drain timeout. Exact code/test commit `0c745019e748c4512f1b7f1242a83adf09956645bf993547aaca0a4f2070d49c`; hosted CI pending.
+
+**Remaining:** an uncooperative Python handler cannot be forcibly stopped; the process-level supervisor and production service lifecycle must handle that case. Native SCM acceptance, same-user flood tests and owner Windows 11 validation remain open.
