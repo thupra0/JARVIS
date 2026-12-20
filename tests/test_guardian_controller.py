@@ -392,7 +392,7 @@ class GuardianControllerTests(unittest.TestCase):
         result = controller.verify_shutdown()
         self.assertEqual(result.decision, ShutdownDecision.INCOMPLETE)
         self.assertEqual(
-            result.reason_code, "INTERRUPTED_SHUTDOWN_RECOVERY_NOT_IMPLEMENTED"
+            result.reason_code, "INTERRUPTED_SHUTDOWN_RECOVERY_REQUIRED"
         )
         self.assertEqual(provider.calls, 0)
         self.assertEqual(controller.state, GuardianState.DISENGAGING)
