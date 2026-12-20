@@ -669,3 +669,18 @@ RT-57 made pending Guardian-side native pipe connects and reads stop-aware, but 
 
 ### Limits
 The tests are mocked-kernel tests, not real Windows named-pipe acceptance. They do not establish kernel cancellation timing, service stop latency, or handle cleanup on the owner's Windows 11 machine. Active-session write/stop concurrency still needs native acceptance and integrated service lifecycle review. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-61 established-channel stop teardown
+
+### Finding
+RT-60 made handshake writes stop-aware, but after SESSION_ACCEPTED the `GuardianExecutorChannel` did not retain the service stop event. The active multiplexer could therefore be closed by the service loop while its reader/writer still had native overlapped I/O in progress. `close()` also closed the pipe handle without synchronizing with the channel's send/receive locks.
+
+### Changes
+- `guardian/windows_ipc.py`: add an optional service stop event to the server-side channel; propagate it into active `read_guardian_pipe_message()` and `write_guardian_pipe_message()` calls. The client-side channel remains unchanged by default.
+- Refactor send/receive error paths so they release their I/O lock before initiating close.
+- `close()` marks the channel closed to new operations, then acquires send and receive locks in a fixed order before releasing the native pipe handle. A completion event makes concurrent close callers wait for the first teardown to finish.
+- `tests/test_guardian_windows_ipc.py`: add tests for active duplex stop-event propagation and verify the pipe handle is closed only after a pending receive exits.
+
+### Limits
+This is reference-path synchronization plus mocked I/O tests. It does not prove native cancellation timing, kernel completion races, handle cleanup, or SCM stop behavior on the owner's Windows 11 machine. Hosted CI for the exact test commit remains pending at this checkpoint. Guardian remains NOT PRODUCTION-READY.
