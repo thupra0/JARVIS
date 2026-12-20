@@ -248,7 +248,7 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 
 ## Final checkpoint — 2026-12-20
 
-- Latest branch HEAD: `316dd4eff644718375f68d4892f5f60c753717f5ccbc92154ad87f72ba65c35e` on `chatgpt-work`.
+- Source/test checkpoint: `796a12bf0a2b8511d9423db8d047a54f6c91d9075ffc9922ef97b4881f0198a1` on `chatgpt-work`; subsequent changes in this checkpoint are documentation-only.
 - Safety-core code/test checkpoint `796a12bf0a2b8511d9423db8d047a54f6c91d9075ffc9922ef97b4881f0198a1` passed run 50593150456: 12/12 Windows jobs, 803 full-suite tests per job.
 - Latest full-history secret scan [50593433787](https://github.com/thupra0/JARVIS/actions/runs/50593433787) passed on the final branch HEAD.
 - Compared final HEAD to the tested code checkpoint: 7 commits ahead, 0 behind, and only Markdown documentation changed after the successful safety-core run.
