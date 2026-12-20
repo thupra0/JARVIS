@@ -280,7 +280,6 @@ class WindowsJobSupervisor:
         self._pending_thread_handles: set[int] = set()
         self._suspended_thread_handles: dict[int, int] = {}
         self._max_processes = max_processes
-        self._max_job_processes = max_job_processes
         self._shutdown_requested = False
         self._termination_requested = False
         self._closed = False
@@ -864,10 +863,11 @@ class WindowsJobSupervisor:
             ),
             "QueryInformationJobObject(BasicAccountingInformation)",
         )
-        active = int(info.ActiveProcesses)
-        if active > self._max_job_processes:
-            raise RuntimeError("Job Object active-process count exceeded its configured limit")
-        return active
+        # A rejected association can temporarily increment ActiveProcesses
+        # until that process exits and all references are released. Treat any
+        # nonzero value as not-yet-empty; do not turn this transient into a
+        # permanent cleanup failure.
+        return int(info.ActiveProcesses)
 
     def _reap_signalled_process_handles_locked(self) -> bool:
         """Close exited direct-worker handles so Job Object accounting can drain."""
