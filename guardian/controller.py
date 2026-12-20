@@ -494,6 +494,16 @@ class GuardianController:
                 # latch. A FREEZE that wins the signal lock first prevents the
                 # start; a start that wins first is ordered before FREEZE.
                 with self._emergency_signal_lock:
+                    # Persistence/audit work above can take time. Re-check the
+                    # authenticated session deadline at the actual STARTED
+                    # linearization boundary, immediately before registry start.
+                    if (
+                        executor.expires_at_monotonic is not None
+                        and time.monotonic() >= executor.expires_at_monotonic
+                    ):
+                        return ControllerOperationResult(
+                            False, "EXECUTOR_SESSION_EXPIRED", self._snapshot_locked()
+                        )
                     if self._emergency_freeze_latch.is_set():
                         return ControllerOperationResult(
                             False, "ACTION_GATE_CLOSED", self._snapshot_locked()
