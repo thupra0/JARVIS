@@ -486,3 +486,22 @@ Windows Job Object accounting is not interpreted while the supervisor still reta
 - `tests/test_interrupted_shutdown_recovery.py`: `704b9c6b280819d9b124ab429d4569c97644ec0544d24fc34a8e2feeaa6ade14`.
 - `tests/test_guardian_controller.py`: `e6a4dcc9135996d89237636edf070d3fa3c4d629433623eb5b7112bd4caf63ff`.
 - Final tested source/test checkpoint: `704b9c6b280819d9b124ab429d4569c97644ec0544d24fc34a8e2feeaa6ade14`, run 50594521845 (12/12 jobs, 813 tests/job). Later commits in this log section are documentation-only.
+
+
+## 2026-12-20 — F8 absolute IPC session lifetime verification
+
+### Inspected
+- `ipc/multiplexer.py`: default one-hour absolute lifetime, monotonic deadline, expiry checks on requests/writes/reads/dispatch, pending request failure and close reason.
+- `guardian/windows_ipc_service.py`: passes the one-hour default, sequential `serve_forever()` accept loop, fresh pipe + OS identity/HMAC handshake, and new-session readiness synchronization.
+- `executor/windows_client.py`: client uses the same lifetime and closes on transport/session failure; no automatic retry.
+- `guardian/action_gateway.py`: disconnect removes pending pre-STARTED requests and revokes the exact connection's unused grants; STARTED work is preserved for reconciliation.
+- `guardian/controller.py` and `guardian/capabilities.py`: exact connection grant revocation and STARTED boundary semantics.
+- `tests/test_ipc_multiplexer.py` and `tests/test_guardian_windows_ipc_service.py`: absolute lifetime, no-refresh, expiry and sequential accept-loop tests.
+
+### Result
+- F8 reference policy is implemented: one-hour absolute session lifetime plus idle/message bounds; expiry forces a fresh OS-authenticated/HMAC session; no in-session rekey and no automatic action retry.
+- On disconnect, unused grants and unstarted pending requests are revoked/removed; STARTED work remains in-flight for trusted reconciliation.
+- Hosted run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 Windows jobs and 813 full-suite tests per job, including these IPC lifetime/service tests.
+
+### Remaining
+- Production HMAC key provisioning/rotation, integrated client-process recreation, durable reconciliation of already-STARTED work, SCM service hosting, interruptible native handshake waits, persistent first-instance pipe availability, and owner Windows 11 acceptance.
