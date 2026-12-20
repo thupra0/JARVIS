@@ -493,7 +493,7 @@ class GuardianBoundExecutorTests(unittest.TestCase):
             return b"late-result"
 
         short_proposal = OperationProposal(
-            "files.read", 1, {"path": r"C:\\safe\\readme.txt"}, 500, 512
+            "files.read", 1, {"path": r"C:\safe\readme.txt"}, 500, 512
         )
         result = self.runtime(slow_handler).dispatch(short_proposal)
         self.assertEqual(result.status, DispatchStatus.AUTHORITY_UNRESOLVED)
