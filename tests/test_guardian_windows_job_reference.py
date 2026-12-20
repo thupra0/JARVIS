@@ -380,6 +380,33 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
 
+    def test_close_terminates_job_but_retains_handle_when_accounting_query_fails(self):
+        supervisor = self.make_supervisor()
+        with patch.object(
+            windows_job.kernel32, "QueryInformationJobObject", return_value=0
+        ), patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ) as terminate, patch.object(
+            windows_job.kernel32, "CloseHandle"
+        ) as close_handle:
+            with self.assertRaises(OSError):
+                supervisor.close()
+            terminate.assert_called_once_with(101, 1)
+            close_handle.assert_not_called()
+            self.assertEqual(supervisor._job, 101)
+            self.assertTrue(supervisor._termination_requested)
+
+        with patch.object(
+            windows_job.kernel32, "QueryInformationJobObject",
+            side_effect=lambda job, info_class, buffer, size, returned: (
+                setattr(buffer._obj, "ActiveProcesses", 0) or 1
+            ),
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
+            supervisor.close()
+        self.assertIsNone(supervisor._job)
+
     def test_close_retains_job_handle_when_descendants_cannot_be_verified_exited(self):
         supervisor = self.make_supervisor()
         self.launch_mocked_processes(supervisor, 1)
