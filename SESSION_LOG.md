@@ -692,3 +692,21 @@ The first hosted run [50610297278](https://github.com/thupra0/JARVIS/actions/run
 
 ### Limits
 This is reference-path synchronization plus mocked I/O tests. It does not prove native cancellation timing, kernel completion races, handle cleanup, or SCM stop behavior on the owner's Windows 11 machine. Native Windows A7 acceptance remains open. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-62 DISENGAGED recovery missed live action registry state
+
+### Finding
+`GuardianController._recover_disengaged_once()` checked the durable/in-memory unresolved-action marker and trusted recovery evidence, but unlike interrupted-DISENGAGING recovery and final shutdown verification it did not independently query `GuardianActionRegistry.in_flight_action_ids()`. The normal lifecycle keeps these sources aligned, but a registry inconsistency or an action appearing while external evidence is collected could otherwise be hidden by an empty unresolved marker.
+
+### Fix
+- Query and validate the exact `frozenset[str]` in-flight registry before human recovery authorization and evidence collection. Any live entry blocks recovery; provider/query/type errors return `ACTION_REGISTRY_UNAVAILABLE`.
+- Re-query immediately before committing DISENGAGED → FROZEN. A newly appearing action or registry failure prevents the transition.
+- Preserve the existing master-password-only DISENGAGED recovery path; this does not authorize normal RESUME or open the action gate.
+
+### Regression
+- `tests/test_disengaged_recovery.py`: cover an in-flight entry with an empty unresolved marker, registry failure, and a new in-flight entry injected during evidence collection.
+- Exact code/test commit: `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840`. Hosted Windows CI and full-history scan were pending at this checkpoint.
+
+### Limits
+The action registry is still an in-process reference component; the production trusted evidence coordinator, protected state/key custody, durable attempt guard and Windows 11 acceptance are unimplemented. Guardian remains NOT PRODUCTION-READY.
