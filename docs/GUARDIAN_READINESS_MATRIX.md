@@ -94,4 +94,4 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 
 ## 2026-12-20 — RT-66 partial thread-start cleanup
 
-- Multiplexer constructor now closes and joins partially started threads if a later thread start fails. Regression added; hosted CI pending for commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3`.
+- Multiplexer constructor now closes and joins partially started threads if a later thread start fails. Hosted Windows run [50614581141](https://github.com/thupra0/JARVIS/actions/runs/50614581141) passed 12/12 jobs, 888 full-suite tests per job; full-history scan [50614581070](https://github.com/thupra0/JARVIS/actions/runs/50614581070) passed.
