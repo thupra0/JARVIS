@@ -612,4 +612,4 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Check the Guardian action registry for in-flight IDs before master recovery authorization/evidence collection; fail closed on registry errors or any live entry.
 - [x] Recheck the registry immediately before committing DISENGAGED → FROZEN, in addition to the durable unresolved-action marker.
 - [x] Add regressions for a stranded registry entry, registry query failure and an in-flight entry appearing during evidence collection.
-- [ ] Hosted CI for exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840` is pending; native/production recovery evidence remains unimplemented.
+- [x] Hosted Windows safety-core run [50611157485](https://github.com/thupra0/JARVIS/actions/runs/50611157485) passed 12/12 jobs, Python 3.11–3.14 × 3, with 877 full-suite tests per job; focused recovery tests passed. Full-history secret scan [50611157544](https://github.com/thupra0/JARVIS/actions/runs/50611157544) passed. Native/production recovery evidence remains unimplemented.
