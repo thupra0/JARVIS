@@ -223,3 +223,13 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Creator-death races, independent handle theft/inheritance, breakaway and alternate process-creation routes, installed-service DACLs, Session 0 integration and owner Windows 11 acceptance remain open.
 - Hosted CI is not owner-laptop acceptance and does not approve local harness stages, native IPC A0–A8, service installation/elevation or protected actions.
 - No production operation was enabled; default Guardian/Executor registries remain empty. Guardian remains **NOT PRODUCTION-READY**.
+
+
+## 2026-12-20 — Exact OS-bound Executor capability principal
+
+- `guardian/windows_ipc.py` now derives a versioned Executor principal ID from the OS-verified peer identity: role, user SID, AppContainer SID, integrity RID, AppContainer flag, PID, process-creation FILETIME and session ID.
+- The Windows IPC handshake creates `AuthenticatedExecutorConnection` only after OS peer verification and HMAC proof; its random connection ID remains separate. The capability ledger binds both principal ID and connection ID, in addition to request ID, operation/schema, canonical action digest, Guardian runtime, state epoch, expiry and one-use token.
+- The ledger atomically consumes/reserves a grant before the serialized STARTED boundary. The Executor client consumes its local grant before sending and does not retry an ambiguous send.
+- Added regression tests proving the principal digest changes when the process instance, user/AppContainer SID, integrity, AppContainer flag or session changes, and rejects missing process-instance identity.
+- Hosted Windows safety-core run [50591946174](https://github.com/thupra0/JARVIS/actions/runs/50591946174): **12/12 jobs passed**, Python 3.11–3.14 × 3; **797 full-suite tests per job**. Focused authenticated Windows IPC handshake tests passed.
+- This closes the reference capability-binding implementation gap, not production acceptance. Installed-service/Session 0 identity provisioning, HMAC key provisioning/rotation, handle duplication/inheritance review and the full zero-side-effect matrix remain open.
