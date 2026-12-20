@@ -1035,3 +1035,14 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Fix:** Track successfully started threads; on startup failure mark the partial object closed, signal closure, close the channel, join every started thread within a bounded second, then re-raise.
 
 **Regression:** force the second worker start to fail and verify the first worker exits and the channel closes. Exact checkpoint `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3` passed hosted Windows safety-core run [50614581141](https://github.com/thupra0/JARVIS/actions/runs/50614581141): 12/12 jobs, 888 full-suite tests per job. Full-history secret scan [50614581070](https://github.com/thupra0/JARVIS/actions/runs/50614581070) passed.
+
+
+## RT-67 — Session setup did not revalidate Guardian state after peer synchronization
+
+**Severity: Medium (state/epoch synchronization correctness). Status: Post-sync state guard and regression implemented; hosted CI pending.**
+
+**Finding:** The service selected its initial freeze/peer synchronization path from one Guardian snapshot but did not verify that the authoritative state, epoch and runtime identity still matched after synchronization completed. A concurrent transition could leave session setup proceeding from stale state evidence.
+
+**Fix:** After RUNNING → FROZEN, require a fresh snapshot showing FROZEN, an advanced epoch and the same runtime ID. After synchronizing FROZEN or terminal states, require state, epoch and runtime ID to remain unchanged. Abort setup on any mismatch.
+
+**Regression:** a freeze coordinator claims success but the authoritative snapshot remains RUNNING; the service must fail closed. Exact checkpoint `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb`; hosted CI pending.
