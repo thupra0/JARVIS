@@ -915,7 +915,7 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Windows API constraint:** CancelIoEx only requests cancellation; completion can still be normal, cancelled or another failure. The code therefore drains and inspects the actual completion before releasing the operation state. See Microsoft Learn: [CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex), [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex), and [Canceling Pending I/O Operations](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations).
 
-**Remaining:** tests use mocked kernel calls, not a real named pipe or SCM service. Owner-approved O4/A7 tests must request stop during real connect and HELLO/SESSION_READY waits and measure stop latency, cancellation races and handle cleanup on Windows 11. Native pipe writes remain bounded by their existing timeout but are not yet stop-event-interruptible. No production readiness is inferred.
+**Remaining:** tests use mocked kernel calls, not a real named pipe or SCM service. Owner-approved O4/A7 tests must request stop during real connect, HELLO/SESSION_READY reads and SESSION_BOOTSTRAP/SESSION_ACCEPTED writes, then measure stop latency, cancellation races and handle cleanup on Windows 11. No production readiness is inferred.
 
 ## RT-58 — Pipe identity-query failures skipped peer admission accounting
 
@@ -944,3 +944,16 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Evidence:** final hosted Windows safety-core run [50606454318](https://github.com/thupra0/JARVIS/actions/runs/50606454318) passed 12/12 jobs (Python 3.11–3.14 × 3), with 869 full-suite tests per job, compileall and existing Windows harness stages. The ordering test waits for the reader to receive both frames before asserting the second handler cannot overtake the first. Full-history secret scan [50606454347](https://github.com/thupra0/JARVIS/actions/runs/50606454347) passed.
 
 **Remaining:** native pipe ordering and installed-service behavior are not tested on the owner's machine. This closes a reference dispatcher ordering ambiguity only; it does not establish production IPC, same-user isolation, service availability or protected-action readiness.
+
+
+## RT-60 — Guardian pipe writes ignored service stop
+
+**Severity: Low/Medium (shutdown availability; fail-closed). Status: Reference implementation and mocked regression tests complete; native owner-machine acceptance OPEN.**
+
+**Root cause:** RT-57 propagated the service stop event through Guardian-side ConnectNamedPipe, HELLO and SESSION_READY reads, but `write_guardian_pipe_message()` still waited only for its configured timeout. A blocked SESSION_BOOTSTRAP or SESSION_ACCEPTED write could therefore delay a service stop.
+
+**Fix:** the native write helper now accepts an optional `threading.Event`, rejects a pre-set event before issuing I/O, polls pending writes in at-most-50-ms slices, cancels the exact OVERLAPPED operation with CancelIoEx, drains completion through the bounded GetOverlappedResultEx path, and disconnects/rejects the session on stop. The Guardian handshake propagates the event to SESSION_BOOTSTRAP and SESSION_ACCEPTED. Callers without a stop event retain the existing timeout behavior.
+
+**Regression:** mocked-kernel tests verify pending-write cancellation, pre-set-stop rejection and propagation to both handshake writes. Hosted Windows safety-core and full-history secret-scan evidence will be recorded after the final test commit completes CI.
+
+**Remaining:** native Windows write cancellation, completion races, service-stop latency and handle cleanup remain unverified. Active-session multiplexer write/stop concurrency also requires owner-machine acceptance and integrated service lifecycle review. Guardian remains NOT PRODUCTION-READY.
