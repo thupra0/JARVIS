@@ -2161,5 +2161,49 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         admission.assert_called_once_with(0, 0, 0)
 
 
+    def test_process_creation_time_query_failure_consumes_partial_identity_budget(self):
+        admission = Mock(return_value=True)
+        expected_pid = self.expected.process_id
+        expected_session = self.expected.session_id
+
+        class FakeKernel:
+            def GetNamedPipeClientProcessId(self, _handle, pointer):
+                ctypes.cast(pointer, ctypes.POINTER(ctypes.c_ulong)).contents.value = expected_pid
+                return 1
+
+            def GetNamedPipeClientSessionId(self, _handle, pointer):
+                ctypes.cast(pointer, ctypes.POINTER(ctypes.c_ulong)).contents.value = expected_session
+                return 1
+
+            def OpenProcess(self, *_args):
+                return 99
+
+            def GetProcessId(self, _handle):
+                return expected_pid
+
+            def CloseHandle(self, *_args):
+                return 1
+
+        with (
+            patch(
+                "guardian.windows_identity._windows_api",
+                return_value=(FakeKernel(), None),
+            ),
+            patch(
+                "guardian.windows_identity.get_process_creation_time_100ns",
+                side_effect=WindowsPeerIdentityError("PROCESS_CREATION_TIME_QUERY_FAILED"),
+            ),
+        ):
+            from guardian.windows_identity import verify_named_pipe_client_process
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PROCESS_CREATION_TIME_QUERY_FAILED"
+            ):
+                verify_named_pipe_client_process(
+                    123, self.expected, preflight_admission=admission
+                )
+
+        admission.assert_called_once_with(expected_pid, 0, expected_session)
+
+
 if __name__ == "__main__":
     unittest.main()
