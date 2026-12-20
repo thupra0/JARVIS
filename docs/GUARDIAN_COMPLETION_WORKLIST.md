@@ -134,12 +134,14 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [x] Separate owner-authorised maintenance concept.
 - [x] Reference scrypt master-recovery-password verifier adapter and direct unit tests exist (`guardian/recovery_password.py`, `tests/test_recovery_password.py`).
 - [ ] Implement the protected Windows credential store, enrollment and durable cross-process attempt guard.
-- [ ] Implement production crash recovery.
+- [x] Implement reference interrupted-DISENGAGING recovery state machine: separate human authorization/evidence ports, exact runtime/epoch/revision binding, unresolved/in-flight action rejection, and atomic transition to a new FROZEN runtime with action gate closed.
+- [ ] Implement production Windows Hello recovery authorizer and trusted evidence coordinator for process/descendant/handle state, anti-rollback, capability/session revocation and Core/Executor identity renewal.
+- [ ] Integrate recovery with the installed Guardian service and verify owner Windows 11 restart/power-loss behaviour.
 - [ ] Test corrupted state and interrupted updates.
 - [ ] Implement authorised maintenance and uninstall procedures.
 - [ ] Verify recovery never silently re-enables automation.
 
-**Evidence / boundary:** controller logic forces ordinary RUNNING/FROZEN startup into FROZEN and keeps interrupted DISENGAGING blocked; DISENGAGED recovery requires a separate human-authorised recovery path and evidence. SQLite backup/recovery candidates exist. There is no approved production first-install/recovery workflow, complete consumed/started-action recovery across crashes, protected authoritative state, service installer/updater, maintenance executable or uninstall flow. Corrupt/missing/ambiguous state must remain fail-closed.
+**Evidence / boundary:** controller logic forces ordinary RUNNING/FROZEN startup into FROZEN. Interrupted DISENGAGING now has a reference recovery method that requires separate human authorization, exact revision-bound evidence, no queued/in-flight/unresolved actions, all workers/descendants/handles accounted for, integrity/anti-rollback, old capability/session invalidation and fresh Core/Executor identities; it can commit only a new FROZEN runtime. Hosted run 50594175934 passed 12/12 Windows jobs and 812 full-suite tests per job. The production authorizer/evidence provider, protected authoritative state, complete consumed/started-action recovery, service installer/updater, maintenance executable and uninstall flow remain open. DISENGAGED recovery remains a separate master-credential path. Corrupt/missing/ambiguous state must remain fail-closed.
 
 # 8. Full security testing and red-teaming
 
@@ -156,7 +158,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [ ] Recovery and persistence attacks.
 - [ ] Full Windows 11 laptop acceptance testing.
 
-**Evidence / boundary:** existing tests include authenticated-frame tampering/replay/sequence checks, identity contract checks, AppContainer access probes, a same-user full-trust pipe connection attempt, pre-HELLO process-token rejection, gateway authorization/replay/connection-binding tests, the FREEZE/STARTED race, lost-acknowledgement handling, Job Object harnesses and recovery tests. The 749-test suite passed on all 12 hosted Windows/Python jobs in run 1124. The existing `tests/test_recovery_password.py` (12 tests) and `tests/test_disengaged_recovery.py` cover the master recovery verifier and controller recovery paths; a redundant duplicate test file was removed. The checklist remains open because the entire attack matrix is not complete and hosted CI is not local Windows 11 acceptance. Same-user attacker coverage is finite and must not be overstated. Connection-flood/rate-limit testing and a full integrated independent red-team review remain required.
+**Evidence / boundary:** existing tests include authenticated-frame tampering/replay/sequence checks, identity contract checks, AppContainer access probes, a same-user full-trust pipe connection attempt, pre-HELLO process-token rejection, gateway authorization/replay/connection-binding tests, the FREEZE/STARTED race, lost-acknowledgement handling, Job Object harnesses and recovery tests. The latest hosted Windows safety-core run 50594175934 passed 12/12 jobs (Python 3.11–3.14 × 3), with 812 full-suite tests per job; it includes the interrupted-shutdown recovery state-machine tests. The existing `tests/test_recovery_password.py` (12 tests) and `tests/test_disengaged_recovery.py` cover the master recovery verifier and controller recovery paths; a redundant duplicate test file was removed. The checklist remains open because the entire attack matrix is not complete and hosted CI is not local Windows 11 acceptance. Same-user attacker coverage is finite and must not be overstated. Connection-flood/rate-limit testing and a full integrated independent red-team review remain required.
 
 # 9. Guardian security scanner in the HUD
 
