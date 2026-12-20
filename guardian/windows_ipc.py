@@ -273,8 +273,11 @@ def accept_guardian_executor_channel(
                 "session_id_hex": session_id.hex(),
             },
         )
+        bootstrap_write_options = {"timeout_ms": timeout_ms}
+        if stop_event is not None:
+            bootstrap_write_options["stop_event"] = stop_event
         write_guardian_pipe_message(
-            pipe_handle, encode_frame(bootstrap), timeout_ms=timeout_ms
+            pipe_handle, encode_frame(bootstrap), **bootstrap_write_options
         )
 
         ready_options = {"timeout_ms": timeout_ms}
@@ -305,8 +308,11 @@ def accept_guardian_executor_channel(
                 {"protocol_version": 1, "connection_id": connection_id},
             )
         )
+        accepted_write_options = {"timeout_ms": timeout_ms}
+        if stop_event is not None:
+            accepted_write_options["stop_event"] = stop_event
         write_guardian_pipe_message(
-            pipe_handle, accepted, timeout_ms=timeout_ms
+            pipe_handle, accepted, **accepted_write_options
         )
         connection = AuthenticatedExecutorConnection(
             principal_id=_executor_principal_id(identity),
