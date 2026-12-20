@@ -96,5 +96,5 @@ Only complete evidence permits an atomic transition to a **new FROZEN runtime** 
 
 - Reference code: `guardian/contracts.py`, `guardian/controller.py`.
 - Regression tests: `tests/test_interrupted_shutdown_recovery.py`.
-- Hosted Windows run [50594175934](https://github.com/thupra0/JARVIS/actions/runs/50594175934): 12/12 jobs passed, Python 3.11–3.14 × 3, 812 full-suite tests per job.
+- Hosted Windows run [50594175934](https://github.com/thupra0/JARVIS/actions/runs/50594175934): 12/12 jobs passed, Python 3.11–3.14 × 3, 813 full-suite tests per job.
 - Production Windows Hello authorizer, process/descendant/handle evidence provider, TPM anti-rollback, DPAPI/key custody, service/Session 0 integration, owner Windows 11 acceptance and independent review are not implemented. The reference state machine does not make Guardian production-ready.
