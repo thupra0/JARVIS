@@ -823,6 +823,13 @@ class WindowsJobSupervisor:
         if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
             raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
         with self._lock:
+            if type(process) is not ManagedProcess:
+                raise TypeError("process must be a ManagedProcess returned by this supervisor")
+            completed = self._completed_processes.get(process._handle)
+            if completed is not None:
+                if completed[0] != process:
+                    raise ValueError("process handle does not match a completed owned process")
+                return completed[1]
             self._require_owned(process)
             result = kernel32.WaitForSingleObject(process._handle, timeout_ms)
             if result == WAIT_TIMEOUT:
