@@ -320,6 +320,10 @@ class AuthenticatedMessageMultiplexer:
                 with self._lock:
                     if self._closed:
                         return
+                # Do not dispatch work that was queued before, but only
+                # scheduled after, the absolute session deadline.
+                if not self._ensure_lifetime():
+                    return
                 request = self._validate_envelope(item)
                 response = self._validate_envelope(self._handler(request))
                 if response["request_id"] != request["request_id"]:
