@@ -251,3 +251,14 @@ Some earlier status text in this brief predates the current source tree. This re
 **Approval boundary:** this authorizes offline design, harmless disposable probes and synthetic tests of distinct AppContainer identities. It does not authorize production deployment, installation of services, elevation, enabling real automation, access to ERP/school accounts, or any test that changes system-wide security settings. No three-service topology or broad broker authority is approved.
 
 **Acceptance gate:** the prototype must demonstrate distinct OS token SIDs and expected integrity levels; deny cross-role process/handle access under a same-user standard-token attacker; authenticate both IPC directions; reject role confusion, endpoint squatting, replay and stale authorization; and fail closed on Guardian loss. Hosted CI is supplemental. Windows 11 local adversarial evidence is required before any production-readiness claim.
+
+## F8. Authenticated IPC session lifetime and key rotation
+
+**Status: OPEN.** RT-51 removes an unintended fixed wall-clock teardown and uses an idle deadline refreshed by valid inbound message progress. The multiplexer also enforces an idle read timeout and a bounded message count. The current design does not define an absolute maximum session lifetime or an in-session HMAC key-rotation/rekey policy.
+
+Owner decision required before production acceptance:
+- Should an authenticated Executor session have an absolute wall-clock lifetime in addition to the idle timeout and message-count cap?
+- If yes, should expiry require a fresh OS-authenticated reconnect, or should the protocol support an explicit authenticated rekey?
+- What should happen to pending requests, grants and ambiguous action outcomes at expiry? They must remain fail-closed and must not be automatically retried.
+
+No default lifetime, rekey interval or reconnect behavior is approved by this note. RT-51 remains prototype-level until this policy and its tests are reviewed.
