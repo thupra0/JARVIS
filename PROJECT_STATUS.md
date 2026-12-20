@@ -324,3 +324,9 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 
 - The server-side authenticated channel now carries the service stop event into active-session native reads and writes. Channel close serializes behind both I/O locks, so it does not close the pipe handle while an overlapped operation still owns local operation state. Failure-triggered close runs after releasing the corresponding I/O lock; concurrent close callers wait for teardown completion.
 - Regression tests cover stop-event propagation and close-after-read/write-drain ordering. Final hosted Windows safety-core run [50610524394](https://github.com/thupra0/JARVIS/actions/runs/50610524394) passed 12/12 jobs (Python 3.11–3.14 × 3), with 874 full-suite tests per job; full-history secret scan [50610524372](https://github.com/thupra0/JARVIS/actions/runs/50610524372) passed. Native Windows A7 acceptance remains open. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-62 DISENGAGED recovery in-flight guard
+
+- DISENGAGED master recovery now independently queries the Guardian action registry before accepting recovery authentication and again immediately before committing the new FROZEN runtime. Registry failure or any in-flight action blocks recovery even if the unresolved-action marker is empty.
+- Added regressions for an existing stranded action, unavailable registry and an action appearing during evidence collection. Hosted CI for exact test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840` is pending. Production credential storage, durable attempt guard, trusted evidence provider and Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
