@@ -556,8 +556,12 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             right.send_message(_message("NOTICE", "ordered-first"))
             self.assertTrue(first_started.wait(1))
             right.send_message(_message("NOTICE", "ordered-second"))
-            time.sleep(0.05)
-            self.assertFalse(second_started.is_set())
+            deadline = time.monotonic() + 1
+            while mux.received_count < 2 and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertEqual(mux.received_count, 2)
+            self.assertEqual(len(mux._workers), 1)
+            self.assertFalse(second_started.wait(0.05))
             release_first.set()
             self.assertTrue(second_started.wait(1))
             deadline = time.monotonic() + 1
