@@ -744,7 +744,7 @@ Native Windows A7 acceptance remains open; this remains mocked/reference IPC, no
 ### Regression
 - `tests/test_ipc_multiplexer.py`: block a handler, close the channel, prove drain returns false while the handler is blocked and true after release.
 - `tests/test_guardian_windows_ipc_service.py`: simulate an undrained worker and verify the service sets fatal shutdown and does not create a second endpoint.
-- Exact code/test commit `0c745019e748c4512f1b7f1242a83adf09956645bf993547aaca0a4f2070d49c`; hosted CI pending.
+- The first hosted run [50613345264](https://github.com/thupra0/JARVIS/actions/runs/50613345264) found the new drain test supplied an empty response allowlist; corrected. The next run [50613456358](https://github.com/thupra0/JARVIS/actions/runs/50613456358) found the service test used the compatibility-only fixture, so it never constructed a multiplexer; it now uses a real duplex coordinator and returns the initial control acknowledgement. Final code/test checkpoint `7170f0cb3b42debccfa8e1894c471fb8603bccba905286bbbc4075a9bbbc5c15` passed hosted Windows safety-core run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605): 12/12 jobs, Python 3.11–3.14 × 3, 884 full-suite tests per job. Full-history secret scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed.
 
 ### Limits
 The worker deadline is a reference fail-closed policy. It does not forcibly stop an uncooperative handler; a stuck thread remains until process exit. Native SCM integration, action-gate behavior under a stuck handler, and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
