@@ -111,7 +111,8 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
         ) as connect:
             self.client.connect()
         connect.assert_called_once_with(
-            PIPE, expected_guardian=EXPECTED_GUARDIAN, timeout_ms=5000
+            PIPE, expected_guardian=EXPECTED_GUARDIAN, timeout_ms=5000,
+            stop_event=self.client._stop_event,
         )
         self.client._timeout_ms = 100
 
