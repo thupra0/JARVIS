@@ -818,3 +818,18 @@ This closes only the reference supervisor's previously missing kernel active-pro
 5. Owner Windows 11 acceptance and an independent integrated red-team review remain mandatory.
 
 Hosted Windows CI is not owner-laptop acceptance and does not approve local harness stages or native IPC A0–A8. Guardian remains **NOT PRODUCTION-READY**.
+
+
+## Interrupted-shutdown recovery follow-up — 2026-12-20
+
+The controller now has a reference recovery path for a persisted interrupted DISENGAGING runtime. It does not reverse the old runtime or automatically resume automation.
+
+- A separate Guardian-owned human authorizer is required.
+- The recovery coordinator must provide exact typed evidence bound to the old runtime ID, epoch and persisted revision, and to a proposed new runtime ID.
+- The controller rejects queued, in-flight or unresolved actions and fails closed if the action registry, authorizer, coordinator or persistence is unavailable.
+- Evidence must establish recovery-only mode, worker and descendant termination, released process handles, closed launch gate, reconciled actions, storage integrity, anti-rollback, old capability/session invalidation, and fresh Core/Executor identities and peer authentication.
+- Only complete evidence permits an atomic transition to a new FROZEN runtime at the next epoch. Startup recovery remains required and the action gate remains closed until a separate fresh RESUME authorization.
+
+Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed **12/12 jobs**, Python 3.11–3.14 × 3, with **813 full-suite tests per job**, including stale revision/new-runtime evidence binding tests.
+
+Residual risks: the Windows Hello authorizer, trusted production recovery evidence provider, TPM/anti-rollback and DPAPI key custody, installed service/Session 0 integration, owner Windows 11 acceptance and independent integrated red-team review remain open. The reference state machine is not production acceptance.
