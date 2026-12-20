@@ -47,6 +47,59 @@ class RetryPolicy(Enum):
     RECONCILE_BEFORE_RETRY = "RECONCILE_BEFORE_RETRY"
 
 
+class CancellationMode(Enum):
+    COOPERATIVE = "COOPERATIVE"
+    SAFE_POINT = "SAFE_POINT"
+    CONTAINED_PROCESS = "CONTAINED_PROCESS"
+    UNSUPPORTED = "UNSUPPORTED"
+
+
+class CancellationEscalation(Enum):
+    NONE = "NONE"
+    TERMINATE_CONTAINED_JOB = "TERMINATE_CONTAINED_JOB"
+
+
+@dataclass(frozen=True, slots=True)
+class CancellationContract:
+    """Per-operation FREEZE contract; metadata only, never a kill authority."""
+
+    mode: CancellationMode
+    max_safe_point_ms: int
+    escalation: CancellationEscalation
+    terminal_evidence_required: bool = True
+    outcome_unknown_on_timeout: bool = True
+    rollback_claimed: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.mode) is not CancellationMode:
+            raise TypeError("mode must be a CancellationMode")
+        if type(self.escalation) is not CancellationEscalation:
+            raise TypeError("escalation must be a CancellationEscalation")
+        if (
+            type(self.max_safe_point_ms) is not int
+            or not 1 <= self.max_safe_point_ms <= 3_600_000
+        ):
+            raise ValueError("max_safe_point_ms must be between 1 and 3,600,000")
+        if type(self.terminal_evidence_required) is not bool or not self.terminal_evidence_required:
+            raise ValueError("terminal evidence is mandatory for every operation")
+        if type(self.outcome_unknown_on_timeout) is not bool or not self.outcome_unknown_on_timeout:
+            raise ValueError("timeouts must preserve an outcome-unknown result")
+        if type(self.rollback_claimed) is not bool or self.rollback_claimed:
+            raise ValueError("operation cancellation cannot claim rollback")
+        if (
+            self.mode is CancellationMode.CONTAINED_PROCESS
+            and self.escalation is not CancellationEscalation.TERMINATE_CONTAINED_JOB
+        ):
+            raise ValueError("contained-process mode requires contained-job escalation")
+        if (
+            self.escalation is CancellationEscalation.TERMINATE_CONTAINED_JOB
+            and self.mode is not CancellationMode.CONTAINED_PROCESS
+        ):
+            raise ValueError("termination escalation requires contained-process mode")
+        if self.mode is CancellationMode.UNSUPPORTED and self.escalation is not CancellationEscalation.NONE:
+            raise ValueError("unsupported cancellation cannot declare escalation")
+
+
 @dataclass(frozen=True, slots=True)
 class ParameterRule:
     name: str
@@ -90,6 +143,7 @@ class OperationSpec:
     max_output_bytes: int
     parameters: tuple[ParameterRule, ...] = ()
     max_parameter_bytes: int = 65_536
+    cancellation: CancellationContract | None = None
 
     def __post_init__(self) -> None:
         if type(self.operation_id) is not str or not _OPERATION_ID.fullmatch(self.operation_id):
@@ -135,6 +189,11 @@ class OperationSpec:
             raise ValueError("parameter names must be unique")
         if type(self.max_parameter_bytes) is not int or not 0 <= self.max_parameter_bytes <= 1_048_576:
             raise ValueError("max_parameter_bytes must be between 0 and 1,048,576")
+        if self.cancellation is not None:
+            if type(self.cancellation) is not CancellationContract:
+                raise TypeError("cancellation must be an exact CancellationContract")
+            if self.cancellation.max_safe_point_ms > self.max_timeout_ms:
+                raise ValueError("cancellation safe-point limit cannot exceed operation timeout")
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +219,7 @@ class ValidatedOperationProposal:
     timeout_ms: int
     max_output_bytes: int
     parameters: tuple[tuple[str, str | int | bool], ...]
+    cancellation: CancellationContract
 
 
 class OperationRegistry:
@@ -172,6 +232,10 @@ class OperationRegistry:
             raise TypeError("specs must contain only exact OperationSpec values")
         by_id: dict[str, OperationSpec] = {}
         for spec in specs:
+            if spec.cancellation is None:
+                raise ValueError("registered operations require an explicit cancellation contract")
+            if spec.cancellation.mode is CancellationMode.UNSUPPORTED:
+                raise ValueError("operations without a supported cancellation contract cannot be registered")
             if spec.operation_id in by_id:
                 raise ValueError("duplicate operation_id")
             by_id[spec.operation_id] = spec
@@ -266,6 +330,7 @@ class OperationRegistry:
             timeout_ms=proposal.timeout_ms,
             max_output_bytes=proposal.max_output_bytes,
             parameters=tuple(normalized),
+            cancellation=spec.cancellation,
         )
 
 
