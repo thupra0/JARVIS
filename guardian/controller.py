@@ -14,6 +14,7 @@ Guardian-owned adapters.
 from __future__ import annotations
 
 import re
+import secrets
 import threading
 import time
 from dataclasses import dataclass
@@ -49,6 +50,9 @@ from guardian.contracts import (
     ActionRuntimeRegistry,
     DisengagedRecoveryCoordinator,
     DisengagedRecoveryEvidence,
+    InterruptedShutdownRecoveryCoordinator,
+    InterruptedShutdownRecoveryEvidence,
+    InterruptedShutdownRecoveryAuthorizer,
 )
 from guardian.state import GuardianState
 from guardian.transitions import is_transition_allowed
@@ -108,6 +112,8 @@ class GuardianController:
         max_queued_actions: int,
         action_authorization_policy: ActionAuthorizationPolicy | None = None,
         disengaged_recovery: DisengagedRecoveryCoordinator | None = None,
+        interrupted_shutdown_recovery: InterruptedShutdownRecoveryCoordinator | None = None,
+        interrupted_shutdown_authorizer: InterruptedShutdownRecoveryAuthorizer | None = None,
     ) -> None:
         if type(max_queued_actions) is not int or not 0 <= max_queued_actions <= 4096:
             raise ValueError("max_queued_actions must be between 0 and 4096")
@@ -122,6 +128,9 @@ class GuardianController:
         self._action_authorization_policy = action_authorization_policy
         self._disengaged_recovery = disengaged_recovery
         self._disengaged_recovery_lock = threading.Lock()
+        self._interrupted_shutdown_recovery = interrupted_shutdown_recovery
+        self._interrupted_shutdown_authorizer = interrupted_shutdown_authorizer
+        self._interrupted_shutdown_recovery_lock = threading.Lock()
         self._action_registry = action_registry
         self._shutdown_evidence = shutdown_evidence
         self._shutdown_coordinator = shutdown_coordinator
@@ -1524,6 +1533,7 @@ class GuardianController:
         reason_code: str | None = None,
         action_epoch: int | None = None,
         fail_closed_state: GuardianState | None = None,
+        next_runtime_id: str | None = None,
     ) -> bool:
         if self._record is None or not self._storage_healthy:
             if fail_closed_state is not None:
@@ -1537,7 +1547,7 @@ class GuardianController:
                 state=next_state,
                 epoch=next_epoch,
                 revision=current.revision + 1,
-                runtime_id=current.runtime_id,
+                runtime_id=current.runtime_id if next_runtime_id is None else next_runtime_id,
             )
             event = AuditEvent(
                 event_type=event_type,
