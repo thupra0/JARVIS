@@ -5,6 +5,9 @@ import unittest
 from executor.adapters import DEFAULT_ADAPTER_REGISTRY, OperationAdapter, OperationAdapterRegistry
 from executor.dispatcher import DispatchStatus, InProcessDispatcher
 from executor.registry import (
+    CancellationContract,
+    CancellationEscalation,
+    CancellationMode,
     DEFAULT_OPERATION_REGISTRY,
     OperationProposal,
     OperationRegistry,
@@ -26,6 +29,9 @@ def spec(operation_id="fixture.inspect", version=1):
         requires_human_approval=False,
         max_timeout_ms=1000,
         max_output_bytes=64,
+        cancellation=CancellationContract(
+            CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE
+        ),
         parameters=(ParameterRule("record_id", ParameterKind.STRING, min_length=1, max_length=32),),
     )
 
