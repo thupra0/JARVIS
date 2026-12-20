@@ -189,7 +189,10 @@ class ExecutorGuardianClientTests(unittest.TestCase):
             client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
             client.connect()
         self.assertTrue(client.connected)
-        connect.assert_called_once_with(PIPE, expected_guardian=EXPECTED, timeout_ms=5000)
+        connect.assert_called_once_with(
+            PIPE, expected_guardian=EXPECTED, timeout_ms=5000,
+            stop_event=client._stop_event,
+        )
         client.close()
         channel.close.assert_called_once()
 
