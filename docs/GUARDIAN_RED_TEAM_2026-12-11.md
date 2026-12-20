@@ -900,3 +900,19 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Evidence at this checkpoint:** source fix commit `9c5046ef21d3952ab961b12be964b18c854e133254e1d97bef9dc6c16e76555d` passed hosted Windows safety-core run [50600726329](https://github.com/thupra0/JARVIS/actions/runs/50600726329), 12/12 jobs across Python 3.11–3.14 (this run preceded the regression-test commit). Regression-test commit `bf78df5f45f46b0fb5345d7bc71a80eaf57cf7842bc1d50000e5777cc73296a5` passed safety-core run [50600729418](https://github.com/thupra0/JARVIS/actions/runs/50600729418): 12/12 Windows jobs, Python 3.11–3.14 × 3, **859 full-suite tests per job**. The focused gateway tests, including the injected audit-failure regression, passed. Full-history secret scan [50600729468](https://github.com/thupra0/JARVIS/actions/runs/50600729468) passed on the regression-test commit.
 
 **Limit:** the action registry reservation has already been removed when the audit append fails, but the controller's durable unresolved-action marker and gateway's retained in-flight entry keep the operation unresolved. This is not a production reconciliation implementation. Guardian remains NOT PRODUCTION-READY.
+
+## RT-57 — Native Guardian pipe connect/read waits ignored service stop
+
+**Severity: Low/Medium (shutdown availability; fail-closed). Status: Reference implementation and mocked regression tests complete; native owner-machine acceptance OPEN.**
+
+**Scope:** `guardian/windows_identity.py`, `guardian/windows_ipc.py`, `guardian/windows_ipc_service.py`, and their focused tests on `chatgpt-work`.
+
+**Root cause:** RT-52 fixed the case where stop was already set before a new accept attempt, but a stop arriving after the endpoint was created could not interrupt the native overlapped ConnectNamedPipe or HELLO read wait. The service remained bounded by the configured native timeout, not by the service stop request.
+
+**Fix:** Guardian-side connect/read accept an optional `threading.Event`. When present, the native event wait is sliced to at most 50 ms. On stop, the exact pending operation is cancelled with CancelIoEx and completion is drained through the existing bounded GetOverlappedResultEx path before native-owned OVERLAPPED/event/buffer memory is released. If I/O wins the cancellation race, the pipe is disconnected and the handshake is rejected. The stop event is propagated through process preflight, HELLO and SESSION_READY; the service reports `SERVICE_STOP_REQUESTED`.
+
+**Regression:** three mocked-kernel identity tests cover connect cancellation, read cancellation and pre-set stop; a handshake test verifies propagation. Hosted Windows safety-core run [50604985400](https://github.com/thupra0/JARVIS/actions/runs/50604985400) passed 12/12 jobs, Python 3.11–3.14 × 3, with 863 full-suite tests per job. Full-history secret scan [50604985424](https://github.com/thupra0/JARVIS/actions/runs/50604985424) passed.
+
+**Windows API constraint:** CancelIoEx only requests cancellation; completion can still be normal, cancelled or another failure. The code therefore drains and inspects the actual completion before releasing the operation state. See Microsoft Learn: [CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex), [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex), and [Canceling Pending I/O Operations](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations).
+
+**Remaining:** tests use mocked kernel calls, not a real named pipe or SCM service. Owner-approved O4/A7 tests must request stop during real connect and HELLO/SESSION_READY waits and measure stop latency, cancellation races and handle cleanup on Windows 11. Native pipe writes remain bounded by their existing timeout but are not yet stop-event-interruptible. No production readiness is inferred.
