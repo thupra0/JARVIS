@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 from dataclasses import dataclass
 
 from guardian.contracts import (
@@ -411,6 +412,13 @@ class GuardianController:
         # FREEZE/DISENGAGE either wins first or sees the reservation already
         # recorded when it closes the gate.
         with self._lock:
+            if (
+                executor.expires_at_monotonic is not None
+                and time.monotonic() >= executor.expires_at_monotonic
+            ):
+                return CapabilityConsumeResult(
+                    CapabilityConsumeDecision.EXPIRED
+                )
             if not self._action_gate_open_locked():
                 return CapabilityConsumeResult(
                     CapabilityConsumeDecision.ACTION_GATE_CLOSED
@@ -453,6 +461,13 @@ class GuardianController:
 
         with self._lock:
             snapshot = self._snapshot_locked()
+            if (
+                executor.expires_at_monotonic is not None
+                and time.monotonic() >= executor.expires_at_monotonic
+            ):
+                return ControllerOperationResult(
+                    False, "EXECUTOR_SESSION_EXPIRED", snapshot
+                )
             if not snapshot.action_gate_open:
                 return ControllerOperationResult(
                     False, "ACTION_GATE_CLOSED", snapshot
