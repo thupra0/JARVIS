@@ -574,5 +574,35 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             right.close()
 
 
+    def test_wait_threads_stopped_detects_and_drains_active_handler(self):
+        left, right = _pair()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def blocking_handler(request):
+            entered.set()
+            self.assertTrue(release.wait(2))
+            return _message("NOTICE_ACK", request["request_id"])
+
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=blocking_handler,
+            response_types={},
+            inbound_request_types={"NOTICE": "NOTICE_ACK"},
+            max_inbound_workers=1,
+            default_timeout_ms=500,
+        )
+        try:
+            right.send_message(_message("NOTICE", "blocked-handler"))
+            self.assertTrue(entered.wait(1))
+            mux.close()
+            self.assertFalse(mux.wait_threads_stopped(timeout=0.02))
+            release.set()
+            self.assertTrue(mux.wait_threads_stopped(timeout=1))
+        finally:
+            release.set()
+            mux.close()
+            right.close()
+
 if __name__ == "__main__":
     unittest.main()
