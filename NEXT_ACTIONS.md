@@ -26,7 +26,7 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [x] Bind a Guardian-created monotonic session expiry to the authenticated Executor connection; cap capability TTL and reject issue/consume, RESERVED-to-STARTED and Executor completion receipts after expiry.
 - [x] Add a sequential Guardian IPC accept loop with bounded retry delay and stop-event handling; it does not install or register the SCM service.
 - [x] Add regression tests for capped receive deadlines, activity not extending the lifetime, post-expiry request rejection, capability expiry, and session expiry at STARTED/completion boundaries.
-- [ ] Obtain a passing hosted Windows matrix for the current branch head; the replacement run is pending. The initial run exposed a timeout-classification edge, which was corrected.
+- [x] Hosted Windows matrix passed on code checkpoint c76eae7ac6a037c032290ff7fe476800bd15fa1f21e7354680510831fbdfbb7c: run 50588866915, 12/12 jobs, Python 3.11–3.14, three repetitions each; full 786-test suite and hosted Job Object/AppContainer harness steps passed. Full-history secret scan 50588866875 passed.
 - [ ] Integrate explicit client-process/session recreation after expiry without retrying old actions; preserve outcome-unknown started actions for independent reconciliation.
 - [ ] Implement trusted reconciliation for already-STARTED actions after session loss; an expired Executor completion receipt is intentionally rejected.
 - [ ] Implement exact one-use grant binding to Executor process/role + connection, request, operation/schema, canonical target/parameters, runtime, epoch and expiry; preserve atomic STARTED/FREEZE ordering.
