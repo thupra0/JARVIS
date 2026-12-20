@@ -16,6 +16,7 @@ from guardian.capabilities import ActionCapabilityLedger
 from guardian.contracts import (
     ActionRequest,
     ActionCompletionDecision,
+    ActionReservationDecision,
     ActionStartDecision,
     CapabilityConsumeDecision,
     CapabilityIssueDecision,
@@ -230,6 +231,41 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             request=self.request,
         )
         self.assertEqual(replay.decision.value, "UNKNOWN_OR_REPLAYED")
+
+    def test_expired_executor_session_cannot_cross_started_boundary(self):
+        self.start_running()
+        snapshot = self.controller.snapshot()
+        expired = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="expired-start-session",
+            expires_at_monotonic=1.0,
+        )
+        reserved = self.action_registry.reserve_authorized_action(
+            executor=expired,
+            request=self.request,
+            snapshot=snapshot,
+        )
+        self.assertIs(reserved, ActionReservationDecision.RESERVED)
+
+        started = self.controller.start_authorized_action(
+            executor=expired,
+            request=self.request,
+            state_epoch=snapshot.epoch,
+        )
+        self.assertFalse(started.applied)
+        self.assertEqual(started.reason_code, "EXECUTOR_SESSION_EXPIRED")
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({self.request.request_id}),
+        )
+
+        aborted = self.controller.abort_unstarted_action(
+            executor=expired,
+            request=self.request,
+            state_epoch=snapshot.epoch,
+        )
+        self.assertTrue(aborted.applied)
+        self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
 
     def test_real_freeze_invalidates_existing_capability_immediately(self):
         self.start_running()
