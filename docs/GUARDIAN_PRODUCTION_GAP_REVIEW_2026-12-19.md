@@ -83,7 +83,7 @@ These are not cleared by the new tests.
 | Critical | Human authorization providers | The master recovery-password verifier is only an adapter. No protected credential store, durable attempt guard, enrollment path, production resume authentication UI or Guardian-controlled DISENGAGE confirmation flow exists. |
 | High | Authoritative persistent state | SQLite provides transactions and corruption checks, not authenticated integrity, anti-rollback, hardened Windows ACLs or protected key custody. It remains a candidate, not production storage. |
 | High | Disaster recovery | Local SQLite backup/restore is not encrypted, authenticated, anti-rollback protected, off-device/offline, or proven through power-loss and recovery drills. Path preflight still has replacement races. |
-| High | Process supervision | The Job Object/AppContainer launcher is a standalone prototype, not wired into the production Guardian service. Creator-death windows, complete descendant accounting, handle theft/inheritance, and independently verified termination remain open. |
+| High | Process supervision | The standalone reference supervisor now queries Job Object active-process accounting after reaping its direct process/thread handles, and hosted Windows descendant/failure-path harnesses pass. It is still not wired into the production Guardian service. Creator-death windows, external handle theft/inheritance, alternate creation routes, and owner-machine termination evidence remain open. |
 | High | In-flight action truth | Executor completion messages are authenticated attestations, not independent proof that arbitrary work stopped. FREEZE cancellation/containment is not defined for every operation. Keep real side-effecting operations disabled. |
 | High | Interrupted shutdown | A persisted DISENGAGING runtime correctly remains blocked, but the human-led reconciliation procedure is not implemented. DISENGAGED recovery still lacks production evidence and protected credential providers. |
 | Medium/High | Availability and audit growth | Repeated same-user unauthenticated pipe attempts are rejected before HELLO in the tested prototype. Sustained/concurrent connection-flood testing, service rate limiting, audit retention/archive and responsiveness under load remain open. |
@@ -126,3 +126,31 @@ The following Microsoft platform documentation was checked against the prototype
 - [Restricted service SID documentation](https://learn.microsoft.com/en-us/windows/desktop/api/winsvc/ns-winsvc-service_sid_info) confirms that `SERVICE_SID_TYPE_RESTRICTED` adds the service SID to the restricted SID list. Configuring and inspecting the SID is still not equivalent to installing the service with hardened service-object/process DACLs and proving same-user denial on the target Windows 11 machine.
 
 These references validate platform constraints, not JARVIS implementation or local-machine acceptance.
+
+
+## Addendum — Job Object descendant accounting update (2026-12-20)
+
+### Reference implementation
+
+- `guardian/windows_job.py` now queries `QueryInformationJobObject(JobObjectBasicAccountingInformation)` and uses the kernel's `ActiveProcesses` count as the final Job Object emptiness check.
+- Before interpreting that count, the supervisor waits for each tracked direct process handle to signal, reads its exit code, closes the handle and caches the exit code for later `wait()` calls. It also releases associated suspended/pending thread handles and separately waits for failed-launch processes that were never assigned to the job.
+- A cooperative drain is bounded by one shared 15-second deadline through `wait_for_graceful_exit()`. The Guardian coordinator must send the cooperative stop request before calling it; this method does not terminate the job.
+- After the grace period, `request_termination()` closes launch admission under the same lock used by both process-launch paths and requests Job Object termination. `terminate_all()` verifies exit within at most five seconds. `close()` shares the original termination deadline; repeated calls cannot extend the evidence window.
+- Any nonzero active count, accounting-query failure, unresolved handle or timeout remains unresolved. The Job Object handle is retained for retry. The supervisor does not report success merely because a tracked parent process handle signalled.
+- The failure-path harness explicitly closes its independent observer handles before expecting Job Object accounting to reach zero. Retained process handles are object references and can prevent the count from draining. A transient nonzero count above the configured process limit is treated as unresolved until it reaches zero, not as a permanent error.
+
+### Hosted Windows evidence
+
+- Safety-core run [50590961010](https://github.com/thupra0/JARVIS/actions/runs/50590961010), commit `51bc81b141112088ab353fb189748fc55cf0fd1cdc68e1775f5ea3fab9a341ab`: **12/12 Windows jobs passed**, Python 3.11–3.14, three repetitions each; **796 full-suite tests per job**.
+- The real Windows Job Object supervisor adapter, Job Object failure-path harness and AppContainer creation-time Job Object/DACL launch probe passed.
+- Full-history secret scan [50590961049](https://github.com/thupra0/JARVIS/actions/runs/50590961049) passed.
+- Microsoft API contracts checked: [QueryInformationJobObject](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-queryinformationjobobject) and [JOBOBJECT_BASIC_ACCOUNTING_INFORMATION](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information).
+
+### Residual gaps
+
+- This is a standalone reference supervisor, not production Guardian service integration. `guardian/controller.py` still receives shutdown coordination and typed evidence through injected ports; no Windows Job Object adapter is wired into the installed SCM service.
+- The production coordinator must issue the cooperative stop, await the 15-second drain, escalate only for workers independently proven to belong to Guardian's containment job, and leave Guardian DISENGAGING if the five-second evidence phase does not prove emptiness.
+- Creator-death races, process/handle inheritance and theft, breakaway/alternate creation routes (including WMI-created processes), service-object/process DACLs, Session 0 integration and owner Windows 11 acceptance remain open.
+- Hosted CI is not owner-laptop acceptance and does not approve local harness stages 0–8, native IPC A0–A8, service installation/elevation or protected-action enablement.
+
+**Updated verdict: Guardian remains NOT PRODUCTION-READY.** The reference supervisor has stronger hosted-tested descendant-exit accounting, but production wiring and the complete same-user attacker acceptance proof remain open.
