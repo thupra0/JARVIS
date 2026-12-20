@@ -1060,7 +1060,6 @@ class WindowsJobSupervisor:
         with self._lock:
             self._closed = True
             self._shutdown_requested = True
-            cleanup_deadline = time.monotonic() + 5.0
             if self._job:
                 # Query once before termination. A retained direct process
                 # handle keeps a process-object reference, so direct handles
@@ -1078,6 +1077,7 @@ class WindowsJobSupervisor:
                             "TerminateJobObject(close after accounting failure)",
                         )
                         self._termination_requested = True
+                        self._termination_deadline = time.monotonic() + 5.0
                     raise
                 if active_processes and not self._termination_requested:
                     _check(
@@ -1085,6 +1085,11 @@ class WindowsJobSupervisor:
                         "TerminateJobObject(close)",
                     )
                     self._termination_requested = True
+                    self._termination_deadline = time.monotonic() + 5.0
+            if self._termination_deadline is None:
+                cleanup_deadline = time.monotonic() + 5.0
+            else:
+                cleanup_deadline = self._termination_deadline
             for process in tuple(self._pending_cleanup.values()):
                 # Failed launches may not belong to this Job Object. Retry
                 # termination by the original retained handle before waiting.
