@@ -71,6 +71,15 @@ class ExecutorSafePointRuntimeTests(unittest.TestCase):
         self.assertEqual(result.status, DispatchStatus.HANDLER_FAILED)
         self.assertEqual(result.error_type, "ExecutionSafePointViolation")
 
+    def test_every_declared_safe_point_is_required_before_success(self):
+        def handler(context, parameters):
+            context.safe_point("read")
+            return b"missing finish checkpoint"
+
+        result = make_dispatcher(handler).dispatch(proposal())
+        self.assertEqual(result.status, DispatchStatus.HANDLER_FAILED)
+        self.assertEqual(result.error_type, "ExecutionSafePointViolation")
+
     def test_late_safe_point_is_reported_as_timeout(self):
         def handler(context, parameters):
             context.safe_point("read")
