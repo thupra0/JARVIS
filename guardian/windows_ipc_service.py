@@ -154,11 +154,13 @@ class GuardianIpcServiceLoopResult:
 
 
 class GuardianExecutorPipeService:
-    """Single-session server adapter intended to run inside JARVISGuardian.
+    """Sequential authenticated-pipe host intended to run inside JARVISGuardian.
 
     Calls are serialized so this adapter never creates overlapping pipe
     instances or concurrent connections for the same Guardian/Executor role.
-    A service manager can call serve_next_connection() again after it returns.
+    Use serve_forever() from an already-authorized service thread, or call
+    serve_next_connection() directly for bounded single-session orchestration.
+    This class does not install or register a Windows service.
     """
 
     def __init__(
