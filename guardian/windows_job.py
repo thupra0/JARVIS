@@ -934,6 +934,47 @@ class WindowsJobSupervisor:
                 self._pending_thread_handles.discard(thread_handle)
         return all_reaped and not self._suspended_thread_handles and not self._pending_thread_handles
 
+    def wait_for_graceful_exit(self, timeout_ms: int = 15000) -> bool:
+        """Wait up to 15 seconds for the caller-requested cooperative shutdown.
+
+        The Guardian coordinator must send its cooperative stop request before
+        calling this method. This method closes launch admission, reaps exited
+        direct handles, and verifies the Job Object (including descendants)
+        becomes empty. It never calls TerminateJobObject. False means the caller
+        may escalate with terminate_all(timeout_ms=5000).
+        """
+        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 15000:
+            raise ValueError("timeout_ms must be between 0 and 15000")
+        with self._lock:
+            self._ensure_open()
+            if self._termination_requested:
+                raise RuntimeError("Job Object termination was already requested")
+            self._shutdown_requested = True
+            # Failed-launch processes are not job members and cannot be part of
+            # a graceful worker drain. Terminate and account for them separately.
+            for process in tuple(self._pending_cleanup.values()):
+                kernel32.TerminateProcess(process._handle, 1)
+            deadline = time.monotonic() + timeout_ms / 1000
+            while True:
+                direct_reaped = self._reap_signalled_process_handles_locked()
+                pending_reaped = self._reap_pending_cleanup_locked()
+                threads_reaped = self._reap_thread_handles_locked()
+                try:
+                    active_processes = self._query_active_process_count_locked()
+                except Exception:
+                    return False
+                if (
+                    direct_reaped
+                    and pending_reaped
+                    and threads_reaped
+                    and active_processes == 0
+                ):
+                    return True
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                time.sleep(min(0.05, remaining))
+
     def request_termination(self, exit_code: int = 1) -> None:
         """Close launch admission and signal termination without claiming exit.
 
