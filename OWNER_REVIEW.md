@@ -262,7 +262,7 @@ Some earlier status text in this brief predates the current source tree. This re
 
 **Hosted validation completed (2026-12-20):** GitHub Actions safety-core run 50588866915 passed 12/12 Windows jobs: Python 3.11, 3.12, 3.13 and 3.14, three repetitions each. Each job passed the focused Guardian/IPC/Executor tests, compileall, the full 786-test JARVIS suite and the existing hosted Windows Job Object/AppContainer harness steps. Full-history secret scan run 50588866875 also passed. These are hosted Windows CI results, not owner-laptop or installed-production-service acceptance.
 
-**Still incomplete:** integrated client-process recreation/orchestration, independent reconciliation of already-STARTED actions after session loss, SCM service hosting, interruptible native handshake waits, persistent first-instance pipe availability, and owner Windows 11 acceptance. This remains prototype-level.
+**Still incomplete:** integrated client-session recreation/orchestration, independent reconciliation of already-STARTED actions after session loss, SCM service hosting, interruptible native handshake waits, persistent first-instance pipe availability, and owner Windows 11 acceptance. This remains prototype-level.
 
 
 ## G. Technical design decisions selected under owner delegation — 2026-12-20
