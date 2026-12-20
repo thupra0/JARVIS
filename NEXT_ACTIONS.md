@@ -594,7 +594,7 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 
 - [x] Extend `write_guardian_pipe_message()` with optional `stop_event`, pre-set-stop rejection, 50 ms sliced wait, exact-operation `CancelIoEx`, bounded `GetOverlappedResultEx` drain and fail-closed pipe disconnect.
 - [x] Propagate the service stop event to the Guardian handshake's `SESSION_BOOTSTRAP` and `SESSION_ACCEPTED` writes.
-- [x] Add mocked-kernel tests for pending-write cancellation, pre-set stop and handshake propagation.
+- [x] Add mocked-kernel tests for pending-write cancellation, pre-set stop and handshake propagation; final hosted run [50610057267](https://github.com/thupra0/JARVIS/actions/runs/50610057267) passed 12/12 jobs with 871 full-suite tests per job; full-history scan [50610057296](https://github.com/thupra0/JARVIS/actions/runs/50610057296) passed.
 - [ ] Native owner-machine write cancellation, cancellation-race and handle-cleanup acceptance remains open. This does not close the active-session write/stop race or prove installed SCM behavior.
 
 
@@ -604,4 +604,4 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Make channel close wait for both serialized send and receive operations to leave their native I/O critical sections before closing the pipe handle.
 - [x] Move failure-triggered close calls outside send/receive locks and add a close-completion event so concurrent close callers wait for teardown completion.
 - [x] Add regressions for stop-event propagation to active duplex reads/writes and for pipe-handle close occurring only after a pending receive exits.
-- [ ] Hosted CI for this exact test commit and native owner-machine A7 cancellation/handle-cleanup acceptance remain open. No production service acceptance inferred.
+- [x] Final hosted Windows safety-core run [50610524394](https://github.com/thupra0/JARVIS/actions/runs/50610524394) passed 12/12 jobs (Python 3.11–3.14 × 3), 874 full-suite tests per job, including active read/write drain regressions; full-history secret scan [50610524372](https://github.com/thupra0/JARVIS/actions/runs/50610524372) passed. [ ] Native owner-machine A7 cancellation/handle-cleanup acceptance remains open. No production service acceptance inferred.
