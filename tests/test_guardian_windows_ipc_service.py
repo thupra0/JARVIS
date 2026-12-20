@@ -527,6 +527,10 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 AckingMultiplexer,
             ),
             patch.object(
+                gateway._controller, "snapshot",
+                return_value=mock.Mock(state=GuardianState.RUNNING),
+            ),
+            patch.object(
                 gateway, "freeze_for_new_executor_session",
                 return_value=mock.Mock(applied=False),
             ),
