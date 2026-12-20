@@ -272,5 +272,53 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             second.verify_integrity()
 
 
+    def test_commit_refuses_tampered_state_without_advancing_anchor(self):
+        record = self.initialize()
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute(
+                "UPDATE guardian_state SET runtime_id = ? WHERE singleton = 1",
+                ("tampered-before-commit",),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with self.assertRaisesRegex(ValueError, "state authentication failed"):
+            self.commit_audit_only(record)
+        self.assertEqual(self.anchor.checkpoint.counter, record.revision)
+
+    def test_commit_refuses_tampered_audit_without_advancing_anchor(self):
+        record = self.initialize()
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute(
+                "UPDATE guardian_audit SET reason_code = ? WHERE sequence = 1",
+                ("tampered-before-commit",),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with self.assertRaisesRegex(ValueError, "audit-chain authentication failed"):
+            self.commit_audit_only(record)
+        self.assertEqual(self.anchor.checkpoint.counter, record.revision)
+
+    def test_first_install_refuses_an_existing_external_anchor_without_state(self):
+        orphan_anchor = InMemoryMonotonicAnchor()
+        orphan_anchor.checkpoint = AnchorCheckpoint(0, "a" * 64)
+        empty_database = self.root / "empty-with-orphan-anchor.sqlite"
+        repository = AuthenticatedSQLiteGuardianRepository(
+            empty_database,
+            key_provider=self.key_provider,
+            monotonic_anchor=orphan_anchor,
+        )
+
+        with self.assertRaisesRegex(ValueError, "authenticated metadata exists without Guardian state"):
+            repository.initialize_frozen(runtime_id="must-not-adopt-anchor")
+        self.assertIsNone(SQLiteGuardianRepository(empty_database).load_state())
+        self.assertEqual(orphan_anchor.checkpoint.counter, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
