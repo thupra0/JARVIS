@@ -290,6 +290,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                     "SELECT 1 FROM guardian_state WHERE singleton = 1"
                 ).fetchone():
                     raise RuntimeError("Guardian state is already initialized")
+                self._verify_integrity(connection, None)
                 connection.execute(
                     """
                     INSERT INTO guardian_state (
