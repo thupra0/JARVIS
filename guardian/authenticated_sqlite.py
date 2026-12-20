@@ -15,7 +15,12 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from guardian.contracts import PersistedGuardianState
-from guardian.sqlite_backup import create_verified_backup, restore_verified_backup
+from guardian.sqlite_backup import (
+    _validate_database,
+    _validated_path,
+    create_verified_backup,
+    restore_verified_backup,
+)
 from guardian.sqlite_repository import SQLiteGuardianRepository
 
 
@@ -316,7 +321,9 @@ def create_authenticated_backup(
     """Create and re-verify a backup against the current external anchor."""
     if type(repository) is not AuthenticatedSQLiteGuardianRepository:
         raise TypeError("repository must be an AuthenticatedSQLiteGuardianRepository")
-    repository.verify_integrity()
+    current_state = repository.verify_integrity()
+    if current_state is None:
+        raise ValueError("cannot back up an uninitialized Guardian database")
     backup_path = create_verified_backup(repository.database_path, destination)
     probe = AuthenticatedSQLiteGuardianRepository(
         backup_path,
@@ -337,19 +344,27 @@ def restore_authenticated_backup(
     busy_timeout_ms: int = 3000,
 ):
     """Restore only a backup matching the current external anti-rollback anchor."""
+    validated_backup = _validated_path(backup_path, "backup")
+    if not validated_backup.is_file():
+        raise ValueError("authenticated backup database does not exist")
+    # Validate before constructing SQLiteGuardianRepository: its constructor
+    # creates the schema and would otherwise open/adopt a missing or empty file.
+    _validate_database(validated_backup)
     source = AuthenticatedSQLiteGuardianRepository(
-        backup_path,
+        validated_backup,
         key_provider=key_provider,
         monotonic_anchor=monotonic_anchor,
         busy_timeout_ms=busy_timeout_ms,
     )
-    source.verify_integrity()
-    restored_path = restore_verified_backup(backup_path, destination)
+    if source.verify_integrity() is None:
+        raise ValueError("authenticated backup contains no initialized Guardian state")
+    restored_path = restore_verified_backup(validated_backup, destination)
     restored = AuthenticatedSQLiteGuardianRepository(
         restored_path,
         key_provider=key_provider,
         monotonic_anchor=monotonic_anchor,
         busy_timeout_ms=busy_timeout_ms,
     )
-    restored.verify_integrity()
+    if restored.verify_integrity() is None:
+        raise ValueError("restored authenticated backup contains no Guardian state")
     return restored_path
