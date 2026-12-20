@@ -281,6 +281,7 @@ class WindowsJobSupervisor:
         self._suspended_thread_handles: dict[int, int] = {}
         self._max_processes = max_processes
         self._shutdown_requested = False
+        self._graceful_deadline: float | None = None
         self._termination_requested = False
         self._termination_deadline: float | None = None
         self._closed = False
@@ -951,11 +952,19 @@ class WindowsJobSupervisor:
             if self._termination_requested:
                 raise RuntimeError("Job Object termination was already requested")
             self._shutdown_requested = True
+            now = time.monotonic()
+            proposed_deadline = now + timeout_ms / 1000
+            if self._graceful_deadline is None:
+                self._graceful_deadline = proposed_deadline
+            else:
+                self._graceful_deadline = min(
+                    self._graceful_deadline, proposed_deadline
+                )
             # Failed-launch processes are not job members and cannot be part of
             # a graceful worker drain. Terminate and account for them separately.
             for process in tuple(self._pending_cleanup.values()):
                 kernel32.TerminateProcess(process._handle, 1)
-            deadline = time.monotonic() + timeout_ms / 1000
+            deadline = self._graceful_deadline
             while True:
                 direct_reaped = self._reap_signalled_process_handles_locked()
                 pending_reaped = self._reap_pending_cleanup_locked()
