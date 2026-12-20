@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import threading
 import unittest
 from dataclasses import replace
 from unittest.mock import patch
@@ -296,6 +297,45 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         with patch("guardian.windows_ipc.close_guardian_named_pipe") as close:
             channel.close()
             close.assert_called_once_with(456)
+
+
+    def test_server_handshake_propagates_service_stop_event(self):
+        stop_event = threading.Event()
+        client = AuthenticatedSession(
+            key=KEY, session_id=SESSION, local_id="executor", peer_id="guardian"
+        )
+        ready = message(
+            client, "SESSION_READY", "session-ready",
+            {"protocol_version": 1, "connection_id": CONNECTION},
+        )
+        with (
+            patch("guardian.windows_ipc.connect_guardian_named_pipe") as connect,
+            patch(
+                "guardian.windows_ipc.receive_guardian_hello_and_verify",
+                return_value=EXECUTOR_IDENTITY,
+            ) as authenticate,
+            patch("guardian.windows_ipc.secrets.token_hex", return_value=CONNECTION),
+            patch("guardian.windows_ipc.secrets.token_bytes", side_effect=[KEY, SESSION]),
+            patch("guardian.windows_ipc.read_guardian_pipe_message", return_value=ready) as read,
+            patch("guardian.windows_ipc.write_guardian_pipe_message"),
+            patch("guardian.windows_ipc.close_guardian_named_pipe"),
+        ):
+            channel = accept_guardian_executor_channel(
+                123, expected_executor=EXECUTOR_EXPECTATION,
+                stop_event=stop_event,
+            )
+
+        connect.assert_called_once_with(
+            123, timeout_ms=5000, stop_event=stop_event
+        )
+        authenticate.assert_called_once_with(
+            123, EXECUTOR_EXPECTATION, timeout_ms=5000,
+            stop_event=stop_event,
+        )
+        read.assert_called_once_with(
+            123, timeout_ms=5000, stop_event=stop_event
+        )
+        channel.close()
 
 
 if __name__ == "__main__":
