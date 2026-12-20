@@ -343,3 +343,10 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 
 - The multiplexer now exposes bounded reader/handler thread drain verification. The Guardian service host waits up to five seconds after channel teardown and connection revocation; if any reader/worker remains alive or drain verification errors, it latches fatal shutdown, sets the service stop event and refuses every subsequent session on that instance.
 - Added tests for a blocked handler remaining alive after channel close, later draining, and service-level refusal to accept a new session after drain timeout. Final hosted Windows safety-core run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605) passed 12/12 jobs, Python 3.11–3.14 × 3, with 884 full-suite tests per job; full-history secret scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed. This is a reference fail-closed gate, not proof of production thread cancellation. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-65 revocation-first session cleanup
+
+- Guardian IPC session teardown now revokes the old Executor connection before multiplexer/channel close. A failure to revoke attempts a Guardian freeze while the control coordinator is still attached. Detach, multiplexer close, channel/pipe close, state-read and worker-drain failures are handled independently; any cleanup failure latches fatal shutdown, sets the service stop event and blocks all subsequent accepts.
+- New session setup now requires the Guardian's initial freeze transition to return `applied=True`; a failed freeze aborts the session before readiness can proceed.
+- Added service regressions for connection-revocation failure, coordinator-detach failure (ensuring remaining cleanup still runs), and initial freeze failure. Exact code/test checkpoint `3379a71eb194dfdd9f8c2cb19b9ec8fca03c3211533cf632e75de2e1d7f3ed58`; hosted CI pending. Guardian remains NOT PRODUCTION-READY.
