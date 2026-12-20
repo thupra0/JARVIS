@@ -881,5 +881,28 @@ class GuardianWindowsIpcAvailabilityRedTeamTests(unittest.TestCase):
         drop.assert_not_called()
 
 
+    def test_peer_process_attempt_limiter_caps_unidentified_peer_churn(self):
+        now = [100.0]
+        limiter = _PeerProcessAttemptLimiter(
+            max_attempts=8,
+            max_global_attempts=2,
+            window_seconds=10,
+            max_entries=8,
+            clock=lambda: now[0],
+        )
+        self.assertTrue(limiter.allow_unidentified())
+        self.assertTrue(limiter.allow(123, 456, 1))
+        self.assertFalse(limiter.allow_unidentified())
+        now[0] = 110.1
+        self.assertTrue(limiter.allow_unidentified())
+
+    def test_service_routes_unidentified_peer_sentinel_to_global_budget(self):
+        self.service._peer_attempt_limiter = _PeerProcessAttemptLimiter(
+            max_global_attempts=1, window_seconds=60, clock=lambda: 1.0
+        )
+        self.assertTrue(self.service._admit_pipe_peer(0, 0, 0))
+        self.assertFalse(self.service._admit_pipe_peer(0, 0, 0))
+
+
 if __name__ == "__main__":
     unittest.main()
