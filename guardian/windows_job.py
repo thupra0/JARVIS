@@ -940,38 +940,32 @@ class WindowsJobSupervisor:
         # cannot close/reuse a retained HANDLE while this method is waiting on it.
         with self._lock:
             self._ensure_open()
+            self._shutdown_requested = True
             _check(
                 kernel32.TerminateJobObject(self._job, exit_code),
                 "TerminateJobObject",
             )
             deadline = time.monotonic() + timeout_ms / 1000
             # Failed-launch processes may not have been assigned to the Job
-            # Object. They remain owned by retained handles and must be
-            # explicitly terminated and waited here as well.
-            pending = tuple(self._pending_cleanup.values())
-            for process in pending:
-                # A false return can mean the process already exited. The
-                # retained-handle wait below is the authoritative evidence.
+            # Object. Terminate them separately; their handles are reaped below.
+            for process in tuple(self._pending_cleanup.values()):
                 kernel32.TerminateProcess(process._handle, exit_code)
-            owned = (*tuple(self._processes.values()), *pending)
             while True:
-                all_handles_signalled = True
-                for process in owned:
-                    result = kernel32.WaitForSingleObject(process._handle, 0)
-                    if result == WAIT_TIMEOUT:
-                        all_handles_signalled = False
-                    elif result != WAIT_OBJECT_0:
-                        raise ctypes.WinError(
-                            ctypes.get_last_error(),
-                            "WaitForSingleObject(Job Object member)",
-                        )
+                direct_reaped = self._reap_signalled_process_handles_locked()
+                pending_reaped = self._reap_pending_cleanup_locked()
+                threads_reaped = self._reap_thread_handles_locked()
                 try:
                     active_processes = self._query_active_process_count_locked()
                 except Exception:
                     # A failed accounting query is not evidence that the job
                     # is empty. The caller must leave Guardian DISENGAGING.
                     return False
-                if all_handles_signalled and active_processes == 0:
+                if (
+                    direct_reaped
+                    and pending_reaped
+                    and threads_reaped
+                    and active_processes == 0
+                ):
                     return True
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
