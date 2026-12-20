@@ -190,6 +190,29 @@ class InterruptedShutdownRecoveryTests(unittest.TestCase):
                 self.assertEqual(controller.state, GuardianState.DISENGAGING)
                 self.assertFalse(controller.action_gate_open)
 
+    def test_stale_revision_or_wrong_new_runtime_binding_rejects_evidence(self):
+        for field, value_factory in (
+            ("captured_revision", lambda snapshot, runtime_id: snapshot.revision + 1),
+            ("recovered_runtime_id", lambda snapshot, runtime_id: "wrong-runtime"),
+        ):
+            with self.subTest(field=field):
+                controller = self.make_controller(
+                    coordinator=RecoveryCoordinator(
+                        lambda snapshot, runtime_id, field=field, value_factory=value_factory:
+                            complete_evidence(
+                                snapshot, runtime_id,
+                                **{field: value_factory(snapshot, runtime_id)},
+                            )
+                    )
+                )
+                result = controller.recover_interrupted_shutdown()
+                self.assertFalse(result.applied)
+                self.assertEqual(
+                    result.reason_code,
+                    "INTERRUPTED_SHUTDOWN_RECOVERY_EVIDENCE_INCOMPLETE",
+                )
+                self.assertEqual(controller.state, GuardianState.DISENGAGING)
+
     def test_unresolved_actions_block_recovery_before_authentication(self):
         repository = MemoryRepository(make_record(GuardianState.DISENGAGING, epoch=30))
         repository.events.append(
