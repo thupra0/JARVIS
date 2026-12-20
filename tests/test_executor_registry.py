@@ -68,7 +68,7 @@ class ExecutorRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid checkpoint"):
             CancellationContract(
                 CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
-                ("not-valid",),
+                ("not valid",),
             )
         with self.assertRaisesRegex(ValueError, "must be unique"):
             CancellationContract(
