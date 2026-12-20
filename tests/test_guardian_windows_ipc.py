@@ -395,6 +395,8 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         read.assert_called_once()
         self.assertIs(write.call_args.kwargs["stop_event"], stop_event)
         self.assertIs(read.call_args.kwargs["stop_event"], stop_event)
+        self.assertTrue(write.call_args.kwargs["disconnect_on_error"])
+        self.assertTrue(read.call_args.kwargs["disconnect_on_error"])
         with patch("guardian.windows_ipc.close_guardian_named_pipe"):
             channel.close()
 
