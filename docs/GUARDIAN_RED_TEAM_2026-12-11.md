@@ -957,3 +957,16 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Regression:** mocked-kernel tests verify pending-write cancellation, pre-set-stop rejection and propagation to both handshake writes. Hosted Windows safety-core and full-history secret-scan evidence will be recorded after the final test commit completes CI.
 
 **Remaining:** native Windows write cancellation, completion races, service-stop latency and handle cleanup remain unverified. Active-session multiplexer write/stop concurrency also requires owner-machine acceptance and integrated service lifecycle review. Guardian remains NOT PRODUCTION-READY.
+
+
+## RT-61 — Established channel close could race pending overlapped I/O
+
+**Severity: Medium (shutdown reliability / native handle lifetime; fail-closed). Status: Reference synchronization and regression tests implemented; hosted CI pending; native owner-machine acceptance OPEN.**
+
+**Finding:** The service loop closes the multiplexer on stop. Before this change, the authenticated server channel did not retain the service stop event after the handshake, and `GuardianExecutorChannel.close()` closed the pipe handle without waiting for its send/receive critical sections. A pending native read/write could therefore overlap handle close, weakening the guarantee that OVERLAPPED/event/buffer state is drained before release.
+
+**Fix:** The server channel now retains the service stop event and propagates it into active-session reads/writes. `close()` first prevents new operations, then waits for send and receive locks in a fixed order before closing the native handle. Send/receive failure paths initiate close only after releasing their own lock. Concurrent close callers wait for the first teardown to complete.
+
+**Regression:** mocked channel tests assert the service stop event reaches active reads and writes and that the pipe handle is closed only after the pending receive exits. Hosted CI for the exact test commit is pending at this checkpoint.
+
+**Remaining:** real Windows overlapped-I/O cancellation, normal-completion-vs-cancel races, handle cleanup and installed SCM stop behavior require the owner-approved A7 native test on Windows 11. This does not authorize service installation or production readiness.
