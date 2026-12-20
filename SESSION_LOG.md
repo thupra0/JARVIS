@@ -425,3 +425,24 @@ Windows Job Object accounting is not interpreted while the supervisor still reta
 ### Remaining acceptance
 - This is a stronger reference binding, not production identity provisioning. The actual installed SCM service, Session 0 peer expectation, protected key provisioning/rotation, connection-handle duplication/inheritance and full same-user zero-side-effect matrix remain open.
 - No production operation, service installation/elevation, owner-laptop test, ERP access or main merge occurred.
+
+
+## 2026-12-20 — Registry-level per-operation cancellation contracts
+
+### Implementation
+- `executor/registry.py` now defines `CancellationMode`, `CancellationEscalation` and immutable `CancellationContract`.
+- Every registered `OperationSpec` must provide an explicit contract; missing and `UNSUPPORTED` contracts are rejected by `OperationRegistry`.
+- Contracts require 1–16 unique named safe-point IDs, a positive maximum safe-point interval no greater than the operation timeout, an explicit escalation mode, mandatory terminal evidence, outcome-unknown on timeout and no rollback claim.
+- Forced termination escalation is valid only for `CONTAINED_PROCESS`; a contained operation may instead choose cooperative-only cancellation.
+- `ValidatedOperationProposal` carries the cancellation contract to downstream code. The default registry remains empty; no production operation was registered.
+- Updated synthetic fixtures in `tests/test_executor_registry.py`, `tests/test_executor_dispatcher.py`, `tests/test_executor_guardian_runtime.py`, `tests/test_executor_guardian_reference_flow.py`, `tests/test_guardian_executor_end_to_end.py`, `tests/test_executor_adapters.py`, `tests/test_executor_admission.py`, `tests/test_executor_canonical.py`, `tests/test_guardian_capability_controller.py` and `tests/test_guardian_action_canonical.py`.
+
+### Hosted verification
+- Run [50593150456](https://github.com/thupra0/JARVIS/actions/runs/50593150456), tested commit `796a12bf0a2b8511d9423db8d047a54f6c91d9075ffc9922ef97b4881f0198a1`: **12/12 Windows jobs passed**, Python 3.11–3.14 × 3; **803 full-suite tests per job**.
+- An earlier run 50593014199 exposed one remaining synthetic OperationSpec fixture in `tests/test_guardian_action_canonical.py`; added its explicit cancellation contract and the final run passed.
+
+### Remaining implementation
+- Runtime enforcement of named safe-point IDs and measured maximum latency is not yet implemented.
+- The runtime must propagate each operation's cancellation contract, preserve outcome-unknown on timeout/cancellation, and provide independently verified terminal evidence.
+- Guardian FREEZE remains immediate; active cancellation tokens are cooperative and do not preempt blocking or non-cooperative handlers.
+- No real operation may be enabled until its safe points, latency, containment/escalation and terminal-evidence tests pass.
