@@ -452,7 +452,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             with patch.object(
                 windows_job.kernel32, "TerminateJobObject", return_value=1
             ) as terminate:
-                for invalid in (-1, 0xFFFFFFFF, True, 1.5):
+                for invalid in (-1, 5001, 0xFFFFFFFF, True, 1.5):
                     with self.subTest(timeout_ms=invalid):
                         with self.assertRaises(ValueError):
                             supervisor.terminate_all(timeout_ms=invalid)
