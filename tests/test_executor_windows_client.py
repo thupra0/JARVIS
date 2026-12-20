@@ -393,7 +393,7 @@ class ExecutorGuardianClientTests(unittest.TestCase):
             pipe_name=PIPE, expected_guardian=EXPECTED
         )
 
-        def blocked_connect(*, stop_event, **_kwargs):
+        def blocked_connect(_pipe_name, *, stop_event, **_kwargs):
             entered.set()
             self.assertTrue(stop_event.wait(1))
             raise OSError("connection setup cancelled")
