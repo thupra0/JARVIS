@@ -215,13 +215,19 @@ class GuardianBoundExecutor:
 
     def _guard_handler(self, handler):
         def guarded(context, parameters):
-            # This is the Executor handler-entry gate. A FREEZE received after
-            # ACTION_STARTED but before local handler entry prevents invocation.
+            # FREEZE sets the dispatch's cancellation event. Check it around
+            # the control-state gate so an in-flight handler receives the
+            # dispatcher's normal cooperative-cancellation path.
+            context.checkpoint()
             if not self._control_running.is_set():
+                context.checkpoint()
                 raise RuntimeError("EXECUTOR_CONTROL_GATE_CLOSED")
             context.checkpoint()
             if not self._control_running.is_set():
+                context.checkpoint()
                 raise RuntimeError("EXECUTOR_CONTROL_GATE_CLOSED")
+            # Operation handlers must checkpoint before each side effect. A
+            # FREEZE racing this call is observed at that operation safe point.
             return handler(context, parameters)
         return guarded
 
