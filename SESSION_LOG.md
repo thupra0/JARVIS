@@ -361,3 +361,48 @@
 - Owner review update: 09841e95ab47cb33b2fd0d4528b74972ecb10597c09a9a19ea9946e859dae12c.
 - Next actions update: ebf3cd36c6934c2d0fbd27b29619c7c1e2773061d3d4f2ef5fa0dcc7f6933619.
 - Project status update: 2701cf131b5687fa13241ff7713fb87364346280dc477eead4d5e8ff4ad710c8.
+
+
+## 2026-12-20 — Guardian Job Object descendant accounting and shutdown implementation
+
+### Scope and implementation
+The owner authorized work to continue on JARVIS. Work stayed on `chatgpt-work`; no merge or main-branch write occurred.
+
+Modified source and tests:
+- `guardian/windows_job.py`: added `QueryInformationJobObject(JobObjectBasicAccountingInformation)` and active-process accounting; reaps direct process handles after reading exit codes and caches results for `wait()`; closes suspended/pending thread handles; separately cleans failed-launch processes outside the job; rejects new launches once shutdown starts; adds a bounded 15-second cooperative drain, one serialized termination request, and a shared maximum five-second post-termination evidence deadline. `close()` reuses that deadline and retains the Job Object handle if evidence is incomplete.
+- `tests/test_guardian_windows_job_reference.py`: added regression tests for untracked descendants, query failure, transient accounting increments, launch-gate serialization, 15-second graceful-drain bounds, non-extendable deadlines and retryable cleanup.
+- `tools/windows_job_harness/test_supervisor_adapter.py`: aligned to the five-second evidence window.
+- `tools/windows_job_harness/test_supervisor_failure_paths.py`: closes independent observer process handles before expecting the kernel active-process count to reach zero.
+
+The cooperative-drain method does not itself send a stop request; the future Guardian coordinator must send the cooperative stop first, call `wait_for_graceful_exit()`, then escalate only if required. The supervisor is still a standalone reference component and is not wired into the installed Guardian SCM service.
+
+### Important correctness detail
+Windows Job Object accounting is not interpreted while the supervisor still retains signalled direct process handles. Those handles are waited, exit-coded and closed first; independent observer handles must also be released by their owners. A nonzero count (including a transient count above the configured limit), query failure, unresolved handle or timeout remains unresolved. No successful shutdown is claimed unless all tracked handles are reaped and the kernel reports the Job Object empty.
+
+### Hosted verification
+- Safety-core run [50590961010](https://github.com/thupra0/JARVIS/actions/runs/50590961010), tested commit `51bc81b141112088ab353fb189748fc55cf0fd1cdc68e1775f5ea3fab9a341ab): **12/12 Windows jobs passed**, Python 3.11–3.14 with three repetitions each; **796 full-suite tests per job**.
+- The real Windows Job Object supervisor adapter, failure-path harness and AppContainer creation-time Job Object/DACL launch probe passed.
+- Full-history secret scan [50590961049](https://github.com/thupra0/JARVIS/actions/runs/50590961049) passed.
+- Intermediate CI failures exposed and corrected: a stale process-limit check, an incorrectly applied timeout bound, a harness still passing 10 seconds after the selected five-second cap, and the need to release independent observer handles before checking active count. The final run above is green.
+
+### Documentation updated
+- `OWNER_REVIEW.md`: B2 implementation evidence and hosted-CI/local-stage distinction.
+- `NEXT_ACTIONS.md`: reference shutdown/descendant work checked; production coordinator wiring and creator-death/handle-theft/alternate-route work remain open.
+- `PROJECT_STATUS.md`: implementation, run 50590961010, secret scan and remaining gates.
+- `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md`: addendum and revised process-supervision gap.
+- `docs/GUARDIAN_COMPLETION_WORKLIST.md`: latest evidence baseline and process-containment checklist.
+- `docs/REQUIREMENTS_TRACEABILITY.md`: G-06/G-09/G-10/G-16 and T-05 evidence updates.
+
+### Key implementation commits
+- `guardian/windows_job.py` latest: `3032b5669f90313ba03a33c1e13a4b762a4b0b6f706527668fa513eccdc7cd75`.
+- `tests/test_guardian_windows_job_reference.py` latest: `51bc81b141112088ab353fb189748fc55cf0fd1cdc68e1775f5ea3fab9a341ab`.
+- Adapter harness: `3f50f9386e025d61623ba5317e17fe0814bfa93e8b90ff9468223f4c1a48f4bf`.
+- Failure-path harness: `29aa17de542ddb8c1f51e3c79c1ec27d22be4f2ede5c297d034a219b02465fdb`.
+
+### Remaining blockers
+- Wire the supervisor into the production Guardian shutdown coordinator and installed SCM service.
+- Verify the coordinator sends cooperative stop, waits at most 15 seconds, escalates only against verified job members and retains DISENGAGING on unresolved evidence.
+- Resolve creator-death races, independent handle inheritance/theft, breakaway and alternate process-creation routes including WMI.
+- Complete service/process DACLs, Session 0 integration and owner Windows 11 acceptance.
+- No local owner-laptop tests, owner-gated harness stages 0–8, native IPC A0–A8, service installation/elevation, protected action, ERP access or main merge were performed.
+- Guardian remains **NOT PRODUCTION-READY**; default Guardian/Executor operation registries remain empty.
