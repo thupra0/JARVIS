@@ -551,11 +551,10 @@ class GuardianExecutorPipeService:
                             # Keep the local Guardian gate shut if revocation
                             # itself could not be proven.
                             try:
+                                self._gateway.freeze_for_new_executor_session()
                                 snapshot = self._gateway.snapshot
                                 if snapshot.state is GuardianState.RUNNING:
-                                    freeze_result = self._gateway.freeze_for_new_executor_session()
-                                    if not freeze_result.applied:
-                                        reason = "GUARDIAN_FREEZE_AFTER_REVOCATION_FAILURE_FAILED"
+                                    reason = "GUARDIAN_FREEZE_AFTER_REVOCATION_FAILURE_FAILED"
                             except Exception:
                                 reason = "GUARDIAN_FREEZE_AFTER_REVOCATION_FAILURE_FAILED"
 
