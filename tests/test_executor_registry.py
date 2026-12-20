@@ -138,11 +138,19 @@ class ExecutorRegistryTests(unittest.TestCase):
                 CancellationMode.COOPERATIVE, 100,
                 CancellationEscalation.TERMINATE_CONTAINED_JOB, ("fixture_boundary",),
             )
-        with self.assertRaisesRegex(ValueError, "requires contained-job escalation"):
-            CancellationContract(
-                CancellationMode.CONTAINED_PROCESS, 100,
-                CancellationEscalation.NONE, ("fixture_boundary",),
-            )
+        contained = CancellationContract(
+            CancellationMode.CONTAINED_PROCESS, 100,
+            CancellationEscalation.NONE, ("fixture_boundary",),
+        )
+        self.assertEqual(contained.mode, CancellationMode.CONTAINED_PROCESS)
+
+        escalatable = CancellationContract(
+            CancellationMode.CONTAINED_PROCESS, 100,
+            CancellationEscalation.TERMINATE_CONTAINED_JOB, ("fixture_boundary",),
+        )
+        self.assertEqual(
+            escalatable.escalation, CancellationEscalation.TERMINATE_CONTAINED_JOB
+        )
 
     def test_proposal_subclasses_are_rejected(self):
         class ProposalChild(OperationProposal):
