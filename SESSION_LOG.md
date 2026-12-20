@@ -455,3 +455,25 @@ Windows Job Object accounting is not interpreted while the supervisor still reta
 - Final branch HEAD `316dd4eff644718375f68d4892f5f60c753717f5ccbc92154ad87f72ba65c35e`; comparison to the tested code checkpoint is 7 ahead, 0 behind, documentation-only.
 - Full-history secret scan [50593433787](https://github.com/thupra0/JARVIS/actions/runs/50593433787) passed on final branch HEAD.
 - No source changes occurred after the successful safety-core run. No main merge/write, rebase, force-push, service installation/elevation, owner-laptop test, native gated stage, protected action or ERP access occurred.
+
+
+## 2026-12-20 — Interrupted DISENGAGING recovery implementation
+
+### Implementation
+- Added `InterruptedShutdownRecoveryEvidence`, `InterruptedShutdownRecoveryCoordinator` and `InterruptedShutdownRecoveryAuthorizer` in `guardian/contracts.py`.
+- Added `GuardianController.recover_interrupted_shutdown()` in `guardian/controller.py`, plus optional injected authorizer/coordinator ports and support for committing a distinct next runtime ID.
+- The method runs only for a persisted interrupted DISENGAGING runtime. It fails closed if storage, human authorizer, recovery coordinator or action registry is unavailable; if queued, in-flight or unresolved actions remain; or if evidence is malformed/incomplete.
+- Human authorization is recorded in the audit log before evidence collection. Evidence is bound to the exact old runtime ID, epoch and persisted revision and to the proposed new runtime ID.
+- Required evidence: recovery-only mode, all workers stopped, all descendants accounted, all process handles released, launch gate closed, actions reconciled/no unresolved actions, storage integrity, anti-rollback, old capabilities and sessions invalidated, fresh Core/Executor identities and peer reauthentication.
+- Complete evidence atomically commits a new FROZEN runtime at the next epoch. Startup recovery remains required and the action gate stays closed; a separate fresh RESUME authorization is required. The DISENGAGED master-password recovery path remains separate.
+- Added `tests/test_interrupted_shutdown_recovery.py` covering success, new runtime/epoch, missing ports, denied human auth, incomplete evidence, unresolved/in-flight actions, registry/provider failures, serialization and the interrupted verify-shutdown guard. Updated the existing reason-code regression in `tests/test_guardian_controller.py`.
+
+### Hosted verification
+- Run [50594175934](https://github.com/thupra0/JARVIS/actions/runs/50594175934): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3; **812 full-suite tests per job**.
+- The first run 50594043066 failed only because an existing test still expected the old `INTERRUPTED_SHUTDOWN_RECOVERY_NOT_IMPLEMENTED` reason code. Updated it to `INTERRUPTED_SHUTDOWN_RECOVERY_REQUIRED`; final run passed.
+
+### Remaining blockers
+- No production Windows Hello authorizer or trusted recovery evidence coordinator is wired.
+- Real process/descendant/handle evidence, TPM/anti-rollback, DPAPI/key custody, old session/capability revocation and Core/Executor identity reprovisioning need production adapters.
+- Owner Windows 11 acceptance and independent integrated review remain mandatory.
+- No service installation/elevation, owner-laptop test, native gated test stage, protected action, ERP access or main merge occurred.
