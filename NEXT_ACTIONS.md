@@ -16,6 +16,48 @@ Working branch: chatgpt-work
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
+
+## 2026-12-20 — Current queue after owner-delegated design decisions
+
+This section supersedes earlier OPEN design-question wording where the same issue is covered. The full selected policies and remaining gates are in docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md. Design decisions do not constitute production approval or native test approval.
+
+### P0 — Implement selected Guardian design policies
+- [ ] Implement the one-hour absolute authenticated IPC session lifetime, fresh OS-authenticated reconnect/HMAC handshake, grant revocation and ambiguous in-flight preservation.
+- [ ] Add regression tests for expiry during idle, active request, pre-STARTED request, in-flight side effect, disconnect and reconnect.
+- [ ] Implement exact one-use grant binding to Executor process/role + connection, request, operation/schema, canonical target/parameters, runtime, epoch and expiry; preserve atomic STARTED/FREEZE ordering.
+- [ ] Implement Guardian-verified nonce-bound Windows Hello challenge/assertion for RESUME and DISENGAGE; no fallback to the DISENGAGED master recovery password.
+- [ ] Implement typed DISENGAGE confirmation phrase, 60-second expiry and stale/repeated-FREEZE invalidation before irreversible DISENGAGING.
+- [ ] Define and test 15-second cooperative shutdown, verified contained-worker escalation and bounded terminal-evidence window.
+- [ ] Implement recovery-only handling for interrupted DISENGAGING and the evidence gate to a new FROZEN runtime.
+- [ ] Complete authenticated SQLite integrity, tamper-evident audit, protected key custody, anti-rollback anchor, ACLs and authenticated backup/restore.
+- [ ] Define per-operation FREEZE cancellation contracts and terminal evidence before registering any real operation.
+
+### P0 — Complete real Guardian acceptance (still not production-ready)
+- [ ] Implement the production accept loop and SCM stop handling; test fail-closed restart.
+- [ ] Prove actual Session 0 Guardian service to interactive-session Executor named-pipe communication on owner Windows 11.
+- [ ] Complete logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
+- [ ] Resolve process creator-death and complete descendant-accounting blockers before integrating production Job Object supervision.
+- [ ] Complete sustained/concurrent same-user flood, endpoint-squatting, starvation and emergency-responsiveness acceptance. A native test plan is not test approval.
+- [ ] Obtain independent human security review (actual reviewer appointment still pending) and owner Windows 11 acceptance.
+- [ ] Keep default Guardian/Executor operation registries empty and protected actions disabled until every acceptance gate passes.
+
+### P1 — Core/Executor foundation within selected boundaries
+- [ ] Keep Core planning bounded to DAG proposals; build a scheduler only after Guardian lifecycle and operation contracts are stable.
+- [ ] Implement provider-neutral, local/free-first routing without mandatory paid APIs or API keys; measure resource use on the 8 GB target.
+- [ ] Implement push-to-talk first; defer wake-word/background listening.
+- [ ] Keep application memory local, minimal and task-scoped with explicit save/retention controls.
+- [ ] Keep Executor empty-by-default; add synthetic operations only until production trust-boundary acceptance.
+- [ ] Prototype Playwright only with a dedicated JARVIS profile; no personal-profile attachment, remote-debugging port or real ERP login.
+- [ ] Keep school/ERP documents local by default; no real pilot without exact origin, school permission and separate owner approval.
+
+### P2 — Release and governance gates
+- [ ] Configure and verify PR-based main protection, required relevant CI, no force-push/deletion and review policy. No settings changed by this documentation update.
+- [ ] Appoint the independent human security reviewer.
+- [ ] Verify target-machine TPM/OS support for anti-rollback; if no trustworthy anchor is available, production actions remain disabled.
+- [ ] Create and restore-test an owner-controlled offline backup and release rollback procedure.
+- [ ] Do not merge to main, install/elevate services, approve native test stages, enable protected actions or access ERP without the separate approval/evidence for that action.
+
+
 ## P0 — Complete real Guardian IPC acceptance (prototype integration is complete)
 - [x] Wire the authenticated duplex multiplexer into the Guardian service host and Executor client.
 - [x] Wire one exact `GuardianIpcControlCoordinator` instance into Guardian FREEZE, RESUME and SHUTDOWN ports.
