@@ -641,4 +641,11 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Catch detach, multiplexer close, channel close, pipe close, state-read and connection-revocation failures independently so one cleanup error cannot skip later cleanup or leak the service lock.
 - [x] Latch fatal shutdown and set the service stop event on any cleanup failure; refuse later sessions on that service instance.
 - [x] On connection-revocation failure, attempt a local Guardian freeze while the coordinator is still attached, then close the session.
-- [ ] Hosted CI for exact code/test checkpoint `3379a71eb194dfdd9f8c2cb19b9ec8fca03c3211533cf632e75de2e1d7f3ed58` and native SCM/service acceptance remain open.
+- [x] Final hosted Windows safety-core run [50614415251](https://github.com/thupra0/JARVIS/actions/runs/50614415251) passed 12/12 jobs, Python 3.11–3.14 × 3, with 887 full-suite tests per job. Full-history secret scan [50614415240](https://github.com/thupra0/JARVIS/actions/runs/50614415240) passed. [ ] Native SCM/service acceptance remains open.
+
+
+## 2026-12-20 — RT-66 partial multiplexer thread-start failure
+
+- [x] On worker/reader thread-start failure during multiplexer construction, latch the partially built multiplexer closed, close the channel, and join every thread that did start before re-raising.
+- [x] Add a regression that fails the second worker start and verifies the first worker exits and the channel closes.
+- [ ] Hosted CI for exact code/test commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3` is pending.
