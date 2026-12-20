@@ -1345,6 +1345,7 @@ def write_guardian_pipe_message(
         raise TypeError("disconnect_on_error must be an exact bool")
     _validate_pipe_stop_event(stop_event)
     _raise_if_pipe_stop_requested(stop_event)
+
     def fail(reason: str) -> None:
         if disconnect_on_error:
             _disconnect_after_protocol_error(pipe_handle, reason)
@@ -1365,8 +1366,7 @@ def write_guardian_pipe_message(
         if not completed:
             error = ctypes.get_last_error()
             if error != ERROR_IO_PENDING:
-                fail(f"PIPE_WRITE_FAILED:WIN32_{error}"
-                )
+                fail(f"PIPE_WRITE_FAILED:WIN32_{error}")
             wait_result, stop_requested = _wait_for_pipe_operation(
                 kernel32, event, timeout_ms, stop_event
             )
@@ -1376,26 +1376,20 @@ def write_guardian_pipe_message(
                 )
                 if not completed:
                     if not cancelled and cancel_error != ERROR_NOT_FOUND:
-                        fail(f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}"
-                        )
+                        fail(f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}")
                     if completion_error != ERROR_OPERATION_ABORTED:
-                        fail(f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}",
-                        )
-                fail("PIPE_SERVICE_STOP_REQUESTED"
-                )
+                        fail(f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}")
+                fail("PIPE_SERVICE_STOP_REQUESTED")
             if wait_result == WAIT_TIMEOUT:
                 cancelled, cancel_error, completed, completion_error = (
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not completed:
                     if not cancelled and cancel_error != ERROR_NOT_FOUND:
-                        fail(f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}"
-                        )
+                        fail(f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}")
                     if completion_error == ERROR_OPERATION_ABORTED:
-                        fail("PIPE_WRITE_TIMEOUT"
-                        )
-                    fail(f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}",
-                    )
+                        fail("PIPE_WRITE_TIMEOUT")
+                    fail(f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}")
             elif wait_result != WAIT_OBJECT_0:
                 cancelled, cancel_error, drained, completion_error = (
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
@@ -1412,8 +1406,7 @@ def write_guardian_pipe_message(
                 ctypes.byref(transferred), False,
             ):
                 error = ctypes.get_last_error()
-                fail(f"PIPE_WRITE_COMPLETION_FAILED:WIN32_{error}"
-                )
+                fail(f"PIPE_WRITE_COMPLETION_FAILED:WIN32_{error}")
         if transferred.value != len(message):
             fail("PIPE_WRITE_SHORT")
     finally:
@@ -1442,7 +1435,8 @@ def read_guardian_pipe_message(
     desynchronize the next protocol operation. This function is also the
     required first read before ImpersonateNamedPipeClient-based peer identity
     inspection. When stop_event is supplied, a pending read is polled in short
-    slices, cancelled and drained, then the peer is disconnected.
+    slices, cancelled and drained, then the peer is disconnected when this
+    handle is the server endpoint; client callers set disconnect_on_error=False.
     """
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
@@ -1454,6 +1448,7 @@ def read_guardian_pipe_message(
         raise TypeError("disconnect_on_error must be an exact bool")
     _validate_pipe_stop_event(stop_event)
     _raise_if_pipe_stop_requested(stop_event)
+
     def fail(reason: str) -> None:
         if disconnect_on_error:
             _disconnect_after_protocol_error(pipe_handle, reason)
@@ -1476,8 +1471,7 @@ def read_guardian_pipe_message(
             if error == ERROR_MORE_DATA:
                 fail("PIPE_MESSAGE_TOO_LARGE")
             if error != ERROR_IO_PENDING:
-                fail(f"PIPE_READ_FAILED:WIN32_{error}"
-                )
+                fail(f"PIPE_READ_FAILED:WIN32_{error}")
             wait_result, stop_requested = _wait_for_pipe_operation(
                 kernel32, event, timeout_ms, stop_event
             )
@@ -1486,11 +1480,9 @@ def read_guardian_pipe_message(
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not completed and not cancelled and cancel_error != ERROR_NOT_FOUND:
-                    fail(f"PIPE_READ_CANCEL_FAILED:WIN32_{cancel_error}"
-                    )
+                    fail(f"PIPE_READ_CANCEL_FAILED:WIN32_{cancel_error}")
                 if not completed and completion_error != ERROR_OPERATION_ABORTED:
-                    fail(f"PIPE_READ_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}",
-                    )
+                    fail(f"PIPE_READ_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}")
                 fail("PIPE_SERVICE_STOP_REQUESTED")
             if wait_result == WAIT_TIMEOUT:
                 cancelled, cancel_error, completed, completion_error = (
@@ -1500,21 +1492,17 @@ def read_guardian_pipe_message(
                     if completion_error == ERROR_MORE_DATA:
                         fail("PIPE_MESSAGE_TOO_LARGE")
                     if not cancelled and cancel_error != ERROR_NOT_FOUND:
-                        fail(f"PIPE_READ_CANCEL_FAILED:WIN32_{cancel_error}"
-                        )
+                        fail(f"PIPE_READ_CANCEL_FAILED:WIN32_{cancel_error}")
                     if completion_error == ERROR_OPERATION_ABORTED:
-                        fail("PIPE_READ_TIMEOUT"
-                        )
-                    fail(f"PIPE_READ_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}",
-                    )
+                        fail("PIPE_READ_TIMEOUT")
+                    fail(f"PIPE_READ_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}")
             elif wait_result != WAIT_OBJECT_0:
                 cancelled, cancel_error, drained, completion_error = (
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
                 )
                 if not drained:
                     if completion_error == ERROR_MORE_DATA:
-                        fail("PIPE_MESSAGE_TOO_LARGE"
-                        )
+                        fail("PIPE_MESSAGE_TOO_LARGE")
                     reason = f"PIPE_READ_WAIT_FAILED_COMPLETION:{completion_error}"
                 elif not cancelled and cancel_error != ERROR_NOT_FOUND:
                     reason = f"PIPE_READ_WAIT_FAILED_CANCEL:{cancel_error}"
@@ -1528,8 +1516,7 @@ def read_guardian_pipe_message(
                 completion_error = ctypes.get_last_error()
                 if completion_error == ERROR_MORE_DATA:
                     fail("PIPE_MESSAGE_TOO_LARGE")
-                fail(f"PIPE_READ_COMPLETION_FAILED:WIN32_{completion_error}"
-                )
+                fail(f"PIPE_READ_COMPLETION_FAILED:WIN32_{completion_error}")
         if transferred.value == 0:
             fail("PIPE_EMPTY_MESSAGE")
         if transferred.value > max_bytes:
