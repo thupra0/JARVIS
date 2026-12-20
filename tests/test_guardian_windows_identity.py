@@ -2233,7 +2233,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
                 return 0
 
             def CreateFileW(self, *_args):
-                self.fail("CreateFileW must not run after stop")
+                raise AssertionError("CreateFileW must not run after stop")
 
         with (
             patch(
@@ -2242,7 +2242,7 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             ),
             patch(
                 "guardian.windows_identity.ctypes.get_last_error",
-                return_value=ERROR_SEM_TIMEOUT, create=True,
+                return_value=121, create=True,
             ),
         ):
             with self.assertRaisesRegex(
