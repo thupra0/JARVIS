@@ -43,6 +43,7 @@ AUTHORITY_MODULES = (
     "guardian/sqlite_backup.py",
     "guardian/unavailable.py",
     "core/task_graph.py",
+    "core/conversation.py",
 )
 
 
