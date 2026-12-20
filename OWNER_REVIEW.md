@@ -254,7 +254,11 @@ Some earlier status text in this brief predates the current source tree. This re
 
 ## F8. Authenticated IPC session lifetime and key rotation
 
-**Policy selected under owner delegation (2026-12-20):** one-hour absolute lifetime in addition to the idle deadline and bounded message count. Expiry closes the session and requires a fresh OS-authenticated reconnect and HMAC handshake; no in-session rekey in protocol v1. Revoke unused grants, cancel work not yet STARTED, retain started/ambiguous work as in-flight/outcome-unknown and never automatically retry. RT-51 remains prototype-level until this policy is implemented and tested.
+**Policy selected under owner delegation (2026-12-20):** one-hour absolute lifetime in addition to the idle deadline and bounded message count. Expiry closes the session and requires a fresh OS-authenticated reconnect and HMAC handshake; no in-session rekey in protocol v1. Revoke unused grants, cancel work not yet STARTED, retain started/ambiguous work as in-flight/outcome-unknown and never automatically retry.
+
+**Implementation update (2026-12-20, chatgpt-work):** the reference code now enforces the absolute deadline in the authenticated multiplexer (reads, writes, requests and queued dispatch), binds a server-created monotonic expiry to the authenticated Executor connection, clamps one-use grant TTL to that session, and rejects capability issue/consume, RESERVED-to-STARTED and Executor completion receipts after expiry. A sequential `serve_forever()` accept loop with bounded retry delay and stop-event handling is also implemented. Fresh reconnection uses a new OS-authenticated client/session; no automatic action retry is added.
+
+**Still incomplete:** integrated client-process recreation/orchestration, independent reconciliation of already-STARTED actions after session loss, SCM service hosting, interruptible native handshake waits, native Windows acceptance and full hosted CI validation. The current hosted safety-core run is pending; no passing result is claimed. This remains prototype-level.
 
 
 ## G. Technical design decisions selected under owner delegation — 2026-12-20
@@ -263,7 +267,7 @@ The owner explicitly delegated selection of the best technical design defaults t
 
 | ID | Selected default | Remaining implementation / approval gate |
 |---|---|---|
-| G-01 / F8 | 1-hour absolute authenticated IPC session lifetime in addition to idle/message caps; expire by closing and requiring fresh OS-authenticated reconnect/HMAC handshake; no in-session rekey in v1. Cancel unstarted work, retain started work as in-flight/outcome-unknown, revoke grants, never auto-retry. | Implement expiry/reconnect semantics and tests. |
+| G-01 / F8 | 1-hour absolute authenticated IPC session lifetime in addition to idle/message caps; expire by closing and requiring fresh OS-authenticated reconnect/HMAC handshake; no in-session rekey in v1. Cancel unstarted work, retain started work as in-flight/outcome-unknown, revoke grants, never auto-retry. | Reference enforcement and regression tests are on chatgpt-work; hosted CI is pending. Integrated client recreation, trusted started-action reconciliation, SCM hosting and owner Windows 11 acceptance remain open. |
 | G-02 / F4 | One-use grant bound to exact Executor process/role and connection, request ID, operation/schema, canonical target/parameters, Guardian runtime, epoch and expiry; atomic consumption before STARTED/side effect. Lost/ambiguous response is never automatically retried. | Production OS identity, IPC, durable reconciliation and real operation semantics. |
 | G-03 / F6 | Per-operation FREEZE policy. Immediate gate closure, unused-grant revocation, queued cancellation and cooperative in-flight cancellation. Force termination only for independently verified Guardian-owned contained workers. | Operation-specific contracts, cancellation and terminal-evidence tests. |
 | G-04 / B5/F5 | Windows Hello for normal FROZEN-to-RUNNING, via fresh nonce-bound Guardian-verifiable assertion. No fallback to the DISENGAGED recovery password; failure leaves FROZEN. Durable bounded rate limiting. | Interactive broker, cryptographic verifier and Windows acceptance. |
