@@ -110,6 +110,6 @@ Before implementation, review handle ownership, overlapped-operation cancellatio
 
 - O4 reference implementation and mocked regressions are present on `chatgpt-work`: stop-event propagation through connect, HELLO and SESSION_READY reads, plus SESSION_BOOTSTRAP and SESSION_ACCEPTED writes; at-most-50-ms wait slices; exact-operation cancellation and bounded completion drain. The owner-approved native A7 stop-race test remains open.
 - RT-58 reference hardening charges PID-query failures to an aggregate anonymous-peer budget and process creation-time failures to the partial-identity budget. Native same-user connection churn/flood testing remains open.
-- Latest hosted Windows safety-core run [50605583129](https://github.com/thupra0/JARVIS/actions/runs/50605583129) passed 12/12 jobs, Python 3.11–3.14 × 3, with 868 full-suite tests per job. This is hosted CI evidence, not owner-machine acceptance.
+- Latest hosted Windows safety-core run [50610524394](https://github.com/thupra0/JARVIS/actions/runs/50610524394) passed 12/12 jobs, Python 3.11–3.14 × 3, with 874 full-suite tests per job, including stop-aware handshake writes and active-channel close-after-I/O-drain regressions. Full-history secret scan [50610524372](https://github.com/thupra0/JARVIS/actions/runs/50610524372) passed. This is hosted CI evidence, not owner-machine acceptance.
 
 **Operational verdict: NOT PRODUCTION-READY. This document is a proposal, not test evidence or execution approval.**
