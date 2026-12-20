@@ -1014,20 +1014,22 @@ class WindowsJobSupervisor:
         with self._lock:
             self._ensure_open()
             self._shutdown_requested = True
-            now = time.monotonic()
             if not self._termination_requested:
                 _check(
                     kernel32.TerminateJobObject(self._job, exit_code),
                     "TerminateJobObject",
                 )
                 self._termination_requested = True
-                self._termination_deadline = now + timeout_ms / 1000
-            if self._termination_deadline is None:
-                self._termination_deadline = now + timeout_ms / 1000
-            deadline = min(
-                self._termination_deadline,
-                now + timeout_ms / 1000,
-            )
+                self._termination_deadline = time.monotonic() + timeout_ms / 1000
+                deadline = self._termination_deadline
+            else:
+                now = time.monotonic()
+                if self._termination_deadline is None:
+                    self._termination_deadline = now + timeout_ms / 1000
+                deadline = min(
+                    self._termination_deadline,
+                    now + timeout_ms / 1000,
+                )
             # Failed-launch processes may not have been assigned to the Job
             # Object. Terminate them separately; their handles are reaped below.
             for process in tuple(self._pending_cleanup.values()):
