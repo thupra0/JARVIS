@@ -89,6 +89,17 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                 supervisor.close()
 
     def make_supervisor(self, *, max_processes: int = 64) -> WindowsJobSupervisor:
+        def query_empty_job(job, info_class, buffer, size, returned):
+            buffer._obj.ActiveProcesses = 0
+            return 1
+
+        query_patch = patch.object(
+            windows_job.kernel32,
+            "QueryInformationJobObject",
+            side_effect=query_empty_job,
+        )
+        query_patch.start()
+        self.addCleanup(query_patch.stop)
         with patch.object(
             windows_job.kernel32, "CreateJobObjectW", return_value=101
         ), patch.object(
@@ -147,7 +158,15 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         self.assertTrue(flags & windows_job.JOB_OBJECT_LIMIT_ACTIVE_PROCESS)
         self.assertTrue(flags & windows_job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
         self.assertEqual(active_limit, 24)
-        with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+        def query_empty_job(job, info_class, buffer, size, returned):
+            buffer._obj.ActiveProcesses = 0
+            return 1
+        with patch.object(
+            windows_job.kernel32, "QueryInformationJobObject",
+            side_effect=query_empty_job,
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
             supervisor.close()
 
     def test_job_process_tree_limit_must_cover_direct_launch_limit(self):
