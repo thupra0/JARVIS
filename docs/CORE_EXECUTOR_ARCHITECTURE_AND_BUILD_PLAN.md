@@ -258,6 +258,19 @@ Every adapter must declare:
 
 No adapter is enabled merely because its code exists. Registration requires Guardian policy, tests, review and owner approval.
 
+#### Registry-level cancellation contract (2026-12-20)
+
+`OperationSpec` now carries an explicit `CancellationContract`, and `OperationRegistry` rejects registered operations that omit it or declare cancellation unsupported. The contract requires:
+- a cancellation mode (`COOPERATIVE`, `SAFE_POINT`, `CONTAINED_PROCESS`, or `UNSUPPORTED`);
+- one or more named, unique safe-point IDs;
+- a positive maximum safe-point interval that cannot exceed the operation timeout;
+- an escalation mode, with `TERMINATE_CONTAINED_JOB` permitted only for `CONTAINED_PROCESS`;
+- mandatory terminal evidence;
+- outcome-unknown semantics on timeout; and
+- an explicit prohibition on claiming rollback.
+
+This is registry metadata and validation, not runtime cancellation enforcement or permission to terminate a process. The Executor runtime still needs to instrument each declared safe point, enforce measured cancellation latency, report terminal evidence and integrate with Guardian FREEZE. No production operation is registered; the default registry remains empty.
+
 ## 6. Canonical operation envelope
 
 The wire format remains unselected. The semantic envelope should include:
