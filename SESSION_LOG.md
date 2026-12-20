@@ -729,3 +729,22 @@ RT-61 made channel close wait for active send/receive locks, but the Executor-si
 
 ### Limits
 Native Windows A7 acceptance remains open; this remains mocked/reference IPC, not native Windows acceptance. Owner A7 tests must still measure real cancellation latency, normal-completion/cancel races and handle cleanup. Guardian remains NOT PRODUCTION-READY. This remains mocked/reference IPC, not native Windows acceptance. Owner A7 tests must still measure real cancellation latency, normal-completion/cancel races and handle cleanup. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-64 multiplexer workers could outlive session close
+
+### Finding
+`AuthenticatedMessageMultiplexer.close()` closed the channel and queued worker sentinels but did not join the reader or inbound handler workers. A handler already executing could outlive its authenticated session while `GuardianExecutorPipeService` returned and accepted a new session. Even though connection revocation prevents later authorization through the old connection, stale workers could accumulate and complicate action lifecycle ordering.
+
+### Fix
+- `ipc/multiplexer.py`: add `wait_threads_stopped(timeout)` to join the reader and all inbound workers against one monotonic deadline, excluding the calling thread.
+- `guardian/windows_ipc_service.py`: after detach, connection revocation and channel close, wait up to five seconds for all multiplexer threads. If any remain alive or drain verification fails, latch `_fatal_shutdown`, set the external service stop event when present, and reject all future `serve_next_connection` calls on that instance. `serve_forever` also exits on this fatal latch.
+- No Python thread is forcibly terminated. The service refuses new sessions rather than allowing unbounded stale-worker accumulation.
+
+### Regression
+- `tests/test_ipc_multiplexer.py`: block a handler, close the channel, prove drain returns false while the handler is blocked and true after release.
+- `tests/test_guardian_windows_ipc_service.py`: simulate an undrained worker and verify the service sets fatal shutdown and does not create a second endpoint.
+- Exact code/test commit `0c745019e748c4512f1b7f1242a83adf09956645bf993547aaca0a4f2070d49c`; hosted CI pending.
+
+### Limits
+The worker deadline is a reference fail-closed policy. It does not forcibly stop an uncooperative handler; a stuck thread remains until process exit. Native SCM integration, action-gate behavior under a stuck handler, and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
