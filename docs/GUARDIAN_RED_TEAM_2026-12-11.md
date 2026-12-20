@@ -1039,10 +1039,10 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 ## RT-67 — Session setup did not revalidate Guardian state after peer synchronization
 
-**Severity: Medium (state/epoch synchronization correctness). Status: Post-sync state guard and regression implemented; hosted CI pending.**
+**Severity: Medium (state/epoch synchronization correctness). Status: Post-sync state guard and regression implemented; hosted Windows CI PASSED.**
 
 **Finding:** The service selected its initial freeze/peer synchronization path from one Guardian snapshot but did not verify that the authoritative state, epoch and runtime identity still matched after synchronization completed. A concurrent transition could leave session setup proceeding from stale state evidence.
 
 **Fix:** After RUNNING → FROZEN, require a fresh snapshot showing FROZEN, an advanced epoch and the same runtime ID. After synchronizing FROZEN or terminal states, require state, epoch and runtime ID to remain unchanged. Abort setup on any mismatch.
 
-**Regression:** a freeze coordinator claims success but the authoritative snapshot remains RUNNING; the service must fail closed. Exact checkpoint `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb`; hosted CI pending.
+**Regression:** a freeze coordinator claims success but the authoritative snapshot remains RUNNING; the service must fail closed. Exact checkpoint `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb` passed hosted Windows safety-core run [50614930437](https://github.com/thupra0/JARVIS/actions/runs/50614930437): 12/12 jobs, 889 full-suite tests per job. Full-history secret scan [50614930428](https://github.com/thupra0/JARVIS/actions/runs/50614930428) passed.
