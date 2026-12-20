@@ -710,3 +710,18 @@ This is reference-path synchronization plus mocked I/O tests. It does not prove 
 
 ### Limits
 The action registry is still an in-process reference component; the production trusted evidence coordinator, protected state/key custody, durable attempt guard and Windows 11 acceptance are unimplemented. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-63 symmetric IPC stop and close
+
+### Finding
+RT-61 made channel close wait for active send/receive locks, but the Executor-side channel could still wait for its 120-second receive timeout because it did not receive a cancellation event. Simply reusing the Guardian service stop event was not safe: closing one failed server session must not stop the whole Guardian service. The generic read/write helpers also attempted server-only `DisconnectNamedPipe` for client-side errors.
+
+### Changes
+- `guardian/windows_identity.py`: allow a bounded tuple of one or two `threading.Event` stop signals; poll all signals during overlapped I/O and named-pipe client waiting. Added explicit `disconnect_on_error` so client endpoints do not call `DisconnectNamedPipe`.
+- `guardian/windows_ipc.py`: every channel now owns a private `_io_stop_event`; channel close sets it before waiting for send/receive locks. Server channels additionally observe the service stop event; client channels additionally observe the Executor client stop event. Client handshake calls use `disconnect_on_error=False`; server-side channels use the server disconnect path.
+- `executor/windows_client.py`: own a client stop event, pass it through connection and active channel setup, set it before transport/explicit close, and do not hold the client lock while waiting for the pipe handshake. Close during connect now cancels setup and cleans up any channel that races to completion.
+- Tests cover stop-aware WaitNamedPipe, client-side read/write cancellation without server disconnect, channel-local cancellation of sibling pending read/write, correct server disconnect ownership, and close during client connection setup.
+
+### Limits
+Hosted CI for the latest exact code/test commit remains pending at this checkpoint. This remains mocked/reference IPC, not native Windows acceptance. Owner A7 tests must still measure real cancellation latency, normal-completion/cancel races and handle cleanup. Guardian remains NOT PRODUCTION-READY.
