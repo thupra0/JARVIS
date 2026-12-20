@@ -386,6 +386,39 @@ class ExecutorGuardianClientTests(unittest.TestCase):
         self.assertTrue(client._stop_event.is_set())
         channel.close.assert_called_once()
 
+    def test_close_interrupts_client_connection_setup(self):
+        entered = threading.Event()
+        results = []
+        client = ExecutorGuardianClient(
+            pipe_name=PIPE, expected_guardian=EXPECTED
+        )
+
+        def blocked_connect(*, stop_event, **_kwargs):
+            entered.set()
+            self.assertTrue(stop_event.wait(1))
+            raise OSError("connection setup cancelled")
+
+        def connect():
+            try:
+                client.connect()
+            except ExecutorGuardianClientError as exc:
+                results.append(str(exc))
+
+        with patch(
+            "executor.windows_client.connect_executor_to_guardian",
+            side_effect=blocked_connect,
+        ):
+            worker = threading.Thread(target=connect)
+            worker.start()
+            self.assertTrue(entered.wait(1))
+            client.close()
+            worker.join(2)
+
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(client._stop_event.is_set())
+        self.assertEqual(results, ["CLIENT_CLOSED"])
+        self.assertFalse(client.connected)
+
     def test_denial_reason_is_checked(self):
         with self.assertRaises(ValueError):
             ExecutorGuardianDenial("req-1", "bad reason !")
