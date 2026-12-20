@@ -2169,6 +2169,93 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         self.assertEqual(calls[-4:], ["cancel", "drain", "disconnect", "close_event"])
         self.assertLessEqual(calls[2][1], 50)
 
+    def test_client_pipe_write_stop_does_not_disconnect_server_endpoint(self):
+        calls = []
+        stop_event = threading.Event()
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                return 77
+
+            def WriteFile(self, *_args):
+                return 0
+
+            def WaitForSingleObject(self, _event, timeout_ms):
+                calls.append(("wait", timeout_ms))
+                stop_event.set()
+                return 258
+
+            def CancelIoEx(self, *_args):
+                calls.append("cancel")
+                return 1
+
+            def GetOverlappedResultEx(self, *_args):
+                calls.append("drain")
+                return 0
+
+            def DisconnectNamedPipe(self, *_args):
+                calls.append("unexpected_disconnect")
+                return 1
+
+            def CloseHandle(self, *_args):
+                calls.append("close_event")
+                return 1
+
+        with (
+            patch(
+                "guardian.windows_identity._windows_api",
+                return_value=(FakeKernel(), None),
+            ),
+            patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                side_effect=[997, 995], create=True,
+            ),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_SERVICE_STOP_REQUESTED"
+            ):
+                write_guardian_pipe_message(
+                    123, b"client-frame", timeout_ms=5000,
+                    stop_event=stop_event, disconnect_on_error=False,
+                )
+
+        self.assertNotIn("unexpected_disconnect", calls)
+        self.assertEqual(calls[-3:], ["cancel", "drain", "close_event"])
+
+    def test_client_pipe_wait_is_interruptible(self):
+        stop_event = threading.Event()
+        calls = []
+
+        class FakeKernel:
+            def WaitNamedPipeW(self, _name, timeout_ms):
+                calls.append(timeout_ms)
+                stop_event.set()
+                return 0
+
+            def CreateFileW(self, *_args):
+                self.fail("CreateFileW must not run after stop")
+
+        with (
+            patch(
+                "guardian.windows_identity._windows_api",
+                return_value=(FakeKernel(), None),
+            ),
+            patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                return_value=ERROR_SEM_TIMEOUT, create=True,
+            ),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_SERVICE_STOP_REQUESTED"
+            ):
+                open_guardian_named_pipe_client(
+                    r"\\.\pipe\LOCAL\JARVIS.Guardian.test",
+                    timeout_ms=5000, stop_event=stop_event,
+                )
+
+        self.assertEqual(len(calls), 1)
+        self.assertLessEqual(calls[0], 50)
+
     def test_pipe_write_rejects_pre_set_stop_before_starting_native_io(self):
         stop_event = threading.Event()
         stop_event.set()
