@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
 from guardian.contracts import AuthenticatedExecutorConnection
@@ -17,6 +18,7 @@ from guardian.windows_ipc import (
     GuardianIpcHandshakeRejected,
     accept_guardian_executor_channel,
     connect_executor_to_guardian,
+    _executor_principal_id,
 )
 from ipc.authenticated_protocol import AuthenticatedFrameRejected, AuthenticatedSession
 from ipc.protocol import decode_frame
@@ -92,7 +94,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             )
 
         self.assertIsInstance(channel.executor_connection, AuthenticatedExecutorConnection)
-        self.assertEqual(channel.executor_connection.principal_id, "executor")
+        self.assertEqual(channel.executor_connection.principal_id, _executor_principal_id(EXECUTOR_IDENTITY))
         self.assertEqual(channel.executor_connection.connection_id, CONNECTION)
         self.assertGreater(
             channel.executor_connection.expires_at_monotonic, time.monotonic()
@@ -119,6 +121,35 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         with patch("guardian.windows_ipc.close_guardian_named_pipe") as close:
             channel.close()
             close.assert_called_once_with(123)
+
+    def test_executor_principal_binds_role_sids_integrity_and_process_instance(self):
+        baseline = _executor_principal_id(EXECUTOR_IDENTITY)
+        self.assertTrue(baseline.startswith("executor:"))
+        self.assertEqual(len(baseline), len("executor:") + 64)
+        self.assertEqual(_executor_principal_id(EXECUTOR_IDENTITY), baseline)
+
+        altered_identities = (
+            replace(EXECUTOR_IDENTITY, user_sid="S-1-5-80-9-8-7-6-5"),
+            replace(EXECUTOR_IDENTITY, appcontainer_sid="S-1-15-2-90-80-70"),
+            replace(EXECUTOR_IDENTITY, integrity_rid=0x2000),
+            replace(EXECUTOR_IDENTITY, is_appcontainer=False),
+            replace(EXECUTOR_IDENTITY, process_id=568),
+            replace(EXECUTOR_IDENTITY, process_creation_time_100ns=123456790),
+            replace(EXECUTOR_IDENTITY, session_id=4),
+        )
+        for identity in altered_identities:
+            with self.subTest(identity=identity):
+                self.assertNotEqual(_executor_principal_id(identity), baseline)
+
+        missing_process_instance = replace(
+            EXECUTOR_IDENTITY,
+            process_id=None,
+            process_creation_time_100ns=None,
+        )
+        with self.assertRaisesRegex(
+            GuardianIpcHandshakeRejected, "PROCESS_INSTANCE_IDENTITY_MISSING"
+        ):
+            _executor_principal_id(missing_process_instance)
 
     def test_server_forwards_os_process_admission_hook_before_bootstrap(self):
         admission = object()
