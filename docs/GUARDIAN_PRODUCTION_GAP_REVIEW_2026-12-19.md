@@ -154,3 +154,16 @@ These references validate platform constraints, not JARVIS implementation or loc
 - Hosted CI is not owner-laptop acceptance and does not approve local harness stages 0–8, native IPC A0–A8, service installation/elevation or protected-action enablement.
 
 **Updated verdict: Guardian remains NOT PRODUCTION-READY.** The reference supervisor has stronger hosted-tested descendant-exit accounting, but production wiring and the complete same-user attacker acceptance proof remain open.
+
+
+## Addendum — interrupted-shutdown recovery state machine (2026-12-20)
+
+The earlier gap was that a persisted DISENGAGING record stayed blocked with no human-led recovery path. A reference path now exists in `GuardianController.recover_interrupted_shutdown()`.
+
+It requires a separate human authorizer and a Guardian-owned evidence coordinator. The controller refuses recovery while queued, in-flight or unresolved actions remain; binds evidence to the exact old runtime ID, epoch and persisted revision plus a proposed new runtime ID; and requires proof of recovery-only mode, worker/descendant termination, handle release, launch-gate closure, action reconciliation, storage integrity, anti-rollback, old session/capability invalidation and fresh Core/Executor identities and peer authentication.
+
+Complete evidence is committed atomically to a **new FROZEN runtime** at the next epoch. The action gate remains closed and normal RESUME requires fresh authorization. DISENGAGED master-password recovery remains a separate path.
+
+Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 jobs and 813 full-suite tests per job, including stale revision/runtime binding regressions.
+
+This closes the controller reference-state-machine gap only. Production Windows Hello authorization, process/descendant/handle evidence, anti-rollback and key custody, installed service integration, owner Windows 11 acceptance and independent review remain open. Guardian remains **NOT PRODUCTION-READY**.
