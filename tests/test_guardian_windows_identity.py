@@ -2163,8 +2163,8 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
 
     def test_process_creation_time_query_failure_consumes_partial_identity_budget(self):
         admission = Mock(return_value=True)
-        expected_pid = self.expected.process_id
-        expected_session = self.expected.session_id
+        expected_pid = 4321
+        expected_session = 9
 
         class FakeKernel:
             def GetNamedPipeClientProcessId(self, _handle, pointer):
