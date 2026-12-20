@@ -587,7 +587,7 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
         mux = AuthenticatedMessageMultiplexer(
             left,
             inbound_handler=blocking_handler,
-            response_types={},
+            response_types={"PING": "PONG"},
             inbound_request_types={"NOTICE": "NOTICE_ACK"},
             max_inbound_workers=1,
             default_timeout_ms=500,
