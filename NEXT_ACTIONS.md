@@ -35,7 +35,8 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Define and test 15-second cooperative shutdown, verified contained-worker escalation and bounded terminal-evidence window.
 - [ ] Implement recovery-only handling for interrupted DISENGAGING and the evidence gate to a new FROZEN runtime.
 - [ ] Complete authenticated SQLite integrity, tamper-evident audit, protected key custody, anti-rollback anchor, ACLs and authenticated backup/restore.
-- [ ] Define per-operation FREEZE cancellation contracts and terminal evidence before registering any real operation.
+- [x] Add active-dispatch cancellation tokens to GuardianBoundExecutor; FREEZE, SHUTDOWN, fail-closed control deduplication and close signal all active tokens through the normal cooperative checkpoint path.
+- [ ] Define and test each operation's safe points, maximum cancellation latency, containment/escalation and independent terminal evidence before registering any real operation. Non-cooperative handlers remain non-preemptible and must stay disabled.
 
 ### P0 — Complete real Guardian acceptance (still not production-ready)
 - [ ] Implement the production accept loop and SCM stop handling; test fail-closed restart.
