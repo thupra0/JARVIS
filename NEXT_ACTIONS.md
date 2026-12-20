@@ -555,3 +555,15 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - Regression test commit/current source-test tip at this checkpoint: `bf78df5f45f46b0fb5345d7bc71a80eaf57cf7842bc1d50000e5777cc73296a5`. Safety-core run [50600729418](https://github.com/thupra0/JARVIS/actions/runs/50600729418) is pending/in progress; do not claim the new regression passed until that run completes. Full-history secret scan [50600729468](https://github.com/thupra0/JARVIS/actions/runs/50600729468) passed.
 - Owner-reported local baseline before this patch: 856 unit tests passed on commit `b2b3ab63e1a761de933b18bc1132547010eec52c0bfa2e18ccc23ecda0ea34c9`; Python 3.13 `compileall` exited 0. These are not tests of the new patch.
 - No local tests, Windows native experiments, service installation/elevation, protected action, real ERP access, main-branch write or merge were performed by this session. Guardian remains NOT PRODUCTION-READY.
+
+## 2026-12-20 — O4 native pipe wait cancellation implementation
+
+- [x] Add optional service-stop cancellation to Guardian-side overlapped named-pipe connect and read waits. When a stop event is supplied, waits are sliced to at most 50 ms; default non-service callers retain the original single bounded wait.
+- [x] Cancel the exact pending OVERLAPPED operation with CancelIoEx and drain its completion before releasing the OVERLAPPED/event/buffer. A completion race is treated as a connected/read pipe that must be disconnected and closed, not as an accepted handshake.
+- [x] Propagate the service stop event through Guardian pipe connect, Executor process preflight, fixed HELLO read and SESSION_READY read; return SERVICE_STOP_REQUESTED distinctly.
+- [x] Add mocked-kernel regressions for connect cancellation, read cancellation, pre-set stop and handshake propagation.
+- [x] Hosted Windows safety-core run [50604985400](https://github.com/thupra0/JARVIS/actions/runs/50604985400): 12/12 jobs passed, Python 3.11–3.14 × 3; 863 full-suite tests per job, compileall and existing Windows Job Object/AppContainer harness stages passed.
+- [x] Full-history secret scan [50604985424](https://github.com/thupra0/JARVIS/actions/runs/50604985424) passed.
+- [ ] Owner-approved native O4/A7 test: request stop during real ConnectNamedPipe and HELLO/SESSION_READY waits; measure stop latency and handle cleanup on the owner Windows 11 machine.
+- [ ] Review stop responsiveness during native pipe writes; writes remain bounded by their existing timeout and are not yet stop-event-interruptible.
+- [ ] Keep installed SCM service integration, Session 0 acceptance, endpoint squatting/flood tests and protected actions gated.
