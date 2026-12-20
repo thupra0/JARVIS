@@ -249,7 +249,7 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(result.rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
         self.assertEqual(self.handlers_called, [])
 
-    def test_freeze_closes_queued_dispatch_but_does_not_claim_to_cancel_inflight_handler(self):
+    def test_freeze_closes_queued_dispatch_and_signals_inflight_handler_cancellation(self):
         self.install_successful_guardian_exchange()
         handler_entered = threading.Event()
         release_handler = threading.Event()
@@ -257,6 +257,8 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         def blocking_handler(context, parameters):
             handler_entered.set()
             release_handler.wait(2)
+            # Every operation must checkpoint before its next side effect.
+            context.checkpoint()
             self.handlers_called.append(parameters["path"])
             return b"in-flight-result"
 
@@ -277,10 +279,10 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         second.join(1)
         self.assertFalse(first.is_alive())
         self.assertFalse(second.is_alive())
-        self.assertEqual(first_results[0].status, DispatchStatus.SUCCEEDED)
+        self.assertEqual(first_results[0].status, DispatchStatus.CANCELLED)
         self.assertEqual(second_results[0].status, DispatchStatus.DENIED)
         self.assertEqual(second_results[0].rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
-        self.assertEqual(len(self.handlers_called), 1)
+        self.assertEqual(self.handlers_called, [])
 
     def test_disconnect_closes_executor_admission_gate(self):
         runtime = self.runtime()
