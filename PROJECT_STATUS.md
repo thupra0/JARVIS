@@ -7,8 +7,9 @@
 - Reviewed the Guardian named-pipe service loop against nine availability scenarios (details and per-scenario results in `docs/GUARDIAN_RED_TEAM_2026-12-11.md`).
 - Confirmed and fixed three Python-level defects in `guardian/windows_ipc_service.py` (commit `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48`): **RT-50** squatting and expired native waits were reported as peer rejection; **RT-51** active sessions were force-closed at about 122 s, which would re-FREEZE Guardian on every reconnect; **RT-52** a stopping service still published a new endpoint.
 - Added 8 mocked-transport regression/characterisation tests, including FREEZE completing while a handshake is stalled.
-- **Verification actually performed:** Linux, Python 3.11.18 / 3.12.3 / 3.13.18, 750 tests each, 7 errors that are the same Windows-only imports present before the change, 9 skipped. `compileall` passed. The Guardian smoke test cannot run on Linux and was not run.
-- **Not verified:** hosted Windows CI for these commits (not inspected when written), any native named-pipe behaviour, Python 3.14, and the owner's Windows 11 laptop.
+- **Local verification:** Linux, Python 3.11.18 / 3.12.3 / 3.13.18, 750 tests each, 7 errors that are the same Windows-only imports present before the change, 9 skipped. `compileall` passed. The Guardian smoke test cannot run on Linux and was not run.
+- **Hosted CI (inspected):** Guardian policy tests run [50585747748](https://github.com/thupra0/JARVIS/actions/runs/50585747748) on `362576886392d069f4ef70d6460ca9fddd01d2744e13631e0fd207163a2d27ba`: **12/12 Windows jobs passed** across Python 3.11–3.14, each with 771 full-suite, 131 smoke and 29 service-module tests. Secret scan run [50585747699](https://github.com/thupra0/JARVIS/actions/runs/50585747699) passed.
+- **Not verified:** any native named-pipe behaviour (the new tests use mocked callbacks) and the owner's Windows 11 laptop. The CI result for the later docs-only commit was not inspected.
 - **Not closed:** native flood/endpoint-squatting/starvation acceptance, the instance-recreate gap, the missing production accept loop, Executor reconnect policy, session-lifetime policy, and all earlier production blockers. These are listed as O1–O7 in the red-team document and in `NEXT_ACTIONS.md`.
 
 ---

@@ -43,7 +43,7 @@ Environment: Linux 6.18.44; Python 3.11.18, 3.12.3, 3.13.18 (3.14 unavailable lo
 
 ## 6. CI
 
-**Not inspected.** No hosted workflow result for `81dd0c7`, `9fac2c2` or the handoff commit was viewed when this was written. Do not assume green. Last known good: run 1124 on `9f522954…` (12/12), from `PROJECT_STATUS.md`, which predates these commits.
+**Inspected.** Branch head `362576886392d069f4ef70d6460ca9fddd01d2744e13631e0fd207163a2d27ba` (code + docs + handoff): Guardian policy tests run [50585747748](https://github.com/thupra0/JARVIS/actions/runs/50585747748) succeeded on **12/12 Windows jobs** (Python 3.11/3.12/3.13/3.14 × 3). Per job from the log: 771-test full suite, 131-test smoke suite, 29-test service module; no FAILED/Traceback lines. Secret scan [50585747699](https://github.com/thupra0/JARVIS/actions/runs/50585747699) succeeded. These are hosted results only: the new tests are mocked-transport, and no owner-machine Windows 11 run occurred. A later docs-only commit records this; its own CI was not inspected, so run `gh run list --branch chatgpt-work --limit 3` first.
 
 ## 7. Open items (not fixed; full detail in the red-team doc)
 
@@ -67,7 +67,7 @@ Installed SCM service, Session 0↔interactive transport, logon-SID endpoint sco
 
 ## 10. Single best next task
 
-**Read the hosted Windows CI result for this branch head, then review RT-51.** CI is the one thing I could not check, and the fixes are only evidenced on Linux with mocks. If green, move to the owner-gated native test plan for O2/O6 (a Windows-only harness for the instance-recreate gap).
+**Review RT-51 (session-lifetime semantics), then plan the owner-gated native Windows test for O2/O6** (instance-recreate gap, squatting, flood). Hosted CI is green, but every new test is mocked-transport, so no native availability claim is yet evidenced.
 
 ## 11. Commands / checks
 
@@ -81,4 +81,4 @@ gh run list --branch chatgpt-work --limit 5
 gh run view <run-id> --log-failed
 ```
 
-Expected on Windows CI: the 7 Linux-only import errors should not occur; the full suite should be about 750 tests per job. Verify that rather than assume it. Confirm Python 3.14, which I could not run, passes.
+Observed on Windows CI: 771 full-suite tests per job with no errors, and Python 3.14 passed (I could not run it locally).

@@ -687,7 +687,7 @@ Static review found a narrow stale-confirmation race in GuardianController.reque
 
 ### RT-50 — Endpoint squatting and expired native waits were reported as peer rejection
 
-**Severity: Low/Medium (detection and response integrity; no authentication bypass). Status: Fixed and regression-tested on Linux (mocked transport); hosted Windows CI NOT yet verified.**
+**Severity: Low/Medium (detection and response integrity; no authentication bypass). Status: Fixed and regression-tested (mocked transport); hosted Windows CI PASSED 12/12 on commit 3625768.**
 
 **Root cause:** the native pipe layer raises `WindowsPeerIdentityError` for endpoint-creation failure (`PIPE_CREATE_FAILED:WIN32_n`, the signature of a pre-created first instance) and for expired bounded waits (`PIPE_CONNECT_TIMEOUT`, `PIPE_READ_TIMEOUT`, `PIPE_WRITE_TIMEOUT`). `serve_next_connection()` mapped every `WindowsPeerIdentityError` to `PEER_OR_HANDSHAKE_REJECTED`; its `OSError`/`TimeoutError` branch was never reached by the real transport. The existing squatting test simulated the failure as `OSError`, which the real code does not raise, so it exercised a path production never takes. Squatting, an idle service and a hostile peer were therefore indistinguishable to an operator or any future accept loop.
 
@@ -695,7 +695,7 @@ Static review found a narrow stale-confirmation race in GuardianController.reque
 
 ### RT-51 — Active Executor sessions were force-closed at about receive_timeout + 2 s
 
-**Severity: Medium (availability; fails safe). Status: Fixed and regression-tested on Linux (mocked transport); hosted Windows CI NOT yet verified. Needs owner/ChatGPT review because it changes session-lifetime semantics.**
+**Severity: Medium (availability; fails safe). Status: Fixed and regression-tested (mocked transport); hosted Windows CI PASSED 12/12 on commit 3625768. Needs owner/ChatGPT review because it changes session-lifetime semantics.**
 
 **Root cause:** the multiplexer's `receive_timeout_ms` is a per-read idle deadline that restarts on every message. The service wait loop computed its backstop `deadline` once, after the handshake, and never extended it. Every session, however active, ended with `SERVICE_WAIT_TIMEOUT` after about 122 s at the default setting. A new authenticated session then calls `freeze_for_new_executor_session()` when Guardian is RUNNING, so a healthy Executor would have driven a periodic FREEZE and a required human RESUME. `SERVICE_WAIT_TIMEOUT` appears in no test or document, so no approved lifetime policy was found; this is treated as an unintended defect, not a rekey control.
 
@@ -703,7 +703,7 @@ Static review found a narrow stale-confirmation race in GuardianController.reque
 
 ### RT-52 — A stopping service still published a fresh endpoint and blocked in a handshake wait
 
-**Severity: Low. Status: Partially fixed (pre-serve check only); hosted Windows CI NOT yet verified.**
+**Severity: Low. Status: Partially fixed (pre-serve check only); hosted Windows CI PASSED 12/12 on commit 3625768.**
 
 **Root cause:** `stop_event` was consulted only after a successful handshake. With it already set, `serve_next_connection()` still created a new first-instance pipe and waited up to the handshake timeouts.
 
@@ -727,7 +727,7 @@ Static review found a narrow stale-confirmation race in GuardianController.reque
 
 ### Verification evidence (this session, Linux, mocked transport)
 
-Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available locally). Not Windows; not the owner's laptop; hosted CI not yet inspected for this commit.
+Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available locally). The local environment is not Windows and not the owner's laptop. Hosted CI results are in the next subsection.
 
 | Command | Result |
 |---|---|
@@ -742,5 +742,13 @@ Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available 
 **Regression tests added** (`tests/test_guardian_windows_ipc_service.py`, class `GuardianWindowsIpcAvailabilityRedTeamTests`): native endpoint-create failure; native timeout codes (3 subtests); disconnect-failed and identity failures stay rejections; active session not cut off; idle session still closed; stop before serving creates no endpoint; FREEZE completes during a stalled handshake; 50 rejected peers leave no lock, grant or double close.
 
 **Changes:** commit `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48` on `chatgpt-work` changes `guardian/windows_ipc_service.py` and `tests/test_guardian_windows_ipc_service.py`.
+
+### Hosted CI evidence (inspected 2026-12-20)
+
+- Guardian policy tests run [50585747748](https://github.com/thupra0/JARVIS/actions/runs/50585747748) on commit `362576886392d069f4ef70d6460ca9fddd01d2744e13631e0fd207163a2d27ba` (head of `chatgpt-work` including these fixes, the documentation and the handoff): **12/12 Windows jobs succeeded** (Python 3.11, 3.12, 3.13, 3.14; three runs each).
+- From the run log, each job ran the **771-test full suite**, the **131-test Guardian smoke suite** and the **29-test Windows IPC service module** (21 existing + 8 new), with no `FAILED` or `Traceback` lines in the log. The 7 Linux-only import errors do not occur on Windows.
+- Secret-scan run [50585747699](https://github.com/thupra0/JARVIS/actions/runs/50585747699) on the same commit: success.
+- This is hosted GitHub Actions evidence only. It is **not** an owner-machine Windows 11 run, and the new tests still use mocked transport callbacks, so it proves no native pipe flood, squatting, cross-process or under-load behaviour.
+- A later documentation-only commit that records this evidence was pushed after this run; its own workflow result had not been inspected when this section was written.
 
 **Operational verdict: NOT PRODUCTION-READY.** These are mocked-transport fixes. No native flood, squatting, cross-process, Session 0, logon-SID, installed-service, owner Windows 11 or independent-review gate was closed.
