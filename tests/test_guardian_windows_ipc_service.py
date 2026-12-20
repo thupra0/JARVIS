@@ -503,6 +503,42 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertTrue(self.channel.closed)
         self.assertIsNone(coordinator._multiplexer)
 
+    def test_service_rejects_session_when_initial_freeze_is_not_applied(self):
+        coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=gateway,
+            control_coordinator=coordinator,
+        )
+        with (
+            patch(
+                "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                return_value=106,
+            ),
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                return_value=self.channel,
+            ),
+            patch(
+                "guardian.windows_ipc_service.AuthenticatedMessageMultiplexer",
+                AckingMultiplexer,
+            ),
+            patch.object(
+                gateway, "freeze_for_new_executor_session",
+                return_value=mock.Mock(applied=False),
+            ),
+            patch.object(gateway, "drop_connection", return_value=0),
+        ):
+            result = service.serve_next_connection()
+
+        self.assertTrue(result.accepted)
+        self.assertEqual(result.reason_code, "SESSION_FAILED_CLOSED")
+        self.assertFalse(service._fatal_shutdown.is_set())
+        self.assertTrue(self.channel.closed)
+
     def test_connection_revocation_failure_latches_fatal_shutdown(self):
         coordinator = GuardianIpcControlCoordinator()
         gateway = make_gateway(coordinator)
