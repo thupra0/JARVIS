@@ -983,3 +983,16 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Regression:** tests cover a stranded in-flight entry with no unresolved marker, an unavailable registry, and an in-flight entry appearing during evidence collection. Exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840` passed hosted Windows safety-core run [50611157485](https://github.com/thupra0/JARVIS/actions/runs/50611157485): 12/12 jobs, Python 3.11–3.14 × 3, 877 full-suite tests per job. Full-history secret scan [50611157544](https://github.com/thupra0/JARVIS/actions/runs/50611157544) passed.
 
 **Remaining:** the action registry and recovery coordinator remain reference components. Protected credential storage, durable attempt guard, independent worker/descendant/handle evidence, anti-rollback, production service integration and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
+
+
+## RT-63 — Executor-side close could wait for long receive timeout; client/server teardown ownership was conflated
+
+**Severity: Medium (shutdown availability / native handle lifetime). Status: Reference cancellation and regression coverage implemented; hosted CI pending; native owner-machine acceptance OPEN.**
+
+**Finding:** After RT-61, `GuardianExecutorChannel.close()` waited for both I/O locks, but Executor channels had no stop event. Closing a client with an active 120-second receive could therefore wait for the full receive timeout. Reusing the Guardian service-wide stop event would be unsafe because closing one failed server session must not stop the service. In addition, the generic pipe read/write helpers attempted `DisconnectNamedPipe` on client handles for certain errors.
+
+**Fix:** Each channel now owns a private close event; its read/write helpers combine that event with the owning service/client stop event. Channel close sets only its private event, cancels sibling I/O, drains completion, then closes the handle. Client and server read/write paths explicitly distinguish whether `DisconnectNamedPipe` is valid. Executor client close also interrupts connection setup without holding its lock across the handshake.
+
+**Regression:** tests cover client-side WaitNamedPipe/read/write stop behavior, absence of client-side DisconnectNamedPipe, server-side disconnect ownership, per-channel close cancellation of pending reads and writes, and concurrent close during connect. Hosted CI for the latest exact code/test commit is pending.
+
+**Remaining:** real Windows cancellation, driver completion races, service stop latency and native handle cleanup remain open under owner-approved A7 testing. No production readiness is inferred.
