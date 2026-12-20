@@ -1,0 +1,239 @@
+import shutil
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from guardian.authenticated_sqlite import (
+    AnchorCheckpoint,
+    AuthenticatedSQLiteGuardianRepository,
+    create_authenticated_backup,
+    restore_authenticated_backup,
+)
+from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+from guardian.state import GuardianState
+from guardian.sqlite_repository import SQLiteGuardianRepository
+
+
+class FakeKeyProvider:
+    def __init__(self, key=b"JARVIS-test-integrity-key-material-32-bytes!!"):
+        self.key = key
+
+    def get_key(self):
+        return self.key
+
+
+class InMemoryMonotonicAnchor:
+    """Test-only anchor. It is deliberately not a production anti-rollback store."""
+
+    def __init__(self):
+        self.checkpoint = None
+        self.fail_advance = False
+
+    def read(self):
+        return self.checkpoint
+
+    def initialize_if_empty(self, *, counter, digest):
+        if self.checkpoint is not None:
+            return False
+        self.checkpoint = AnchorCheckpoint(counter, digest)
+        return True
+
+    def advance(self, *, expected_counter, new_counter, digest):
+        if self.fail_advance:
+            return False
+        if (
+            self.checkpoint is None
+            or self.checkpoint.counter != expected_counter
+            or new_counter != expected_counter + 1
+        ):
+            return False
+        self.checkpoint = AnchorCheckpoint(new_counter, digest)
+        return True
+
+
+class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.database = self.root / "guardian.sqlite"
+        self.key_provider = FakeKeyProvider()
+        self.anchor = InMemoryMonotonicAnchor()
+        self.repository = AuthenticatedSQLiteGuardianRepository(
+            self.database,
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
+        )
+
+    def initialize(self):
+        return self.repository.initialize_frozen(runtime_id="authenticated-runtime")
+
+    def commit_audit_only(self, current, *, request_id="queued-1"):
+        updated = PersistedGuardianState(
+            state=current.state,
+            epoch=current.epoch,
+            revision=current.revision + 1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.ACTION_QUEUED,
+            epoch=current.epoch,
+            state=current.state,
+            request_id=request_id,
+            operation_id="files.read",
+            reason_code="TEST_AUDIT_ONLY",
+        )
+        return self.repository.commit(
+            expected_revision=current.revision,
+            new_state=updated,
+            event=event,
+        )
+
+    def test_initialize_and_commit_bind_state_audit_and_external_anchor(self):
+        record = self.initialize()
+        self.assertEqual(record.revision, 0)
+        self.assertEqual(self.anchor.checkpoint.counter, 0)
+        self.assertEqual(self.repository.verify_integrity(), record)
+        self.assertEqual(len(self.repository.read_audit_events(limit=10)), 1)
+
+        updated = self.commit_audit_only(record)
+        self.assertEqual(updated.revision, 1)
+        self.assertEqual(self.anchor.checkpoint.counter, 1)
+        self.assertEqual(self.repository.load_state(), updated)
+        self.assertEqual(self.repository.verify_integrity(), updated)
+
+    def test_state_tampering_is_rejected(self):
+        self.initialize()
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute(
+                "UPDATE guardian_state SET runtime_id = ? WHERE singleton = 1",
+                ("attacker-runtime",),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(ValueError, "state authentication failed"):
+            self.repository.load_state()
+
+    def test_audit_tampering_is_rejected(self):
+        self.initialize()
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute(
+                "UPDATE guardian_audit SET reason_code = ? WHERE sequence = 1",
+                ("ALTERED_AUDIT",),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(ValueError, "audit-chain authentication failed"):
+            self.repository.read_audit_events(limit=10)
+
+    def test_integrity_metadata_tampering_is_rejected(self):
+        self.initialize()
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute(
+                "UPDATE guardian_integrity SET checkpoint_digest = ? WHERE singleton = 1",
+                ("0" * 64,),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(ValueError, "checkpoint authentication failed"):
+            self.repository.verify_integrity()
+
+    def test_external_anchor_detects_database_rollback(self):
+        record = self.initialize()
+        backup = self.root / "older.sqlite"
+        shutil.copy2(self.database, backup)
+        self.commit_audit_only(record)
+
+        rolled_back = AuthenticatedSQLiteGuardianRepository(
+            backup,
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
+        )
+        with self.assertRaisesRegex(ValueError, "anti-rollback anchor mismatch"):
+            rolled_back.load_state()
+
+    def test_authenticated_backup_and_restore_verify_exact_current_checkpoint(self):
+        self.initialize()
+        backup = create_authenticated_backup(
+            self.repository, self.root / "verified-backup.sqlite"
+        )
+        restored_path = restore_authenticated_backup(
+            backup,
+            self.root / "restored.sqlite",
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
+        )
+        restored = AuthenticatedSQLiteGuardianRepository(
+            restored_path,
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
+        )
+        self.assertEqual(restored.verify_integrity(), self.repository.load_state())
+
+    def test_stale_backup_is_rejected_before_destination_is_replaced(self):
+        record = self.initialize()
+        backup = create_authenticated_backup(
+            self.repository, self.root / "stale-backup.sqlite"
+        )
+        self.commit_audit_only(record)
+        destination = self.root / "restore-target.sqlite"
+        with self.assertRaisesRegex(ValueError, "anti-rollback anchor mismatch"):
+            restore_authenticated_backup(
+                backup,
+                destination,
+                key_provider=self.key_provider,
+                monotonic_anchor=self.anchor,
+            )
+        self.assertFalse(destination.exists())
+
+    def test_anchor_refusal_rolls_back_sqlite_transaction(self):
+        record = self.initialize()
+        self.anchor.fail_advance = True
+        with self.assertRaisesRegex(RuntimeError, "anchor refused advancement"):
+            self.commit_audit_only(record)
+        self.assertEqual(self.repository.load_state(), record)
+        self.assertEqual(self.anchor.checkpoint.counter, record.revision)
+
+    def test_invalid_key_fails_closed_before_first_install(self):
+        invalid = AuthenticatedSQLiteGuardianRepository(
+            self.root / "invalid-key.sqlite",
+            key_provider=FakeKeyProvider(b"short"),
+            monotonic_anchor=InMemoryMonotonicAnchor(),
+        )
+        with self.assertRaisesRegex(ValueError, "integrity key must be"):
+            invalid.initialize_frozen(runtime_id="invalid-key-runtime")
+        self.assertIsNone(invalid.load_state())
+
+    def test_existing_unprotected_sqlite_state_is_not_silently_adopted(self):
+        plain_path = self.root / "plain.sqlite"
+        plain = SQLiteGuardianRepository(plain_path)
+        plain.initialize_frozen(runtime_id="plain-runtime")
+        authenticated = AuthenticatedSQLiteGuardianRepository(
+            plain_path,
+            key_provider=self.key_provider,
+            monotonic_anchor=InMemoryMonotonicAnchor(),
+        )
+        with self.assertRaisesRegex(ValueError, "integrity metadata is missing"):
+            authenticated.load_state()
+
+    def test_anchor_cannot_be_reinitialized_for_existing_database(self):
+        self.initialize()
+        second_anchor = InMemoryMonotonicAnchor()
+        second = AuthenticatedSQLiteGuardianRepository(
+            self.database,
+            key_provider=self.key_provider,
+            monotonic_anchor=second_anchor,
+        )
+        with self.assertRaisesRegex(ValueError, "integrity metadata"):
+            second.verify_integrity()
+
+
+if __name__ == "__main__":
+    unittest.main()
