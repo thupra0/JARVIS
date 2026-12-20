@@ -277,7 +277,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             ) as open_client,
             patch("guardian.windows_ipc.set_guardian_pipe_message_mode") as set_mode,
             patch("guardian.windows_ipc.write_guardian_pipe_message",
-                  side_effect=lambda handle, frame, timeout_ms: writes.append(frame)),
+                  side_effect=lambda handle, frame, **kwargs: writes.append((frame, kwargs))),
             patch("guardian.windows_ipc.read_guardian_pipe_message",
                   side_effect=[__import__("ipc.protocol", fromlist=["encode_frame"]).encode_frame(bootstrap), accepted]),
             patch("guardian.windows_ipc.close_guardian_named_pipe") as close,
@@ -289,11 +289,14 @@ class GuardianWindowsIpcTests(unittest.TestCase):
 
         open_client.assert_called_once()
         set_mode.assert_called_once_with(456)
-        self.assertEqual(writes[0], PIPE_HELLO)
-        client_ready = server.decode(writes[1])
+        self.assertEqual(writes[0][0], PIPE_HELLO)
+        client_ready = server.decode(writes[1][0])
         self.assertEqual(client_ready["message_type"], "SESSION_READY")
         self.assertIsNone(channel.executor_connection)
+        self.assertIsNone(channel.stop_event)
         self.assertEqual(channel.peer_identity, GUARDIAN_IDENTITY)
+        self.assertTrue(all(call[1]["disconnect_on_error"] is False for call in writes))
+
         close.assert_not_called()
         with patch("guardian.windows_ipc.close_guardian_named_pipe") as close:
             channel.close()
