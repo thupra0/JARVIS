@@ -406,3 +406,22 @@ Windows Job Object accounting is not interpreted while the supervisor still reta
 - Complete service/process DACLs, Session 0 integration and owner Windows 11 acceptance.
 - No local owner-laptop tests, owner-gated harness stages 0–8, native IPC A0–A8, service installation/elevation, protected action, ERP access or main merge were performed.
 - Guardian remains **NOT PRODUCTION-READY**; default Guardian/Executor operation registries remain empty.
+
+
+## 2026-12-20 — Bind one-use capabilities to verified Executor process identity
+
+### Implementation
+- Updated `guardian/windows_ipc.py` so the trusted Windows handshake adapter no longer creates an Executor connection with the generic principal string `executor`.
+- It now derives a versioned principal ID (`executor:v1:<sha256>`) from the OS-verified peer role, user SID, AppContainer SID, integrity RID, AppContainer flag, process ID, process-creation FILETIME and session ID.
+- The random per-session connection ID remains independently bound by the capability ledger. The ledger also binds request ID, operation/schema, canonical action digest, Guardian runtime, state epoch, monotonic expiry and one-use token.
+- The existing controller serializes grant consumption/reservation before STARTED/FREEZE ordering. The Executor client consumes its local grant before sending and does not retry an ambiguous send.
+- Added tests in `tests/test_guardian_windows_ipc.py` proving the principal digest changes with process instance, OS SIDs, integrity, AppContainer role and session, and rejects missing process-instance identity.
+
+### Hosted verification
+- Run [50591946174](https://github.com/thupra0/JARVIS/actions/runs/50591946174), tested commit `2dc931a437b6530186487328b49510ae4055f5db238edede28bb6ba0375b8769`: **12/12 Windows jobs passed**, Python 3.11–3.14 × 3; **797 full-suite tests per job**.
+- The focused authenticated Windows IPC handshake test and full suite passed.
+- Initial run 50591822953 failed because the test attempted to construct a `WindowsPipePeerIdentity` with a null AppContainer SID, which its strict type contract correctly rejects. Removed that impossible fixture; the helper uses the validated non-null SID and the final run passed.
+
+### Remaining acceptance
+- This is a stronger reference binding, not production identity provisioning. The actual installed SCM service, Session 0 peer expectation, protected key provisioning/rotation, connection-handle duplication/inheritance and full same-user zero-side-effect matrix remain open.
+- No production operation, service installation/elevation, owner-laptop test, ERP access or main merge occurred.
