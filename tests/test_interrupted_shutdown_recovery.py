@@ -85,6 +85,7 @@ class InterruptedShutdownRecoveryTests(unittest.TestCase):
         authorizer=None,
         coordinator=None,
         repository=None,
+        action_registry=None,
     ):
         self.repository = repository or MemoryRepository(
             make_record(GuardianState.DISENGAGING, epoch=30)
@@ -94,7 +95,7 @@ class InterruptedShutdownRecoveryTests(unittest.TestCase):
         return GuardianController(
             repository=self.repository,
             authorization=object(),
-            action_registry=FakeActionRegistry(),
+            action_registry=action_registry or FakeActionRegistry(),
             shutdown_evidence=FakeShutdownEvidenceProvider(),
             shutdown_coordinator=FakeShutdownCoordinator(),
             freeze_coordinator=FakeFreezeCoordinator(),
@@ -215,6 +216,26 @@ class InterruptedShutdownRecoveryTests(unittest.TestCase):
         )
         self.assertEqual(authorizer.calls, 0)
         self.assertEqual(coordinator.calls, 0)
+        self.assertEqual(controller.state, GuardianState.DISENGAGING)
+
+    def test_in_flight_actions_or_registry_failure_block_recovery(self):
+        registry = FakeActionRegistry()
+        registry.in_flight = frozenset({"active-action"})
+        controller = self.make_controller(action_registry=registry)
+        result = controller.recover_interrupted_shutdown()
+        self.assertFalse(result.applied)
+        self.assertEqual(
+            result.reason_code, "IN_FLIGHT_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION"
+        )
+        self.assertEqual(self.authorizer.calls, 0)
+        self.assertEqual(self.coordinator.calls, 0)
+
+        registry = FakeActionRegistry()
+        registry.fail = True
+        controller = self.make_controller(action_registry=registry)
+        result = controller.recover_interrupted_shutdown()
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "ACTION_REGISTRY_UNAVAILABLE")
         self.assertEqual(controller.state, GuardianState.DISENGAGING)
 
     def test_evidence_provider_failure_keeps_disengaging(self):
