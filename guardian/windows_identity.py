@@ -1946,11 +1946,23 @@ def verify_named_pipe_client_process(
         raise TypeError("preflight_admission must be callable or None")
     kernel32, _ = _windows_api()
     client_pid = wintypes.DWORD()
+
+    def admit_unidentified_peer() -> None:
+        if preflight_admission is None:
+            return
+        admitted = preflight_admission(0, 0, 0)
+        if type(admitted) is not bool:
+            raise TypeError("preflight_admission must return an exact bool")
+        if not admitted:
+            raise WindowsPeerIdentityError("PIPE_CLIENT_RATE_LIMITED")
+
     if not kernel32.GetNamedPipeClientProcessId(
         wintypes.HANDLE(pipe_handle), ctypes.byref(client_pid)
     ):
+        admit_unidentified_peer()
         raise _last_error("PIPE_CLIENT_PID_QUERY_FAILED")
     if client_pid.value <= 0:
+        admit_unidentified_peer()
         raise WindowsPeerIdentityError("PIPE_CLIENT_PID_INVALID")
 
     pipe_session = wintypes.DWORD()
