@@ -337,7 +337,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
 
     def test_terminate_all_does_not_report_success_while_untracked_descendant_remains(self):
         supervisor = self.make_supervisor()
-        self.launch_mocked_processes(supervisor, 1)
+        process = self.launch_mocked_processes(supervisor, 1)[0]
         active_counts = iter((1, 0))
 
         def query_active(job, info_class, buffer, size, returned):
@@ -359,9 +359,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                 # descendant is still counted by the Job Object.
                 self.assertFalse(supervisor.terminate_all(timeout_ms=0))
                 self.assertTrue(supervisor.terminate_all(timeout_ms=0))
-                self.assertEqual(supervisor.wait(
-                    next(iter(supervisor._completed_processes.values()))[0], 0
-                ), 0)
+                self.assertEqual(supervisor.wait(process, 0), 0)
         finally:
             with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
