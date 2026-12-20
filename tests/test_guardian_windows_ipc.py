@@ -367,7 +367,11 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             key=KEY, session_id=SESSION, local_id="guardian", peer_id="executor"
         )
         channel = GuardianExecutorChannel(
-            123, session, EXECUTOR_IDENTITY, stop_event=stop_event
+            123, session, EXECUTOR_IDENTITY,
+            executor_connection=AuthenticatedExecutorConnection(
+                "principal-1", "connection-1"
+            ),
+            stop_event=stop_event,
         )
         response = AuthenticatedSession(
             key=KEY, session_id=SESSION, local_id="executor", peer_id="guardian"
