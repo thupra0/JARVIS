@@ -11,6 +11,7 @@ This adapter does not accept caller-provided identity claims from the peer.
 """
 from __future__ import annotations
 
+import math
 import re
 from collections import OrderedDict, deque
 import secrets
@@ -307,6 +308,7 @@ class GuardianExecutorPipeService:
             raise TypeError("stop_event must be a threading.Event")
         if (
             type(retry_delay_seconds) not in (int, float)
+            or not math.isfinite(retry_delay_seconds)
             or retry_delay_seconds < 0.01
             or retry_delay_seconds > 5
         ):
