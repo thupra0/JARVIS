@@ -623,3 +623,12 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Make ExecutorGuardianClient close interrupt active duplex I/O and in-progress connection setup; refactor connect so it does not hold the client lock while waiting for the pipe handshake.
 - [x] Add tests for client wait/read/write cancellation, no client-side server-disconnect calls, local close cancellation of both read and write, and concurrent close during connection setup.
 - [x] Final hosted Windows safety-core run [50612623223](https://github.com/thupra0/JARVIS/actions/runs/50612623223) passed 12/12 jobs, Python 3.11–3.14 × 3, with 882 full-suite tests per job; identity, handshake, client duplex, E2E, compile and existing Windows harness stages passed. Full-history secret scan [50612623210](https://github.com/thupra0/JARVIS/actions/runs/50612623210) passed. [ ] Native Windows A7 stop/handle-cleanup acceptance remains open.
+
+
+## 2026-12-20 — RT-64 old-session IPC workers could outlive channel close
+
+- [x] Add `AuthenticatedMessageMultiplexer.wait_threads_stopped(timeout)` to join the reader and every inbound worker within a bounded deadline.
+- [x] After session teardown, require the service host to verify thread drain before it can accept another session. If any thread remains alive after five seconds or drain verification fails, latch fatal shutdown and set the service stop event.
+- [x] Prevent subsequent `serve_next_connection` calls on that service instance after a failed drain.
+- [x] Add regressions for a blocked inbound handler, later worker drain, and service refusal to accept another session after a worker-drain timeout.
+- [ ] Hosted CI for exact code/test commit `0c745019e748c4512f1b7f1242a83adf09956645bf993547aaca0a4f2070d49c` and native integrated service acceptance remain open.
