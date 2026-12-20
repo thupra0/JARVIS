@@ -526,5 +526,49 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             result.append(exc)
 
 
+    def test_single_inbound_worker_preserves_request_order(self):
+        left, right = _pair()
+        entered = []
+        first_started = threading.Event()
+        second_started = threading.Event()
+        release_first = threading.Event()
+
+        def ordered_handler(message):
+            request_id = message["request_id"]
+            entered.append(request_id)
+            if request_id == "ordered-first":
+                first_started.set()
+                release_first.wait(1)
+            elif request_id == "ordered-second":
+                second_started.set()
+            return _message("NOTICE_ACK", request_id)
+
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=ordered_handler,
+            response_types={"REQUEST": "ACK"},
+            inbound_request_types={"NOTICE": "NOTICE_ACK"},
+            max_inbound_queue=2,
+            max_inbound_workers=1,
+            default_timeout_ms=500,
+        )
+        try:
+            right.send_message(_message("NOTICE", "ordered-first"))
+            self.assertTrue(first_started.wait(1))
+            right.send_message(_message("NOTICE", "ordered-second"))
+            time.sleep(0.05)
+            self.assertFalse(second_started.is_set())
+            release_first.set()
+            self.assertTrue(second_started.wait(1))
+            deadline = time.monotonic() + 1
+            while len(entered) < 2 and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertEqual(entered, ["ordered-first", "ordered-second"])
+        finally:
+            release_first.set()
+            mux.close()
+            right.close()
+
+
 if __name__ == "__main__":
     unittest.main()
