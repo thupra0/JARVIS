@@ -166,6 +166,15 @@ class ActionCapabilityLedger:
 
         with self._lock:
             self._sync_epoch_locked(snapshot)
+            try:
+                session_now = self._clock()
+            except Exception:
+                return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
+            if (
+                executor.expires_at_monotonic is not None
+                and session_now >= executor.expires_at_monotonic
+            ):
+                return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
             if not self._snapshot_allows_actions(snapshot):
                 return CapabilityIssueResult(CapabilityIssueDecision.ACTION_GATE_CLOSED)
             if (
@@ -220,6 +229,15 @@ class ActionCapabilityLedger:
             # final freshness check and insertion.
             with self._lock:
                 self._sync_epoch_locked(current)
+                try:
+                    session_now = self._clock()
+                except Exception:
+                    return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
+                if (
+                    executor.expires_at_monotonic is not None
+                    and session_now >= executor.expires_at_monotonic
+                ):
+                    return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
                 if not self._snapshot_allows_actions(current):
                     return CapabilityIssueResult(
                         CapabilityIssueDecision.ACTION_GATE_CLOSED
@@ -304,6 +322,19 @@ class ActionCapabilityLedger:
             # registry must remain a short, in-memory Guardian-owned operation.
             with self._lock:
                 self._sync_epoch_locked(current)
+                try:
+                    session_now = self._clock()
+                except Exception:
+                    return CapabilityConsumeResult(
+                        CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
+                    )
+                if (
+                    executor.expires_at_monotonic is not None
+                    and session_now >= executor.expires_at_monotonic
+                ):
+                    return CapabilityConsumeResult(
+                        CapabilityConsumeDecision.EXPIRED
+                    )
                 if not self._snapshot_allows_actions(current):
                     return CapabilityConsumeResult(
                         CapabilityConsumeDecision.ACTION_GATE_CLOSED
@@ -354,6 +385,24 @@ class ActionCapabilityLedger:
                         CapabilityConsumeDecision.ACTION_MISMATCH
                     )
 
+                # Re-check immediately before the in-flight reservation.
+                # The controller checks again at RESERVED -> STARTED.
+                try:
+                    session_now = self._clock()
+                except Exception:
+                    return CapabilityConsumeResult(
+                        CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
+                    )
+                if (
+                    executor.expires_at_monotonic is not None
+                    and session_now >= executor.expires_at_monotonic
+                ):
+                    return CapabilityConsumeResult(
+                        CapabilityConsumeDecision.EXPIRED,
+                        request_id=grant.request_id,
+                        operation_id=grant.operation_id,
+                        state_epoch=grant.state_epoch,
+                    )
                 try:
                     reservation = self._action_registry.reserve_authorized_action(
                         executor=executor,
