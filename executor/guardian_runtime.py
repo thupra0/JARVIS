@@ -197,6 +197,18 @@ class GuardianBoundExecutor:
                 self._client.close()
                 return self._unresolved_result(proposal, "GUARDIAN_START_STATE_UNKNOWN")
 
+            if result.status is not DispatchStatus.SUCCEEDED:
+                # Once Guardian has acknowledged STARTED, every non-success
+                # terminal result may follow partial side effects. Do not turn
+                # timeout/cancellation/failure into a resolved completion.
+                # Closing the session leaves the STARTED action unresolved for
+                # trusted reconciliation; no retry or rollback is claimed.
+                self._client.close()
+                return self._unresolved_result(
+                    proposal,
+                    f"EXECUTOR_TERMINAL_{result.status.value}_OUTCOME_UNKNOWN",
+                )
+
             try:
                 receipt = self._client.complete_action(
                     exchange.grant,
