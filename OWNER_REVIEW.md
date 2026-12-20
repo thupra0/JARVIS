@@ -75,6 +75,8 @@ Approval of the four setup defaults above is **not** approval to implement the h
 
 **Owner decision:** no stage is approved yet. Approve stages individually before any local-machine execution.
 
+**Hosted-CI clarification (2026-12-20):** GitHub Actions run `50590961010` executed the repository's existing Windows Job Object reference tests and harnesses on hosted Windows runners. This is not approval for, or execution of, the owner-gated local harness stages 0–8, optional/race tests, native IPC A0–A8, service installation or owner-laptop experiments. Those gates remain unchanged.
+
 ## B. Guardian product-policy decisions
 
 These are separate from harness setup. The harness choices do not decide Guardian behaviour.
@@ -88,6 +90,8 @@ These are separate from harness setup. The harness choices do not decide Guardia
 ### B2. Graceful shutdown and escalation
 
 **Selected under owner delegation (2026-12-20):** 15 seconds cooperative shutdown, then bounded termination only for independently verified Guardian-owned containment-job workers, followed by a 5-second terminal-evidence window. Otherwise remain DISENGAGING and surface stalled status. See §G.
+
+**Reference implementation update (2026-12-20):** `WindowsJobSupervisor` now exposes a bounded 15-second cooperative-drain wait (the Guardian coordinator must send the cooperative stop first), a serialized termination request, and a maximum 5-second post-termination evidence phase. The termination deadline is shared across retries and `close()`; it cannot be extended by repeated calls. It reaps direct process/thread handles before querying Job Object active-process accounting, so untracked descendants must also exit. Query failure, timeout or unresolved handles never count as success; the Job Object handle is retained. Hosted Windows CI run `50590961010` passed 12/12 jobs, including the adapter and failure-path harnesses. **Not yet wired into the production Guardian shutdown coordinator/service; creator-death, external-handle and owner-machine acceptance remain open.**
 
 **Constraint already approved:** a timeout or unresponsive worker must never be treated as successful shutdown. If termination cannot be verified, Guardian remains DISENGAGING.
 
@@ -276,7 +280,7 @@ The owner explicitly delegated selection of the best technical design defaults t
 | G-03 / F6 | Per-operation FREEZE policy. Immediate gate closure, unused-grant revocation, queued cancellation and cooperative in-flight cancellation. Force termination only for independently verified Guardian-owned contained workers. | Operation-specific contracts, cancellation and terminal-evidence tests. |
 | G-04 / B5/F5 | Windows Hello for normal FROZEN-to-RUNNING, via fresh nonce-bound Guardian-verifiable assertion. No fallback to the DISENGAGED recovery password; failure leaves FROZEN. Durable bounded rate limiting. | Interactive broker, cryptographic verifier and Windows acceptance. |
 | G-05 / B1 | Exact typed phrase DISENGAGE JARVIS plus fresh Windows Hello assertion; 60-second expiry/cancel window before DISENGAGING. | Guardian-controlled UI/broker and production auth. |
-| G-06 / B2 | 15-second cooperative shutdown, bounded termination only for verified Guardian-owned job members, then 5-second independent terminal-evidence window. Otherwise remain DISENGAGING. | Integrated supervisor, creator-death/descendant coverage and evidence. |
+| G-06 / B2 | 15-second cooperative shutdown, bounded termination only for verified Guardian-owned job members, then 5-second independent terminal-evidence window. Otherwise remain DISENGAGING. | Reference WindowsJobSupervisor implements the 15s wait and shared 5s evidence deadline with active-process accounting; production coordinator/service wiring, creator-death/handle-theft/escape analysis and owner Windows 11 acceptance remain open. |
 | G-07 / B3 | Interrupted DISENGAGING restarts recovery-only/action-disabled. Preserve state; only enter a new FROZEN runtime after integrity, anti-rollback, process, action-outcome, identity and human-auth evidence. Never auto-enter RUNNING. | Recovery coordinator and real evidence providers. |
 | G-08 / B4 | SQLite with atomic state/audit, keyed integrity/tamper-evident audit, OS-protected keys, restrictive ACLs, external anti-rollback anchor, authenticated backups and restore drill. No trusted anchor means no production actions. | DPAPI/service ACL, TPM/anchor feasibility, backup and restore acceptance. |
 | G-09 / B6 | Independent human security review mandatory before production protected actions; AI review is supplementary. | Owner appoints the actual human reviewer; none is currently appointed. |
