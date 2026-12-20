@@ -365,6 +365,29 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
 
+    def test_terminate_all_waits_out_transient_accounting_count_above_limit(self):
+        supervisor = self.make_supervisor()
+        active_counts = iter((129, 0))
+
+        def query_active(job, info_class, buffer, size, returned):
+            buffer._obj.ActiveProcesses = next(active_counts)
+            return 1
+
+        try:
+            with patch.object(
+                windows_job.kernel32, "QueryInformationJobObject",
+                side_effect=query_active,
+            ), patch.object(
+                windows_job.kernel32, "TerminateJobObject", return_value=1
+            ):
+                # Windows can temporarily increment ActiveProcesses for a
+                # rejected association until its process references are gone.
+                self.assertFalse(supervisor.terminate_all(timeout_ms=0))
+                self.assertTrue(supervisor.terminate_all(timeout_ms=0))
+        finally:
+            with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+                supervisor.close()
+
     def test_terminate_all_fails_closed_when_job_accounting_query_fails(self):
         supervisor = self.make_supervisor()
         try:
