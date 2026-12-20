@@ -127,7 +127,7 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
                 max_timeout_ms=1000,
                 max_output_bytes=512,
                 cancellation=CancellationContract(
-                    CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE
+                    CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE, ("fixture_boundary",)
                 ),
                 parameters=(
                     ParameterRule("path", ParameterKind.STRING, min_length=1, max_length=128),
