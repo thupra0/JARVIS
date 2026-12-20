@@ -393,8 +393,8 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             self.assertEqual(channel.receive_message()["message_type"], "NOTICE")
         write.assert_called_once()
         read.assert_called_once()
-        self.assertIs(write.call_args.kwargs["stop_event"], stop_event)
-        self.assertIs(read.call_args.kwargs["stop_event"], stop_event)
+        self.assertIn(stop_event, write.call_args.kwargs["stop_event"])
+        self.assertIn(stop_event, read.call_args.kwargs["stop_event"])
         self.assertTrue(write.call_args.kwargs["disconnect_on_error"])
         self.assertTrue(read.call_args.kwargs["disconnect_on_error"])
         with patch("guardian.windows_ipc.close_guardian_named_pipe"):
@@ -415,9 +415,9 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         )
 
         def blocked_read(_handle, **kwargs):
-            self.assertIs(kwargs["stop_event"], stop_event)
+            self.assertIn(stop_event, kwargs["stop_event"])
             read_started.set()
-            self.assertTrue(stop_event.wait(1))
+            self.assertTrue(channel._io_stop_event.wait(1))
             read_finished.set()
             raise OSError("simulated cancelled and drained read")
 
@@ -443,7 +443,6 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             reader = threading.Thread(target=receive)
             reader.start()
             self.assertTrue(read_started.wait(1))
-            stop_event.set()
             closer = threading.Thread(target=channel.close)
             closer.start()
             reader.join(2)
@@ -475,9 +474,9 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         }
 
         def blocked_write(_handle, _frame, **kwargs):
-            self.assertIs(kwargs["stop_event"], stop_event)
+            self.assertIn(stop_event, kwargs["stop_event"])
             write_started.set()
-            self.assertTrue(stop_event.wait(1))
+            self.assertTrue(channel._io_stop_event.wait(1))
             write_finished.set()
             raise OSError("simulated cancelled and drained write")
 
@@ -503,7 +502,6 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             sender = threading.Thread(target=send)
             sender.start()
             self.assertTrue(write_started.wait(1))
-            stop_event.set()
             closer = threading.Thread(target=channel.close)
             closer.start()
             sender.join(2)
