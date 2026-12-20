@@ -51,6 +51,7 @@ class AuthenticatedMessageMultiplexer:
         inbound_request_types: Mapping[str, Any] | None = None,
         max_pending: int = 32,
         max_inbound_queue: int = 32,
+        max_inbound_workers: int = 4,
         max_requests_per_connection: int = 4096,
         max_messages_per_connection: int = 512,
         default_timeout_ms: int = 5000,
@@ -75,6 +76,7 @@ class AuthenticatedMessageMultiplexer:
         for name, value, maximum in (
             ("max_pending", max_pending, 1024),
             ("max_inbound_queue", max_inbound_queue, 1024),
+            ("max_inbound_workers", max_inbound_workers, 16),
             ("max_requests_per_connection", max_requests_per_connection, 1_000_000),
             ("max_messages_per_connection", max_messages_per_connection, 1_000_000),
             ("default_timeout_ms", default_timeout_ms, 120000),
@@ -115,7 +117,7 @@ class AuthenticatedMessageMultiplexer:
         self._inbound = queue.Queue(maxsize=max_inbound_queue)
         self._workers = [
             threading.Thread(target=self._worker_loop, name=f"jarvis-ipc-dispatch-{i}", daemon=True)
-            for i in range(4)
+            for i in range(max_inbound_workers)
         ]
         self._reader = threading.Thread(target=self._reader_loop, name="jarvis-ipc-receive-pump", daemon=True)
         for worker in self._workers:
