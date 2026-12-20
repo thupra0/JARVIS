@@ -613,3 +613,13 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Recheck the registry immediately before committing DISENGAGED → FROZEN, in addition to the durable unresolved-action marker.
 - [x] Add regressions for a stranded registry entry, registry query failure and an in-flight entry appearing during evidence collection.
 - [x] Hosted Windows safety-core run [50611157485](https://github.com/thupra0/JARVIS/actions/runs/50611157485) passed 12/12 jobs, Python 3.11–3.14 × 3, with 877 full-suite tests per job; focused recovery tests passed. Full-history secret scan [50611157544](https://github.com/thupra0/JARVIS/actions/runs/50611157544) passed. Native/production recovery evidence remains unimplemented.
+
+
+## 2026-12-20 — RT-63 symmetric Executor/Guardian IPC cancellation
+
+- [x] Give every authenticated channel a private close event so closing either endpoint cancels its sibling pending read/write without setting the Guardian service-wide stop event.
+- [x] Combine the per-channel event with the owning Guardian service or Executor client stop event; keep the bounded CancelIoEx + completion-drain path for both endpoints.
+- [x] Distinguish server-side DisconnectNamedPipe from client-side handle close for read/write errors, timeouts and stop cancellation.
+- [x] Make ExecutorGuardianClient close interrupt active duplex I/O and in-progress connection setup; refactor connect so it does not hold the client lock while waiting for the pipe handshake.
+- [x] Add tests for client wait/read/write cancellation, no client-side server-disconnect calls, local close cancellation of both read and write, and concurrent close during connection setup.
+- [ ] Hosted CI for the current exact code/test checkpoint and native Windows A7 stop/handle-cleanup acceptance remain open.
