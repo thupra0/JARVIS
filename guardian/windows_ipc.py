@@ -13,6 +13,7 @@ side-effect broker must remain inside the Guardian service trust boundary.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import secrets
 import threading
@@ -49,6 +50,26 @@ _CONNECTION_ID = re.compile(r"^[0-9a-f]{32}$")
 _HEX_KEY = re.compile(r"^[0-9a-f]{64}$")
 _HEX_SESSION = re.compile(r"^[0-9a-f]{32}$")
 _MAX_HANDSHAKE_TIMEOUT_MS = 120000
+
+
+def _executor_principal_id(identity: WindowsPipePeerIdentity) -> str:
+    """Bind the capability principal to the verified OS role and process instance."""
+    if type(identity) is not WindowsPipePeerIdentity:
+        raise TypeError("identity must be a verified WindowsPipePeerIdentity")
+    if identity.process_id is None or identity.process_creation_time_100ns is None:
+        raise GuardianIpcHandshakeRejected("EXECUTOR_PROCESS_INSTANCE_IDENTITY_MISSING")
+    fields = (
+        "executor",
+        identity.user_sid,
+        identity.appcontainer_sid,
+        str(identity.integrity_rid),
+        "1" if identity.is_appcontainer else "0",
+        str(identity.process_id),
+        str(identity.process_creation_time_100ns),
+        "" if identity.session_id is None else str(identity.session_id),
+    )
+    digest = hashlib.sha256("\\0".join(fields).encode("ascii")).hexdigest()
+    return f"executor:{digest}"
 
 
 class GuardianIpcHandshakeRejected(RuntimeError):
@@ -270,7 +291,7 @@ def accept_guardian_executor_channel(
             pipe_handle, accepted, timeout_ms=timeout_ms
         )
         connection = AuthenticatedExecutorConnection(
-            principal_id="executor",
+            principal_id=_executor_principal_id(identity),
             connection_id=connection_id,
             expires_at_monotonic=(
                 time.monotonic() + DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS
