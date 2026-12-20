@@ -604,5 +604,34 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             mux.close()
             right.close()
 
+    def test_constructor_failure_drains_workers_already_started(self):
+        left, right = _pair()
+        started = []
+        original_start = threading.Thread.start
+
+        def fail_second_start(thread):
+            if not started:
+                original_start(thread)
+                started.append(thread)
+                return
+            raise OSError("synthetic thread-start failure")
+
+        try:
+            threading.Thread.start = fail_second_start
+            with self.assertRaisesRegex(OSError, "synthetic thread-start failure"):
+                AuthenticatedMessageMultiplexer(
+                    left,
+                    inbound_handler=lambda _message: None,
+                    response_types={"PING": "PONG"},
+                    max_inbound_workers=2,
+                )
+        finally:
+            threading.Thread.start = original_start
+
+        self.assertEqual(len(started), 1)
+        self.assertFalse(started[0].is_alive())
+        self.assertTrue(left.closed)
+        right.close()
+
 if __name__ == "__main__":
     unittest.main()
