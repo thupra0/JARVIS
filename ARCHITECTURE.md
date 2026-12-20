@@ -197,3 +197,37 @@ The engineering completion order, evidence boundaries and owner acceptance gates
 The approved initial threat model includes malicious software already running under the same standard Windows user account as JARVIS. A shared user SID, session ID, PID, executable path, command line, caller-supplied role label or shared secret is not proof of a trusted Guardian/Core/Executor identity. The OS-enforced role boundary must be demonstrated by adversarial tests before protected actions are enabled.
 
 The following are explicit exclusions from this initial user-mode threat model: local-administrator compromise, kernel compromise and arbitrary code execution inside Guardian itself. These exclusions are limitations, not evidence that the remaining threat model is already satisfied. The owner-approved scope is recorded in `DECISIONS.md` §9 and `OWNER_REVIEW.md` §F1.
+
+
+## 12. Delegated technical design defaults — 2026-12-20
+
+The owner delegated selection of the best technical design defaults to ChatGPT on 2026-12-20. The complete decision catalogue is in `docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md`; formal decisions are in `DECISIONS.md` §13.
+
+### Human authentication and emergency lifecycle
+- Normal FROZEN-to-RUNNING authentication uses a fresh nonce-bound Windows Hello assertion verified by Guardian. If the verifier is unavailable, remain FROZEN.
+- DISENGAGE requires the exact typed phrase DISENGAGE JARVIS plus a fresh Guardian-verifiable Windows Hello assertion bound to runtime and epoch. The confirmation expires after 60 seconds and can be cancelled only before DISENGAGING.
+- DISENGAGED master recovery remains a separate credential and cannot be used for normal RESUME.
+- Cooperative DISENGAGE shutdown has a 15-second initial window. Bounded termination is allowed only for independently verified Guardian-owned contained workers, followed by a five-second evidence window. Otherwise remain DISENGAGING.
+- Interrupted DISENGAGING starts recovery-only and action-disabled. It can reach a new FROZEN runtime only after state/audit integrity, anti-rollback, process, action-outcome, identity and human-authentication evidence passes.
+
+### IPC and action lifecycle
+- Authenticated sessions have a one-hour absolute lifetime in addition to the existing idle/message bounds. Expiry requires a fresh OS-authenticated reconnect and HMAC handshake; no in-session rekey is planned for protocol v1.
+- One-use authorization binds exact Executor process/role and connection, request, operation/schema, canonical target/parameters, Guardian runtime, state epoch and expiry. Consumption is atomic before STARTED/side effect.
+- A lost or ambiguous action response is never automatically retried.
+- FREEZE uses per-operation cancellation contracts. The authorization gate closes immediately, unused grants are revoked, queued work is cancelled and cooperative cancellation is requested. Unknown outcomes remain in-flight/outcome-unknown; force termination is limited to verified contained JARVIS workers.
+
+### Persistence
+- SQLite remains the selected transactional state/audit base, but production requires keyed integrity, tamper-evident audit, OS-protected keys, restrictive service ACLs, an external anti-rollback anchor, authenticated backups and a restore drill.
+- If a trustworthy anti-rollback anchor cannot be established on the target machine, protected actions remain disabled.
+
+### Core, Executor and user-facing capabilities
+- Core uses bounded DAG proposals, not unrestricted autonomous loops. Guardian authorizes every side-effecting node.
+- AI provider routing is provider-neutral and local/free-first. No paid API or mandatory provider is allowed; Guardian and emergency controls remain independent of provider availability.
+- Executor remains empty-by-default and uses narrow typed operations. No generic shell, arbitrary scripts or unrestricted process launch.
+- Push-to-talk is the initial voice mode; wake-word/background listening is deferred. Voice transcription is untrusted input and never human authorization.
+- Application memory is local, minimal and task-scoped; persistent facts require explicit user-visible save.
+- Playwright with a dedicated JARVIS browser profile is the selected future prototype direction. No personal-profile attachment or remote-debugging port. Any real ERP pilot remains separately gated, read-only, user-present and single-origin.
+- Raw school/ERP documents and student records are not sent to remote AI by default.
+- HUD and Guardian scan remain deferred.
+
+These are design defaults only. They do not enable operations, approve native test stages, authorize service installation/elevation, permit ERP access, appoint an independent reviewer, change branch protection or authorize a merge. Guardian remains NOT PRODUCTION-READY.
