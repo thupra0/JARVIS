@@ -77,3 +77,10 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 - Added pre-evidence and pre-commit checks of the live Guardian action registry to the DISENGAGED → FROZEN master recovery path. Live in-flight entries or registry errors block recovery even if unresolved-action markers appear empty.
 - Added three regression cases. Exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840` passed hosted Windows safety-core run [50611157485](https://github.com/thupra0/JARVIS/actions/runs/50611157485): 12/12 jobs, 877 full-suite tests per job. Full-history secret scan [50611157544](https://github.com/thupra0/JARVIS/actions/runs/50611157544) passed.
 - This is a reference controller hardening only. Production credential custody, durable attempt limiting, trusted recovery evidence, anti-rollback and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-64 bounded multiplexer worker drain
+
+- Multiplexer exposes bounded reader/worker join; Guardian service host refuses all further accepts on the service instance if the previous session cannot drain within five seconds.
+- Hosted Windows safety-core run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605) passed 12/12 jobs, 884 full-suite tests per job; full-history secret scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed.
+- Native service lifecycle, a genuinely uncooperative handler, process-level fail-stop and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
