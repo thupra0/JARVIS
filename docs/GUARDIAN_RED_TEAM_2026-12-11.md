@@ -967,6 +967,6 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Fix:** The server channel now retains the service stop event and propagates it into active-session reads/writes. `close()` first prevents new operations, then waits for send and receive locks in a fixed order before closing the native handle. Send/receive failure paths initiate close only after releasing their own lock. Concurrent close callers wait for the first teardown to complete.
 
-**Regression:** mocked channel tests assert the service stop event reaches active reads and writes and that the pipe handle is closed only after the pending receive exits. Hosted CI for the exact test commit is pending at this checkpoint.
+**Regression:** mocked channel tests assert the service stop event reaches active reads and writes and that the pipe handle is closed only after the pending receive exits. The first hosted run [50610297278](https://github.com/thupra0/JARVIS/actions/runs/50610297278) found a test-only assertion against a nonexistent public `closed` property; the assertion was corrected to inspect the channel's internal `_closed` state. Corrected commit `974e1edf0bc39bfb5ff8f375c8012806efeaf3c2cd31de8a925a6f1e683fc9db` is undergoing hosted CI.
 
 **Remaining:** real Windows overlapped-I/O cancellation, normal-completion-vs-cancel races, handle cleanup and installed SCM stop behavior require the owner-approved A7 native test on Windows 11. This does not authorize service installation or production readiness.
