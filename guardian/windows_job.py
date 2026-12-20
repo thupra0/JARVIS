@@ -821,8 +821,8 @@ class WindowsJobSupervisor:
             return bool(member.value)
 
     def wait(self, process: ManagedProcess, timeout_ms: int = 0) -> int | None:
-        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 5000:
-            raise ValueError("timeout_ms must be between 0 and 5000")
+        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
+            raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
         with self._lock:
             if type(process) is not ManagedProcess:
                 raise TypeError("process must be a ManagedProcess returned by this supervisor")
@@ -962,8 +962,8 @@ class WindowsJobSupervisor:
         """
         if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
             raise ValueError("exit_code must be an unsigned 32-bit integer")
-        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 0xFFFFFFFE:
-            raise ValueError("timeout_ms must be between 0 and 0xFFFFFFFE")
+        if type(timeout_ms) is not int or not 0 <= timeout_ms <= 5000:
+            raise ValueError("timeout_ms must be between 0 and 5000")
         # Keep ownership stable through all waits. close(), wait(), and launch()
         # cannot close/reuse a retained HANDLE while this method is waiting on it.
         with self._lock:
