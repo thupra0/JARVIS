@@ -10,6 +10,9 @@ from executor.dispatcher import DispatchStatus
 from guardian.ipc_control import make_freeze_message, make_resume_message
 from executor.guardian_runtime import GuardianBoundExecutor
 from executor.registry import (
+    CancellationContract,
+    CancellationEscalation,
+    CancellationMode,
     OperationProposal,
     OperationRegistry,
     OperationRisk,
@@ -123,6 +126,9 @@ class GuardianExecutorEndToEndTests(GuardianActionGatewayTests):
                 requires_human_approval=False,
                 max_timeout_ms=1000,
                 max_output_bytes=512,
+                cancellation=CancellationContract(
+                    CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE
+                ),
                 parameters=(
                     ParameterRule("path", ParameterKind.STRING, min_length=1, max_length=128),
                 ),
