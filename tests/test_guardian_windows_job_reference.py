@@ -296,7 +296,9 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             ) as terminate_process, patch.object(
                 windows_job.kernel32, "WaitForSingleObject",
                 side_effect=[WAIT_TIMEOUT, WAIT_OBJECT_0],
-            ) as wait:
+            ) as wait, patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ):
                 self.assertFalse(supervisor.terminate_all(timeout_ms=0))
                 self.assertTrue(supervisor.terminate_all(timeout_ms=0))
                 terminate_job.assert_has_calls([
@@ -308,7 +310,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                     unittest.mock.call(707, 0),
                     unittest.mock.call(707, 0),
                 ])
-            self.assertIn(pending._handle, supervisor._pending_cleanup)
+            self.assertNotIn(pending._handle, supervisor._pending_cleanup)
         finally:
             with patch.object(
                 windows_job.kernel32, "TerminateProcess", return_value=1
