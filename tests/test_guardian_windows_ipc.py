@@ -16,6 +16,7 @@ from guardian.windows_identity import (
     WindowsServicePeerExpectation,
 )
 from guardian.windows_ipc import (
+    GuardianExecutorChannel,
     GuardianIpcHandshakeRejected,
     accept_guardian_executor_channel,
     connect_executor_to_guardian,
@@ -340,6 +341,96 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             self.assertIs(call.kwargs["stop_event"], stop_event)
         channel.close()
 
+    def test_server_channel_propagates_stop_event_to_active_reads_and_writes(self):
+        stop_event = threading.Event()
+        session = AuthenticatedSession(
+            key=KEY, session_id=SESSION, local_id="guardian", peer_id="executor"
+        )
+        channel = GuardianExecutorChannel(
+            123, session, EXECUTOR_IDENTITY, stop_event=stop_event
+        )
+        response = AuthenticatedSession(
+            key=KEY, session_id=SESSION, local_id="executor", peer_id="guardian"
+        ).encode({
+            "schema_version": 1,
+            "message_type": "NOTICE",
+            "request_id": "notice-1",
+            "body": {},
+        })
+        with (
+            patch("guardian.windows_ipc.write_guardian_pipe_message") as write,
+            patch(
+                "guardian.windows_ipc.read_guardian_pipe_message",
+                return_value=response,
+            ) as read,
+        ):
+            channel.send_message({
+                "schema_version": 1,
+                "message_type": "NOTICE_ACK",
+                "request_id": "notice-1",
+                "body": {},
+            })
+            self.assertEqual(channel.receive_message()["message_type"], "NOTICE")
+        write.assert_called_once()
+        read.assert_called_once()
+        self.assertIs(write.call_args.kwargs["stop_event"], stop_event)
+        self.assertIs(read.call_args.kwargs["stop_event"], stop_event)
+        with patch("guardian.windows_ipc.close_guardian_named_pipe"):
+            channel.close()
+
+    def test_channel_close_waits_for_pending_receive_to_drain(self):
+        stop_event = threading.Event()
+        read_started = threading.Event()
+        read_finished = threading.Event()
+        close_observations = []
+        channel = GuardianExecutorChannel(
+            123,
+            AuthenticatedSession(
+                key=KEY, session_id=SESSION, local_id="guardian", peer_id="executor"
+            ),
+            EXECUTOR_IDENTITY,
+            stop_event=stop_event,
+        )
+
+        def blocked_read(_handle, **kwargs):
+            self.assertIs(kwargs["stop_event"], stop_event)
+            read_started.set()
+            self.assertTrue(stop_event.wait(1))
+            read_finished.set()
+            raise OSError("simulated cancelled and drained read")
+
+        def receive():
+            try:
+                channel.receive_message(timeout_ms=120000)
+            except OSError:
+                pass
+
+        def close_handle(handle):
+            close_observations.append((handle, read_finished.is_set()))
+
+        with (
+            patch(
+                "guardian.windows_ipc.read_guardian_pipe_message",
+                side_effect=blocked_read,
+            ),
+            patch(
+                "guardian.windows_ipc.close_guardian_named_pipe",
+                side_effect=close_handle,
+            ),
+        ):
+            reader = threading.Thread(target=receive)
+            reader.start()
+            self.assertTrue(read_started.wait(1))
+            stop_event.set()
+            closer = threading.Thread(target=channel.close)
+            closer.start()
+            reader.join(2)
+            closer.join(2)
+            self.assertFalse(reader.is_alive())
+            self.assertFalse(closer.is_alive())
+
+        self.assertEqual(close_observations, [(123, True)])
+        self.assertTrue(channel.closed)
 
 if __name__ == "__main__":
     unittest.main()
