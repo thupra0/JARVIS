@@ -216,3 +216,52 @@ This is not a claim that every source file in the repository has been fully audi
 - Overall JARVIS: **experimental engineering foundation, not ready for desktop automation or real ERP access**.
 
 The next ChatGPT should continue engineering, not merely rewrite this report. Preserve the owner’s authority, the ₹0 budget, the same-user attacker model, fail-closed behaviour and the untouched `main` branch.
+
+---
+
+## 10. Continuation work after the initial handoff — 2026-12-20
+
+The previous handoff correctly described that its author had not changed implementation code. The owner then explicitly asked ChatGPT to continue the mission and update this handoff. The following work was performed after that request.
+
+### Branch and governance
+
+- All changes were made on chatgpt-work; no write or merge to main.
+- The branch was actively receiving concurrent commits while this session worked. Before writes, the current branch ref was re-fetched and updates used the current file/blob or expected branch SHA. Re-fetch the branch before every subsequent write.
+- A selective integration was used instead of merging a highly divergent branch. The separate core/conversation-engine-2026-12-15 branch was at 21a895579f0d2b17b66d104d40d73f2dc7147934b106bbba80ad836f10b0b91a; its compare against the common base showed 9 commits and only three added files. Those exact reviewed blobs were added to chatgpt-work:
+  - core/conversation.py
+  - tests/test_core_conversation.py
+  - docs/CORE_CONVERSATION_CONTRACT.md
+- Integration commit: 41bb911b65e9fd839ce4bf0a5837a413181649e85cbdb094ff4e890b783c025c.
+- Hosted Windows safety-core run 50595227102 (https://github.com/thupra0/JARVIS/actions/runs/50595227102) completed successfully: 12/12 jobs passed, Python 3.11–3.14, three repetitions per version, 824 full-suite tests per job, plus compileall. Full-history secret scan 50595227136 (https://github.com/thupra0/JARVIS/actions/runs/50595227136) succeeded for that commit.
+- Core conversation implementation is deliberately limited to bounded in-memory plain text. It has no provider SDK, API credentials, network, system/tool roles, Executor calls, Guardian authority, persistent memory or voice integration. It does not choose a paid or hosted provider.
+
+### Executor cancellation runtime enforcement
+
+- The previous traceability matrix explicitly said that named safe-point enforcement and measured interval checking were still missing, even though every registered operation already had a cancellation contract.
+- Added cooperative enforcement for CancellationMode.SAFE_POINT in executor/dispatcher.py:
+  - passes the immutable operation cancellation contract into ExecutionContext;
+  - exposes context.safe_point(checkpoint_id);
+  - rejects IDs not declared in the contract;
+  - requires at least one declared safe point;
+  - detects a measured interval beyond max_safe_point_ms;
+  - latches a contract violation so a handler cannot catch and suppress it and still return success.
+- Added tests/test_executor_safe_points.py covering valid checkpoints, undeclared IDs, missing checkpoints, late checkpoints and swallowed violations.
+- Added docs/EXECUTOR_SAFE_POINT_RUNTIME.md documenting the runtime semantics and limitations.
+- Commits:
+  - dispatcher: 2990ecc8b2f2e2c7c90987171a017c80d28e4ea9eda525e2c84d3758d9d1c6a6
+  - tests: 70484c209c636f6c833d8201fbca0f1f3f8957f7348b1150d83db8b160065e0b
+  - contract documentation: daa4518b8e844442caeb2a03e3328a71f4c39702aa17ce89f84bcc21751cd50b
+- Important limit: this is cooperative instrumentation, not hard preemption. It detects an overlong interval only when trusted handler code calls the context again or returns. Python cannot preempt a blocked/native/malicious handler. It does not prove rollback or that no side effect occurred. Keep untrusted handlers and non-cooperative side-effecting operations disabled.
+- At the time of this addendum, safety-core run 50595446613 (https://github.com/thupra0/JARVIS/actions/runs/50595446613) for the dispatcher commit was still running; one completed Windows job had compileall and 827 full-suite tests pass. Run 50595458288 (https://github.com/thupra0/JARVIS/actions/runs/50595458288), which includes the new safe-point test file, was queued/pending. Secret scan 50595446604 (https://github.com/thupra0/JARVIS/actions/runs/50595446604) passed for the dispatcher commit; the scan for the later test commit was cancelled when superseded, not a failure. Re-check the latest run statuses before relying on this evidence.
+
+### Concurrent Guardian storage work observed and reviewed
+
+While this session worked, the branch also advanced through commits ae754fb2f09c65d07703fc14988fbdd1fd59a1fd392d376b833ec4dd92f4b6bc, 6b9035471e95bccf3a400a5447516abec42499f3fbdd0d6242b21991e791658d, 373febf5e0f603fc8c655e0e9a71219e228ce347e5faadc91fa480065a0643ac and c169fdd1d6ae1fd7236a787561ca8e655a7cea09a70ff1e6ce17a964d9142e53. These constrain SQLite runtime-ID rotation to a structurally exact interrupted-DISENGAGING-to-new-FROZEN commit and add repository/controller integration tests. This session inspected the relevant repository guard, tests and storage design documentation. The SQLite repository still does not authenticate the evidence itself; the controller and its trusted recovery coordinator remain the authority, and the database remains unauthenticated/rollbackable without the outstanding key/anti-rollback/ACL work.
+
+### Execution environment and remaining work
+
+- No local test command was run by this session. The container could not resolve GitHub (git ls-remote failed with DNS resolution), so the repository was reviewed and edited through the connected GitHub integration. Hosted CI is the test evidence.
+- Exact source files inspected during this continuation include executor/dispatcher.py, executor/registry.py, executor/guardian_runtime.py, guardian/controller.py, guardian/contracts.py, guardian/recovery_password.py, guardian/sqlite_repository.py, guardian/sqlite_backup.py, guardian/windows_ipc_service.py, guardian/windows_identity.py, guardian/windows_job.py, matching Executor/Guardian tests, Core conversation source/tests, docs/GUARDIAN_STORAGE_DESIGN.md, docs/REQUIREMENTS_TRACEABILITY.md, and the current governance/status documents.
+- No Windows owner-machine acceptance, native gated test stage, service installation/elevation, protected action, real browser/ERP access, independent human review or main merge was performed.
+- Guardian is still NOT PRODUCTION-READY. Core has a new provider-neutral conversation foundation but no provider, voice, memory or scheduler integration. Executor safe-point checking is cooperative only. The default operation registries remain empty.
+- The next contributor must re-fetch the current branch and CI. Prioritize reviewing the latest concurrent commits, update traceability for safe-point runtime enforcement, continue source-level red-team of IPC/persistence/process containment, and implement only changes whose contracts are clear and safely testable. Keep the owner-only gates closed.
