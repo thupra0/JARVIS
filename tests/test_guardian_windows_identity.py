@@ -2111,6 +2111,71 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         ):
             read_guardian_pipe_message(123, stop_event=stop_event)
 
+    def test_pipe_write_wait_is_interruptible_by_service_stop(self):
+        calls = []
+        stop_event = threading.Event()
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                calls.append("create_event")
+                return 77
+
+            def WriteFile(self, *_args):
+                calls.append("write")
+                return 0
+
+            def WaitForSingleObject(self, _event, timeout_ms):
+                calls.append(("wait", timeout_ms))
+                stop_event.set()
+                return 0x00000102  # WAIT_TIMEOUT slice
+
+            def CancelIoEx(self, *_args):
+                calls.append("cancel")
+                return 1
+
+            def GetOverlappedResultEx(self, *_args):
+                calls.append("drain")
+                return 0
+
+            def DisconnectNamedPipe(self, *_args):
+                calls.append("disconnect")
+                return 1
+
+            def CloseHandle(self, *_args):
+                calls.append("close_event")
+                return 1
+
+        with (
+            patch(
+                "guardian.windows_identity._windows_api",
+                return_value=(FakeKernel(), None),
+            ),
+            patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                side_effect=[997, 995], create=True,
+            ),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_SERVICE_STOP_REQUESTED"
+            ):
+                write_guardian_pipe_message(
+                    123, b"test-frame", timeout_ms=5000,
+                    stop_event=stop_event,
+                )
+
+        self.assertTrue(stop_event.is_set())
+        self.assertEqual(calls[0:2], ["create_event", "write"])
+        self.assertEqual(calls[-4:], ["cancel", "drain", "disconnect", "close_event"])
+        self.assertLessEqual(calls[2][1], 50)
+
+    def test_pipe_write_rejects_pre_set_stop_before_starting_native_io(self):
+        stop_event = threading.Event()
+        stop_event.set()
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "PIPE_SERVICE_STOP_REQUESTED"
+        ):
+            write_guardian_pipe_message(123, b"test-frame", stop_event=stop_event)
+
 
     def test_pipe_pid_query_failure_consumes_unidentified_attempt_budget(self):
         admission = Mock(return_value=True)
