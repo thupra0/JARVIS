@@ -318,3 +318,46 @@
 ### Code checkpoint
 - Latest code checkpoint before the documentation updates: 122da82900e63cd85ef9d83b2f548a361808e50b43a0c63fbdfe97526fa44f5a.
 - Documentation commits for this checkpoint: OWNER_REVIEW.md ac4dea0b568af26a892d71ac93160f055d40978705451db02e8a28afc18ef039; NEXT_ACTIONS.md eb3ca17e3cb5666d6413607250727180c09a35ad6ce1985e4a139d3d472e6b8a; PROJECT_STATUS.md 2cc6e2fda9fcbe662d74aa5d50e5725fa822ccb59600728ad5692e71cde6205c.
+
+
+## 2026-12-20 — Implement cooperative Executor cancellation on FREEZE and verify hosted matrix
+
+### Implementation
+- Modified executor/guardian_runtime.py:
+  - Track each active dispatch's exact threading.Event cancellation token.
+  - Register/unregister tokens under the same control lock used by Guardian control messages, avoiding a registration-vs-FREEZE race.
+  - FREEZE, SHUTDOWN, control request-ID misuse, control deduplication budget exhaustion and local close signal all active tokens.
+  - Route the cancellation through InProcessDispatcher / ExecutionContext.checkpoint; document that operation handlers must checkpoint before/after side effects.
+  - This is cooperative cancellation only. It does not kill or preempt non-cooperative handlers.
+- Modified tests/test_executor_guardian_runtime.py:
+  - Replaced the prior "does not claim to cancel in-flight handler" test with a cooperative cancellation test.
+  - Verified FREEZE prevents the handler's next side effect, the in-flight dispatch returns CANCELLED, subsequent dispatch is denied, and cancellation tokens are released.
+
+### Hosted Windows CI result
+- Tested code checkpoint: c76eae7ac6a037c032290ff7fe476800bd15fa1f21e7354680510831fbdfbb7c.
+- Safety-core workflow run 50588866915: SUCCESS, 12/12 jobs, Python 3.11, 3.12, 3.13 and 3.14, three repetitions each.
+- Each job passed focused Guardian/IPC/Executor tests, compileall, the full 786-test JARVIS suite, and existing hosted Windows Job Object/AppContainer harness steps.
+- Verified representative logs for all four Python versions: each run-1 job reports 786 full-suite tests passed; all 12 matrix jobs concluded success.
+- Full-history secret scan run 50588866875: SUCCESS.
+- Initial run 50588101128 had failed in the new multiplexer test because floating-point boundary rounding classified a lifetime-capped read as a generic receive failure. The timeout classification was corrected, a progress-does-not-refresh regression test was added, and the later matrix passed.
+
+### Documentation updates
+- OWNER_REVIEW.md: recorded F8 implementation/hosted validation and F6 cooperative cancellation/hosted validation.
+- NEXT_ACTIONS.md: marked the hosted matrix and implementation tasks complete; retained client recreation, independent reconciliation, per-operation evidence and production gates.
+- PROJECT_STATUS.md: recorded the passing matrix and explicit limitations.
+- SESSION_LOG.md: this entry.
+
+### Limits
+- Hosted GitHub Windows CI is not the owner's HP laptop and is not an installed production Guardian service.
+- Existing CI harness results do not prove SCM service installation, service-object DACLs, Session 0 to interactive-session IPC, creator-death races, persistent first-instance pipe availability or the full same-user attacker acceptance matrix.
+- Client-process recreation after expiry and independent reconciliation of already-STARTED actions remain incomplete.
+- No production operation was enabled; operation-specific cancellation latency and terminal evidence are still required.
+- No local owner-machine test, service installation, elevation, protected action, ERP access or main merge was performed.
+- Guardian remains NOT PRODUCTION-READY; both primary acceptance goals remain open.
+
+### Relevant commits
+- Executor cancellation implementation: 8484df8d1bf41b98e731cf36bcfb20e842c96ffd4c30c4ee224dba6d9f5437ce, c0424f771e83834e77a72054ba77553b77b2d397fde5af071ee62e1ed2030860, de251bb576d10ff7ad00ddd5428163bf506d086858525a9ac10e57fa5b605baa, 11ba12d57fd8e5257119554cd536ea19e3bbe537a47f0ed6ca5822a449fbeabc.
+- Executor cancellation regression: 214f4cc2630c787da7ccc4e3cec3e3a1b35bea7d168564657d8dbf16e766c6e4, c76eae7ac6a037c032290ff7fe476800bd15fa1f21e7354680510831fbdfbb7c.
+- Owner review update: 09841e95ab47cb33b2fd0d4528b74972ecb10597c09a9a19ea9946e859dae12c.
+- Next actions update: ebf3cd36c6934c2d0fbd27b29619c7c1e2773061d3d4f2ef5fa0dcc7f6933619.
+- Project status update: 2701cf131b5687fa13241ff7713fb87364346280dc477eead4d5e8ff4ad710c8.
