@@ -1439,6 +1439,8 @@ class GuardianController:
                     self._snapshot_locked(),
                 )
             next_runtime_id = secrets.token_hex(16)
+            while next_runtime_id == snapshot.runtime_id:
+                next_runtime_id = secrets.token_hex(16)
 
         try:
             evidence = self._interrupted_shutdown_recovery.collect_evidence(
