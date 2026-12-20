@@ -193,6 +193,43 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             )
         self.assertFalse(destination.exists())
 
+    def test_authenticated_repository_allows_only_evidence_verified_runtime_rotation(self):
+        current = self.initialize()
+        disengaging = PersistedGuardianState(
+            state=GuardianState.DISENGAGING,
+            epoch=1,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=disengaging,
+            event=AuditEvent(
+                event_type=AuditEventType.DISENGAGE_STARTED,
+                epoch=1,
+                state=GuardianState.DISENGAGING,
+                reason_code="OWNER_CONFIRMED_DISENGAGE",
+            ),
+        )
+        recovered = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=2,
+            revision=2,
+            runtime_id="authenticated-recovered-runtime",
+        )
+        self.repository.commit(
+            expected_revision=1,
+            new_state=recovered,
+            event=AuditEvent(
+                event_type=AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED,
+                epoch=2,
+                state=GuardianState.FROZEN,
+                reason_code="HUMAN_AUTHENTICATED_AND_RECOVERY_EVIDENCE_VERIFIED",
+            ),
+        )
+        self.assertEqual(self.repository.verify_integrity(), recovered)
+        self.assertEqual(self.anchor.checkpoint.counter, 2)
+
     def test_anchor_refusal_rolls_back_sqlite_transaction(self):
         record = self.initialize()
         self.anchor.fail_advance = True
@@ -231,7 +268,7 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             key_provider=self.key_provider,
             monotonic_anchor=second_anchor,
         )
-        with self.assertRaisesRegex(ValueError, "integrity metadata"):
+        with self.assertRaisesRegex(ValueError, "anti-rollback anchor mismatch"):
             second.verify_integrity()
 
 
