@@ -24,6 +24,7 @@ def complete_evidence(snapshot, next_runtime_id, **overrides):
     values = {
         "captured_runtime_id": snapshot.runtime_id,
         "captured_epoch": snapshot.epoch,
+        "captured_revision": snapshot.revision,
         "recovered_runtime_id": next_runtime_id,
         "recovery_only_mode_verified": True,
         "all_workers_stopped": True,
