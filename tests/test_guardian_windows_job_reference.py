@@ -249,23 +249,29 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         supervisor = self.make_supervisor()
         process = self.launch_mocked_processes(supervisor, 1)[0]
         with patch.object(
-            windows_job.kernel32, "WaitForSingleObject",
-            side_effect=[WAIT_TIMEOUT, WAIT_OBJECT_0],
-        ) as wait, patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_TIMEOUT
+        ), patch.object(
+            windows_job.time, "monotonic", side_effect=[100.0, 111.0]
+        ), patch.object(
             windows_job.kernel32, "CloseHandle", return_value=1
-        ) as close_handle:
+        ):
             with self.assertRaises(RuntimeError):
                 supervisor.close()
-
             self.assertTrue(supervisor._closed)
+            self.assertEqual(supervisor._job, 101)
             self.assertIn(process._handle, supervisor._processes)
 
-            # The second close retries the retained process handle even though
-            # the Job Object handle was already closed on the first attempt.
+        # The retry waits for the retained process handle, caches its exit
+        # code, then closes the Job Object only after accounting is empty.
+        with patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
             supervisor.close()
-            self.assertEqual(wait.call_count, 2)
-            self.assertNotIn(process._handle, supervisor._processes)
-            self.assertEqual(close_handle.call_count, 2)  # Job once, process once
+        self.assertNotIn(process._handle, supervisor._processes)
+        self.assertEqual(supervisor.wait(process, 0), 0)
+        self.assertIsNone(supervisor._job)
 
     def test_close_does_not_forget_process_handle_when_close_handle_fails(self):
         supervisor = self.make_supervisor()
@@ -273,16 +279,25 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         with patch.object(
             windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
         ), patch.object(
-            windows_job.kernel32, "CloseHandle", side_effect=[1, 0, 1]
-        ) as close_handle:
-            with self.assertRaises(OSError):
+            windows_job.time, "monotonic", side_effect=[100.0, 111.0]
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=0
+        ):
+            with self.assertRaises(RuntimeError):
                 supervisor.close()
             self.assertIn(process._handle, supervisor._processes)
+            self.assertEqual(supervisor._job, 101)
 
+        supervisor.close_with_patches = None
+        with patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
             supervisor.close()
-            self.assertNotIn(process._handle, supervisor._processes)
-            self.assertEqual(close_handle.call_count, 3)
-
+        self.assertNotIn(process._handle, supervisor._processes)
+        self.assertEqual(supervisor.wait(process, 0), 0)
+        self.assertIsNone(supervisor._job)
 
     def test_terminate_all_includes_unassigned_pending_launch_cleanup(self):
         supervisor = self.make_supervisor()
