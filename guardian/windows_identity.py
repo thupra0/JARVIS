@@ -1995,7 +1995,20 @@ def verify_named_pipe_client_process(
         handle_pid = kernel32.GetProcessId(wintypes.HANDLE(process_handle))
         if handle_pid != client_pid.value:
             raise WindowsPeerIdentityError("PIPE_CLIENT_PROCESS_HANDLE_MISMATCH")
-        creation_time = get_process_creation_time_100ns(process_handle)
+        try:
+            creation_time = get_process_creation_time_100ns(process_handle)
+        except Exception as identity_error:
+            if preflight_admission is not None:
+                admitted = preflight_admission(
+                    int(client_pid.value), 0, int(pipe_session.value)
+                )
+                if type(admitted) is not bool:
+                    raise TypeError("preflight_admission must return an exact bool")
+                if not admitted:
+                    raise WindowsPeerIdentityError(
+                        "PIPE_CLIENT_RATE_LIMITED"
+                    ) from identity_error
+            raise
         if preflight_admission is not None:
             admitted = preflight_admission(
                 int(client_pid.value), creation_time, int(pipe_session.value)
