@@ -166,7 +166,7 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
                     self.assertTrue(windows_job.kernel32.CloseHandle(handle))
                 child_handles.clear()
                 self.assertTrue(
-                    supervisor.terminate_all(exit_code=1, timeout_ms=10000)
+                    supervisor.terminate_all(exit_code=1, timeout_ms=5000)
                 )
                 supervisor.close()
         finally:
