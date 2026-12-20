@@ -87,7 +87,7 @@ def make_fixture():
         requires_human_approval=False, max_timeout_ms=1000,
         max_output_bytes=128,
         cancellation=CancellationContract(
-            CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE
+            CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE, ("fixture_boundary",)
         ),
         parameters=(ParameterRule(
             "record_id", ParameterKind.STRING, min_length=1, max_length=32
