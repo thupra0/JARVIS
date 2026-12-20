@@ -265,3 +265,26 @@ While this session worked, the branch also advanced through commits ae754fb2f09c
 - No Windows owner-machine acceptance, native gated test stage, service installation/elevation, protected action, real browser/ERP access, independent human review or main merge was performed.
 - Guardian is still NOT PRODUCTION-READY. Core has a new provider-neutral conversation foundation but no provider, voice, memory or scheduler integration. Executor safe-point checking is cooperative only. The default operation registries remain empty.
 - The next contributor must re-fetch the current branch and CI. Prioritize reviewing the latest concurrent commits, update traceability for safe-point runtime enforcement, continue source-level red-team of IPC/persistence/process containment, and implement only changes whose contracts are clear and safely testable. Keep the owner-only gates closed.
+---
+
+## 11. Continuation update — 2026-12-20
+
+### Core and Executor
+- Selectively integrated core/conversation.py, tests/test_core_conversation.py and docs/CORE_CONVERSATION_CONTRACT.md from core/conversation-engine-2026-12-15. Commit 41bb911b65e9fd839ce4bf0a5837a413181649e85cbdb094ff4e890b783c025c. Hosted run 50595227102 passed 12/12 Windows jobs and 824 tests/job. The layer is bounded, text-only, volatile and has no provider/network/tool/action authority.
+- Executor SAFE_POINT now requires every declared checkpoint ID and measures the cooperative interval. All-declared checkpoint run 50596176971 passed 12/12 jobs and 851 tests/job. This is not hard preemption.
+- After Guardian STARTED, only SUCCEEDED may send ACTION_COMPLETE. Client-side non-success results close the session and remain AUTHORITY_UNRESOLVED. GuardianActionGateway independently rejects HANDLER_FAILED, CANCELLED, TIMED_OUT and OUTPUT_LIMIT_EXCEEDED as ACTION_COMPLETION_OUTCOME_UNKNOWN and preserves the in-flight record after disconnect.
+- Runtime source commit b8aa8c3687c6f46f2d4fb546021b2595e6e80cf7d544df66181f47464a1d96e0; Guardian gateway source commit 9208a1e74766bab45c3efddcfb172a7f9dfab3e4d9e0e61117a6b3522732c0f3; Guardian regression tests ac95e584d8df5dac84cecbe0af156296e378cb10e5dd1b5e594d41b5bb9e45e8.
+- Client-side hosted run 50596600715 passed 12/12 jobs and 853 tests/job. Guardian-side run 50596690787 passed 12/12 jobs, 856 tests/job and 48 Guardian gate tests. Secret scan 50596690788 passed.
+
+### Authenticated SQLite and red-team fixes
+- Reviewed AuthenticatedSQLiteGuardianRepository. A suspected load-state integrity bypass was not confirmed: base load, commit, audit-read and unresolved-action methods invoke the overridden integrity hook.
+- RT-54: authenticated restore previously opened the supplied backup before path/schema preflight and could accept an uninitialized state. Fixed with preflight before opening, rejecting missing/empty state, and requiring initialized state for backup/restore. Run 50595985385 passed 12/12 jobs and 850 tests/job.
+- RT-55: audit-chain verification used fetchall() on the entire history. It now streams rows, with a regression. Run 50596253267 passed 12/12 jobs and 852 tests/job. Verification remains O(n) CPU.
+- Authenticated storage adds HMAC state/audit integrity and an external monotonic-anchor protocol, but the key/anchor providers are in-memory test abstractions. No production DPAPI/TPM provider, protected anchor, ACLs or crash-recovery process exists.
+- RT-53 is the started-action outcome-unknown fix above. RT-53/54/55 are recorded in docs/GUARDIAN_RED_TEAM_2026-12-11.md.
+
+### Files and continuity
+- Added/changed: core/conversation.py; executor/dispatcher.py; executor/guardian_runtime.py; guardian/action_gateway.py; guardian/authenticated_sqlite.py; tests/test_core_conversation.py; tests/test_executor_safe_points.py; tests/test_executor_guardian_runtime.py; tests/test_guardian_action_gateway.py; tests/test_guardian_authenticated_sqlite.py; tests/test_guardian_static_boundary.py; docs/CORE_CONVERSATION_CONTRACT.md; docs/EXECUTOR_SAFE_POINT_RUNTIME.md; docs/GUARDIAN_STORAGE_DESIGN.md; docs/REQUIREMENTS_TRACEABILITY.md; docs/GUARDIAN_RED_TEAM_2026-12-11.md; PROJECT_STATUS.md; NEXT_ACTIONS.md; SESSION_LOG.md; this handoff.
+- Latest source/test run: 50596690787 passed 12/12 Windows jobs, 856 tests/job and 48 Guardian gate tests. Later commits are documentation-only. Full-history secret scan 50596784811 passed.
+- No local tests were run; container DNS could not resolve GitHub. No main write/merge, service install/elevation, native owner-laptop acceptance, protected action, ERP access or independent review occurred.
+- Guardian remains NOT PRODUCTION-READY. Trusted reconciliation for unresolved STARTED actions, production key custody/anti-rollback, SCM/Session 0 integration, native IPC flood/squatting/starvation acceptance, real process/handle evidence, Job Object integration, Windows Hello authorizers, owner Windows 11 acceptance and independent review remain open. Keep default registries empty.
