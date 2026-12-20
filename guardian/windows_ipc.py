@@ -154,7 +154,10 @@ class GuardianExecutorChannel:
             with self._send_lock:
                 handle = self._get_open_handle()
                 frame = self.session.encode(message)
-                write_options = {"timeout_ms": timeout_ms}
+                write_options = {
+                    "timeout_ms": timeout_ms,
+                    "disconnect_on_error": self.executor_connection is not None,
+                }
                 if self.stop_event is not None:
                     write_options["stop_event"] = self.stop_event
                 write_guardian_pipe_message(handle, frame, **write_options)
@@ -171,7 +174,10 @@ class GuardianExecutorChannel:
         try:
             with self._receive_lock:
                 handle = self._get_open_handle()
-                read_options = {"timeout_ms": timeout_ms}
+                read_options = {
+                    "timeout_ms": timeout_ms,
+                    "disconnect_on_error": self.executor_connection is not None,
+                }
                 if self.stop_event is not None:
                     read_options["stop_event"] = self.stop_event
                 frame = read_guardian_pipe_message(handle, **read_options)
@@ -364,6 +370,7 @@ def connect_executor_to_guardian(
     *,
     expected_guardian: WindowsServicePeerExpectation,
     timeout_ms: int = 5000,
+    stop_event=None,
 ) -> GuardianExecutorChannel:
     """Connect only to the expected restricted Guardian service identity."""
     if type(expected_guardian) is not WindowsServicePeerExpectation:
@@ -371,15 +378,21 @@ def connect_executor_to_guardian(
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= _MAX_HANDSHAKE_TIMEOUT_MS:
         raise ValueError("timeout_ms is out of range")
     pipe_handle, server_identity = open_verified_guardian_named_pipe_client(
-        pipe_name, expected_server=expected_guardian, timeout_ms=timeout_ms
+        pipe_name, expected_server=expected_guardian, timeout_ms=timeout_ms,
+        stop_event=stop_event,
     )
     try:
+        _raise_if_pipe_stop_requested(stop_event)
         set_guardian_pipe_message_mode(pipe_handle)
         write_guardian_pipe_message(
-            pipe_handle, PIPE_HELLO, timeout_ms=timeout_ms
+            pipe_handle, PIPE_HELLO, timeout_ms=timeout_ms,
+            stop_event=stop_event, disconnect_on_error=False,
         )
         bootstrap = decode_frame(
-            read_guardian_pipe_message(pipe_handle, timeout_ms=timeout_ms)
+            read_guardian_pipe_message(
+                pipe_handle, timeout_ms=timeout_ms, stop_event=stop_event,
+                disconnect_on_error=False,
+            )
         )
         body = _require_message(
             bootstrap,
@@ -415,9 +428,15 @@ def connect_executor_to_guardian(
                 {"protocol_version": 1, "connection_id": connection_id},
             )
         )
-        write_guardian_pipe_message(pipe_handle, ready, timeout_ms=timeout_ms)
+        write_guardian_pipe_message(
+            pipe_handle, ready, timeout_ms=timeout_ms,
+            stop_event=stop_event, disconnect_on_error=False,
+        )
         accepted = session.decode(
-            read_guardian_pipe_message(pipe_handle, timeout_ms=timeout_ms)
+            read_guardian_pipe_message(
+                pipe_handle, timeout_ms=timeout_ms, stop_event=stop_event,
+                disconnect_on_error=False,
+            )
         )
         accepted_body = _require_message(
             accepted,
@@ -435,6 +454,7 @@ def connect_executor_to_guardian(
             pipe_handle=pipe_handle,
             session=session,
             peer_identity=server_identity,
+            stop_event=stop_event,
         )
     except BaseException:
         try:
