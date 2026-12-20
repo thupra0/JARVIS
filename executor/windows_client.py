@@ -156,6 +156,7 @@ class ExecutorGuardianClient:
         self._started_grants: dict[str, ExecutorGuardianGrant] = {}
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
+        self._connecting = False
         self._closed = False
 
     @property
@@ -227,33 +228,60 @@ class ExecutorGuardianClient:
                 raise ExecutorGuardianClientError("CLIENT_CLOSED")
             if self._channel is not None:
                 raise ExecutorGuardianClientError("CLIENT_ALREADY_CONNECTED")
-            try:
-                channel = connect_executor_to_guardian(
-                    self._pipe_name,
-                    expected_guardian=self._expected_guardian,
-                    timeout_ms=self._timeout_ms,
-                    stop_event=self._stop_event,
-                )
-            except Exception as exc:
+            if self._connecting:
+                raise ExecutorGuardianClientError("CLIENT_CONNECT_ALREADY_IN_PROGRESS")
+            self._connecting = True
+
+        try:
+            channel = connect_executor_to_guardian(
+                self._pipe_name,
+                expected_guardian=self._expected_guardian,
+                timeout_ms=self._timeout_ms,
+                stop_event=self._stop_event,
+            )
+        except Exception as exc:
+            with self._lock:
+                was_closed = self._closed
+                self._connecting = False
                 self._stop_event.set()
                 self._closed = True
-                raise ExecutorGuardianClientError("GUARDIAN_CONNECTION_FAILED") from exc
-            if type(channel) is not GuardianExecutorChannel:
+            if was_closed:
+                raise ExecutorGuardianClientError("CLIENT_CLOSED") from exc
+            raise ExecutorGuardianClientError("GUARDIAN_CONNECTION_FAILED") from exc
+
+        close_channel = False
+        error_code = None
+        with self._lock:
+            self._connecting = False
+            if self._closed or self._stop_event.is_set():
+                close_channel = True
+                error_code = "CLIENT_CLOSED"
+            elif type(channel) is not GuardianExecutorChannel:
+                self._stop_event.set()
                 self._closed = True
-                raise ExecutorGuardianClientError("INVALID_GUARDIAN_CHANNEL")
-            if (
+                close_channel = True
+                error_code = "INVALID_GUARDIAN_CHANNEL"
+            elif (
                 channel.session.local_id != "executor"
                 or channel.session.peer_id != "guardian"
                 or channel.executor_connection is not None
             ):
-                try:
-                    channel.close()
-                finally:
-                    self._closed = True
-                raise ExecutorGuardianClientError("UNEXPECTED_CHANNEL_ROLE")
-            self._channel = channel
-            if self._control_handler is not None:
-                self._start_multiplexer_locked()
+                self._stop_event.set()
+                self._closed = True
+                close_channel = True
+                error_code = "UNEXPECTED_CHANNEL_ROLE"
+            else:
+                self._channel = channel
+                if self._control_handler is not None:
+                    self._start_multiplexer_locked()
+                return
+
+        if close_channel and type(channel) is GuardianExecutorChannel:
+            try:
+                channel.close()
+            except Exception:
+                pass
+        raise ExecutorGuardianClientError(error_code or "GUARDIAN_CONNECTION_FAILED")
 
     def authorize_read_only(
         self,
