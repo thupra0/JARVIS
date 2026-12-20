@@ -1343,6 +1343,158 @@ class GuardianController:
             self._startup_reason = "DISENGAGED_RECOVERY_COMPLETE_FROZEN_REAUTH_REQUIRED"
             return ControllerOperationResult(True, "RECOVERED_TO_FROZEN_REAUTH_REQUIRED", self._snapshot_locked())
 
+    def recover_interrupted_shutdown(self) -> ControllerOperationResult:
+        """Recover a crashed DISENGAGING runtime to a new FROZEN runtime."""
+        if not self._interrupted_shutdown_recovery_lock.acquire(blocking=False):
+            return ControllerOperationResult(
+                False, "INTERRUPTED_SHUTDOWN_RECOVERY_ALREADY_IN_PROGRESS", self.snapshot()
+            )
+        try:
+            return self._recover_interrupted_shutdown_once()
+        finally:
+            self._interrupted_shutdown_recovery_lock.release()
+
+    def _recover_interrupted_shutdown_once(self) -> ControllerOperationResult:
+        with self._lock:
+            snapshot = self._snapshot_locked()
+            if self._state is not GuardianState.DISENGAGING or not self._interrupted_shutdown:
+                return ControllerOperationResult(
+                    False, "INTERRUPTED_SHUTDOWN_RECOVERY_REQUIRES_INTERRUPTED_DISENGAGING",
+                    snapshot,
+                )
+            if not self._storage_healthy or self._record is None:
+                return ControllerOperationResult(False, "PERSISTENCE_UNAVAILABLE", snapshot)
+            if self._interrupted_shutdown_recovery is None:
+                return ControllerOperationResult(
+                    False, "INTERRUPTED_SHUTDOWN_RECOVERY_COORDINATOR_UNAVAILABLE", snapshot
+                )
+            if self._interrupted_shutdown_authorizer is None:
+                return ControllerOperationResult(
+                    False, "INTERRUPTED_SHUTDOWN_RECOVERY_AUTHENTICATOR_UNAVAILABLE", snapshot
+                )
+            if self._queued:
+                return ControllerOperationResult(
+                    False, "QUEUED_ACTIONS_REMAIN", snapshot
+                )
+            unresolved = frozenset(self._unresolved_action_ids)
+            if unresolved:
+                return ControllerOperationResult(
+                    False, "UNRESOLVED_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION", snapshot
+                )
+
+        try:
+            decision = self._interrupted_shutdown_authorizer.verify_interrupted_shutdown_recovery(
+                snapshot
+            )
+        except Exception:
+            decision = AuthorizationDecision.DENIED
+
+        if decision is not AuthorizationDecision.APPROVED:
+            with self._lock:
+                if self._snapshot_locked() == snapshot:
+                    self._append_event_locked(
+                        event_type=AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_DENIED,
+                        reason_code="HUMAN_RECOVERY_AUTHENTICATION_DENIED",
+                    )
+                return ControllerOperationResult(
+                    False, "INTERRUPTED_SHUTDOWN_RECOVERY_AUTHENTICATION_DENIED",
+                    self._snapshot_locked(),
+                )
+
+        with self._lock:
+            if self._snapshot_locked() != snapshot:
+                return ControllerOperationResult(
+                    False, "STALE_INTERRUPTED_SHUTDOWN_RECOVERY_CHALLENGE",
+                    self._snapshot_locked(),
+                )
+            if not self._append_event_locked(
+                event_type=AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_AUTHORIZED,
+                reason_code="HUMAN_RECOVERY_AUTHENTICATION_APPROVED",
+            ):
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_FAILURE_AUDITING_INTERRUPTED_RECOVERY_AUTH",
+                    self._snapshot_locked(),
+                )
+            # Evidence must bind to the exact post-authorization audit revision.
+            snapshot = self._snapshot_locked()
+            unresolved = frozenset(self._unresolved_action_ids)
+            if unresolved:
+                return ControllerOperationResult(
+                    False, "UNRESOLVED_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION",
+                    self._snapshot_locked(),
+                )
+            next_runtime_id = secrets.token_hex(16)
+
+        try:
+            evidence = self._interrupted_shutdown_recovery.collect_evidence(
+                snapshot,
+                next_runtime_id=next_runtime_id,
+                unresolved_action_ids=unresolved,
+            )
+            if (
+                type(evidence) is not InterruptedShutdownRecoveryEvidence
+                or not evidence.is_complete_for(
+                    snapshot, next_runtime_id=next_runtime_id
+                )
+                or unresolved
+            ):
+                with self._lock:
+                    if self._snapshot_locked() == snapshot:
+                        self._append_event_locked(
+                            event_type=AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_EVIDENCE_REJECTED,
+                            reason_code="RECOVERY_EVIDENCE_INCOMPLETE_OR_ACTIONS_UNRESOLVED",
+                        )
+                    return ControllerOperationResult(
+                        False, "INTERRUPTED_SHUTDOWN_RECOVERY_EVIDENCE_INCOMPLETE",
+                        self._snapshot_locked(),
+                    )
+        except Exception:
+            with self._lock:
+                if self._snapshot_locked() == snapshot:
+                    self._append_event_locked(
+                        event_type=AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_EVIDENCE_REJECTED,
+                        reason_code="RECOVERY_EVIDENCE_PROVIDER_UNAVAILABLE",
+                    )
+                return ControllerOperationResult(
+                    False, "INTERRUPTED_SHUTDOWN_RECOVERY_EVIDENCE_UNAVAILABLE",
+                    self._snapshot_locked(),
+                )
+
+        with self._lock:
+            if self._snapshot_locked() != snapshot:
+                return ControllerOperationResult(
+                    False, "STALE_INTERRUPTED_SHUTDOWN_RECOVERY_EVIDENCE",
+                    self._snapshot_locked(),
+                )
+            if self._unresolved_action_ids:
+                return ControllerOperationResult(
+                    False, "UNRESOLVED_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION",
+                    self._snapshot_locked(),
+                )
+            if not self._commit_record(
+                next_state=GuardianState.FROZEN,
+                next_epoch=self._epoch + 1,
+                next_runtime_id=next_runtime_id,
+                event_type=AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED,
+                reason_code="HUMAN_AUTHENTICATED_AND_RECOVERY_EVIDENCE_VERIFIED",
+                fail_closed_state=GuardianState.DISENGAGING,
+            ):
+                return ControllerOperationResult(
+                    False, "PERSISTENCE_FAILURE_COMMITTING_INTERRUPTED_RECOVERY",
+                    self._snapshot_locked(),
+                )
+            self._startup_recovery_required = True
+            self._interrupted_shutdown = False
+            self._freeze_notification_ready = False
+            self._resume_notification_ready = False
+            self._shutdown_start_ready = False
+            self._disengage_request_id = None
+            self._startup_reason = "INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETE_FROZEN_REAUTH_REQUIRED"
+            return ControllerOperationResult(
+                True, "RECOVERED_TO_NEW_FROZEN_RUNTIME_REAUTH_REQUIRED",
+                self._snapshot_locked(),
+            )
+
     def verify_shutdown(self) -> ShutdownVerificationResult:
         """Finalize only on complete typed evidence from the trusted verifier.
 
