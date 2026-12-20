@@ -160,7 +160,9 @@ class AuthenticatedSQLiteGuardianRepository(SQLiteGuardianRepository):
                    request_id, operation_id, reason_code, action_epoch, created_utc
             FROM guardian_audit ORDER BY sequence ASC
             """
-        ).fetchall()
+        )
+        # Stream the append-only history. Verification remains O(n) time, but
+        # memory use no longer scales with the number of audit events.
         for row in audit_rows:
             event_payload = {
                 "sequence": row["sequence"],
