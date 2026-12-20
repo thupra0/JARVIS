@@ -59,7 +59,7 @@ def _executor_principal_id(identity: WindowsPipePeerIdentity) -> str:
     if identity.process_id is None or identity.process_creation_time_100ns is None:
         raise GuardianIpcHandshakeRejected("EXECUTOR_PROCESS_INSTANCE_IDENTITY_MISSING")
     fields = (
-        "executor",
+        "executor-principal-v1",
         identity.user_sid,
         identity.appcontainer_sid,
         str(identity.integrity_rid),
@@ -69,7 +69,7 @@ def _executor_principal_id(identity: WindowsPipePeerIdentity) -> str:
         "" if identity.session_id is None else str(identity.session_id),
     )
     digest = hashlib.sha256("\\0".join(fields).encode("ascii")).hexdigest()
-    return f"executor:{digest}"
+    return f"executor:v1:{digest}"
 
 
 class GuardianIpcHandshakeRejected(RuntimeError):
