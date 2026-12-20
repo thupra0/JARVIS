@@ -1294,12 +1294,28 @@ def _fail_stop_after_pipe_cancel_timeout() -> None:
 
 
 def _validate_pipe_stop_event(stop_event) -> None:
-    if stop_event is not None and not isinstance(stop_event, threading.Event):
-        raise TypeError("stop_event must be a threading.Event or None")
+    if stop_event is None or isinstance(stop_event, threading.Event):
+        return
+    if (
+        type(stop_event) is tuple
+        and 1 <= len(stop_event) <= 2
+        and all(isinstance(item, threading.Event) for item in stop_event)
+        and len({id(item) for item in stop_event}) == len(stop_event)
+    ):
+        return
+    raise TypeError("stop_event must be a threading.Event, a bounded event tuple, or None")
+
+
+def _pipe_stop_requested(stop_event) -> bool:
+    if stop_event is None:
+        return False
+    if type(stop_event) is tuple:
+        return any(item.is_set() for item in stop_event)
+    return stop_event.is_set()
 
 
 def _raise_if_pipe_stop_requested(stop_event) -> None:
-    if stop_event is not None and stop_event.is_set():
+    if _pipe_stop_requested(stop_event):
         raise WindowsPeerIdentityError("PIPE_SERVICE_STOP_REQUESTED")
 
 
@@ -1314,7 +1330,7 @@ def _wait_for_pipe_operation(
         return kernel32.WaitForSingleObject(event, timeout_ms), False
     deadline = time.monotonic() + timeout_ms / 1000
     while True:
-        if stop_event.is_set():
+        if _pipe_stop_requested(stop_event):
             return WAIT_TIMEOUT, True
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -1322,7 +1338,7 @@ def _wait_for_pipe_operation(
         result = kernel32.WaitForSingleObject(event, min(50, max(1, int(remaining * 1000))))
         if result != WAIT_TIMEOUT:
             return result, False
-        if stop_event.is_set():
+        if _pipe_stop_requested(stop_event):
             return WAIT_TIMEOUT, True
 
 
