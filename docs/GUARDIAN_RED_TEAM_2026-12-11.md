@@ -843,3 +843,47 @@ Residual risks: the Windows Hello authorizer, trusted production recovery eviden
 - A new session does not inherit prior readiness; Guardian synchronizes or re-freezes before accepting new actions.
 - Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 jobs and 813 full-suite tests per job, including absolute-expiry/non-refresh and sequential accept-loop tests.
 - Residual risks: HMAC key provisioning/rotation, integrated client-process recreation, durable STARTED-action reconciliation, SCM service hosting, interruptible native handshake waits, first-instance pipe availability, owner Windows 11 acceptance and independent review remain open.
+
+
+## RT-53 — Non-success Executor completion could resolve a started action with unknown side effects
+
+**Severity: High for integrity/recovery semantics; current exposure is bounded by the empty/read-only operation registry. Status: Fixed in the reference runtime and Guardian gateway; hosted Windows CI PASSED.**
+
+**Root cause:** after Guardian acknowledged STARTED, GuardianBoundExecutor forwarded every dispatcher status to ACTION_COMPLETE. The GuardianActionGateway accepted HANDLER_FAILED, CANCELLED, TIMED_OUT and OUTPUT_LIMIT_EXCEEDED as terminal statuses, then called complete_authorized_action() and removed the in-flight record. A timeout/cancellation/handler failure does not prove that no external side effect occurred. This contradicted CancellationContract.outcome_unknown_on_timeout and the rule that started work must remain unresolved when its result is ambiguous.
+
+**Fix (both sides):**
+- Executor runtime now sends a completion attestation only for SUCCEEDED. Any non-success result after STARTED closes the Executor IPC session and returns AUTHORITY_UNRESOLVED with a status-specific outcome-unknown reason. No automatic retry or rollback is claimed.
+- GuardianActionGateway independently rejects every non-success terminal status as ACTION_COMPLETION_OUTCOME_UNKNOWN. The STARTED record remains in-flight even after the authenticated connection is dropped.
+- Tests cover cancellation during FREEZE, timeout after STARTED, handler failure after STARTED, and direct Guardian attempts to submit all four non-success statuses followed by connection drop.
+
+**Evidence:** run [50596690787](https://github.com/thupra0/JARVIS/actions/runs/50596690787) passed 12/12 Windows jobs, Python 3.11–3.14 × 3, 856 full-suite tests/job and 48 Guardian gate tests. Full-history secret scan [50596690788](https://github.com/thupra0/JARVIS/actions/runs/50596690788) passed.
+
+**Residual:** trusted reconciliation for unresolved STARTED actions is still not implemented. Do not clear/retry these actions without independent evidence. SUCCEEDED remains an Executor attestation; this does not authorize mutating operations or prove arbitrary side-effect termination.
+
+## RT-54 — Authenticated restore opened a backup before preflight and accepted uninitialized state
+
+**Severity: Medium (recovery integrity/availability). Status: Fixed and regression-tested; hosted Windows CI PASSED.**
+
+**Root cause:** restore_authenticated_backup() constructed an AuthenticatedSQLiteGuardianRepository for the supplied backup before the backup path/schema helper ran. The repository constructor opens SQLite and creates schema, so a missing/empty file could be created/adopted before rejection. The authenticated verifier legitimately returns None for an uninitialized database with no anchor, and the restore helper did not reject that None result.
+
+**Fix:** validate the backup path and existing Guardian database schema before constructing the repository; reject a missing file before SQLite can create it; require a non-None authenticated Guardian state before restore; reject creation of backups from an uninitialized repository; verify the restored state after copy.
+
+**Evidence:** run [50595985385](https://github.com/thupra0/JARVIS/actions/runs/50595985385) passed 12/12 Windows jobs and 850 full-suite tests/job, including missing-path/no-create and uninitialized-backup regressions.
+
+## RT-55 — Authenticated audit verification materialized the full history
+
+**Severity: Medium (resource exhaustion/availability). Status: Memory growth fixed; O(n) CPU remains.**
+
+**Root cause:** the authenticated audit-chain verifier used fetchall() for the entire append-only audit table. Every integrity verification could allocate memory proportional to the full history.
+
+**Fix:** consume the SQLite cursor incrementally and add a regression cursor that raises if fetchall() is called. This bounds verifier row-buffer memory, but verification remains O(n) CPU in total audit-history length. Do not add silent retention/truncation without a reviewed cryptographic checkpoint design.
+
+**Evidence:** run [50596253267](https://github.com/thupra0/JARVIS/actions/runs/50596253267) passed 12/12 Windows jobs and 852 full-suite tests/job, including the streaming regression.
+
+### Authenticated SQLite review item investigated and not confirmed
+
+The initial concern that AuthenticatedSQLiteGuardianRepository might skip integrity verification on startup was not confirmed. The base SQLite repository calls the overridden _verify_integrity hook from load_state(), commit(), read_audit_events() and unresolved_action_ids(). The authenticated adapter overrides that hook. The actual restore preflight issue is RT-54 above.
+
+### Verification caveat
+
+These are hosted Windows GitHub Actions runs against reference adapters and mocked IPC boundaries. They do not establish production DPAPI/TPM key custody, a real non-rollbackable anchor, installed-service ACLs, native same-user attacker resistance, owner Windows 11 acceptance or independent review. Guardian remains NOT PRODUCTION-READY.
