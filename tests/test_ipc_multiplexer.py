@@ -44,6 +44,28 @@ class _Endpoint:
 _STOP = object()
 
 
+class _ProgressLifetimeEndpoint:
+    def __init__(self, clock):
+        self.clock = clock
+        self.timeouts = []
+        self.sent = []
+        self.closed = False
+
+    def send_message(self, message, *, timeout_ms=5000):
+        self.sent.append(dict(message))
+
+    def receive_message(self, *, timeout_ms=5000):
+        self.timeouts.append(timeout_ms)
+        if len(self.timeouts) == 1:
+            self.clock.advance(0.02)
+            return _message("ACK", "progress-request")
+        self.clock.advance(timeout_ms / 1000)
+        raise TimeoutError("absolute lifetime elapsed")
+
+    def close(self):
+        self.closed = True
+
+
 class _FakeClock:
     def __init__(self, value=100.0):
         self.value = value
@@ -102,6 +124,30 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
         try:
             self.assertTrue(mux.wait_closed(1))
             self.assertEqual(channel.timeouts, [50])
+            self.assertEqual(mux.close_reason, "CONNECTION_LIFETIME_EXPIRED")
+            self.assertTrue(channel.closed)
+        finally:
+            mux.close()
+
+    def test_absolute_lifetime_is_not_refreshed_by_successful_message_progress(self):
+        clock = _FakeClock()
+        channel = _ProgressLifetimeEndpoint(clock)
+        mux = AuthenticatedMessageMultiplexer(
+            channel,
+            inbound_handler=lambda message: _message("UNUSED", message["request_id"]),
+            response_types={"REQUEST": "ACK"},
+            receive_timeout_ms=120000,
+            max_connection_lifetime_seconds=0.05,
+            clock=clock,
+        )
+        try:
+            response = mux.request(
+                _message("REQUEST", "progress-request"),
+                expected_response_type="ACK",
+            )
+            self.assertEqual(response["message_type"], "ACK")
+            self.assertTrue(mux.wait_closed(1))
+            self.assertEqual(channel.timeouts, [50, 30])
             self.assertEqual(mux.close_reason, "CONNECTION_LIFETIME_EXPIRED")
             self.assertTrue(channel.closed)
         finally:
