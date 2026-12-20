@@ -787,3 +787,34 @@ Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available 
 **Process note:** Claude's handoff records that `ARCHITECTURE.md` was read after implementation rather than before, contrary to the project read-first rule. ChatGPT has now independently read the current architecture and found no conflict with RT-50/51/52; the process deviation remains recorded.
 
 **Verdict:** RT-50/51/52 are committed prototype-level fixes with Linux mocked-transport evidence reported by Claude. Hosted Windows verification for these commits and all native availability acceptance remain open. Guardian remains **NOT PRODUCTION-READY**.
+
+
+## Job Object descendant-accounting follow-up — 2026-12-20
+
+### Finding addressed in the reference supervisor
+
+The previous process-supervision gap was that waiting for the tracked parent process handle did not establish that untracked descendants had exited. The standalone reference supervisor now:
+- Queries `QueryInformationJobObject(JobObjectBasicAccountingInformation)` and requires the kernel `ActiveProcesses` count to reach zero.
+- Waits for tracked direct process handles, captures exit codes, closes those handles and associated thread handles before using active-process accounting. The test harness also releases its independent observer handles before expecting zero.
+- Treats all nonzero counts, accounting-query errors, unresolved handles and timeouts as unresolved. It retains the Job Object handle and never reports successful termination from parent-handle signalling alone.
+- Closes launch admission under the same lock used by normal and AppContainer launch paths.
+- Provides one shared 15-second cooperative-drain deadline and one shared maximum five-second post-termination evidence deadline. Repeated calls cannot extend either window.
+
+### Evidence
+
+- Code: `guardian/windows_job.py`.
+- Regression tests: `tests/test_guardian_windows_job_reference.py`.
+- Real hosted Windows harnesses: `tools/windows_job_harness/test_supervisor_adapter.py` and `tools/windows_job_harness/test_supervisor_failure_paths.py`.
+- Run [50590961010](https://github.com/thupra0/JARVIS/actions/runs/50590961010): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3, **796 full-suite tests per job**. The Job Object adapter, failure-path harness and AppContainer creation-time Job Object/DACL launch probe passed.
+- Full-history secret scan [50590961049](https://github.com/thupra0/JARVIS/actions/runs/50590961049) passed.
+
+### Residual red-team work
+
+This closes only the reference supervisor's previously missing kernel active-process check. It does **not** prove complete production containment:
+1. Guardian's production shutdown coordinator and installed SCM service do not yet call this supervisor.
+2. Creator-death races and launch/assignment interruption still need a dedicated adversarial acceptance path.
+3. External handle inheritance/duplication/theft, breakaway and alternate process-creation routes (including WMI) remain open.
+4. Same-user attacker access to installed service/job/process handles and service-object/process DACLs remains unverified.
+5. Owner Windows 11 acceptance and an independent integrated red-team review remain mandatory.
+
+Hosted Windows CI is not owner-laptop acceptance and does not approve local harness stages or native IPC A0–A8. Guardian remains **NOT PRODUCTION-READY**.
