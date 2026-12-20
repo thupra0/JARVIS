@@ -231,7 +231,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             self.assertEqual(
                 captured["attribute"], windows_job.PROC_THREAD_ATTRIBUTE_JOB_LIST
             )
-            self.assertEqual(captured["job_handle"].value, 101)
+            self.assertEqual(captured["job_handle"], 101)
             self.assertTrue(captured["flags"] & windows_job.EXTENDED_STARTUPINFO_PRESENT)
             self.assertEqual(
                 captured["startup_cb"], ctypes.sizeof(windows_job.STARTUPINFOEX)
