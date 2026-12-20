@@ -42,7 +42,7 @@ def main() -> int:
 
         if not supervisor.terminate_all(exit_code=0xBEEF, timeout_ms=10000):
             raise AssertionError("one or more owned processes did not terminate")
-        print("[PASS] Job termination signalled all owned process handles")
+        print("[PASS] Job Object active count reached zero; tracked handles signalled")
 
         exit_code = supervisor.wait(process, timeout_ms=0)
         if exit_code != 0xBEEF:
