@@ -139,6 +139,55 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertIsNotNone(result.opaque_token)
         return result.opaque_token
 
+    def test_expired_executor_session_cannot_receive_new_capability(self):
+        expired = AuthenticatedExecutorConnection(
+            principal_id="executor-role-1",
+            connection_id="expired-session",
+            expires_at_monotonic=self.clock.now - 0.01,
+        )
+        result = self.ledger.issue(executor=expired, request=self.request)
+        self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
+        self.assertEqual(self.policy.calls, 0)
+
+    def test_executor_session_expiry_revokes_pending_capability_consumption(self):
+        session = AuthenticatedExecutorConnection(
+            principal_id="executor-role-1",
+            connection_id="short-session",
+            expires_at_monotonic=self.clock.now + 5,
+        )
+        issued = self.ledger.issue(executor=session, request=self.request)
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        self.clock.advance(5.01)
+        consumed = self.ledger.consume(
+            executor=session,
+            opaque_token=issued.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(consumed.decision, CapabilityConsumeDecision.EXPIRED)
+        self.assertEqual(self.registry.in_flight_action_ids(), frozenset())
+
+    def test_session_expiring_during_policy_check_cannot_issue_capability(self):
+        session = AuthenticatedExecutorConnection(
+            principal_id="executor-role-1",
+            connection_id="policy-race-session",
+            expires_at_monotonic=self.clock.now + 1,
+        )
+
+        class PolicyThatCrossesSessionDeadline:
+            def authorize_action(inner_self, snapshot, executor, request):
+                self.clock.advance(1.01)
+                return AuthorizationDecision.APPROVED
+
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=self.provider,
+            authorization_policy=PolicyThatCrossesSessionDeadline(),
+            action_registry=self.registry,
+            clock=self.clock,
+        )
+        result = ledger.issue(executor=session, request=self.request)
+        self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
+        self.assertEqual(ledger.active_count, 0)
+
     def test_executor_identity_subclasses_are_rejected_at_ledger_boundary(self):
         class ForgedExecutor(AuthenticatedExecutorConnection):
             def __eq__(self, other):
