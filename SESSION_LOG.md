@@ -234,3 +234,12 @@
 - No service installation, elevation, production key provisioning, protected action, real browser/ERP access, branch-protection change, merge, rebase or force-push occurred.
 - The branch was read at the baseline SHA above; the final branch head must be checked after this documentation sequence before further work.
 - Guardian remains NOT PRODUCTION-READY. Both primary acceptance goals remain open: validate all rules against real running components and prove unauthorized actions cannot bypass Guardian with zero side effects.
+
+
+## 2026-12-20 — Owner-review status reconciliation follow-up
+
+- Re-opened the updated OWNER_REVIEW.md after the initial documentation sequence and found that the detailed F5 and F8 sections still displayed stale OPEN wording even though §G and the catalogue had selected defaults.
+- Corrected F5 and F8 to show the Windows Hello/typed-confirmation policy and the one-hour absolute session/fresh-reconnect policy, respectively.
+- Verified F4, F5, F6 and F8 now display the delegated policy text; the previous OPEN wording for these choices is superseded.
+- Follow-up commit: 9c19f72b2cfb32dce094c4405425ca2554c6b21be0a91da44e8abd0edbdb33ee.
+- No code or tests changed; no test stage, installation, elevation, protected action, ERP access or main integration was performed.
