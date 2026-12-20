@@ -365,6 +365,27 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
 
+    def test_request_termination_closes_launch_gate_and_is_not_reissued(self):
+        supervisor = self.make_supervisor()
+        with patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ) as terminate, patch.object(
+            windows_job.kernel32, "QueryInformationJobObject",
+            side_effect=lambda job, info_class, buffer, size, returned: (
+                setattr(buffer._obj, "ActiveProcesses", 0) or 1
+            ),
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
+            supervisor.request_termination(exit_code=7)
+            with patch.object(windows_job.kernel32, "CreateProcessW") as create:
+                with self.assertRaisesRegex(RuntimeError, "shutdown has started"):
+                    supervisor.launch(sys.executable, ["-c", "pass"])
+                create.assert_not_called()
+            self.assertTrue(supervisor.terminate_all(timeout_ms=0))
+            terminate.assert_called_once_with(101, 7)
+            supervisor.close()
+
     def test_terminate_all_waits_out_transient_accounting_count_above_limit(self):
         supervisor = self.make_supervisor()
         active_counts = iter((129, 0))
