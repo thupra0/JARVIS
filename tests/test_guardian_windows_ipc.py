@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 import unittest
 from unittest.mock import patch
 
@@ -93,6 +94,13 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         self.assertIsInstance(channel.executor_connection, AuthenticatedExecutorConnection)
         self.assertEqual(channel.executor_connection.principal_id, "executor")
         self.assertEqual(channel.executor_connection.connection_id, CONNECTION)
+        self.assertGreater(
+            channel.executor_connection.expires_at_monotonic, time.monotonic()
+        )
+        self.assertLessEqual(
+            channel.executor_connection.expires_at_monotonic,
+            time.monotonic() + 3600,
+        )
         self.assertEqual(channel.peer_identity, EXECUTOR_IDENTITY)
         connect.assert_called_once()
         authenticate.assert_called_once_with(
