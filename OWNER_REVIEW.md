@@ -221,6 +221,8 @@ This approval selects the transport candidate only. It does not approve producti
 
 **Policy selected under owner delegation (2026-12-20):** per-operation cancellation contract. FREEZE closes the gate immediately, revokes unused grants, cancels queued work and sends cooperative cancellation. Force termination is allowed only for independently verified Guardian-owned contained workers. Otherwise preserve in-flight/outcome-unknown status. No operation lacking a tested policy may be enabled.
 
+**Implementation update (2026-12-20, chatgpt-work):** GuardianBoundExecutor now registers a cancellation event for each active dispatch. FREEZE, SHUTDOWN, fail-closed control deduplication and local close signal all active events. The dispatcher propagates cancellation through its normal ExecutionContext checkpoint path; operation handlers must checkpoint before/after side effects. This is cooperative only and does not preempt blocking or non-cooperative code. The in-flight cancellation regression test is included in the current hosted Windows run; no pass is claimed yet.
+
 **Safe interim constraint:** issue FREEZE immediately; do not wait for an Executor acknowledgement before closing the authorization gate. Revoke outstanding unused authorizations and classify already-started work separately. Do not claim rollback or successful cancellation without evidence. Do not enable an operation with unbounded or undefined in-flight cancellation behaviour. Record the operation-specific policy and verification evidence before enabling that operation.
 
 
