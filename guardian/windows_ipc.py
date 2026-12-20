@@ -16,11 +16,13 @@ from __future__ import annotations
 import re
 import secrets
 import threading
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from ipc.authenticated_protocol import AuthenticatedFrameRejected, AuthenticatedSession
+from ipc.multiplexer import DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS
 from ipc.protocol import decode_frame, encode_frame
 from guardian.contracts import AuthenticatedExecutorConnection
 from guardian.windows_identity import (
@@ -268,7 +270,11 @@ def accept_guardian_executor_channel(
             pipe_handle, accepted, timeout_ms=timeout_ms
         )
         connection = AuthenticatedExecutorConnection(
-            principal_id="executor", connection_id=connection_id
+            principal_id="executor",
+            connection_id=connection_id,
+            expires_at_monotonic=(
+                time.monotonic() + DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS
+            ),
         )
         return GuardianExecutorChannel(
             pipe_handle=pipe_handle,
