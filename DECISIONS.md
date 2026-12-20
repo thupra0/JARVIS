@@ -99,17 +99,11 @@ DISENGAGED is terminal for the current runtime.
 - Reviews must identify the exact branch/commit or uploaded snapshot inspected and distinguish owner-approved requirements, recommendations and unresolved questions.
 - No AI may merge directly into main. The human owner approves all merges.
 
-## 7. Unresolved implementation decisions
+## 7. Previously unresolved implementation decisions — status updated 2026-12-20
 
-The following details remain open and must be designed and tested before the relevant implementation:
+The six product-policy questions previously listed here (DISENGAGE confirmation, shutdown timeout/escalation, interrupted-shutdown recovery, persistence, RESUME authentication and reviewer policy) have selected design defaults under the owner's explicit 2026-12-20 delegation. The detailed decisions and implementation gates are recorded in §13 and OWNER_REVIEW.md §G.
 
-1. Exact Guardian-controlled DISENGAGE confirmation interaction and its timeout/cancellation behaviour before DISENGAGING begins.
-2. Graceful worker shutdown timeout, escalation policy and how a stalled shutdown is surfaced to the user.
-3. Exact human-led startup procedure after an interrupted DISENGAGING state. It must remain fail-closed and must not restore the original runtime from DISENGAGING to RUNNING or FROZEN.
-4. Windows process containment and verification details, including Job Object configuration and child-process escape handling.
-5. Persistence format, atomic-write strategy and corruption-recovery procedure.
-6. FREEZE resume authentication mechanism and its lockout/recovery details.
-
+Selection of a design default does not mean the implementation exists or that production acceptance has passed. Independent reviewer appointment, native test-stage approvals, service installation/elevation, owner Windows 11 acceptance, ERP permission, branch protection and production protected-action enablement remain separately gated.
 
 ## 8. Windows Job Object harness setup decisions
 
@@ -162,3 +156,38 @@ The 2026-12-11 AppContainer / multi-service direction was an engineering proposa
 - The selection is subject to the constraints and acceptance criteria in `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`: first-instance local endpoint creation, remote-client rejection, explicit least-privilege DACLs, logon-SID scoping, OS-derived mutual process identity, protected role/key provisioning, bounded protocol handling, replay protection, one-use action authorization and fail-closed disconnect handling.
 - This selects the transport only. It does not approve production service installation, elevation, production key provisioning, enabling protected actions, or claiming the current prototype is production-ready.
 - As of 2026-12-20, the duplex FREEZE/RESUME/DISENGAGE and action-lifecycle prototype is integrated and hosted-tested. Those end-to-end tests use fake/in-memory channel callbacks; actual separate-process named-pipe acceptance, availability/flood and endpoint-squatting tests, logon-SID scoping, real Session 0 ↔ interactive-session validation, protected identity/key provisioning, independent security review and owner-laptop acceptance remain mandatory before production use.
+
+
+## 13. Technical design defaults selected under owner delegation — 2026-12-20
+
+On 2026-12-20 the owner explicitly authorized ChatGPT to choose the best technical design defaults for unresolved JARVIS decisions. The following defaults are selected for design and implementation planning. They do not supersede earlier owner-approved invariants and do not authorize production operations or gated machine actions.
+
+1. **IPC session lifetime:** maximum one-hour absolute lifetime in addition to the existing idle deadline and bounded message count. Expiry closes the session and requires fresh OS-authenticated reconnect and HMAC handshake. No in-session rekey in v1. Revoke unused grants; cancel unstarted work; retain started/ambiguous work as unresolved; never auto-retry.
+2. **One-use authorization:** bind to exact authenticated Executor process/role and connection, request/action ID, operation/schema, canonical target and parameters, Guardian runtime ID, state epoch, expiry and unique capability. Consume atomically before STARTED/side effect. A lost or ambiguous response is never automatically retried.
+3. **FREEZE in-flight policy:** per-operation cancellation contract. Gate closes immediately, unused grants are revoked, queued work is cancelled and cooperative cancellation is requested. Force termination only for independently verified Guardian-owned contained workers. Unknown outcomes remain in-flight/outcome-unknown.
+4. **Normal human authentication:** Windows Hello via a fresh nonce-bound assertion verified by Guardian for FROZEN-to-RUNNING. If unavailable, remain FROZEN; do not fall back to the DISENGAGED master recovery password. Use durable bounded rate limiting.
+5. **DISENGAGE confirmation:** exact typed phrase "DISENGAGE JARVIS" plus a fresh Guardian-verifiable Windows Hello assertion bound to runtime and epoch. The confirmation expires after 60 seconds and may be cancelled only before DISENGAGING.
+6. **Graceful shutdown:** 15-second cooperative period; bounded termination only for workers proven to belong to Guardian's containment job; a further five-second terminal-evidence window. If ownership, containment or termination cannot be verified, remain DISENGAGING.
+7. **Interrupted DISENGAGING:** restart recovery-only and action-disabled, preserving DISENGAGING. Only after integrity/anti-rollback, process, action-outcome, identity and human-authentication evidence passes may a new runtime enter FROZEN. Never automatically enter RUNNING.
+8. **Persistence:** SQLite with atomic state/audit transactions, keyed integrity and tamper-evident audit, OS-protected keys, restrictive service ACLs, an external anti-rollback anchor, authenticated backups and a restore drill. If a trustworthy anti-rollback anchor cannot be established, production actions remain disabled.
+9. **Independent review:** independent human security review is mandatory before production protected actions; AI review is supplemental only. The actual human reviewer must still be appointed by the owner.
+10. **Core planning:** bounded DAG task proposals, not unrestricted autonomous loops. Guardian authorizes each side-effecting node independently. No arbitrary scripts, hidden substeps or self-expanding permissions.
+11. **AI providers/resources:** provider-neutral and local/free-first; no paid API or mandatory external provider. External providers are optional and data-flow constrained. Guardian and emergency controls remain independent of AI availability.
+12. **Executor:** empty-by-default typed operation registry. No generic shell, arbitrary script or unrestricted process launch. Each operation requires its own canonical target, approval, cancellation, retry and terminal-evidence contract.
+13. **Browser/ERP:** Playwright with a dedicated JARVIS profile is the selected future prototype direction. No personal-profile attachment or remote-debugging port. Any first pilot is user-present, read-only, one HTTPS origin and one task at a time; it requires separate school-policy and owner approval.
+14. **School-data privacy:** raw ERP pages, school documents, student records, credentials and session data are not sent to remote AI by default. Use local/minimal extraction and per-task temporary storage with cleanup after verified output.
+15. **Voice:** push-to-talk first; separate immediate FREEZE control; local/offline speech preferred; wake-word/background listening deferred until safety/resource testing.
+16. **Memory:** local, minimal and task-scoped. Persistent facts require explicit user-visible save. Never retain credentials or sensitive school records as conversational memory.
+17. **HUD:** future HUD and Guardian scan remain deferred until real Core/Executor components, integrity baselines, scanner trust boundaries and human-approved remediation semantics exist.
+18. **Release governance:** PR-based integration, relevant required CI, no force-push/deletion, full-history secret scanning, requirements traceability, rollback and verified backups are required before production. No branch protection or main integration was changed by this decision.
+19. **Native tests:** this design delegation approves no new native Windows test stage. A0-A8, Job Object experiments, process termination, service installation, elevation and machine security changes remain individually gated.
+
+These are design defaults, not implementation claims. See docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md for rationale, trade-offs, current implementation status and sequencing.
+
+### Existing owner-approved decisions preserved
+
+The same-user standard-user malware threat model, its explicit exclusions, restricted Guardian service identity, Windows named-pipe transport, AppContainer prototype-only direction, immediate FREEZE, irreversible DISENGAGING, terminal DISENGAGED, fail-closed persistence, dedicated DISENGAGED master recovery password, empty default operation registries and deferred HUD remain unchanged.
+
+### Gates not resolved by the design delegation
+
+The actual independent human reviewer appointment; exact ERP origin and school permission; individual native test-stage approvals; owner Windows 11 acceptance; production service installation/elevation; protected-action enablement; branch protection/main integration; hardware verification for anti-rollback; and any real browser-profile/login/ERP access remain open and require their specific approval/evidence.
