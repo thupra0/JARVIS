@@ -937,9 +937,11 @@ class WindowsJobSupervisor:
     def request_termination(self, exit_code: int = 1) -> None:
         """Close launch admission and signal termination without claiming exit.
 
-        Call only after the caller's cooperative shutdown grace period. A caller
-        may use this to terminate the job, release independent observer handles,
-        then call terminate_all() for kernel accounting.
+        Call only after the caller's cooperative shutdown grace period. The
+        supervisor lock serializes this request with every process-launch path;
+        once this returns, no later launch can enter the Job Object. A caller may
+        release independent observer handles, then call terminate_all() for
+        kernel accounting.
         """
         if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
             raise ValueError("exit_code must be an unsigned 32-bit integer")
