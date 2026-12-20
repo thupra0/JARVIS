@@ -131,6 +131,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         altered_identities = (
             replace(EXECUTOR_IDENTITY, user_sid="S-1-5-80-9-8-7-6-5"),
             replace(EXECUTOR_IDENTITY, appcontainer_sid="S-1-15-2-90-80-70"),
+            replace(EXECUTOR_IDENTITY, appcontainer_sid=None),
             replace(EXECUTOR_IDENTITY, integrity_rid=0x2000),
             replace(EXECUTOR_IDENTITY, is_appcontainer=False),
             replace(EXECUTOR_IDENTITY, process_id=568),
