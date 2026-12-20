@@ -24,6 +24,7 @@ from guardian.windows_identity import (
 )
 from guardian.windows_ipc import GuardianExecutorChannel
 from ipc.authenticated_protocol import AuthenticatedSession
+from ipc.multiplexer import DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS
 
 
 EXPECTED = WindowsServicePeerExpectation(service_sid="S-1-5-80-5-4-3-2-1")
@@ -144,6 +145,10 @@ class ExecutorGuardianClientTests(unittest.TestCase):
                 request, accepted=True, reason_code="ACKNOWLEDGED"
             ).to_wire()
         client.set_control_handler(control_handler)
+        self.assertEqual(
+            client._multiplexer._max_connection_lifetime,
+            DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS,
+        )
         incoming.put(make_freeze_message(
             request_id="freeze-client-test", runtime_id="runtime-1", epoch=7
         ).to_wire())
