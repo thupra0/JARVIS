@@ -139,6 +139,47 @@ class DisengagedRecoveryTests(unittest.TestCase):
         self.assertEqual(result.reason_code, "DISENGAGED_RECOVERY_EVIDENCE_INCOMPLETE")
         self.assertEqual(controller.state, GuardianState.DISENGAGED)
 
+    def test_in_flight_registry_blocks_recovery_even_without_unresolved_marker(self):
+        controller = self.make_controller(
+            evidence=lambda s, u: complete_evidence(s.epoch)
+        )
+        controller._action_registry.in_flight = frozenset({"stranded-action"})
+        result = controller.recover_disengaged(master_password="secret")
+        self.assertFalse(result.applied)
+        self.assertEqual(
+            result.reason_code,
+            "IN_FLIGHT_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION",
+        )
+        self.assertEqual(self.coordinator.calls, 0)
+        self.assertEqual(controller.state, GuardianState.DISENGAGED)
+
+    def test_action_registry_failure_blocks_disengaged_recovery(self):
+        controller = self.make_controller(
+            evidence=lambda s, u: complete_evidence(s.epoch)
+        )
+        controller._action_registry.fail = True
+        result = controller.recover_disengaged(master_password="secret")
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "ACTION_REGISTRY_UNAVAILABLE")
+        self.assertEqual(self.coordinator.calls, 0)
+        self.assertEqual(controller.state, GuardianState.DISENGAGED)
+
+    def test_in_flight_action_appearing_during_evidence_collection_blocks_commit(self):
+        def evidence(snapshot, unresolved):
+            controller._action_registry.in_flight = frozenset({"late-action"})
+            return complete_evidence(snapshot.epoch)
+
+        controller = self.make_controller(evidence=evidence)
+        result = controller.recover_disengaged(master_password="secret")
+        self.assertFalse(result.applied)
+        self.assertEqual(
+            result.reason_code,
+            "IN_FLIGHT_ACTIONS_REQUIRE_EXTERNAL_RECONCILIATION",
+        )
+        self.assertEqual(controller.state, GuardianState.DISENGAGED)
+        self.assertFalse(controller.action_gate_open)
+        self.assertEqual(self.repository.record.state, GuardianState.DISENGAGED)
+
     def test_provider_failure_fails_closed(self):
         controller = self.make_controller(evidence=complete_evidence(30))
         self.coordinator.fail = True
