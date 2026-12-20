@@ -330,3 +330,10 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 
 - DISENGAGED master recovery now independently queries the Guardian action registry before accepting recovery authentication and again immediately before committing the new FROZEN runtime. Registry failure or any in-flight action blocks recovery even if the unresolved-action marker is empty.
 - Added regressions for an existing stranded action, unavailable registry and an action appearing during evidence collection. Hosted Windows safety-core run [50611157485](https://github.com/thupra0/JARVIS/actions/runs/50611157485) passed 12/12 jobs (Python 3.11–3.14 × 3), with 877 full-suite tests per job; full-history secret scan [50611157544](https://github.com/thupra0/JARVIS/actions/runs/50611157544) passed. Production credential storage, durable attempt guard, trusted evidence provider and Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-63 symmetric IPC teardown
+
+- Both Guardian and Executor pipe channels now combine a per-channel close signal with their owning service/client stop event. Closing a channel cancels sibling pending reads/writes, waits for the I/O locks to drain, then closes the handle. The Guardian service-wide stop event is not set merely because one channel closes.
+- Read/write error handling distinguishes server-owned `DisconnectNamedPipe` from client-owned handle close. Executor client close also interrupts in-progress connection setup by releasing the client lock during the handshake and signaling its stop event.
+- Regression coverage was added for client wait/read/write cancellation, active read/write close ordering, server/client disconnect ownership and concurrent connect/close. Hosted CI for the latest exact code/test commit is pending. Native Windows A7 acceptance remains open; Guardian remains NOT PRODUCTION-READY.
