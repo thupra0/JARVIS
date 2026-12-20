@@ -306,6 +306,44 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         self.assertTrue(aborted.applied)
 
+    def test_expired_session_cannot_submit_executor_completion_receipt(self):
+        self.start_running()
+        snapshot = self.controller.snapshot()
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="completion-expiry-session",
+            expires_at_monotonic=100.5,
+        )
+        self.assertIs(
+            self.action_registry.reserve_authorized_action(
+                executor=executor,
+                request=self.request,
+                snapshot=snapshot,
+            ),
+            ActionReservationDecision.RESERVED,
+        )
+        with patch("guardian.controller.time.monotonic", side_effect=[100.0, 100.0]):
+            started = self.controller.start_authorized_action(
+                executor=executor,
+                request=self.request,
+                state_epoch=snapshot.epoch,
+            )
+        self.assertTrue(started.applied)
+
+        with patch("guardian.controller.time.monotonic", return_value=101.0):
+            completed = self.controller.complete_authorized_action(
+                executor=executor,
+                request=self.request,
+                state_epoch=snapshot.epoch,
+                runtime_id=snapshot.runtime_id,
+            )
+        self.assertFalse(completed.applied)
+        self.assertEqual(completed.reason_code, "EXECUTOR_SESSION_EXPIRED")
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({self.request.request_id}),
+        )
+
     def test_real_freeze_invalidates_existing_capability_immediately(self):
         self.start_running()
         issued = self.ledger.issue(executor=self.executor, request=self.request)
