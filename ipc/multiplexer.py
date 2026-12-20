@@ -271,7 +271,7 @@ class AuthenticatedMessageMultiplexer:
                     # timeout is the session-expiry event. Do not depend on
                     # sub-millisecond float rounding from the native wait.
                     if (
-                        read_timeout_ms < self._receive_timeout
+                        remaining_ms <= self._receive_timeout
                         or self._remaining_lifetime_ms() <= 0
                     ):
                         self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
