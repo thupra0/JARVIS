@@ -98,11 +98,6 @@ class CancellationContract:
         if type(self.rollback_claimed) is not bool or self.rollback_claimed:
             raise ValueError("operation cancellation cannot claim rollback")
         if (
-            self.mode is CancellationMode.CONTAINED_PROCESS
-            and self.escalation is not CancellationEscalation.TERMINATE_CONTAINED_JOB
-        ):
-            raise ValueError("contained-process mode requires contained-job escalation")
-        if (
             self.escalation is CancellationEscalation.TERMINATE_CONTAINED_JOB
             and self.mode is not CancellationMode.CONTAINED_PROCESS
         ):
