@@ -916,3 +916,17 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Windows API constraint:** CancelIoEx only requests cancellation; completion can still be normal, cancelled or another failure. The code therefore drains and inspects the actual completion before releasing the operation state. See Microsoft Learn: [CancelIoEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelioex), [GetOverlappedResultEx](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getoverlappedresultex), and [Canceling Pending I/O Operations](https://learn.microsoft.com/en-us/windows/win32/fileio/canceling-pending-i-o-operations).
 
 **Remaining:** tests use mocked kernel calls, not a real named pipe or SCM service. Owner-approved O4/A7 tests must request stop during real connect and HELLO/SESSION_READY waits and measure stop latency, cancellation races and handle cleanup on Windows 11. Native pipe writes remain bounded by their existing timeout but are not yet stop-event-interruptible. No production readiness is inferred.
+
+## RT-58 — Pipe identity-query failures skipped peer admission accounting
+
+**Severity: Low/Medium (availability hardening). Status: Static failure-path fix and mocked regressions complete; native same-user flood validation OPEN.**
+
+**Finding:** The process preflight called the per-peer admission hook only after it obtained a process identity. If `GetNamedPipeClientProcessId` failed or returned an invalid PID, the function raised before consuming the aggregate untrusted-peer budget. A later `GetProcessTimes` failure also raised before the callback, despite the PID/session already being known. This is a static accounting gap. Microsoft documents that `GetNamedPipeClientProcessId` returns zero on failure, but this review did not demonstrate that an attacker can reliably trigger that failure on a live connection.
+
+**Fix:** An explicit `(0, 0, 0)` sentinel now charges a bounded aggregate-only attempt for peers whose PID cannot be identified. Partial identity failures charge the existing per-process/global limiter using the known PID/session and zero creation time. The exact supervised Executor remains exempt only when its complete PID, creation time and session match.
+
+**Regression coverage:** five new tests cover anonymous budget exhaustion, PID-query failure, process creation-time query failure and service routing. The initial CI run exposed a test-fixture error (the fake expected PID was unset); the fixture was corrected to explicit PID 4321/session 9.
+
+**Final evidence:** hosted Windows safety-core run [50605583129](https://github.com/thupra0/JARVIS/actions/runs/50605583129) passed 12/12 jobs (Python 3.11–3.14 × 3), with 868 full-suite tests per job, compileall and existing Job Object/AppContainer harness stages. Full-history secret scan [50605583147](https://github.com/thupra0/JARVIS/actions/runs/50605583147) passed.
+
+**Remaining:** mocked Windows API tests do not prove real connection churn/flood resistance or endpoint availability. Run owner-approved native same-user connect/disconnect churn, PID-query failure and service-recovery tests before making any production availability claim. This does not close endpoint squatting or installed SCM service gates.
