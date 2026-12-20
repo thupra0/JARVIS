@@ -555,7 +555,13 @@ class GuardianActionGateway:
                 state_epoch=pending.state_epoch,
                 runtime_id=pending.runtime_id,
             )
-            if not completed.applied:
+            if (
+                not completed.applied
+                or completed.reason_code != "ACTION_COMPLETED"
+            ):
+                # Registry completion without a durable Guardian audit commit
+                # is not an acknowledged completion. Preserve this gateway
+                # record so shutdown/recovery cannot mistake it for resolved.
                 raise GuardianActionGatewayRejected("ACTION_COMPLETION_UNVERIFIED")
             del self._in_flight[key]
 
