@@ -876,24 +876,39 @@ class WindowsJobSupervisor:
                 kernel32.TerminateJobObject(self._job, exit_code),
                 "TerminateJobObject",
             )
-            all_exited = True
             deadline = time.monotonic() + timeout_ms / 1000
             # Failed-launch processes may not have been assigned to the Job
             # Object. They remain owned by retained handles and must be
-            # explicitly terminated and waited here as well; otherwise this
-            # method could report success while an unassigned child survives.
+            # explicitly terminated and waited here as well.
             pending = tuple(self._pending_cleanup.values())
             for process in pending:
                 # A false return can mean the process already exited. The
                 # retained-handle wait below is the authoritative evidence.
                 kernel32.TerminateProcess(process._handle, exit_code)
             owned = (*tuple(self._processes.values()), *pending)
-            for process in owned:
-                remaining_ms = max(0, int((deadline - time.monotonic()) * 1000))
-                result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
-                if result != WAIT_OBJECT_0:
-                    all_exited = False
-            return all_exited
+            while True:
+                all_handles_signalled = True
+                for process in owned:
+                    result = kernel32.WaitForSingleObject(process._handle, 0)
+                    if result == WAIT_TIMEOUT:
+                        all_handles_signalled = False
+                    elif result != WAIT_OBJECT_0:
+                        raise ctypes.WinError(
+                            ctypes.get_last_error(),
+                            "WaitForSingleObject(Job Object member)",
+                        )
+                try:
+                    active_processes = self._query_active_process_count_locked()
+                except Exception:
+                    # A failed accounting query is not evidence that the job
+                    # is empty. The caller must leave Guardian DISENGAGING.
+                    return False
+                if all_handles_signalled and active_processes == 0:
+                    return True
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                time.sleep(min(0.05, remaining))
 
     def close(self) -> None:
         # Serialize the entire close/retry sequence. Two concurrent close()
