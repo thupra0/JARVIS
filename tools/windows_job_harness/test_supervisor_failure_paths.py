@@ -154,12 +154,23 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
                         member.value, f"child {pid} did not inherit Job membership"
                     )
 
-                supervisor.close()
+                # Terminate the whole job first. Observer handles are
+                # process-object references too, so wait and close them before
+                # asking Job Object accounting to prove ActiveProcesses == 0.
+                self.assertTrue(
+                    windows_job.kernel32.TerminateJobObject(supervisor._job, 1)
+                )
                 for handle in child_handles:
                     self.assertEqual(
                         windows_job.kernel32.WaitForSingleObject(handle, 10000),
                         windows_job.WAIT_OBJECT_0,
                     )
+                    self.assertTrue(windows_job.kernel32.CloseHandle(handle))
+                child_handles.clear()
+                self.assertTrue(
+                    supervisor.terminate_all(exit_code=1, timeout_ms=10000)
+                )
+                supervisor.close()
         finally:
             supervisor.close()
             for handle in child_handles:
