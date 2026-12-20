@@ -32,7 +32,8 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Implement exact one-use grant binding to Executor process/role + connection, request, operation/schema, canonical target/parameters, runtime, epoch and expiry; preserve atomic STARTED/FREEZE ordering.
 - [ ] Implement Guardian-verified nonce-bound Windows Hello challenge/assertion for RESUME and DISENGAGE; no fallback to the DISENGAGED master recovery password.
 - [ ] Implement typed DISENGAGE confirmation phrase, 60-second expiry and stale/repeated-FREEZE invalidation before irreversible DISENGAGING.
-- [ ] Define and test 15-second cooperative shutdown, verified contained-worker escalation and bounded terminal-evidence window.
+- [x] Implement reference `WindowsJobSupervisor` 15-second cooperative drain, serialized launch-gate closure, bounded termination request and one shared 5-second post-termination evidence deadline. Direct process/thread handles are reaped before Job Object active-process accounting; untracked descendants must exit; query failure/timeouts retain the job handle. Hosted Windows CI run 50590961010 passed the reference tests and harnesses.
+- [ ] Wire Guardian's production shutdown coordinator to send cooperative stop, call `wait_for_graceful_exit()`, then escalate with `terminate_all()`; surface unresolved evidence as DISENGAGING. The reference supervisor is not yet wired into the production service.
 - [ ] Implement recovery-only handling for interrupted DISENGAGING and the evidence gate to a new FROZEN runtime.
 - [ ] Complete authenticated SQLite integrity, tamper-evident audit, protected key custody, anti-rollback anchor, ACLs and authenticated backup/restore.
 - [x] Add active-dispatch cancellation tokens to GuardianBoundExecutor; FREEZE, SHUTDOWN, fail-closed control deduplication and close signal all active tokens through the normal cooperative checkpoint path.
@@ -42,7 +43,8 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Implement the production accept loop and SCM stop handling; test fail-closed restart.
 - [ ] Prove actual Session 0 Guardian service to interactive-session Executor named-pipe communication on owner Windows 11.
 - [ ] Complete logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
-- [ ] Resolve process creator-death and complete descendant-accounting blockers before integrating production Job Object supervision.
+- [x] Add hosted-Windows-tested Job Object active-process accounting, including an untracked-descendant regression, fail-closed query handling and handle-release-before-zero verification in the reference supervisor.
+- [ ] Resolve process creator-death, external handle inheritance/theft, breakaway/alternate creation routes and production service wiring before treating process containment as proven.
 - [ ] Complete sustained/concurrent same-user flood, endpoint-squatting, starvation and emergency-responsiveness acceptance. A native test plan is not test approval.
 - [ ] Obtain independent human security review (actual reviewer appointment still pending) and owner Windows 11 acceptance.
 - [ ] Keep default Guardian/Executor operation registries empty and protected actions disabled until every acceptance gate passes.
@@ -79,9 +81,10 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Run sustained/concurrent same-user flood including process churn, slow-client starvation, endpoint-squatting and emergency-responsiveness tests. The current per-process throttle does not close these gaps.
 - [x] Service-loop availability red-team RT-50/RT-51/RT-52 (commit `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48`): distinct `ENDPOINT_CREATE_FAILED` / timeout reason codes, idle (not fixed wall-clock) session backstop, no endpoint published once stop is requested. 750 tests on Linux Python 3.11–3.13 with mocked transport only; see `docs/GUARDIAN_RED_TEAM_2026-12-11.md`.
 - [x] Hosted Windows CI for `362576886392d069f4ef70d6460ca9fddd01d2744e13631e0fd207163a2d27ba` (includes `81dd0c7`): run [50585747748](https://github.com/thupra0/JARVIS/actions/runs/50585747748) passed 12/12 jobs (771-test suite, 131-test smoke suite, 29-test service module each). Not yet inspected: the later docs-only commit that records this.
-- [ ] Owner/ChatGPT review of RT-51: it changes session-lifetime semantics. Decide whether an explicit maximum session lifetime / key-rotation policy is required (none exists today).
+- [x] Owner-delegated F8 policy selected and implemented: one-hour absolute session lifetime plus idle/message bounds; expiry requires fresh OS-authenticated reconnect and HMAC handshake; no in-session rekey in v1. Hosted Windows evidence is recorded above. HMAC key provisioning/rotation and production client recreation remain separate implementation gates.
 - [ ] Windows-only: test the instance-recreate gap and first-instance squat window with a native client and a native squatting process (O2 in the red-team doc); evaluate holding the first instance for the service lifetime and recycling it with `DisconnectNamedPipe`/`ConnectNamedPipe`. Do not add long post-rejection sleeps to any accept loop.
-- [ ] Design and implement the production accept loop that calls `serve_next_connection()` (nothing outside tests does today), including SCM stop handling and fail-closed FROZEN restart.
+- [x] Add a bounded sequential IPC accept loop with stop-event handling in the Guardian service adapter; hosted Windows CI covers its focused tests. This does not install/register the SCM service.
+- [ ] Wire the service adapter into the installed SCM service lifecycle and verify stop/restart/FROZEN recovery on owner Windows 11.
 - [ ] Decide the Executor reconnect policy: `ExecutorGuardianClient.connect()` is single-shot and permanently closes the client on any failure (O3).
 - [ ] Make an in-progress native connect/read wait interruptible by `stop_event` using sliced waits, then validate natively (O4).
 - [ ] Complete protected production identity/key provisioning, rotation/revocation, persistence integrity, anti-rollback and backup/restore.
