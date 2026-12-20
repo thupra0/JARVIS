@@ -75,5 +75,5 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 ## 2026-12-20 — RT-62 DISENGAGED recovery registry guard
 
 - Added pre-evidence and pre-commit checks of the live Guardian action registry to the DISENGAGED → FROZEN master recovery path. Live in-flight entries or registry errors block recovery even if unresolved-action markers appear empty.
-- Added three regression cases. Exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840`; hosted Windows CI pending.
+- Added three regression cases. Exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840` passed hosted Windows safety-core run [50611157485](https://github.com/thupra0/JARVIS/actions/runs/50611157485): 12/12 jobs, 877 full-suite tests per job. Full-history secret scan [50611157544](https://github.com/thupra0/JARVIS/actions/runs/50611157544) passed.
 - This is a reference controller hardening only. Production credential custody, durable attempt limiting, trusted recovery evidence, anti-rollback and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
