@@ -15,7 +15,10 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 from guardian.windows_identity import WindowsServicePeerExpectation
 from guardian.windows_ipc import GuardianExecutorChannel, connect_executor_to_guardian
-from ipc.multiplexer import AuthenticatedMessageMultiplexer
+from ipc.multiplexer import (
+    DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS,
+    AuthenticatedMessageMultiplexer,
+)
 
 
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -195,6 +198,7 @@ class ExecutorGuardianClient:
                 max_messages_per_connection=512,
                 default_timeout_ms=self._timeout_ms,
                 receive_timeout_ms=120000,
+                max_connection_lifetime_seconds=DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS,
             )
         except Exception as exc:
             self._close_after_transport_failure()
