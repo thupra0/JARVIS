@@ -1006,7 +1006,19 @@ class WindowsJobSupervisor:
                 # handle keeps a process-object reference, so direct handles
                 # are waited, exit-coded and closed before active-process
                 # accounting is used to prove that untracked descendants exited.
-                active_processes = self._query_active_process_count_locked()
+                try:
+                    active_processes = self._query_active_process_count_locked()
+                except Exception:
+                    # If accounting itself fails, still ask the known Job
+                    # Object to terminate its members. The failed query remains
+                    # an unresolved shutdown result; never close the handle.
+                    if not self._termination_requested:
+                        _check(
+                            kernel32.TerminateJobObject(self._job, 1),
+                            "TerminateJobObject(close after accounting failure)",
+                        )
+                        self._termination_requested = True
+                    raise
                 if active_processes and not self._termination_requested:
                     _check(
                         kernel32.TerminateJobObject(self._job, 1),
