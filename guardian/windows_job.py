@@ -281,6 +281,7 @@ class WindowsJobSupervisor:
         self._suspended_thread_handles: dict[int, int] = {}
         self._max_processes = max_processes
         self._shutdown_requested = False
+        self._termination_requested = False
         self._closed = False
         self._job = _check_handle(
             kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
@@ -928,6 +929,24 @@ class WindowsJobSupervisor:
                 self._pending_thread_handles.discard(thread_handle)
         return all_reaped and not self._suspended_thread_handles and not self._pending_thread_handles
 
+    def request_termination(self, exit_code: int = 1) -> None:
+        """Close launch admission and signal termination without claiming exit.
+
+        A caller may use this to terminate the job, release independent
+        observer handles, then call terminate_all() for kernel accounting.
+        """
+        if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
+            raise ValueError("exit_code must be an unsigned 32-bit integer")
+        with self._lock:
+            self._ensure_open()
+            self._shutdown_requested = True
+            if not self._termination_requested:
+                _check(
+                    kernel32.TerminateJobObject(self._job, exit_code),
+                    "TerminateJobObject",
+                )
+                self._termination_requested = True
+
     def terminate_all(self, exit_code: int = 1, timeout_ms: int = 10000) -> bool:
         if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
             raise ValueError("exit_code must be an unsigned 32-bit integer")
@@ -938,10 +957,12 @@ class WindowsJobSupervisor:
         with self._lock:
             self._ensure_open()
             self._shutdown_requested = True
-            _check(
-                kernel32.TerminateJobObject(self._job, exit_code),
-                "TerminateJobObject",
-            )
+            if not self._termination_requested:
+                _check(
+                    kernel32.TerminateJobObject(self._job, exit_code),
+                    "TerminateJobObject",
+                )
+                self._termination_requested = True
             deadline = time.monotonic() + timeout_ms / 1000
             # Failed-launch processes may not have been assigned to the Job
             # Object. Terminate them separately; their handles are reaped below.
@@ -982,11 +1003,12 @@ class WindowsJobSupervisor:
                 # are waited, exit-coded and closed before active-process
                 # accounting is used to prove that untracked descendants exited.
                 active_processes = self._query_active_process_count_locked()
-                if active_processes:
+                if active_processes and not self._termination_requested:
                     _check(
                         kernel32.TerminateJobObject(self._job, 1),
                         "TerminateJobObject(close)",
                     )
+                    self._termination_requested = True
             for process in tuple(self._pending_cleanup.values()):
                 # Failed launches may not belong to this Job Object. Retry
                 # termination by the original retained handle before waiting.
