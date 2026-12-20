@@ -2,7 +2,7 @@
 
 ## Implemented reference behaviour
 
-For an operation registered with `CancellationMode.SAFE_POINT`, the dispatcher passes its immutable `CancellationContract` into `ExecutionContext`. The trusted handler must call `context.safe_point(checkpoint_id)` with an exact ID declared in `safe_point_ids`. At least one declared checkpoint is required. An undeclared ID, missing checkpoint, or caught-and-suppressed contract violation is rejected. The dispatcher detects a checkpoint interval that exceeds `max_safe_point_ms` and returns a timeout result.
+For an operation registered with `CancellationMode.SAFE_POINT`, the dispatcher passes its immutable `CancellationContract` into `ExecutionContext`. The trusted handler must call `context.safe_point(checkpoint_id)` with an exact ID declared in `safe_point_ids`. Every ID in the declared safe_point_ids tuple must be reached at least once before the handler can return success. An undeclared ID, missing checkpoint, or caught-and-suppressed contract violation is rejected. The dispatcher detects a checkpoint interval that exceeds `max_safe_point_ms` and returns a timeout result.
 
 ## Evidence boundary
 
