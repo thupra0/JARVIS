@@ -776,4 +776,4 @@ The worker deadline is a reference fail-closed policy. It does not forcibly stop
 ### Fix
 - Track each successfully started thread. On any `BaseException` during worker/reader startup, set the multiplexer closed, record `MULTIPLEXER_THREAD_START_FAILED`, signal the closed event, close the channel to unblock a reader if it did start, join all started threads for a bounded second, and re-raise.
 - Added a regression that lets the first worker start, forces the second start to fail, and verifies the first worker is stopped and the channel closed.
-- Exact code/test commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3`; hosted CI pending.
+- Exact code/test commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3` passed hosted Windows safety-core run [50614581141](https://github.com/thupra0/JARVIS/actions/runs/50614581141): 12/12 jobs, Python 3.11–3.14 × 3, 888 full-suite tests per job. Full-history secret scan [50614581070](https://github.com/thupra0/JARVIS/actions/runs/50614581070) passed.
