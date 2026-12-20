@@ -1017,7 +1017,7 @@ class WindowsJobSupervisor:
                 if remaining <= 0:
                     raise RuntimeError(
                         "supervisor cleanup remains unresolved; Job Object handle retained "
-                        f"(active_processes={active_processes if self._job else 'unknown'}, "
+                        f"(active processes={active_processes if self._job else 'unknown'}, "
                         f"direct={list(self._processes)}, "
                         f"pending={list(self._pending_cleanup)})"
                     )
