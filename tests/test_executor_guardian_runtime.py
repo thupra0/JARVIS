@@ -497,6 +497,9 @@ class GuardianBoundExecutorTests(unittest.TestCase):
                 requires_human_approval=True,
                 max_timeout_ms=100,
                 max_output_bytes=10,
+                cancellation=CancellationContract(
+                    CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE
+                ),
                 parameters=(),
             ),
         ))
