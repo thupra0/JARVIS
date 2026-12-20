@@ -647,6 +647,7 @@ The authenticated multiplexer had a FIFO inbound queue but dispatched it to four
 ### Hosted evidence
 - Safety-core run [50606149751](https://github.com/thupra0/JARVIS/actions/runs/50606149751): 12/12 Windows jobs passed, Python 3.11–3.14 × 3; 869 full-suite tests per job; compileall and existing Windows Job Object/AppContainer harness stages passed.
 - Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
+- The ordered-dispatch test was tightened to wait until the reader had received both frames before asserting the second handler remained blocked. Final run [50606454318](https://github.com/thupra0/JARVIS/actions/runs/50606454318) passed 12/12 jobs with 869 full-suite tests per job; synchronized-test commit secret scan [50606454347](https://github.com/thupra0/JARVIS/actions/runs/50606454347) passed.
 
 ### Limits
 - The new ordering test is a hosted unit test using a synthetic channel. It does not prove native pipe scheduling, installed SCM service behavior, or same-user attack resistance.
