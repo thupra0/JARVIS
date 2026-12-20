@@ -276,6 +276,8 @@ Some earlier status text in this brief predates the current source tree. This re
 
 **Still incomplete:** integrated client-session recreation/orchestration, independent reconciliation of already-STARTED actions after session loss, SCM service hosting, interruptible native handshake waits, persistent first-instance pipe availability, and owner Windows 11 acceptance. This remains prototype-level.
 
+**Latest hosted validation (2026-12-20):** run `50594521845` passed 12/12 Windows jobs (Python 3.11–3.14 × 3), with 813 full-suite tests per job. The suite includes absolute-lifetime expiry/non-refresh tests and service-loop tests. On disconnect/expiry, the gateway removes pending pre-STARTED requests and revokes unused grants; actions that crossed STARTED remain in-flight for trusted reconciliation, and the Executor client does not automatically retry. This validates the reference policy, not production client recreation or installed-service acceptance.
+
 
 ## G. Technical design decisions selected under owner delegation — 2026-12-20
 
