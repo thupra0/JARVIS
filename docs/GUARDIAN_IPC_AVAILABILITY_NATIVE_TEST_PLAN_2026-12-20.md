@@ -113,3 +113,9 @@ Before implementation, review handle ownership, overlapped-operation cancellatio
 - Latest hosted Windows safety-core run [50610524394](https://github.com/thupra0/JARVIS/actions/runs/50610524394) passed 12/12 jobs, Python 3.11–3.14 × 3, with 874 full-suite tests per job, including stop-aware handshake writes and active-channel close-after-I/O-drain regressions. Full-history secret scan [50610524372](https://github.com/thupra0/JARVIS/actions/runs/50610524372) passed. This is hosted CI evidence, not owner-machine acceptance.
 
 **Operational verdict: NOT PRODUCTION-READY. This document is a proposal, not test evidence or execution approval.**
+
+
+## RT-63 hosted verification checkpoint
+
+- Hosted Windows safety-core run [50612623223](https://github.com/thupra0/JARVIS/actions/runs/50612623223) passed 12/12 jobs, Python 3.11–3.14 × 3, with 882 full-suite tests per job. Full-history secret scan [50612623210](https://github.com/thupra0/JARVIS/actions/runs/50612623210) passed.
+- This is hosted CI evidence, not owner-machine acceptance. Native A7 must still measure client/server stop latency, normal-completion/cancel races, and handle cleanup on the owner's Windows 11 machine.
