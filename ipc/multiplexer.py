@@ -174,6 +174,31 @@ class AuthenticatedMessageMultiplexer:
             raise ValueError("timeout must be None or a non-negative number")
         return self._closed_event.wait(timeout)
 
+    def wait_threads_stopped(self, timeout: float | None = None) -> bool:
+        """Wait for the reader and every inbound handler worker to exit.
+
+        Closing the channel does not cancel Python handler code already running.
+        Callers that may accept another authenticated session must verify that
+        the previous session's threads have drained before reusing the service.
+        """
+        if timeout is not None and (
+            type(timeout) not in (int, float)
+            or not math.isfinite(timeout)
+            or timeout < 0
+        ):
+            raise ValueError("timeout must be None or a finite non-negative number")
+        deadline = None if timeout is None else time.monotonic() + float(timeout)
+        current = threading.current_thread()
+        threads = (self._reader, *self._workers)
+        for thread in threads:
+            if thread is current:
+                continue
+            remaining = None if deadline is None else max(0.0, deadline - time.monotonic())
+            if remaining == 0:
+                break
+            thread.join(remaining)
+        return all(not thread.is_alive() for thread in threads if thread is not current)
+
     def request(
         self, message: Mapping[str, Any], *, expected_response_type: str | tuple[str, ...] | set[str] | frozenset[str],
         timeout_ms: int | None = None,
