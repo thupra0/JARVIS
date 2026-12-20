@@ -288,7 +288,6 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             self.assertIn(process._handle, supervisor._processes)
             self.assertEqual(supervisor._job, 101)
 
-        supervisor.close_with_patches = None
         with patch.object(
             windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
         ), patch.object(
