@@ -270,6 +270,11 @@ class AuthenticatedMessageMultiplexer:
                         self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
                         return
                     raise
+                # A frame that arrives at/after the deadline is not accepted,
+                # even if the native read completed at the timeout boundary.
+                if self._remaining_lifetime_ms() <= 0:
+                    self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
+                    return
                 envelope = self._validate_envelope(incoming)
                 request_id, kind = envelope["request_id"], envelope["message_type"]
                 with self._lock:
