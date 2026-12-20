@@ -585,6 +585,6 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Configure the Guardian Executor service with exactly one inbound worker so ACTION_AUTHORIZE/EXECUTE/ABORT/COMPLETE are handled in reader arrival order. The receive thread still correlates control responses independently.
 - [x] Add a deterministic regression that blocks the first handler and proves the second cannot overtake it; assert the Guardian service explicitly configures one worker.
 - [x] Update ARCHITECTURE.md and the IPC transport ADR to document the distinction between generic parallel mode and Guardian's ordered action channel.
-- [x] Hosted Windows safety-core run [50606149751](https://github.com/thupra0/JARVIS/actions/runs/50606149751): 12/12 jobs passed, Python 3.11–3.14 × 3; 869 full-suite tests per job, compileall and existing Windows harness stages passed.
+- [x] Final synchronized-test Windows safety-core run [50606454318](https://github.com/thupra0/JARVIS/actions/runs/50606454318): 12/12 jobs passed, Python 3.11–3.14 × 3; 869 full-suite tests per job, compileall and existing Windows harness stages passed.
 - [x] Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
 - [ ] Native owner-machine IPC ordering, same-user flood and service-stop race acceptance remain open; this is reference-path protocol ordering, not production service approval.
