@@ -4,7 +4,11 @@ import threading
 import time
 import unittest
 
-from ipc.multiplexer import AuthenticatedMessageMultiplexer, MultiplexerRejected
+from ipc.multiplexer import (
+    DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS,
+    AuthenticatedMessageMultiplexer,
+    MultiplexerRejected,
+)
 
 
 class _Endpoint:
@@ -40,6 +44,35 @@ class _Endpoint:
 _STOP = object()
 
 
+class _FakeClock:
+    def __init__(self, value=100.0):
+        self.value = value
+
+    def __call__(self):
+        return self.value
+
+    def advance(self, seconds):
+        self.value += seconds
+
+
+class _LifetimeEndpoint:
+    def __init__(self, clock):
+        self.clock = clock
+        self.timeouts = []
+        self.closed = False
+
+    def send_message(self, message, *, timeout_ms=5000):
+        raise AssertionError("expired session must not send")
+
+    def receive_message(self, *, timeout_ms=5000):
+        self.timeouts.append(timeout_ms)
+        self.clock.advance(timeout_ms / 1000)
+        raise TimeoutError("bounded receive elapsed")
+
+    def close(self):
+        self.closed = True
+
+
 def _pair():
     left, right = _Endpoint(), _Endpoint()
     left.peer, right.peer = right, left
@@ -52,6 +85,70 @@ def _message(kind, request_id, body=None):
 
 
 class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
+    def test_default_absolute_session_lifetime_is_one_hour(self):
+        self.assertEqual(DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS, 3600)
+
+    def test_absolute_lifetime_clamps_receive_and_closes_session(self):
+        clock = _FakeClock()
+        channel = _LifetimeEndpoint(clock)
+        mux = AuthenticatedMessageMultiplexer(
+            channel,
+            inbound_handler=lambda message: _message("ACK", message["request_id"]),
+            response_types={"REQUEST": "ACK"},
+            receive_timeout_ms=120000,
+            max_connection_lifetime_seconds=0.05,
+            clock=clock,
+        )
+        try:
+            self.assertTrue(mux.wait_closed(1))
+            self.assertEqual(channel.timeouts, [50])
+            self.assertEqual(mux.close_reason, "CONNECTION_LIFETIME_EXPIRED")
+            self.assertTrue(channel.closed)
+        finally:
+            mux.close()
+
+    def test_expired_session_rejects_request_before_transport_send(self):
+        clock = _FakeClock()
+        left, right = _pair()
+        mux = AuthenticatedMessageMultiplexer(
+            left,
+            inbound_handler=lambda message: _message("ACK", message["request_id"]),
+            response_types={"REQUEST": "ACK"},
+            max_connection_lifetime_seconds=5,
+            clock=clock,
+        )
+        try:
+            clock.advance(5)
+            with self.assertRaisesRegex(
+                MultiplexerRejected, "CONNECTION_LIFETIME_EXPIRED"
+            ):
+                mux.request(
+                    _message("REQUEST", "after-expiry"),
+                    expected_response_type="ACK",
+                )
+            self.assertTrue(mux.closed)
+            self.assertEqual(mux.close_reason, "CONNECTION_LIFETIME_EXPIRED")
+            self.assertTrue(right.incoming.empty())
+        finally:
+            mux.close()
+            right.close()
+
+    def test_absolute_session_lifetime_configuration_is_bounded(self):
+        left, right = _pair()
+        try:
+            for invalid in (0, -1, 86401, float("inf"), float("nan"), True):
+                with self.subTest(value=invalid):
+                    with self.assertRaises(ValueError):
+                        AuthenticatedMessageMultiplexer(
+                            left,
+                            inbound_handler=lambda message: _message("ACK", message["request_id"]),
+                            response_types={"REQUEST": "ACK"},
+                            max_connection_lifetime_seconds=invalid,
+                        )
+        finally:
+            left.close()
+            right.close()
+
     def test_configuration_rejects_response_and_inbound_request_type_overlap(self):
         left, right = _pair()
         with self.assertRaisesRegex(ValueError, "both a response and an inbound request"):
