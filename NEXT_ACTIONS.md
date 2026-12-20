@@ -2,8 +2,8 @@
 
 - [x] Independently inspect Claude's code/test diff and handoff; current RT-50/51/52 source matches the new focused tests on static review.
 - [x] Verify hosted run 1160 (12/12 jobs, 762 full-suite tests/job) and establish that it predates RT-50/51/52.
-- [x] Check GitHub workflow runs and commit statuses for code commit `81dd0c7` and docs commit `9fac2c2`: none returned. Hosted verification of these changes remains OPEN.
-- [ ] Obtain a hosted Windows safety-core run for `81dd0c7` (workflow supports `workflow_dispatch`); verify Python 3.11–3.14 and the 29-test service module on Windows.
+- [x] Verify hosted Windows safety-core run 1164 (`50585747748`) on branch-tip handoff commit `3625768`, two commits after code/test commit `81dd0c7`: 12/12 Windows jobs passed; inspected job log confirms 29 service tests, 771 full-suite tests and 131 Guardian smoke tests.
+- [x] Confirm no run/status is attached directly to `81dd0c7` or `9fac2c2`; the later branch-tip run includes the code/test commit in its ancestry and is the applicable hosted verification.
 - [ ] Owner review RT-51: define an absolute authenticated-session lifetime and HMAC rekey/rotation policy. Do not silently add a policy.
 - [ ] Owner-approved Windows-only O2/O6 validation: keep a native first-instance handle across sessions, test `DisconnectNamedPipe`/`ConnectNamedPipe` reuse, then attack with process churn, endpoint squatting, slow clients and sustained concurrent opens while measuring legitimate Executor connection and FREEZE latency.
 - [ ] Design the production accept loop and stop/reconnect policy (O1/O3/O4) before any SCM integration.
