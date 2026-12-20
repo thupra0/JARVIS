@@ -21,7 +21,10 @@ from dataclasses import dataclass
 from guardian.action_gateway import GuardianActionGateway
 from guardian.contracts import GuardianState
 from guardian.windows_ipc_control import GuardianIpcControlCoordinator
-from ipc.multiplexer import AuthenticatedMessageMultiplexer
+from ipc.multiplexer import (
+    DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS,
+    AuthenticatedMessageMultiplexer,
+)
 from guardian.windows_identity import (
     WindowsPeerIdentityError,
     WindowsPipePeerExpectation,
@@ -353,6 +356,7 @@ class GuardianExecutorPipeService:
                     max_messages_per_connection=max_messages,
                     default_timeout_ms=timeout_ms,
                     receive_timeout_ms=receive_timeout_ms,
+                    max_connection_lifetime_seconds=DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS,
                 )
                 self._control_coordinator.attach(multiplexer)
                 # A new authenticated Executor session never inherits the
