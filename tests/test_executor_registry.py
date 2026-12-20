@@ -60,6 +60,40 @@ class ExecutorRegistryTests(unittest.TestCase):
             registry.validate(item)
         self.assertEqual(caught.exception.code, code)
 
+    def test_cancellation_contract_requires_named_unique_safe_points(self):
+        with self.assertRaisesRegex(ValueError, "safe_point_ids"):
+            CancellationContract(
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE, ()
+            )
+        with self.assertRaisesRegex(ValueError, "invalid checkpoint"):
+            CancellationContract(
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
+                ("not-valid",),
+            )
+        with self.assertRaisesRegex(ValueError, "must be unique"):
+            CancellationContract(
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
+                ("checkpoint", "checkpoint"),
+            )
+
+    def test_operation_safe_point_limit_cannot_exceed_operation_timeout(self):
+        base = spec(timeout=100)
+        too_slow = CancellationContract(
+            CancellationMode.COOPERATIVE, 101, CancellationEscalation.NONE,
+            ("fixture_boundary",),
+        )
+        with self.assertRaisesRegex(ValueError, "cannot exceed operation timeout"):
+            OperationSpec(
+                base.operation_id, base.schema_version, base.description, base.risk,
+                base.retry_policy, base.requires_human_approval, base.max_timeout_ms,
+                base.max_output_bytes, base.parameters, cancellation=too_slow,
+            )
+
+    def test_validated_proposal_preserves_cancellation_contract(self):
+        registered = spec()
+        result = OperationRegistry((registered,)).validate(proposal())
+        self.assertEqual(result.cancellation, registered.cancellation)
+
     def test_registry_requires_explicit_supported_cancellation_contract(self):
         base = spec()
         missing = OperationSpec(
