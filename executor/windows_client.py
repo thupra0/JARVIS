@@ -155,6 +155,7 @@ class ExecutorGuardianClient:
         self._issued_grants: dict[str, ExecutorGuardianGrant] = {}
         self._started_grants: dict[str, ExecutorGuardianGrant] = {}
         self._lock = threading.RLock()
+        self._stop_event = threading.Event()
         self._closed = False
 
     @property
@@ -231,8 +232,10 @@ class ExecutorGuardianClient:
                     self._pipe_name,
                     expected_guardian=self._expected_guardian,
                     timeout_ms=self._timeout_ms,
+                    stop_event=self._stop_event,
                 )
             except Exception as exc:
+                self._stop_event.set()
                 self._closed = True
                 raise ExecutorGuardianClientError("GUARDIAN_CONNECTION_FAILED") from exc
             if type(channel) is not GuardianExecutorChannel:
@@ -459,6 +462,7 @@ class ExecutorGuardianClient:
             if self._closed:
                 return
             self._closed = True
+            self._stop_event.set()
             channel = self._channel
             multiplexer = self._multiplexer
             self._channel = None
@@ -492,6 +496,7 @@ class ExecutorGuardianClient:
         return self._channel
 
     def _close_after_transport_failure(self) -> None:
+        self._stop_event.set()
         channel = self._channel
         multiplexer = self._multiplexer
         self._channel = None
