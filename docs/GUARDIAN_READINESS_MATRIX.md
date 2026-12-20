@@ -84,3 +84,14 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 - Multiplexer exposes bounded reader/worker join; Guardian service host refuses all further accepts on the service instance if the previous session cannot drain within five seconds.
 - Hosted Windows safety-core run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605) passed 12/12 jobs, 884 full-suite tests per job; full-history secret scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed.
 - Native service lifecycle, a genuinely uncooperative handler, process-level fail-stop and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-65 revocation-first cleanup
+
+- The old Executor connection is revoked before multiplexer teardown; cleanup failures latch fatal service shutdown and new-session setup requires confirmed FROZEN transition.
+- Hosted Windows run [50614415251](https://github.com/thupra0/JARVIS/actions/runs/50614415251) passed 12/12 jobs with 887 full-suite tests per job; full-history scan [50614415240](https://github.com/thupra0/JARVIS/actions/runs/50614415240) passed.
+- Native SCM/Windows 11 acceptance remains open.
+
+## 2026-12-20 — RT-66 partial thread-start cleanup
+
+- Multiplexer constructor now closes and joins partially started threads if a later thread start fails. Regression added; hosted CI pending for commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3`.
