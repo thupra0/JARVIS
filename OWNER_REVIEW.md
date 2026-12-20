@@ -81,39 +81,39 @@ These are separate from harness setup. The harness choices do not decide Guardia
 
 ### B1. DISENGAGE confirmation
 
-Choose the Guardian-controlled confirmation interaction and its timeout/cancellation behaviour *before* entering DISENGAGING.
+**Selected under owner delegation (2026-12-20):** require the exact typed phrase DISENGAGE JARVIS plus a fresh Guardian-verifiable Windows Hello assertion, bound to runtime and epoch. Confirmation expires after 60 seconds; it may be cancelled only before DISENGAGING. See §G and the complete decision catalogue.
 
 **Constraint already approved:** confirmation is required before shutdown begins; after DISENGAGING starts, the current runtime cannot recover to RUNNING/FROZEN or cancel the shutdown.
 
 ### B2. Graceful shutdown and escalation
 
-Choose how long workers get to stop cooperatively, what escalation is permitted, and how a stalled shutdown is shown.
+**Selected under owner delegation (2026-12-20):** 15 seconds cooperative shutdown, then bounded termination only for independently verified Guardian-owned containment-job workers, followed by a 5-second terminal-evidence window. Otherwise remain DISENGAGING and surface stalled status. See §G.
 
 **Constraint already approved:** a timeout or unresponsive worker must never be treated as successful shutdown. If termination cannot be verified, Guardian remains DISENGAGING.
 
 ### B3. Interrupted-shutdown recovery
 
-Choose the human-led startup procedure after Guardian crashes or Windows restarts during DISENGAGING.
+**Selected under owner delegation (2026-12-20):** restart in recovery-only mode; remain action-disabled and preserve DISENGAGING until integrity, anti-rollback, process, action-outcome, identity and human-authentication evidence passes. Only then may a new runtime enter FROZEN. Never auto-resume RUNNING. See §G.
 
 **Constraint already approved:** startup fails closed; it must not silently resume normal automation or pretend the prior shutdown completed.
 
 ### B4. Persistence
 
-Choose the state/log format, atomic-write strategy, and corruption-recovery procedure.
+**Selected under owner delegation (2026-12-20):** SQLite with atomic state/audit transactions, keyed integrity and tamper-evident audit, OS-protected keys, restrictive ACLs, an external anti-rollback anchor, authenticated backups and a restore drill. If a trustworthy anchor is unavailable, production actions remain disabled. See §G.
 
 **Constraint already approved:** missing, corrupt or ambiguous state fails closed.
 
 ### B5. FREEZE resume authentication
 
-Choose the human authentication method and failed-attempt lockout/recovery details.
+**Selected under owner delegation (2026-12-20):** Windows Hello with a fresh nonce-bound assertion for normal FROZEN-to-RUNNING. No fallback to the DISENGAGED master recovery password; verifier unavailability leaves Guardian FROZEN. Durable bounded rate limiting is required. See §G.
 
 **Constraint already approved:** FROZEN-to-RUNNING requires explicit human authorization verified by Guardian; Core/AI cannot authorize it.
 
 ### B6. Independent reviewer
 
-Choose whether to appoint an independent reviewer and, if yes, which person/tool.
+**Policy selected under owner delegation (2026-12-20):** an independent human security reviewer is mandatory before production protected actions; AI review is supplemental only. The owner must still appoint the actual human reviewer.
 
-**Current status:** Gemini supplied a one-off review of the Windows harness plan, but has not been appointed to an ongoing reviewer role.
+**Current status:** Gemini supplied a one-off review of the Windows harness plan, but has not been appointed to an ongoing reviewer role. No reviewer is currently appointed.
 
 ## C. Technical blockers that are not owner preferences
 
@@ -208,7 +208,7 @@ This approval selects the transport candidate only. It does not approve producti
 
 ### F4. Authorization capability and retry semantics
 
-**Status: OPEN.** The protocol must bind each one-use authorization to the exact Executor, operation, target, parameters, state epoch and expiry. Consumption must be atomic before the side effect. A lost response must not cause an unsafe automatic retry.
+**Policy selected under owner delegation (2026-12-20):** bind to exact authenticated Executor process and connection, request/action ID, operation/schema, canonical target/parameters, Guardian runtime, state epoch, expiry and one-use ID. Consume atomically before STARTED/side effect. Never automatically retry an ambiguous action; reconcile with trusted evidence. Implementation and acceptance remain open.
 
 ### F5. Human authentication and emergency UI
 
@@ -219,7 +219,7 @@ This approval selects the transport candidate only. It does not approve producti
 
 **Question:** Once Guardian atomically closes the action gate and enters FROZEN, what cancellation/containment policy applies to each class of action that had already started?
 
-**Status: OPEN.** The approved immediate FREEZE semantics remain unchanged: close the gate immediately, cancel queued work, and block new actions. The current decisions do not define whether an already-started file operation, application launch, download, browser navigation or command is cooperatively cancelled, terminated, allowed to reach a safe point, or reported as outcome-unknown.
+**Policy selected under owner delegation (2026-12-20):** per-operation cancellation contract. FREEZE closes the gate immediately, revokes unused grants, cancels queued work and sends cooperative cancellation. Force termination is allowed only for independently verified Guardian-owned contained workers. Otherwise preserve in-flight/outcome-unknown status. No operation lacking a tested policy may be enabled.
 
 **Safe interim constraint:** issue FREEZE immediately; do not wait for an Executor acknowledgement before closing the authorization gate. Revoke outstanding unused authorizations and classify already-started work separately. Do not claim rollback or successful cancellation without evidence. Do not enable an operation with unbounded or undefined in-flight cancellation behaviour. Record the operation-specific policy and verification evidence before enabling that operation.
 
@@ -262,3 +262,45 @@ Owner decision required before production acceptance:
 - What should happen to pending requests, grants and ambiguous action outcomes at expiry? They must remain fail-closed and must not be automatically retried.
 
 No default lifetime, rekey interval or reconnect behavior is approved by this note. RT-51 remains prototype-level until this policy and its tests are reviewed.
+
+
+## G. Technical design decisions selected under owner delegation — 2026-12-20
+
+The owner explicitly delegated selection of the best technical design defaults to ChatGPT on 2026-12-20. The following decisions supersede earlier OPEN labels in this brief where they address the same question. They do not approve production deployment, protected actions, gated native tests, service installation, elevation, ERP access or a merge to main.
+
+| ID | Selected default | Remaining implementation / approval gate |
+|---|---|---|
+| G-01 / F8 | 1-hour absolute authenticated IPC session lifetime in addition to idle/message caps; expire by closing and requiring fresh OS-authenticated reconnect/HMAC handshake; no in-session rekey in v1. Cancel unstarted work, retain started work as in-flight/outcome-unknown, revoke grants, never auto-retry. | Implement expiry/reconnect semantics and tests. |
+| G-02 / F4 | One-use grant bound to exact Executor process/role and connection, request ID, operation/schema, canonical target/parameters, Guardian runtime, epoch and expiry; atomic consumption before STARTED/side effect. Lost/ambiguous response is never automatically retried. | Production OS identity, IPC, durable reconciliation and real operation semantics. |
+| G-03 / F6 | Per-operation FREEZE policy. Immediate gate closure, unused-grant revocation, queued cancellation and cooperative in-flight cancellation. Force termination only for independently verified Guardian-owned contained workers. | Operation-specific contracts, cancellation and terminal-evidence tests. |
+| G-04 / B5/F5 | Windows Hello for normal FROZEN-to-RUNNING, via fresh nonce-bound Guardian-verifiable assertion. No fallback to the DISENGAGED recovery password; failure leaves FROZEN. Durable bounded rate limiting. | Interactive broker, cryptographic verifier and Windows acceptance. |
+| G-05 / B1 | Exact typed phrase DISENGAGE JARVIS plus fresh Windows Hello assertion; 60-second expiry/cancel window before DISENGAGING. | Guardian-controlled UI/broker and production auth. |
+| G-06 / B2 | 15-second cooperative shutdown, bounded termination only for verified Guardian-owned job members, then 5-second independent terminal-evidence window. Otherwise remain DISENGAGING. | Integrated supervisor, creator-death/descendant coverage and evidence. |
+| G-07 / B3 | Interrupted DISENGAGING restarts recovery-only/action-disabled. Preserve state; only enter a new FROZEN runtime after integrity, anti-rollback, process, action-outcome, identity and human-auth evidence. Never auto-enter RUNNING. | Recovery coordinator and real evidence providers. |
+| G-08 / B4 | SQLite with atomic state/audit, keyed integrity/tamper-evident audit, OS-protected keys, restrictive ACLs, external anti-rollback anchor, authenticated backups and restore drill. No trusted anchor means no production actions. | DPAPI/service ACL, TPM/anchor feasibility, backup and restore acceptance. |
+| G-09 / B6 | Independent human security review mandatory before production protected actions; AI review is supplementary. | Owner appoints the actual human reviewer; none is currently appointed. |
+| G-10 | No new native Windows test stage approved by this delegation. | A0-A8 and Job Object stages remain individually owner-gated. |
+| G-11 | Core uses bounded DAG plans, not unrestricted agent loops; Guardian authorizes each side-effecting node independently. | Scheduler and integration are not implemented. |
+| G-12 | Provider-neutral, local/free-first AI routing; no paid API or mandatory provider; external providers optional and data-flow constrained; Guardian remains AI-independent. | Provider adapters and resource measurements. |
+| G-13 | Executor remains empty-by-default with typed, narrow operations only; no generic shell/arbitrary script; per-operation schema, target, approval, cancellation, retry and evidence contract. | Production registry remains empty until security gates pass. |
+| G-14 | Playwright and dedicated JARVIS browser profile for a future prototype; no personal-profile attachment or remote-debugging port. First possible pilot is read-only, user-present, one origin, one task at a time. | Exact origin, school permission, profile creation and pilot approval remain open. |
+| G-15 | No raw school/ERP documents or student data sent to remote AI by default; local/minimal extraction; per-task temporary storage and cleanup after verified output. | External disclosure, if ever needed, requires separate per-task confirmation. |
+| G-16 | Push-to-talk first; separate immediate FREEZE control; local/offline speech preferred; wake-word/background listening deferred. | Voice implementation and false-activation/resource tests. |
+| G-17 | Local, minimal, task-scoped memory; persistent facts require explicit save; never store credentials or sensitive school records as memory. | Memory implementation and retention controls. |
+| G-18 | HUD and Guardian scan remain deferred until real Core/Executor components, integrity baselines and remediation policy exist. | No HUD work authorized. |
+| G-19 | PR-based release governance, required relevant CI, no force-push/deletion, full-history secret scan, traceability and rollback evidence. | Branch protection is not configured; no settings changed here. |
+
+The full rationale, constraints, implementation status and ordered worklist are in docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md.
+
+### Deliberately still open
+
+- Appointment of the actual independent human reviewer.
+- Exact ERP origin and confirmation that school policy/ERP terms permit automation.
+- Each individual native Windows test-stage approval.
+- Owner-laptop Windows 11 acceptance.
+- Production service installation/elevation and protected-action enablement.
+- Repository branch-protection/ruleset configuration and any main integration.
+- Verification that the target machine supports a trustworthy anti-rollback anchor.
+- Creation of a real browser profile, login or ERP access.
+
+These are real-world identity, external permission, machine access, or privileged-operation gates; the general design delegation does not silently authorize them.
