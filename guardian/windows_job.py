@@ -984,78 +984,48 @@ class WindowsJobSupervisor:
         # calls must never wait on and CloseHandle() the same retained HANDLE.
         with self._lock:
             self._closed = True
+            self._shutdown_requested = True
             cleanup_deadline = time.monotonic() + 10.0
             if self._job:
-                # Never drop the only Job Object handle while descendants may
-                # still be active. Terminate, query the kernel's total active
-                # count (including untracked descendants), and close only
-                # after the count reaches zero. A failed query/wait preserves
-                # the handle so a later close() can retry.
+                # Query once before termination. A retained direct process
+                # handle keeps a process-object reference, so direct handles
+                # are waited, exit-coded and closed before active-process
+                # accounting is used to prove that untracked descendants exited.
                 active_processes = self._query_active_process_count_locked()
                 if active_processes:
                     _check(
                         kernel32.TerminateJobObject(self._job, 1),
                         "TerminateJobObject(close)",
                     )
-                    if not self._wait_for_job_empty_locked(cleanup_deadline):
-                        raise RuntimeError(
-                            "Job Object still has active processes; supervisor handle retained"
-                        )
-                _check(kernel32.CloseHandle(self._job), "CloseHandle(Job Object)")
-                self._job = None
-
-            unresolved = []
-            for process in tuple(self._processes.values()):
-                remaining_ms = max(
-                    0, int((cleanup_deadline - time.monotonic()) * 1000)
-                )
-                result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
-                if result != WAIT_OBJECT_0:
-                    unresolved.append(process.process_id)
-                    continue
-                _check(
-                    kernel32.CloseHandle(process._handle),
-                    "CloseHandle(Process)",
-                )
-                if self._processes.get(process._handle) == process:
-                    del self._processes[process._handle]
-
             for process in tuple(self._pending_cleanup.values()):
                 # Failed launches may not belong to this Job Object. Retry
                 # termination by the original retained handle before waiting.
                 kernel32.TerminateProcess(process._handle, 1)
-                remaining_ms = max(
-                    0, int((cleanup_deadline - time.monotonic()) * 1000)
-                )
-                result = kernel32.WaitForSingleObject(process._handle, remaining_ms)
-                if result != WAIT_OBJECT_0:
-                    unresolved.append(process.process_id)
-                    continue
-                _check(
-                    kernel32.CloseHandle(process._handle),
-                    "CloseHandle(PendingLaunchProcess)",
-                )
-                if self._pending_cleanup.get(process._handle) == process:
-                    del self._pending_cleanup[process._handle]
 
-            unresolved_threads = []
-            for process_handle, thread_handle in tuple(self._suspended_thread_handles.items()):
-                if not kernel32.CloseHandle(thread_handle):
-                    unresolved_threads.append(thread_handle)
-                    continue
-                self._suspended_thread_handles.pop(process_handle, None)
+            while True:
+                direct_reaped = self._reap_signalled_process_handles_locked()
+                pending_reaped = self._reap_pending_cleanup_locked()
+                threads_reaped = self._reap_thread_handles_locked()
+                if self._job:
+                    active_processes = self._query_active_process_count_locked()
+                    job_empty = active_processes == 0
+                else:
+                    job_empty = True
+                if direct_reaped and pending_reaped and threads_reaped and job_empty:
+                    break
+                remaining = cleanup_deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RuntimeError(
+                        "supervisor cleanup remains unresolved; Job Object handle retained "
+                        f"(active_processes={active_processes if self._job else 'unknown'}, "
+                        f"direct={list(self._processes)}, "
+                        f"pending={list(self._pending_cleanup)})"
+                    )
+                time.sleep(min(0.05, remaining))
 
-            for thread_handle in tuple(self._pending_thread_handles):
-                if not kernel32.CloseHandle(thread_handle):
-                    unresolved_threads.append(thread_handle)
-                    continue
-                self._pending_thread_handles.discard(thread_handle)
-
-            if unresolved or unresolved_threads:
-                raise RuntimeError(
-                    "supervisor cleanup remains unresolved: "
-                    f"processes={unresolved}, thread_handles={unresolved_threads}"
-                )
+            if self._job:
+                _check(kernel32.CloseHandle(self._job), "CloseHandle(Job Object)")
+                self._job = None
 
     def _require_owned(self, process: ManagedProcess) -> None:
         self._ensure_open()
