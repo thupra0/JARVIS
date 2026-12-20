@@ -765,4 +765,15 @@ The worker deadline is a reference fail-closed policy. It does not forcibly stop
 - Require `freeze_for_new_executor_session().applied` before proceeding with a new session; otherwise abort setup fail-closed.
 
 ### Regression
-- Tests cover failed connection revocation, failed coordinator detach while ensuring channel close/lock release, and initial freeze failure. Exact checkpoint `3379a71eb194dfdd9f8c2cb19b9ec8fca03c3211533cf632e75de2e1d7f3ed58`; hosted CI pending.
+- Tests cover failed connection revocation, failed coordinator detach while ensuring channel close/lock release, and initial freeze failure. The initial-freeze regression needed an explicit RUNNING snapshot because Guardian construction always restores FROZEN. Corrected checkpoint `e8c5421aa9e8e96b2e505ccb82001ecd93c206f68e7ad3589c996159730473a8` passed hosted Windows safety-core run [50614415251](https://github.com/thupra0/JARVIS/actions/runs/50614415251): 12/12 jobs, Python 3.11–3.14 × 3, 887 full-suite tests per job. Full-history secret scan [50614415240](https://github.com/thupra0/JARVIS/actions/runs/50614415240) passed.
+
+
+## 2026-12-20 — RT-66 partial multiplexer construction failure
+
+### Finding
+`AuthenticatedMessageMultiplexer.__init__()` started inbound workers and then the reader without cleanup if a later `Thread.start()` raised. A partial pool could leave already-started daemon workers blocked on an object whose constructor never returned, so the service host could not call `close()` or `wait_threads_stopped()` on it.
+
+### Fix
+- Track each successfully started thread. On any `BaseException` during worker/reader startup, set the multiplexer closed, record `MULTIPLEXER_THREAD_START_FAILED`, signal the closed event, close the channel to unblock a reader if it did start, join all started threads for a bounded second, and re-raise.
+- Added a regression that lets the first worker start, forces the second start to fail, and verifies the first worker is stopped and the channel closed.
+- Exact code/test commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3`; hosted CI pending.
