@@ -585,3 +585,39 @@ Added optional stop-event handling to Guardian-side native overlapped connect/re
 - No owner-laptop test, no new owner-gated native O4/A7 test stage, no service installation/elevation, no protected action, no ERP access and no main merge.
 - The native pipe write helper remains bounded by its configured timeout but is not yet stop-event-interruptible.
 - Installed SCM service stop wiring, Session 0 communication, endpoint availability/flood resistance and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
+
+## 2026-12-20 — Guardian named-pipe unidentified-peer admission accounting (RT-58)
+
+### Finding
+Static review found two preflight error paths that could skip the existing untrusted-peer admission callback:
+1. `GetNamedPipeClientProcessId` failure or an invalid PID raised before any limiter call.
+2. `GetProcessTimes`/process creation-time lookup failure occurred after opening the process handle but before admission accounting.
+
+The Microsoft API contract says GetNamedPipeClientProcessId returns zero on failure; it does not prove that an attacker can force this failure on a live pipe. The gap was therefore treated as a defensive accounting gap, not a demonstrated native bypass.
+
+### Fix
+- `guardian/windows_ipc_service.py`: added `_PeerProcessAttemptLimiter.allow_unidentified()`, which charges the bounded aggregate window without fabricating a process identity. `_admit_pipe_peer(0, 0, 0)` routes only this explicit sentinel to that method.
+- `guardian/windows_identity.py`: when the PID query fails or yields an invalid PID, invoke the anonymous admission callback before returning the original error. When process creation-time lookup fails after a PID/session are known, invoke the callback with the existing partial-identity sentinel `(pid, 0, session_id)` before re-raising.
+- Exact Executor exemption remains available only after the full expected PID, creation-time and session tuple is verified. Unidentified or partial identities are never treated as Executor.
+
+### Regression tests
+- `tests/test_guardian_windows_identity.py`: PID-query failure consumes budget; exhausted anonymous budget rejects; creation-time query failure consumes partial-identity budget.
+- `tests/test_guardian_windows_ipc_service.py`: anonymous attempts consume the aggregate window; service sentinel is routed to the anonymous budget.
+
+### Exact commits
+- `b210983dc08e7a725ad5ca6971958e627efb77369ff50708eff5c9bf57086d75` — aggregate unidentified-peer limiter.
+- `6814fd11e691922c9afd9c605ca6a45e20e023ca78a2d2a7cd4c5852e729a376` — PID-query failure accounting.
+- `7b0a96c1b7830b1f5f54122fbcf3aaad5fe93658bda13616ac1336906e2cc188` — limiter regressions.
+- `e415cac35ec7c23c5ae1f0c28d3f587dceba4a43388e400a12457e705eba94d9` — PID-query regressions.
+- `0718a8fdb1377370b6601c4310db939ff503c191081dad726349dd0f363e93ce` — process creation-time failure accounting.
+- `4941acef246a0054011f5aee583e9731bbcd3a5550436cedc4184251e701b456` — initial regression fixture; first CI run exposed a fixture error (unset expected PID).
+- `39ecadef3b51d7c3e4553cb84a0c8adb0793d06e8c462f487d9afcd4898b09ca` — corrected explicit PID/session fixture.
+
+### Hosted evidence
+- The initial safety-core run `50605493025` failed only in the new creation-time regression fixture because it attempted to write an unset expected PID into the fake DWORD. The fixture was corrected to use explicit PID 4321/session 9.
+- Final safety-core run [50605583129](https://github.com/thupra0/JARVIS/actions/runs/50605583129): 12/12 jobs passed, Python 3.11–3.14 × 3; 868 full-suite tests per job; compileall and the workflow's existing Windows Job Object/AppContainer harness stages passed.
+- Final full-history secret scan [50605583147](https://github.com/thupra0/JARVIS/actions/runs/50605583147) passed.
+
+### Limits
+- The new tests mock Windows APIs. They do not prove that a real same-user process can induce each failure or that the live service resists sustained connect/disconnect floods.
+- Native connection churn, endpoint squatting, service restart availability, installed SCM service and owner Windows 11 acceptance remain open. No production readiness, service installation, protected action or main merge is implied.
