@@ -215,6 +215,7 @@ def accept_guardian_executor_channel(
     expected_executor: WindowsPipePeerExpectation,
     timeout_ms: int = 5000,
     preflight_admission=None,
+    stop_event=None,
 ) -> GuardianExecutorChannel:
     """Authenticate one Executor and complete a fresh per-connection HMAC handshake.
 
@@ -229,18 +230,30 @@ def accept_guardian_executor_channel(
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= _MAX_HANDSHAKE_TIMEOUT_MS:
         raise ValueError("timeout_ms is out of range")
     try:
-        connect_guardian_named_pipe(pipe_handle, timeout_ms=timeout_ms)
+        if stop_event is None:
+            connect_guardian_named_pipe(pipe_handle, timeout_ms=timeout_ms)
+        else:
+            connect_guardian_named_pipe(
+                pipe_handle, timeout_ms=timeout_ms, stop_event=stop_event
+            )
+        if stop_event is not None and stop_event.is_set():
+            raise GuardianIpcHandshakeRejected("PIPE_SERVICE_STOP_REQUESTED")
+        hello_options = {"timeout_ms": timeout_ms}
+        if stop_event is not None:
+            hello_options["stop_event"] = stop_event
         if preflight_admission is None:
             identity = receive_guardian_hello_and_verify(
-                pipe_handle, expected_executor, timeout_ms=timeout_ms
+                pipe_handle, expected_executor, **hello_options
             )
         else:
             identity = receive_guardian_hello_and_verify(
                 pipe_handle,
                 expected_executor,
-                timeout_ms=timeout_ms,
                 preflight_admission=preflight_admission,
+                **hello_options,
             )
+        if stop_event is not None and stop_event.is_set():
+            raise GuardianIpcHandshakeRejected("PIPE_SERVICE_STOP_REQUESTED")
         connection_id = secrets.token_hex(16)
         key = secrets.token_bytes(32)
         session_id = secrets.token_bytes(16)
@@ -264,8 +277,11 @@ def accept_guardian_executor_channel(
             pipe_handle, encode_frame(bootstrap), timeout_ms=timeout_ms
         )
 
+        ready_options = {"timeout_ms": timeout_ms}
+        if stop_event is not None:
+            ready_options["stop_event"] = stop_event
         ready = session.decode(
-            read_guardian_pipe_message(pipe_handle, timeout_ms=timeout_ms)
+            read_guardian_pipe_message(pipe_handle, **ready_options)
         )
         ready_body = _require_message(
             ready,
@@ -280,6 +296,8 @@ def accept_guardian_executor_channel(
         ):
             raise GuardianIpcHandshakeRejected("SESSION_READY_MISMATCH")
 
+        if stop_event is not None and stop_event.is_set():
+            raise GuardianIpcHandshakeRejected("PIPE_SERVICE_STOP_REQUESTED")
         accepted = session.encode(
             _envelope(
                 "SESSION_ACCEPTED",
