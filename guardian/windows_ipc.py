@@ -38,6 +38,7 @@ from guardian.windows_identity import (
     open_verified_guardian_named_pipe_client,
     read_guardian_pipe_message,
     receive_guardian_hello_and_verify,
+    _raise_if_pipe_stop_requested,
     set_guardian_pipe_message_mode,
     write_guardian_pipe_message,
 )
