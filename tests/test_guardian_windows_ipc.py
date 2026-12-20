@@ -279,7 +279,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             patch("guardian.windows_ipc.write_guardian_pipe_message",
                   side_effect=lambda handle, frame, **kwargs: writes.append((frame, kwargs))),
             patch("guardian.windows_ipc.read_guardian_pipe_message",
-                  side_effect=[__import__("ipc.protocol", fromlist=["encode_frame"]).encode_frame(bootstrap), accepted]),
+                  side_effect=[__import__("ipc.protocol", fromlist=["encode_frame"]).encode_frame(bootstrap), accepted]) as read,
             patch("guardian.windows_ipc.close_guardian_named_pipe") as close,
         ):
             channel = connect_executor_to_guardian(
@@ -287,7 +287,17 @@ class GuardianWindowsIpcTests(unittest.TestCase):
                 expected_guardian=GUARDIAN_EXPECTATION,
             )
 
-        open_client.assert_called_once()
+        open_client.assert_called_once_with(
+            r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            expected_server=GUARDIAN_EXPECTATION, timeout_ms=5000,
+            stop_event=None,
+        )
+        self.assertEqual(len(read.call_args_list), 2)
+        self.assertTrue(all(
+            call.kwargs["disconnect_on_error"] is False
+            and call.kwargs["stop_event"] is None
+            for call in read.call_args_list
+        ))
         set_mode.assert_called_once_with(456)
         self.assertEqual(writes[0][0], PIPE_HELLO)
         client_ready = server.decode(writes[1][0])
