@@ -609,6 +609,8 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertEqual(blocked.reason_code, "SERVICE_FATAL_WORKER_DRAIN")
         create.assert_called_once()
         self.assertTrue(self.channel.closed)
+        self.assertTrue(service._serve_lock.acquire(blocking=False))
+        service._serve_lock.release()
 
     def test_service_stops_accepting_when_previous_session_workers_do_not_drain(self):
         class StuckMultiplexer:
