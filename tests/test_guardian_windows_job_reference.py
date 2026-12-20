@@ -365,6 +365,55 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
 
+    def test_wait_for_graceful_exit_waits_for_descendants_without_terminating_job(self):
+        supervisor = self.make_supervisor()
+        process = self.launch_mocked_processes(supervisor, 1)[0]
+        active_counts = iter((1, 0))
+
+        def query_active(job, info_class, buffer, size, returned):
+            buffer._obj.ActiveProcesses = next(active_counts)
+            return 1
+
+        try:
+            with patch.object(
+                windows_job.kernel32, "QueryInformationJobObject",
+                side_effect=query_active,
+            ), patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ), patch.object(
+                windows_job.kernel32, "TerminateJobObject"
+            ) as terminate:
+                # The direct worker is reaped, but an untracked descendant is
+                # still active. Graceful wait returns false without escalation.
+                self.assertFalse(supervisor.wait_for_graceful_exit(timeout_ms=0))
+                self.assertTrue(supervisor.wait_for_graceful_exit(timeout_ms=0))
+                terminate.assert_not_called()
+                self.assertEqual(supervisor.wait(process, 0), 0)
+        finally:
+            with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
+                supervisor.close()
+
+    def test_graceful_exit_timeout_is_bounded_and_cannot_follow_termination(self):
+        supervisor = self.make_supervisor()
+        with self.assertRaises(ValueError):
+            supervisor.wait_for_graceful_exit(timeout_ms=15001)
+        with patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ), patch.object(
+            windows_job.kernel32, "QueryInformationJobObject",
+            side_effect=lambda job, info_class, buffer, size, returned: (
+                setattr(buffer._obj, "ActiveProcesses", 0) or 1
+            ),
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
+            supervisor.request_termination()
+            with self.assertRaisesRegex(RuntimeError, "termination was already requested"):
+                supervisor.wait_for_graceful_exit(timeout_ms=0)
+            supervisor.close()
+
     def test_request_termination_closes_launch_gate_and_is_not_reissued(self):
         supervisor = self.make_supervisor()
         with patch.object(
