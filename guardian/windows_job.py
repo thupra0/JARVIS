@@ -280,6 +280,7 @@ class WindowsJobSupervisor:
         self._pending_thread_handles: set[int] = set()
         self._suspended_thread_handles: dict[int, int] = {}
         self._max_processes = max_processes
+        self._max_job_processes = max_job_processes
         self._shutdown_requested = False
         self._termination_requested = False
         self._closed = False
