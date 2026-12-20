@@ -22,6 +22,7 @@ This is the execution queue, not approval to perform gated actions. Continue saf
 This section supersedes earlier OPEN design-question wording where the same issue is covered. The full selected policies and remaining gates are in docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md. Design decisions do not constitute production approval or native test approval.
 
 ### P0 — Implement selected Guardian design policies
+- [x] Add bounded, provider-neutral Core conversation interface and tests (text-only, volatile, no provider SDK/network/tool or action authority); hosted run 50595227102 passed 12/12 Windows jobs and 824 full-suite tests/job.
 - [x] Implement one-hour absolute IPC session enforcement in the Guardian/Executor multiplexer; clamp reads, writes and request waits; reject frames and queued dispatch after expiry.
 - [x] Bind a Guardian-created monotonic session expiry to the authenticated Executor connection; cap capability TTL and reject issue/consume, RESERVED-to-STARTED and Executor completion receipts after expiry.
 - [x] Add a sequential Guardian IPC accept loop with bounded retry delay and stop-event handling; it does not install or register the SCM service.
@@ -37,10 +38,11 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Wire Guardian's production shutdown coordinator to send cooperative stop, call `wait_for_graceful_exit()`, then escalate with `terminate_all()`; surface unresolved evidence as DISENGAGING. The reference supervisor is not yet wired into the production service.
 - [x] Implement the reference interrupted-DISENGAGING recovery state machine: separate human authorization and evidence ports, exact snapshot/revision binding, unresolved/in-flight action rejection, fresh runtime ID and FROZEN-only commit with action gate still closed. Hosted Windows run 50594175934 passed 12/12 jobs and 812 full-suite tests/job.
 - [ ] Implement production Windows Hello recovery authorizer and trusted evidence coordinator (process/descendant handles, anti-rollback, old session/capability invalidation, fresh Core/Executor identities); owner Windows 11 acceptance remains required.
-- [ ] Complete authenticated SQLite integrity, tamper-evident audit, protected key custody, anti-rollback anchor, ACLs and authenticated backup/restore.
+- [x] Add protocol-backed AuthenticatedSQLiteGuardianRepository with keyed state/audit integrity, external-anchor contract, and authenticated backup/restore; hosted Windows runs 50595719037 (844 tests/job) and 50595985385 (850 tests/job) passed.
+- [ ] Implement production-scoped Windows key custody and genuinely non-rollbackable anchor, key rotation/recovery, ACLs, power-loss handling and owner Windows 11 restore acceptance. The current key/anchor providers are test abstractions only.
 - [x] Add active-dispatch cancellation tokens to GuardianBoundExecutor; FREEZE, SHUTDOWN, fail-closed control deduplication and close signal all active tokens through the normal cooperative checkpoint path.
 - [x] Add registry-level `CancellationContract`: named safe-point IDs, bounded maximum interval no greater than operation timeout, explicit cancellation mode/escalation, mandatory terminal evidence, outcome-unknown timeout and no rollback claim. The registry rejects missing/unsupported contracts. Hosted Windows run 50593150456 passed 12/12 jobs and 803 full-suite tests/job.
-- [ ] Enforce declared safe-point IDs and maximum latency in the Executor runtime; propagate cancellation metadata, preserve outcome-unknown on timeout and obtain independent terminal evidence. Non-cooperative handlers remain non-preemptible and must stay disabled.
+- [x] Enforce every declared SAFE_POINT ID and measured cooperative interval in Executor dispatcher; reject missing/undeclared/suppressed checkpoints. Hosted run 50596176971 passed 12/12 Windows jobs and 851 full-suite tests/job. This is cooperative, not hard preemption; blocked/native/non-cooperative handlers remain disabled.
 
 ### P0 — Complete real Guardian acceptance (still not production-ready)
 - [ ] Implement the production accept loop and SCM stop handling; test fail-closed restart.
