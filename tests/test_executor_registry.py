@@ -33,6 +33,7 @@ def spec(*, operation_id: str = "fixture.inspect", parameters=None,
             mode=CancellationMode.COOPERATIVE,
             max_safe_point_ms=min(timeout, 1000),
             escalation=CancellationEscalation.NONE,
+            safe_point_ids=("fixture_boundary",),
         ),
         parameters=(
             ParameterRule("path_token", ParameterKind.STRING, min_length=1, max_length=80),
@@ -74,7 +75,7 @@ class ExecutorRegistryTests(unittest.TestCase):
             base.retry_policy, base.requires_human_approval, base.max_timeout_ms,
             base.max_output_bytes, base.parameters,
             cancellation=CancellationContract(
-                CancellationMode.UNSUPPORTED, 100, CancellationEscalation.NONE
+                CancellationMode.UNSUPPORTED, 100, CancellationEscalation.NONE, ("fixture_boundary",)
             ),
         )
         with self.assertRaisesRegex(ValueError, "without a supported cancellation"):
@@ -83,7 +84,7 @@ class ExecutorRegistryTests(unittest.TestCase):
     def test_cancellation_contract_requires_terminal_evidence_and_unknown_timeout(self):
         with self.assertRaisesRegex(ValueError, "terminal evidence is mandatory"):
             CancellationContract(
-                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE, ("fixture_boundary",),
                 terminal_evidence_required=False,
             )
         with self.assertRaisesRegex(ValueError, "outcome-unknown"):
@@ -101,12 +102,12 @@ class ExecutorRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires contained-process mode"):
             CancellationContract(
                 CancellationMode.COOPERATIVE, 100,
-                CancellationEscalation.TERMINATE_CONTAINED_JOB,
+                CancellationEscalation.TERMINATE_CONTAINED_JOB, ("fixture_boundary",),
             )
         with self.assertRaisesRegex(ValueError, "requires contained-job escalation"):
             CancellationContract(
                 CancellationMode.CONTAINED_PROCESS, 100,
-                CancellationEscalation.NONE,
+                CancellationEscalation.NONE, ("fixture_boundary",),
             )
 
     def test_proposal_subclasses_are_rejected(self):
