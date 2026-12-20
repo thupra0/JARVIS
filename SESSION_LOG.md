@@ -477,3 +477,12 @@ Windows Job Object accounting is not interpreted while the supervisor still reta
 - Real process/descendant/handle evidence, TPM/anti-rollback, DPAPI/key custody, old session/capability revocation and Core/Executor identity reprovisioning need production adapters.
 - Owner Windows 11 acceptance and independent integrated review remain mandatory.
 - No service installation/elevation, owner-laptop test, native gated test stage, protected action, ERP access or main merge occurred.
+
+
+### Exact interrupted-recovery source/test commits
+
+- `guardian/contracts.py`: `62bdb7105b9ff2a2004d680eec9805fe74b1d61923f5ae95c2332c4180f3a061`.
+- `guardian/controller.py`: `a7964b76d55978d3967eef853c33ca0034eb1d769c4189a561c7cc295adfb761`.
+- `tests/test_interrupted_shutdown_recovery.py`: `704b9c6b280819d9b124ab429d4569c97644ec0544d24fc34a8e2feeaa6ade14`.
+- `tests/test_guardian_controller.py`: `e6a4dcc9135996d89237636edf070d3fa3c4d629433623eb5b7112bd4caf63ff`.
+- Final tested source/test checkpoint: `704b9c6b280819d9b124ab429d4569c97644ec0544d24fc34a8e2feeaa6ade14`, run 50594521845 (12/12 jobs, 813 tests/job). Later commits in this log section are documentation-only.
