@@ -318,3 +318,9 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 
 - Guardian-side overlapped pipe writes now accept an optional service stop event, poll in at-most-50-ms slices, cancel the exact pending operation and drain completion before releasing OVERLAPPED/event/buffer state. The service event is propagated through SESSION_BOOTSTRAP and SESSION_ACCEPTED writes.
 - Mocked-kernel regressions cover pending-write cancellation, pre-set stop and handshake propagation. Native Windows write cancellation, cancellation-race and handle-cleanup acceptance remains open. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-61 active-session I/O teardown
+
+- The server-side authenticated channel now carries the service stop event into active-session native reads and writes. Channel close serializes behind both I/O locks, so it does not close the pipe handle while an overlapped operation still owns local operation state. Failure-triggered close runs after releasing the corresponding I/O lock; concurrent close callers wait for teardown completion.
+- Regression tests cover stop-event propagation and close-after-read-drain ordering. Hosted CI for the exact test commit is pending; native Windows A7 acceptance remains open. Guardian remains NOT PRODUCTION-READY.
