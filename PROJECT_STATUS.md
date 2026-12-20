@@ -159,3 +159,14 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - RT-49 (repeated FREEZE while already FROZEN superseding a pending DISENGAGE confirmation) is implemented on chatgpt-work with a deterministic regression test and lock-scope refinement.
 - Hosted Windows safety-core run [50532399472](https://github.com/thupra0/JARVIS/actions/runs/50532399472): **12/12 jobs passed** across Python 3.11–3.14, three repetitions per version; no failed jobs or failed steps.
 - This is hosted prototype CI evidence only. Owner Windows 11 validation and both primary Guardian acceptance goals remain open. Guardian remains **NOT PRODUCTION-READY**.
+
+
+## 2026-12-20 — Complete owner design decisions selected under delegation
+
+- The owner explicitly delegated selection of the best technical design defaults to ChatGPT.
+- Created docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md with 19 decisions covering Guardian session lifetime, one-use capabilities, FREEZE cancellation, human authentication, DISENGAGE, shutdown escalation, interrupted recovery, persistence, independent review, native test boundaries, Core planning/providers, Executor operation policy, browser/ERP privacy, voice, memory, HUD deferral and release governance.
+- Updated DECISIONS.md §13, OWNER_REVIEW.md §G, ARCHITECTURE.md, PROJECT_RULES.md and NEXT_ACTIONS.md to preserve the decisions and implementation sequence.
+- Key selected defaults: one-hour absolute IPC session lifetime with fresh OS-authenticated reconnect; exact one-use authorization; never auto-retry ambiguous side effects; per-operation FREEZE cancellation; Windows Hello for normal RESUME and DISENGAGE authentication; typed DISENGAGE phrase; SQLite with authenticated integrity/anti-rollback/OS-protected keys; bounded DAG Core planning; local/free-first AI; empty-by-default Executor; Playwright dedicated-profile prototype; push-to-talk; local/task-scoped memory.
+- The scoped delegation does not authorize service installation/elevation, protected-action enablement, any individually gated native Windows test stage, ERP access, reviewer appointment, branch-protection changes or merge to main.
+- No source code or tests were modified. No local/native tests were run. No service was installed, no elevation was performed, no protected action was enabled and no main-branch change occurred.
+- Guardian remains NOT PRODUCTION-READY. Real running-component validation and zero-unauthorized-side-effect proof remain open.
