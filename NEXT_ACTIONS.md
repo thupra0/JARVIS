@@ -648,4 +648,4 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 
 - [x] On worker/reader thread-start failure during multiplexer construction, latch the partially built multiplexer closed, close the channel, and join every thread that did start before re-raising.
 - [x] Add a regression that fails the second worker start and verifies the first worker exits and the channel closes.
-- [ ] Hosted CI for exact code/test commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3` is pending.
+- [x] Hosted Windows safety-core run [50614581141](https://github.com/thupra0/JARVIS/actions/runs/50614581141) passed 12/12 jobs, Python 3.11–3.14 × 3, with 888 full-suite tests per job; full-history secret scan [50614581070](https://github.com/thupra0/JARVIS/actions/runs/50614581070) passed.
