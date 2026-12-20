@@ -360,6 +360,10 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
                 self.assertFalse(supervisor.terminate_all(timeout_ms=0))
                 self.assertTrue(supervisor.terminate_all(timeout_ms=0))
                 self.assertEqual(supervisor.wait(process, 0), 0)
+                with patch.object(windows_job.kernel32, "CreateProcessW") as create:
+                    with self.assertRaisesRegex(RuntimeError, "shutdown has started"):
+                        supervisor.launch(sys.executable, ["-c", "pass"])
+                    create.assert_not_called()
         finally:
             with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
