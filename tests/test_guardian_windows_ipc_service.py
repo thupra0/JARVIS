@@ -108,6 +108,30 @@ class FakeChannel:
         self.closed = True
 
 
+class AckingMultiplexer:
+    def __init__(self, channel, **kwargs):
+        self.channel = channel
+        self.kwargs = kwargs
+        self.closed = False
+        self.received_count = 1
+        self.close_reason = "MULTIPLEXER_CLOSED"
+
+    def request(self, message, *, expected_response_type, timeout_ms):
+        request = parse_guardian_control_message(message)
+        return make_guardian_control_ack(
+            request, accepted=True, reason_code="ACKNOWLEDGED"
+        ).to_wire()
+
+    def wait_closed(self, timeout=None):
+        return True
+
+    def close(self):
+        self.closed = True
+
+    def wait_threads_stopped(self, timeout=None):
+        return True
+
+
 class GuardianWindowsIpcServiceTests(unittest.TestCase):
     def setUp(self):
         self.service_identity_patch = patch(
@@ -478,6 +502,79 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertEqual(result.reason_code, "SERVICE_STOP_REQUESTED")
         self.assertTrue(self.channel.closed)
         self.assertIsNone(coordinator._multiplexer)
+
+    def test_connection_revocation_failure_latches_fatal_shutdown(self):
+        coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=gateway,
+            control_coordinator=coordinator,
+        )
+        stop_event = threading.Event()
+        with (
+            patch(
+                "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                return_value=104,
+            ) as create,
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                return_value=self.channel,
+            ),
+            patch(
+                "guardian.windows_ipc_service.AuthenticatedMessageMultiplexer",
+                AckingMultiplexer,
+            ),
+            patch.object(gateway, "drop_connection", side_effect=OSError("revoke failed")),
+        ):
+            result = service.serve_next_connection(stop_event=stop_event)
+            self.assertEqual(result.reason_code, "CONNECTION_GRANT_REVOCATION_FAILED")
+            self.assertTrue(stop_event.is_set())
+            self.assertTrue(service._fatal_shutdown.is_set())
+            blocked = service.serve_next_connection(stop_event=stop_event)
+
+        self.assertEqual(blocked.reason_code, "SERVICE_FATAL_WORKER_DRAIN")
+        create.assert_called_once()
+        self.assertTrue(self.channel.closed)
+
+    def test_control_detach_failure_does_not_skip_channel_close_or_unlock_service(self):
+        coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=gateway,
+            control_coordinator=coordinator,
+        )
+        stop_event = threading.Event()
+        with (
+            patch(
+                "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                return_value=105,
+            ) as create,
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                return_value=self.channel,
+            ),
+            patch(
+                "guardian.windows_ipc_service.AuthenticatedMessageMultiplexer",
+                AckingMultiplexer,
+            ),
+            patch.object(coordinator, "detach", side_effect=OSError("detach failed")),
+            patch.object(gateway, "drop_connection", return_value=0),
+        ):
+            result = service.serve_next_connection(stop_event=stop_event)
+            self.assertEqual(result.reason_code, "CONTROL_COORDINATOR_DETACH_FAILED")
+            self.assertTrue(stop_event.is_set())
+            self.assertTrue(service._fatal_shutdown.is_set())
+            blocked = service.serve_next_connection(stop_event=stop_event)
+
+        self.assertEqual(blocked.reason_code, "SERVICE_FATAL_WORKER_DRAIN")
+        create.assert_called_once()
+        self.assertTrue(self.channel.closed)
 
     def test_service_stops_accepting_when_previous_session_workers_do_not_drain(self):
         class StuckMultiplexer:
