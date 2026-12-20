@@ -142,3 +142,19 @@ No production service installation, elevation, production key provisioning, real
 **Cross-process control integration code: present. Actual OS-level named-pipe communication between separately running Guardian and Executor processes, installed SCM service operation, Session 0 handoff and production key/identity lifecycle remain unverified.**
 
 **Transport selection: APPROVED. Production authenticated Guardian IPC: NOT COMPLETE.** Logon-SID and endpoint ownership, same-user flood/endpoint-squatting resistance, production identity/key provisioning, service DACLs, process termination evidence, owner Windows 11 acceptance and independent security review remain release blockers.
+
+
+## OS-bound capability principal update — 2026-12-20
+
+The Windows named-pipe handshake now derives a versioned `AuthenticatedExecutorConnection.principal_id` from the already OS-verified peer identity. The digest binds:
+- role = Executor;
+- user SID and AppContainer SID;
+- integrity RID and AppContainer flag;
+- process ID and process-creation FILETIME;
+- interactive session ID.
+
+The capability ledger binds this principal digest **and** the independently random per-session connection ID, request ID, operation/schema, canonical action digest, Guardian runtime, state epoch, expiry and one-use token. OS peer verification and HMAC proof still occur before the connection object is created. The digest is a stable identity binding label, not a substitute for OS authentication or a secret.
+
+Regression tests vary each identity field and confirm the digest changes. Hosted Windows run [50591946174](https://github.com/thupra0/JARVIS/actions/runs/50591946174) passed 12/12 jobs and 797 full-suite tests per job.
+
+This does not close production deployment gates: installed SCM service identity provisioning, Session 0/logon-SID scoping, protected key provisioning/rotation, handle duplication/inheritance and owner Windows 11 acceptance remain open.
