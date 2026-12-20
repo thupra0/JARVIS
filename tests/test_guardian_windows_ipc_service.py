@@ -400,6 +400,9 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             def close(self):
                 self.closed = True
 
+            def wait_threads_stopped(self, timeout=None):
+                return True
+
         coordinator = GuardianIpcControlCoordinator()
         gateway = make_gateway(coordinator)
         service = GuardianExecutorPipeService(
@@ -445,6 +448,9 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             def close(self):
                 self.closed = True
 
+            def wait_threads_stopped(self, timeout=None):
+                return True
+
         coordinator = GuardianIpcControlCoordinator()
         gateway = make_gateway(coordinator)
         service = GuardianExecutorPipeService(
@@ -472,6 +478,51 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         self.assertEqual(result.reason_code, "SERVICE_STOP_REQUESTED")
         self.assertTrue(self.channel.closed)
         self.assertIsNone(coordinator._multiplexer)
+
+    def test_service_stops_accepting_when_previous_session_workers_do_not_drain(self):
+        class StuckMultiplexer:
+            def __init__(self, channel, **kwargs):
+                self.closed = False
+                self.received_count = 1
+                self.close_reason = "MULTIPLEXER_CLOSED"
+
+            def request(self, message, *, expected_response_type, timeout_ms):
+                raise OSError("peer unavailable")
+
+            def wait_closed(self, timeout=None):
+                return True
+
+            def close(self):
+                self.closed = True
+
+            def wait_threads_stopped(self, timeout=None):
+                return False
+
+        stop_event = threading.Event()
+        with (
+            patch(
+                "guardian.windows_ipc_service.create_guardian_executor_pipe",
+                return_value=103,
+            ) as create,
+            patch(
+                "guardian.windows_ipc_service.accept_guardian_executor_channel",
+                return_value=self.channel,
+            ),
+            patch(
+                "guardian.windows_ipc_service.AuthenticatedMessageMultiplexer",
+                StuckMultiplexer,
+            ),
+            patch.object(self.gateway, "drop_connection", return_value=0),
+        ):
+            result = self.service.serve_next_connection(stop_event=stop_event)
+            self.assertEqual(result.reason_code, "INBOUND_WORKERS_DID_NOT_STOP")
+            self.assertTrue(stop_event.is_set())
+            self.assertTrue(self.service._fatal_shutdown.is_set())
+            blocked = self.service.serve_next_connection(stop_event=stop_event)
+
+        self.assertEqual(blocked.reason_code, "SERVICE_FATAL_WORKER_DRAIN")
+        create.assert_called_once()
+        self.assertTrue(self.channel.closed)
 
     def test_actions_are_denied_until_exact_peer_resume_ack(self):
         class AckMultiplexer:
@@ -655,6 +706,9 @@ class _PollingMultiplexer:
 
     def close(self):
         self.closed = True
+
+    def wait_threads_stopped(self, timeout=None):
+        return True
 
 
 class GuardianWindowsIpcAvailabilityRedTeamTests(unittest.TestCase):
