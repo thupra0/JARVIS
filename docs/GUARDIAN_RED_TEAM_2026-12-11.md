@@ -941,6 +941,6 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Regression:** a deterministic test blocks the first inbound handler, queues a second request and verifies that the second cannot overtake it. The Guardian service host test asserts the one-worker configuration. Architecture and transport ADR now document the distinction.
 
-**Evidence:** hosted Windows safety-core run [50606149751](https://github.com/thupra0/JARVIS/actions/runs/50606149751) passed 12/12 jobs (Python 3.11–3.14 × 3), with 869 full-suite tests per job, compileall and existing Windows harness stages. Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
+**Evidence:** final hosted Windows safety-core run [50606454318](https://github.com/thupra0/JARVIS/actions/runs/50606454318) passed 12/12 jobs (Python 3.11–3.14 × 3), with 869 full-suite tests per job, compileall and existing Windows harness stages. The ordering test waits for the reader to receive both frames before asserting the second handler cannot overtake the first. Full-history secret scan [50606454347](https://github.com/thupra0/JARVIS/actions/runs/50606454347) passed.
 
 **Remaining:** native pipe ordering and installed-service behavior are not tested on the owner's machine. This closes a reference dispatcher ordering ambiguity only; it does not establish production IPC, same-user isolation, service availability or protected-action readiness.
