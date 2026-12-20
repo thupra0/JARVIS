@@ -356,3 +356,9 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 
 - Multiplexer construction now cleans up any reader/worker threads that started before a later `Thread.start()` failure: mark closed, signal closure, close the channel and join started threads before re-raising.
 - Added a synthetic second-worker-start failure regression. Hosted Windows safety-core run [50614581141](https://github.com/thupra0/JARVIS/actions/runs/50614581141) passed 12/12 jobs, Python 3.11–3.14 × 3, with 888 full-suite tests per job; full-history secret scan [50614581070](https://github.com/thupra0/JARVIS/actions/runs/50614581070) passed. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-67 post-sync Guardian state verification
+
+- Service setup now re-reads the authoritative Guardian snapshot after peer synchronization. A newly frozen session must show FROZEN, a strictly advanced epoch and the same runtime ID; already FROZEN/terminal sessions must retain the exact state, epoch and runtime ID. Any mismatch aborts the session.
+- Added regression for a freeze coordinator that reports success while the authoritative state remains RUNNING. Exact code/test commit `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb`; hosted CI pending. Guardian remains NOT PRODUCTION-READY.
