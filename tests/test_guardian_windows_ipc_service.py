@@ -501,6 +501,15 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             def wait_threads_stopped(self, timeout=None):
                 return False
 
+        coordinator = GuardianIpcControlCoordinator()
+        gateway = make_gateway(coordinator)
+        service = GuardianExecutorPipeService(
+            pipe_name=r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
+            guardian_service_sid="S-1-5-80-1-2-3-4-5",
+            expected_executor=EXPECTED,
+            gateway=gateway,
+            control_coordinator=coordinator,
+        )
         stop_event = threading.Event()
         with (
             patch(
@@ -515,13 +524,13 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 "guardian.windows_ipc_service.AuthenticatedMessageMultiplexer",
                 StuckMultiplexer,
             ),
-            patch.object(self.gateway, "drop_connection", return_value=0),
+            patch.object(gateway, "drop_connection", return_value=0),
         ):
-            result = self.service.serve_next_connection(stop_event=stop_event)
+            result = service.serve_next_connection(stop_event=stop_event)
             self.assertEqual(result.reason_code, "INBOUND_WORKERS_DID_NOT_STOP")
             self.assertTrue(stop_event.is_set())
-            self.assertTrue(self.service._fatal_shutdown.is_set())
-            blocked = self.service.serve_next_connection(stop_event=stop_event)
+            self.assertTrue(service._fatal_shutdown.is_set())
+            blocked = service.serve_next_connection(stop_event=stop_event)
 
         self.assertEqual(blocked.reason_code, "SERVICE_FATAL_WORKER_DRAIN")
         create.assert_called_once()
