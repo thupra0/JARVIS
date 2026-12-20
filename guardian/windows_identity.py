@@ -1325,7 +1325,7 @@ def _wait_for_pipe_operation(
     timeout_ms: int,
     stop_event,
 ) -> tuple[int, bool]:
-    """Wait in short slices only when a service stop event is supplied."""
+    """Wait in short slices while any owner or per-channel stop signal is supplied."""
     if stop_event is None:
         return kernel32.WaitForSingleObject(event, timeout_ms), False
     deadline = time.monotonic() + timeout_ms / 1000
