@@ -145,6 +145,7 @@ class GuardianExecutorChannel:
         self._receive_lock = threading.Lock()
         self._state_lock = threading.Lock()
         self._close_complete = threading.Event()
+        self._io_stop_event = threading.Event()
         self._closed = False
 
     def send_message(self, message: dict, *, timeout_ms: int = 5000) -> None:
@@ -158,8 +159,15 @@ class GuardianExecutorChannel:
                     "timeout_ms": timeout_ms,
                     "disconnect_on_error": self.executor_connection is not None,
                 }
+                stop_events = [self._io_stop_event]
                 if self.stop_event is not None:
-                    write_options["stop_event"] = self.stop_event
+                    if type(self.stop_event) is tuple:
+                        stop_events.extend(self.stop_event)
+                    else:
+                        stop_events.append(self.stop_event)
+                write_options["stop_event"] = (
+                    stop_events[0] if len(stop_events) == 1 else tuple(stop_events)
+                )
                 write_guardian_pipe_message(handle, frame, **write_options)
         except BaseException:
             try:
@@ -178,8 +186,15 @@ class GuardianExecutorChannel:
                     "timeout_ms": timeout_ms,
                     "disconnect_on_error": self.executor_connection is not None,
                 }
+                stop_events = [self._io_stop_event]
                 if self.stop_event is not None:
-                    read_options["stop_event"] = self.stop_event
+                    if type(self.stop_event) is tuple:
+                        stop_events.extend(self.stop_event)
+                    else:
+                        stop_events.append(self.stop_event)
+                read_options["stop_event"] = (
+                    stop_events[0] if len(stop_events) == 1 else tuple(stop_events)
+                )
                 frame = read_guardian_pipe_message(handle, **read_options)
                 return self.session.decode(frame)
         except BaseException:
@@ -204,6 +219,7 @@ class GuardianExecutorChannel:
         if already_closing:
             self._close_complete.wait()
             return
+        self._io_stop_event.set()
         try:
             # Do not release the pipe handle while a native overlapped read or
             # write still owns its OVERLAPPED/event/buffer state. Service-side
