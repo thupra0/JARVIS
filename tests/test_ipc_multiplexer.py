@@ -49,17 +49,19 @@ class _ProgressLifetimeEndpoint:
         self.clock = clock
         self.timeouts = []
         self.sent = []
+        self.incoming = queue.Queue()
         self.closed = False
-        self.sent_event = threading.Event()
 
     def send_message(self, message, *, timeout_ms=5000):
         self.sent.append(dict(message))
-        self.sent_event.set()
+        self.incoming.put(dict(message))
 
     def receive_message(self, *, timeout_ms=5000):
         self.timeouts.append(timeout_ms)
         if len(self.timeouts) == 1:
-            if not self.sent_event.wait(1):
+            try:
+                self.incoming.get(timeout=timeout_ms / 1000)
+            except queue.Empty:
                 raise TimeoutError("request was not sent")
             self.clock.advance(0.02)
             return _message("ACK", "progress-request")
