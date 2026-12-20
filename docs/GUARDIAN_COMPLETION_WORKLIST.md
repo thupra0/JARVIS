@@ -135,6 +135,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - [x] Reference scrypt master-recovery-password verifier adapter and direct unit tests exist (`guardian/recovery_password.py`, `tests/test_recovery_password.py`).
 - [ ] Implement the protected Windows credential store, enrollment and durable cross-process attempt guard.
 - [x] Implement reference interrupted-DISENGAGING recovery state machine: separate human authorization/evidence ports, exact runtime/epoch/revision binding, unresolved/in-flight action rejection, and atomic transition to a new FROZEN runtime with action gate closed.
+- [x] Harden DISENGAGED recovery to check the action registry for in-flight actions before authorization/evidence collection and again before the FROZEN commit; fail closed on registry errors or live entries (RT-62; hosted CI pending).
 - [ ] Implement production Windows Hello recovery authorizer and trusted evidence coordinator for process/descendant/handle state, anti-rollback, capability/session revocation and Core/Executor identity renewal.
 - [ ] Integrate recovery with the installed Guardian service and verify owner Windows 11 restart/power-loss behaviour.
 - [ ] Test corrupted state and interrupted updates.
