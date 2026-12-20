@@ -295,3 +295,12 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Hosted Windows run [50596690787](https://github.com/thupra0/JARVIS/actions/runs/50596690787) passed 12/12 jobs, Python 3.11–3.14 × 3, **856 full-suite tests per job**, including **48 Guardian gate tests**. Full-history secret scan [50596690788](https://github.com/thupra0/JARVIS/actions/runs/50596690788) passed for the source/test commit.
 - Intermediate run 50596456821 failed because two existing tests still expected the old local terminal statuses; test expectations were updated. Run 50596499025 then exposed a race in the expected second-dispatch rejection code (control gate closed versus disconnected client); the test now accepts either fail-closed result. The final run above passed.
 - Remaining: implement trusted reconciliation for unresolved STARTED actions using independent evidence. Do not auto-clear or retry these actions. No mutating operation is enabled.
+
+## 2026-12-20 — Guardian IPC O4 and RT-58 checkpoint
+
+- O4 code now supports service-stop interruption of pending Guardian-side overlapped pipe connect/read waits, with exact-operation cancellation and bounded completion drain. Stop-event propagation reaches HELLO and SESSION_READY handshake reads.
+- RT-58 closes static peer-admission accounting gaps when the PID query or process creation-time query fails. Anonymous peers consume a bounded aggregate attempt budget; partial identities consume the existing per-process/global budget.
+- Final hosted Windows safety-core run: 12/12 jobs passed across Python 3.11–3.14 × 3 repetitions; 868 full-suite tests per job; compileall and existing Windows Job Object/AppContainer harness stages passed. Run: [50605583129](https://github.com/thupra0/JARVIS/actions/runs/50605583129).
+- Full-history secret scan passed: [50605583147](https://github.com/thupra0/JARVIS/actions/runs/50605583147).
+- New stop-cancellation and peer-admission tests are mocked-kernel contract tests. Owner-machine native O4 stop-race tests, same-user pipe flood/endpoint-squatting tests, installed SCM service, production IPC/key provisioning, durable credential store/attempt guard and action-outcome reconciliation remain open.
+- No local HP laptop tests were run by the assistant. No service was installed, no elevation or protected action was performed, and `main` was not modified or merged. Guardian remains NOT PRODUCTION-READY.
