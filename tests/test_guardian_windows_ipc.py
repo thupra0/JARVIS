@@ -430,7 +430,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             self.assertFalse(closer.is_alive())
 
         self.assertEqual(close_observations, [(123, True)])
-        self.assertTrue(channel.closed)
+        self.assertTrue(channel._closed)
 
 if __name__ == "__main__":
     unittest.main()
