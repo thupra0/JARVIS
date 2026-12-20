@@ -505,3 +505,41 @@ Windows Job Object accounting is not interpreted while the supervisor still reta
 
 ### Remaining
 - Production HMAC key provisioning/rotation, integrated client-process recreation, durable reconciliation of already-STARTED work, SCM service hosting, interruptible native handshake waits, persistent first-instance pipe availability, and owner Windows 11 acceptance.
+
+## 2026-12-20 — ChatGPT autonomous continuation after owner request
+
+### Work completed
+- Selectively integrated the provider-neutral Core conversation layer from core/conversation-engine-2026-12-15 into chatgpt-work: core/conversation.py, tests/test_core_conversation.py, docs/CORE_CONVERSATION_CONTRACT.md. No broad merge of the divergent branch.
+- Added cooperative Executor SAFE_POINT runtime enforcement: ExecutionContext receives the registered cancellation contract, requires every declared checkpoint ID, detects interval overruns, and latches invalid/suppressed violations. Non-success results after Guardian STARTED now close the Executor session and remain AUTHORITY_UNRESOLVED; only SUCCEEDED can send a completion attestation.
+- Added defense in depth in GuardianActionGateway: HANDLER_FAILED, CANCELLED, TIMED_OUT and OUTPUT_LIMIT_EXCEEDED are rejected as ACTION_COMPLETION_OUTCOME_UNKNOWN. In-flight state is preserved through connection drop.
+- Reviewed and extended AuthenticatedSQLiteGuardianRepository. Confirmed base repository load/commit/audit/unresolved reads invoke the integrity hook; the suspected load bypass was not confirmed. Found and fixed authenticated backup preflight: validate path/schema before opening, reject missing/empty/uninitialized backups, and do not create a missing backup file. Changed audit HMAC verification to stream rows rather than fetchall.
+- Added static-boundary coverage for core/conversation.py and guardian/authenticated_sqlite.py.
+
+### Source/test/document changes
+- Core: core/conversation.py, tests/test_core_conversation.py, docs/CORE_CONVERSATION_CONTRACT.md.
+- Executor: executor/dispatcher.py, executor/guardian_runtime.py, tests/test_executor_safe_points.py, tests/test_executor_guardian_runtime.py, docs/EXECUTOR_SAFE_POINT_RUNTIME.md.
+- Guardian: guardian/authenticated_sqlite.py, guardian/action_gateway.py, tests/test_guardian_authenticated_sqlite.py, tests/test_guardian_action_gateway.py, tests/test_guardian_static_boundary.py.
+- Documentation: docs/GUARDIAN_STORAGE_DESIGN.md, docs/REQUIREMENTS_TRACEABILITY.md, PROJECT_STATUS.md, NEXT_ACTIONS.md, SESSION_LOG.md, HANDOFF_TO_NEXT_CHATGPT_2026-12-20.md, and docs/GUARDIAN_RED_TEAM_2026-12-11.md (latest red-team update is being recorded in the handoff; see handoff addendum).
+
+### Hosted verification
+- Core integration run 50595227102: 12/12 Windows jobs, 824 full-suite tests/job; secret scan 50595227136 passed.
+- Safe-point runtime baseline run 50595551588: 12/12 jobs, 832 full-suite tests/job.
+- All-declared safe-point + static-boundary run 50596176971: 12/12 jobs, 851 full-suite tests/job.
+- Authenticated SQLite run 50595719037: 12/12 jobs, 844 tests/job. Authenticated backup preflight run 50595985385: 12/12 jobs, 850 tests/job.
+- Streamed audit verification run 50596253267: 12/12 jobs, 852 tests/job.
+- Client-side non-success outcome-unknown run 50596600715: 12/12 jobs, 853 tests/job.
+- Guardian-side non-success completion rejection run 50596690787: 12/12 jobs, 856 tests/job, 48 Guardian gate tests. Secret scan 50596690788 passed.
+- Later documentation-only commits have their own secret scans; no source/test claim is inferred from a documentation-only run.
+
+### Red-team findings and outcomes
+- Confirmed outcome-unknown bypass: Executor runtime previously completed every terminal status and Guardian gateway accepted non-success statuses. Fixed on both sides; started non-success actions remain in-flight and unresolved. Trusted reconciliation is still absent.
+- Confirmed authenticated-backup path opened a source before preflight and could adopt an empty/uninitialized database. Fixed with path/schema validation and initialized-state requirements.
+- Authenticated audit verification previously materialized the full audit history; changed to streamed cursor iteration. CPU verification remains O(n) and audit growth/retention is still an availability concern.
+- A suspected authenticated-repository load bypass was traced and not confirmed: base SQLite methods invoke the overridden integrity hook.
+- One intermediate authenticated-storage CI run failed on a stale error-message assertion; later corrected and run 50595719037 passed. Executor runtime intermediate runs exposed stale test expectations and one nondeterministic fail-closed reason; tests were corrected and run 50596690787 passed.
+
+### Environment and boundaries
+- No local test command was run by this session; container DNS could not resolve GitHub. Hosted Windows CI is the test evidence.
+- No main write/merge, force-push, rebase, service installation, elevation, native owner-machine acceptance, protected action, real browser/ERP access or independent review occurred.
+- Guardian remains NOT PRODUCTION-READY. Authenticated SQLite key/anchor providers are test protocols, not production DPAPI/TPM implementations. Core has no provider, voice, persistent memory or scheduler. Executor registry remains empty; no real computer action is enabled.
+- Outstanding owner/production gates: service/Session 0 integration, native pipe flood/squatting/starvation acceptance, real process/descendant/handle evidence, Job Object integration and creator-death/handle theft, production key custody/anti-rollback/ACLs, durable STARTED-action reconciliation, Windows Hello authorizers, owner Windows 11 acceptance and independent integrated review.
