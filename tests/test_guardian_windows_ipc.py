@@ -432,5 +432,65 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         self.assertEqual(close_observations, [(123, True)])
         self.assertTrue(channel._closed)
 
+    def test_channel_close_waits_for_pending_send_to_drain(self):
+        stop_event = threading.Event()
+        write_started = threading.Event()
+        write_finished = threading.Event()
+        close_observations = []
+        channel = GuardianExecutorChannel(
+            124,
+            AuthenticatedSession(
+                key=KEY, session_id=SESSION, local_id="guardian", peer_id="executor"
+            ),
+            EXECUTOR_IDENTITY,
+            stop_event=stop_event,
+        )
+        message = {
+            "schema_version": 1,
+            "message_type": "NOTICE",
+            "request_id": "notice-2",
+            "body": {},
+        }
+
+        def blocked_write(_handle, _frame, **kwargs):
+            self.assertIs(kwargs["stop_event"], stop_event)
+            write_started.set()
+            self.assertTrue(stop_event.wait(1))
+            write_finished.set()
+            raise OSError("simulated cancelled and drained write")
+
+        def send():
+            try:
+                channel.send_message(message, timeout_ms=120000)
+            except OSError:
+                pass
+
+        def close_handle(handle):
+            close_observations.append((handle, write_finished.is_set()))
+
+        with (
+            patch(
+                "guardian.windows_ipc.write_guardian_pipe_message",
+                side_effect=blocked_write,
+            ),
+            patch(
+                "guardian.windows_ipc.close_guardian_named_pipe",
+                side_effect=close_handle,
+            ),
+        ):
+            sender = threading.Thread(target=send)
+            sender.start()
+            self.assertTrue(write_started.wait(1))
+            stop_event.set()
+            closer = threading.Thread(target=channel.close)
+            closer.start()
+            sender.join(2)
+            closer.join(2)
+            self.assertFalse(sender.is_alive())
+            self.assertFalse(closer.is_alive())
+
+        self.assertEqual(close_observations, [(124, True)])
+        self.assertTrue(channel._closed)
+
 if __name__ == "__main__":
     unittest.main()
