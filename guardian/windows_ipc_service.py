@@ -473,6 +473,20 @@ class GuardianExecutorPipeService:
                         snapshot,
                         request_id=f"session-sync-{secrets.token_hex(8)}",
                     )
+                synchronized = self._gateway.snapshot
+                if snapshot.state is GuardianState.RUNNING:
+                    if (
+                        synchronized.state is not GuardianState.FROZEN
+                        or synchronized.epoch <= snapshot.epoch
+                        or synchronized.runtime_id != snapshot.runtime_id
+                    ):
+                        raise RuntimeError("GUARDIAN_FREEZE_STATE_NOT_CONFIRMED")
+                elif (
+                    synchronized.state is not snapshot.state
+                    or synchronized.epoch != snapshot.epoch
+                    or synchronized.runtime_id != snapshot.runtime_id
+                ):
+                    raise RuntimeError("GUARDIAN_SESSION_SYNC_STATE_CHANGED")
                 reason = "SESSION_ENDED"
                 # RT-51: the multiplexer enforces a per-read idle deadline. This
                 # is only a backstop slightly beyond it, so it must also be an
