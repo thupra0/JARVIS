@@ -4,6 +4,9 @@ import unittest
 
 from executor.registry import (
     DEFAULT_OPERATION_REGISTRY,
+    CancellationContract,
+    CancellationEscalation,
+    CancellationMode,
     OperationProposal,
     OperationRegistry,
     OperationRejected,
@@ -26,6 +29,11 @@ def spec(*, operation_id: str = "fixture.inspect", parameters=None,
         requires_human_approval=False,
         max_timeout_ms=timeout,
         max_output_bytes=output,
+        cancellation=CancellationContract(
+            mode=CancellationMode.COOPERATIVE,
+            max_safe_point_ms=min(timeout, 1000),
+            escalation=CancellationEscalation.NONE,
+        ),
         parameters=(
             ParameterRule("path_token", ParameterKind.STRING, min_length=1, max_length=80),
             ParameterRule("limit", ParameterKind.INTEGER, min_integer=1, max_integer=20),
@@ -50,6 +58,56 @@ class ExecutorRegistryTests(unittest.TestCase):
         with self.assertRaises(OperationRejected) as caught:
             registry.validate(item)
         self.assertEqual(caught.exception.code, code)
+
+    def test_registry_requires_explicit_supported_cancellation_contract(self):
+        base = spec()
+        missing = OperationSpec(
+            base.operation_id, base.schema_version, base.description, base.risk,
+            base.retry_policy, base.requires_human_approval, base.max_timeout_ms,
+            base.max_output_bytes, base.parameters,
+        )
+        with self.assertRaisesRegex(ValueError, "explicit cancellation contract"):
+            OperationRegistry((missing,))
+
+        unsupported = OperationSpec(
+            base.operation_id, base.schema_version, base.description, base.risk,
+            base.retry_policy, base.requires_human_approval, base.max_timeout_ms,
+            base.max_output_bytes, base.parameters,
+            cancellation=CancellationContract(
+                CancellationMode.UNSUPPORTED, 100, CancellationEscalation.NONE
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "without a supported cancellation"):
+            OperationRegistry((unsupported,))
+
+    def test_cancellation_contract_requires_terminal_evidence_and_unknown_timeout(self):
+        with self.assertRaisesRegex(ValueError, "terminal evidence is mandatory"):
+            CancellationContract(
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
+                terminal_evidence_required=False,
+            )
+        with self.assertRaisesRegex(ValueError, "outcome-unknown"):
+            CancellationContract(
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
+                outcome_unknown_on_timeout=False,
+            )
+        with self.assertRaisesRegex(ValueError, "cannot claim rollback"):
+            CancellationContract(
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
+                rollback_claimed=True,
+            )
+
+    def test_termination_escalation_requires_contained_process_mode(self):
+        with self.assertRaisesRegex(ValueError, "requires contained-process mode"):
+            CancellationContract(
+                CancellationMode.COOPERATIVE, 100,
+                CancellationEscalation.TERMINATE_CONTAINED_JOB,
+            )
+        with self.assertRaisesRegex(ValueError, "requires contained-job escalation"):
+            CancellationContract(
+                CancellationMode.CONTAINED_PROCESS, 100,
+                CancellationEscalation.NONE,
+            )
 
     def test_proposal_subclasses_are_rejected(self):
         class ProposalChild(OperationProposal):
@@ -246,6 +304,7 @@ class ExecutorRegistryTests(unittest.TestCase):
             base.operation_id, base.schema_version, base.description,
             OperationRisk.MUTATING, RetryPolicy.RECONCILE_BEFORE_RETRY,
             True, base.max_timeout_ms, base.max_output_bytes, base.parameters,
+            cancellation=base.cancellation,
         )
         result = OperationRegistry((guarded,)).validate(proposal())
         self.assertTrue(result.requires_human_approval)
@@ -277,7 +336,7 @@ class ExecutorRegistryTests(unittest.TestCase):
             base.operation_id, base.schema_version, base.description,
             base.risk, base.retry_policy, base.requires_human_approval,
             base.max_timeout_ms, base.max_output_bytes, base.parameters,
-            max_parameter_bytes=10,
+            max_parameter_bytes=10, cancellation=base.cancellation,
         )
         self.assert_rejected(
             "PARAMETER_PAYLOAD_TOO_LARGE",
@@ -293,7 +352,7 @@ class ExecutorRegistryTests(unittest.TestCase):
             base.operation_id, base.schema_version, base.description,
             base.risk, base.retry_policy, base.requires_human_approval,
             base.max_timeout_ms, base.max_output_bytes, base.parameters,
-            max_parameter_bytes=8,
+            max_parameter_bytes=8, cancellation=base.cancellation,
         )
         self.assert_rejected(
             "PARAMETER_PAYLOAD_TOO_LARGE",
