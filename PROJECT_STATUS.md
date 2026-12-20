@@ -243,7 +243,7 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Every contract requires terminal evidence, preserves outcome-unknown on timeout, and cannot claim rollback.
 - `ValidatedOperationProposal` carries the contract for downstream enforcement. The default operation registry remains empty.
 - Hosted Windows safety-core run [50593150456](https://github.com/thupra0/JARVIS/actions/runs/50593150456): **12/12 jobs passed**, Python 3.11–3.14 × 3; **803 full-suite tests per job**.
-- This is registry-level metadata/validation, not runtime enforcement. The dispatcher does not yet enforce named safe points or measured maximum latency, and no real operation is enabled. Per-operation runtime enforcement, Guardian FREEZE integration and independent terminal evidence remain open.
+- Registry validation is now supplemented by cooperative runtime enforcement for SAFE_POINT handlers: all declared IDs must be reached, interval overruns are detected, and swallowed violations cannot return success. Hosted run 50596176971 passed 12/12 Windows jobs and 851 full-suite tests per job. This is not hard preemption; Guardian FREEZE integration, independent terminal evidence and production operation acceptance remain open.
 
 
 ## Final checkpoint — 2026-12-20
@@ -273,3 +273,16 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - A new Executor session does not inherit prior readiness; the service synchronizes or re-freezes Guardian before protected actions.
 - Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 jobs and 813 full-suite tests per job, including absolute lifetime expiry/non-refresh and sequential service-loop tests.
 - Remaining gaps: production HMAC key provisioning/rotation, integrated client-process recreation, durable reconciliation of already-STARTED actions, SCM service hosting, interruptible native handshake waits, first-instance pipe availability window, and owner Windows 11 acceptance.
+
+## 2026-12-20 — Core conversation, Executor safe points and authenticated SQLite continuation
+
+**Working branch: chatgpt-work. No main-branch writes or merges. Guardian remains NOT PRODUCTION-READY.**
+
+- Integrated the reviewed provider-neutral Core conversation layer and its contract/tests in commit 41bb911b65e9fd839ce4bf0a5837a413181649e85cbdb094ff4e890b783c025c. Hosted run 50595227102 passed 12/12 Windows jobs and 824 full-suite tests/job. It is bounded, volatile, text-only and has no provider, network, tool-calling or Guardian/Executor authority.
+- Implemented cooperative Executor named safe-point enforcement in executor/dispatcher.py. SAFE_POINT handlers must visit every declared ID, interval overruns are detected, and caught/suppressed contract violations remain latched. Hosted run 50596176971 passed 12/12 Windows jobs and 851 full-suite tests/job. The Core conversation and authenticated SQLite modules are now included in the static forbidden-side-effect import/call scan.
+- Added AuthenticatedSQLiteGuardianRepository with keyed state MAC, chained audit MAC, checkpoint digest and an external monotonic-anchor protocol. Added tamper/rollback/backup tests. Hosted run 50595719037 passed 12/12 jobs and 844 tests/job; run 50595985385 passed 12/12 jobs and 850 tests/job after authenticated-backup preflight tests.
+- Red-team found and fixed restore_authenticated_backup opening a backup through SQLite before path/schema validation and accepting an uninitialized state. The helper now validates path/schema before opening, rejects missing/empty state, and refuses to create a missing backup path. Added regressions. Audit verification was also changed to stream rows rather than fetchall, with a regression proving the iterator path is used.
+- Latest run for the streamed-audit change and all preceding source/tests is 50596253267 (currently running at this checkpoint); re-fetch its final status before claiming the streamed-audit test passed. Secret scan 50596253317 passed for the streamed-audit test commit.
+- An intermediate authenticated-storage run 50595643532 failed only because a test expected an outdated error string. The expectation was corrected; later run 50595719037 passed. Do not hide this transient failure in the handoff.
+- Authenticated SQLite key and anchor implementations remain test protocols only. No production DPAPI/TPM key provider, non-rollbackable anchor, service ACLs, rotation/recovery workflow or owner Windows 11 acceptance exists. HMAC does not provide confidentiality. Full audit verification remains O(n) CPU even though it now streams rows.
+- No local tests were run by this session because the container could not resolve GitHub. Hosted Windows CI is the evidence. No service installation/elevation, native gated stage, protected action, ERP access, independent review or main merge occurred.
