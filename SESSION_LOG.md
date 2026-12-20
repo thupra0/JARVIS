@@ -554,3 +554,34 @@ Windows Job Object accounting is not interpreted while the supervisor still reta
 - [ ] Verify hosted safety-core run [50600729418](https://github.com/thupra0/JARVIS/actions/runs/50600729418) for the exact regression-test commit; record final test count and all 12 job results.
 - [ ] Continue static Guardian review, prioritizing native IPC stop responsiveness, endpoint availability/flood resistance, durable STARTED-action reconciliation and production shutdown evidence.
 - [ ] Keep production operation registries empty and all owner/native/independent-review gates closed.
+
+## 2026-12-20 — Guardian IPC service-stop cancellation (O4)
+
+### Finding and change
+The RT-52 pre-entry stop check prevented a new endpoint from being published when stop was already requested, but an in-progress native ConnectNamedPipe or HELLO read still waited for its full timeout. This could delay service shutdown.
+
+Added optional stop-event handling to Guardian-side native overlapped connect/read operations:
+- `guardian/windows_identity.py`: validate the optional threading.Event; poll WaitForSingleObject in at-most-50-ms slices when supplied; cancel the exact pending OVERLAPPED operation with CancelIoEx; drain completion with the existing bounded GetOverlappedResultEx helper before releasing native-owned structures. A normal-completion race is disconnected rather than accepted after stop.
+- `guardian/windows_ipc.py`: pass the event through connect, process preflight/HELLO and SESSION_READY reads; reject the handshake if stop is requested before session acceptance.
+- `guardian/windows_ipc_service.py`: pass the service event into the handshake and classify the stop result as SERVICE_STOP_REQUESTED.
+
+### Regression tests
+- `tests/test_guardian_windows_identity.py`: added `test_pipe_connect_wait_is_interruptible_by_service_stop`, `test_pipe_read_wait_is_interruptible_by_service_stop` and `test_pipe_wait_rejects_pre_set_stop_before_starting_native_io`.
+- `tests/test_guardian_windows_ipc.py`: added `test_server_handshake_propagates_service_stop_event`.
+
+### Exact commits
+- `2765bd766f207b8d57c150604b39d0081b8b777d45dab597549bd748e038b2d1` — native pipe wait cancellation.
+- `10c3f8a5efc22b7b666d0cd1159421de226bc8859d98290030f1ec138ff83` — handshake propagation.
+- `1393c639974816c18e359069b0d2bbbe8867051b4189ab7ac52c70184bc4a104` — service propagation and stop reason.
+- `17845d8d030db7008bf813281b00d8456de352535191d3ff3a18c7aae4572e0b` — native wait regressions.
+- `420ad235398ff1e269fb445e7b23249feda42e76a8e3421a83f0a2dd545e2ce9` — handshake propagation regression.
+
+### Hosted evidence
+- Safety-core run [50604985400](https://github.com/thupra0/JARVIS/actions/runs/50604985400): 12/12 Windows jobs passed (Python 3.11–3.14, three repetitions each); 863 full-suite tests per job; compileall and the workflow's existing Windows Job Object/AppContainer harness stages passed.
+- Full-history secret scan [50604985424](https://github.com/thupra0/JARVIS/actions/runs/50604985424) passed.
+- The new cancellation tests use mocked native APIs. They do not constitute real named-pipe stop-race acceptance.
+
+### Limits and gates
+- No owner-laptop test, no new owner-gated native O4/A7 test stage, no service installation/elevation, no protected action, no ERP access and no main merge.
+- The native pipe write helper remains bounded by its configured timeout but is not yet stop-event-interruptible.
+- Installed SCM service stop wiring, Session 0 communication, endpoint availability/flood resistance and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
