@@ -312,3 +312,9 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Final hosted Windows safety-core run [50606454318](https://github.com/thupra0/JARVIS/actions/runs/50606454318) passed 12/12 jobs, Python 3.11–3.14 × 3, with 869 full-suite tests per job; compileall and existing Job Object/AppContainer harness stages passed. The ordered-dispatch regression waits for both frames to be received before asserting handler order.
 - Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
 - Native owner-machine IPC ordering, same-user flood, endpoint squatting, service stop-race and installed SCM acceptance remain open. No local machine tests or service installation were performed; Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-60 stop-aware pipe writes
+
+- Guardian-side overlapped pipe writes now accept an optional service stop event, poll in at-most-50-ms slices, cancel the exact pending operation and drain completion before releasing OVERLAPPED/event/buffer state. The service event is propagated through SESSION_BOOTSTRAP and SESSION_ACCEPTED writes.
+- Mocked-kernel regressions cover pending-write cancellation, pre-set stop and handshake propagation. Native Windows write cancellation, cancellation-race and handle-cleanup acceptance remains open. Guardian remains NOT PRODUCTION-READY.
