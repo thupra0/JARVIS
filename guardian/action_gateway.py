@@ -534,6 +534,10 @@ class GuardianActionGateway:
             output_sha256 = body.get("output_sha256")
             if type(status) is not str or status not in _TERMINAL_STATUSES:
                 raise GuardianActionGatewayRejected("INVALID_TERMINAL_STATUS")
+            if status != "SUCCEEDED":
+                # A non-success status cannot prove that a started operation
+                # had no external effect. Keep it in-flight for reconciliation.
+                raise GuardianActionGatewayRejected("ACTION_COMPLETION_OUTCOME_UNKNOWN")
             if proof != _COMPLETION_PROOF:
                 raise GuardianActionGatewayRejected("INVALID_EXECUTOR_COMPLETION_PROOF")
             if (
