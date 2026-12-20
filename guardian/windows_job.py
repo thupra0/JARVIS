@@ -42,6 +42,7 @@ CREATE_UNICODE_ENVIRONMENT = 0x00000400
 EXTENDED_STARTUPINFO_PRESENT = 0x00080000
 PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x00020009
 PROC_THREAD_ATTRIBUTE_JOB_LIST = 0x0002000D
+JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION = 1
 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
 JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x00000400
@@ -62,6 +63,19 @@ class IO_COUNTERS(ctypes.Structure):
         ("ReadTransferCount", ctypes.c_ulonglong),
         ("WriteTransferCount", ctypes.c_ulonglong),
         ("OtherTransferCount", ctypes.c_ulonglong),
+    ]
+
+
+class JOB_BASIC_ACCOUNTING_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("TotalUserTime", ctypes.c_longlong),
+        ("TotalKernelTime", ctypes.c_longlong),
+        ("ThisPeriodTotalUserTime", ctypes.c_longlong),
+        ("ThisPeriodTotalKernelTime", ctypes.c_longlong),
+        ("TotalPageFaultCount", DWORD),
+        ("TotalProcesses", DWORD),
+        ("ActiveProcesses", DWORD),
+        ("TotalTerminatedProcesses", DWORD),
     ]
 
 
@@ -188,6 +202,10 @@ def _check(result: object, operation: str) -> None:
 def _configure_api() -> None:
     kernel32.CreateJobObjectW.restype = HANDLE
     kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel32.QueryInformationJobObject.restype = BOOL
+    kernel32.QueryInformationJobObject.argtypes = [
+        HANDLE, ctypes.c_int, ctypes.c_void_p, DWORD, ctypes.POINTER(DWORD)
+    ]
     kernel32.SetInformationJobObject.restype = BOOL
     kernel32.SetInformationJobObject.argtypes = [
         HANDLE, ctypes.c_int, ctypes.c_void_p, DWORD
