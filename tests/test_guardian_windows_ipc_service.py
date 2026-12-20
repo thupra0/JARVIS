@@ -624,6 +624,10 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 AckingMultiplexer,
             ),
             patch.object(gateway, "drop_connection", side_effect=OSError("revoke failed")),
+            patch.object(
+                gateway, "freeze_for_new_executor_session",
+                wraps=gateway.freeze_for_new_executor_session,
+            ) as freeze,
         ):
             result = service.serve_next_connection(stop_event=stop_event)
             self.assertEqual(result.reason_code, "CONNECTION_GRANT_REVOCATION_FAILED")
@@ -633,6 +637,7 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
 
         self.assertEqual(blocked.reason_code, "SERVICE_FATAL_WORKER_DRAIN")
         create.assert_called_once()
+        freeze.assert_called_once()
         self.assertTrue(self.channel.closed)
 
     def test_control_detach_failure_does_not_skip_channel_close_or_unlock_service(self):
