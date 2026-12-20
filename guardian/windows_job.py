@@ -928,16 +928,6 @@ class WindowsJobSupervisor:
                 self._pending_thread_handles.discard(thread_handle)
         return all_reaped and not self._suspended_thread_handles and not self._pending_thread_handles
 
-    def _wait_for_job_empty_locked(self, deadline: float) -> bool:
-        """Wait for every process in the job, including untracked descendants, to exit."""
-        while True:
-            if self._query_active_process_count_locked() == 0:
-                return True
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                return False
-            time.sleep(min(0.05, remaining))
-
     def terminate_all(self, exit_code: int = 1, timeout_ms: int = 10000) -> bool:
         if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
             raise ValueError("exit_code must be an unsigned 32-bit integer")
