@@ -91,7 +91,7 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [x] Add a bounded sequential IPC accept loop with stop-event handling in the Guardian service adapter; hosted Windows CI covers its focused tests. This does not install/register the SCM service.
 - [ ] Wire the service adapter into the installed SCM service lifecycle and verify stop/restart/FROZEN recovery on owner Windows 11.
 - [ ] Decide the Executor reconnect policy: `ExecutorGuardianClient.connect()` is single-shot and permanently closes the client on any failure (O3).
-- [x] Implement stop-event-interruptible native connect/read waits using at-most-50-ms slices, CancelIoEx and bounded completion drain (O4 reference path; hosted-tested). [ ] Run owner-approved native stop-race/latency/handle-cleanup validation (A7).
+- [x] Implement stop-event-interruptible native connect/read/write waits using at-most-50-ms slices, CancelIoEx and bounded completion drain (O4 reference path; hosted-tested). [ ] Run owner-approved native stop-race/latency/handle-cleanup validation (A7).
 - [ ] Complete protected production identity/key provisioning, rotation/revocation, persistence integrity, anti-rollback and backup/restore.
 - [ ] Obtain independent integrated security review before any production action is enabled.
 Gate: do not install the SCM service, elevate, enable protected actions or merge to `main` without the required owner approval and acceptance evidence. The hosted end-to-end tests use in-memory channel callbacks and do not substitute for Windows 11 cross-process acceptance.
@@ -565,7 +565,7 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Hosted Windows safety-core run [50604985400](https://github.com/thupra0/JARVIS/actions/runs/50604985400): 12/12 jobs passed, Python 3.11–3.14 × 3; 863 full-suite tests per job, compileall and existing Windows Job Object/AppContainer harness stages passed.
 - [x] Full-history secret scan [50604985424](https://github.com/thupra0/JARVIS/actions/runs/50604985424) passed.
 - [ ] Owner-approved native O4/A7 test: request stop during real ConnectNamedPipe and HELLO/SESSION_READY waits; measure stop latency and handle cleanup on the owner Windows 11 machine.
-- [ ] Review stop responsiveness during native pipe writes; writes remain bounded by their existing timeout and are not yet stop-event-interruptible.
+- [x] Make Guardian-side native pipe writes stop-event-interruptible and propagate cancellation through SESSION_BOOTSTRAP and SESSION_ACCEPTED. [ ] Run owner-approved native stop-race/latency/handle-cleanup validation (A7).
 - [ ] Keep installed SCM service integration, Session 0 acceptance, endpoint squatting/flood tests and protected actions gated.
 
 ## 2026-12-20 — RT-58 unidentified named-pipe peer accounting
@@ -588,3 +588,11 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Final synchronized-test Windows safety-core run [50606454318](https://github.com/thupra0/JARVIS/actions/runs/50606454318): 12/12 jobs passed, Python 3.11–3.14 × 3; 869 full-suite tests per job, compileall and existing Windows harness stages passed.
 - [x] Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
 - [ ] Native owner-machine IPC ordering, same-user flood and service-stop race acceptance remain open; this is reference-path protocol ordering, not production service approval.
+
+
+## 2026-12-20 — RT-60 stop-aware native pipe writes
+
+- [x] Extend `write_guardian_pipe_message()` with optional `stop_event`, pre-set-stop rejection, 50 ms sliced wait, exact-operation `CancelIoEx`, bounded `GetOverlappedResultEx` drain and fail-closed pipe disconnect.
+- [x] Propagate the service stop event to the Guardian handshake's `SESSION_BOOTSTRAP` and `SESSION_ACCEPTED` writes.
+- [x] Add mocked-kernel tests for pending-write cancellation, pre-set stop and handshake propagation.
+- [ ] Native owner-machine write cancellation, cancellation-race and handle-cleanup acceptance remains open. This does not close the active-session write/stop race or prove installed SCM behavior.
