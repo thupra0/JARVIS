@@ -17,6 +17,9 @@ from guardian.ipc_control import (
 )
 from executor.guardian_runtime import GuardianBoundExecutor
 from executor.registry import (
+    CancellationContract,
+    CancellationEscalation,
+    CancellationMode,
     OperationProposal,
     OperationRegistry,
     OperationRisk,
@@ -60,6 +63,9 @@ def make_registry():
             requires_human_approval=False,
             max_timeout_ms=1000,
             max_output_bytes=512,
+            cancellation=CancellationContract(
+                CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE
+            ),
             parameters=(
                 ParameterRule("path", ParameterKind.STRING, min_length=1, max_length=128),
             ),
