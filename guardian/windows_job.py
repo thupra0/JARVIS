@@ -251,9 +251,10 @@ def _configure_api() -> None:
 class WindowsJobSupervisor:
     """Owns one non-breakaway Job Object and retained process handles.
 
-    Closing the supervisor closes its Job Object. KILL_ON_JOB_CLOSE then asks
-    Windows to terminate remaining assigned processes. Call close() explicitly
-    and treat a failed termination/wait as unresolved, never as success.
+    Closing the supervisor explicitly terminates remaining Job Object
+    members and verifies the kernel's active-process count reaches zero before
+    releasing the Job Object handle. KILL_ON_JOB_CLOSE remains a crash fallback.
+    A failed accounting query or wait is unresolved, never success.
     """
 
     def __init__(
