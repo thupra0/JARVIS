@@ -1,3 +1,20 @@
+## 2026-12-20 — ChatGPT independent review of Guardian IPC availability red-team
+
+**Working branch: `chatgpt-work`; no merge to `main`. Guardian remains NOT PRODUCTION-READY.**
+
+- Independently reviewed Claude's RT-50/RT-51/RT-52 code/test commit `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48`, documentation commit `9fac2c20e631299f468aeb0d69cf7c0f52abb29bda080f1b753c67a34e986c16`, and the committed handoff.
+- Static review found the current service source aligned with the eight new availability tests. No additional RT-50/51/52 code defect was confirmed; this is not native Windows acceptance.
+- Verified hosted run 1160 (GitHub run ID `50531484011`) passed 12/12 Windows matrix jobs and 762 full-suite tests per job on earlier commit `80efb91813adddb748cb2ac521510b5315c627a4bba8ba116d1a466db1867ba6`. It predates RT-50/51/52.
+- No workflow run or commit status was returned for `81dd0c7` or `9fac2c2`. Hosted Windows verification of RT-50/51/52 remains OPEN.
+- Claude reports 29 focused service tests passing on Linux Python 3.11–3.13, repeat runs and compileall. Full-suite Linux runs had 7 Windows-only import errors and 9 skips. These are contributor-reported, not independently executed by ChatGPT.
+- Owner review remains required for RT-51 absolute session lifetime/key rotation. O1/O2/O3/O4/O6/O7 remain open: production accept loop, instance-recreate/squat window, reconnect policy, mid-handshake stop latency, native availability acceptance and same-user connection exposure.
+- Microsoft documents that a pipe instance can be disconnected and reconnected using `DisconnectNamedPipe` followed by `ConnectNamedPipe`; retaining one first-instance handle is a candidate for O2, not an implemented fix.
+- Claude's handoff records that ARCHITECTURE.md was read after implementation, contrary to the read-first rule. ChatGPT has now independently read the current architecture and found no conflict with RT-50/51/52; the process deviation remains recorded.
+
+See `docs/GUARDIAN_RED_TEAM_2026-12-11.md` for the detailed independent review. No service installation, elevation, protected action, local Windows test or main-branch change occurred.
+
+---
+
 # JARVIS Current Project Status
 
 ## 2026-12-20 — Guardian IPC availability red-team (Claude session)
