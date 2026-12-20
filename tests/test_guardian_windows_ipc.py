@@ -317,7 +317,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             patch("guardian.windows_ipc.secrets.token_hex", return_value=CONNECTION),
             patch("guardian.windows_ipc.secrets.token_bytes", side_effect=[KEY, SESSION]),
             patch("guardian.windows_ipc.read_guardian_pipe_message", return_value=ready) as read,
-            patch("guardian.windows_ipc.write_guardian_pipe_message"),
+            patch("guardian.windows_ipc.write_guardian_pipe_message") as write,
             patch("guardian.windows_ipc.close_guardian_named_pipe"),
         ):
             channel = accept_guardian_executor_channel(
@@ -335,6 +335,9 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         read.assert_called_once_with(
             123, timeout_ms=5000, stop_event=stop_event
         )
+        self.assertEqual(write.call_count, 2)
+        for call in write.call_args_list:
+            self.assertIs(call.kwargs["stop_event"], stop_event)
         channel.close()
 
 
