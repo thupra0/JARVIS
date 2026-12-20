@@ -791,4 +791,4 @@ The service selected a synchronization path from an initial Guardian snapshot, b
 
 ### Regression
 - Simulate a freeze coordinator returning `applied=True` while the authoritative snapshot remains RUNNING; the service must close the session before processing requests.
-- Exact code/test commit `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb`; hosted CI pending.
+- Exact code/test commit `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb` passed hosted Windows safety-core run [50614930437](https://github.com/thupra0/JARVIS/actions/runs/50614930437): 12/12 jobs, Python 3.11–3.14 × 3, 889 full-suite tests per job. Full-history secret scan [50614930428](https://github.com/thupra0/JARVIS/actions/runs/50614930428) passed.
