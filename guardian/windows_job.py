@@ -282,6 +282,7 @@ class WindowsJobSupervisor:
         self._max_processes = max_processes
         self._shutdown_requested = False
         self._termination_requested = False
+        self._termination_deadline: float | None = None
         self._closed = False
         self._job = _check_handle(
             kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
@@ -995,6 +996,7 @@ class WindowsJobSupervisor:
                     "TerminateJobObject",
                 )
                 self._termination_requested = True
+                self._termination_deadline = time.monotonic() + 5.0
 
     def terminate_all(self, exit_code: int = 1, timeout_ms: int = 5000) -> bool:
         """Escalate termination and verify job emptiness within at most five seconds.
