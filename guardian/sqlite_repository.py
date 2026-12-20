@@ -206,31 +206,65 @@ class SQLiteGuardianRepository(GuardianRepository):
         if connection.execute("PRAGMA user_version").fetchone()[0] != _SCHEMA_VERSION:
             raise ValueError("Guardian SQLite schema version mismatch")
 
+    def _read_state_record(
+        self, connection: sqlite3.Connection
+    ) -> PersistedGuardianState | None:
+        row = connection.execute(
+            """
+            SELECT schema_version, state, epoch, revision, runtime_id
+            FROM guardian_state WHERE singleton = 1
+            """
+        ).fetchone()
+        if row is None:
+            return None
+        if row["schema_version"] != _RECORD_SCHEMA_VERSION:
+            raise ValueError("unsupported persisted Guardian state version")
+        try:
+            state = GuardianState(row["state"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("invalid persisted Guardian state") from exc
+        return PersistedGuardianState(
+            state=state,
+            epoch=row["epoch"],
+            revision=row["revision"],
+            runtime_id=row["runtime_id"],
+            schema_version=row["schema_version"],
+        )
+
+    # Optional hooks used by the authenticated subclass. The reference
+    # repository intentionally performs no cryptographic integrity checks.
+    def _verify_integrity(
+        self,
+        connection: sqlite3.Connection,
+        record: PersistedGuardianState | None,
+    ) -> None:
+        return None
+
+    def _on_initialize_transaction(
+        self,
+        connection: sqlite3.Connection,
+        record: PersistedGuardianState,
+        event: AuditEvent,
+    ) -> None:
+        return None
+
+    def _on_commit_transaction(
+        self,
+        connection: sqlite3.Connection,
+        new_state: PersistedGuardianState,
+        event: AuditEvent,
+        *,
+        expected_revision: int,
+    ) -> None:
+        return None
+
     def load_state(self) -> PersistedGuardianState | None:
         connection = self._connect()
         try:
             self._quick_check(connection)
-            row = connection.execute(
-                """
-                SELECT schema_version, state, epoch, revision, runtime_id
-                FROM guardian_state WHERE singleton = 1
-                """
-            ).fetchone()
-            if row is None:
-                return None
-            if row["schema_version"] != _RECORD_SCHEMA_VERSION:
-                raise ValueError("unsupported persisted Guardian state version")
-            try:
-                state = GuardianState(row["state"])
-            except (TypeError, ValueError) as exc:
-                raise ValueError("invalid persisted Guardian state") from exc
-            return PersistedGuardianState(
-                state=state,
-                epoch=row["epoch"],
-                revision=row["revision"],
-                runtime_id=row["runtime_id"],
-                schema_version=row["schema_version"],
-            )
+            record = self._read_state_record(connection)
+            self._verify_integrity(connection, record)
+            return record
         finally:
             connection.close()
 
@@ -273,6 +307,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                     ),
                 )
                 self._insert_event(connection, event)
+                self._on_initialize_transaction(connection, record, event)
                 connection.execute("COMMIT")
             except Exception:
                 connection.execute("ROLLBACK")
@@ -319,6 +354,14 @@ class SQLiteGuardianRepository(GuardianRepository):
                     raise RuntimeError("Guardian state revision conflict")
                 current_state = GuardianState(row["state"])
                 current_epoch = row["epoch"]
+                current_record = PersistedGuardianState(
+                    state=current_state,
+                    epoch=current_epoch,
+                    revision=row["revision"],
+                    runtime_id=row["runtime_id"],
+                    schema_version=row["schema_version"],
+                )
+                self._verify_integrity(connection, current_record)
                 runtime_changed = row["runtime_id"] != new_state.runtime_id
                 if runtime_changed and not (
                     event.event_type is AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED
@@ -361,6 +404,9 @@ class SQLiteGuardianRepository(GuardianRepository):
                 if connection.execute("SELECT changes()").fetchone()[0] != 1:
                     raise RuntimeError("Guardian state compare-and-swap failed")
                 self._insert_event(connection, event)
+                self._on_commit_transaction(
+                    connection, new_state, event, expected_revision=expected_revision
+                )
                 connection.execute("COMMIT")
             except Exception:
                 connection.execute("ROLLBACK")
@@ -376,6 +422,7 @@ class SQLiteGuardianRepository(GuardianRepository):
         connection = self._connect()
         try:
             self._quick_check(connection)
+            self._verify_integrity(connection, self._read_state_record(connection))
             rows = connection.execute(
                 """
                 SELECT event_type, epoch, state, request_id, operation_id,
@@ -415,6 +462,7 @@ class SQLiteGuardianRepository(GuardianRepository):
         connection = self._connect()
         try:
             self._quick_check(connection)
+            self._verify_integrity(connection, self._read_state_record(connection))
             rows = connection.execute(
                 """
                 SELECT event_type, epoch, request_id, action_epoch
