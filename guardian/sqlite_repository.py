@@ -317,10 +317,19 @@ class SQLiteGuardianRepository(GuardianRepository):
                     raise ValueError("unsupported current Guardian state schema")
                 if row["revision"] != expected_revision:
                     raise RuntimeError("Guardian state revision conflict")
-                if row["runtime_id"] != new_state.runtime_id:
-                    raise ValueError("runtime_id cannot change within one runtime")
                 current_state = GuardianState(row["state"])
                 current_epoch = row["epoch"]
+                runtime_changed = row["runtime_id"] != new_state.runtime_id
+                if runtime_changed and not (
+                    event.event_type is AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED
+                    and event.reason_code == "HUMAN_AUTHENTICATED_AND_RECOVERY_EVIDENCE_VERIFIED"
+                    and current_state is GuardianState.DISENGAGING
+                    and new_state.state is GuardianState.FROZEN
+                    and new_state.epoch == current_epoch + 1
+                ):
+                    raise ValueError(
+                        "runtime_id may change only during evidence-verified interrupted shutdown recovery"
+                    )
                 state_changed = current_state is not new_state.state
                 if state_changed and new_state.epoch != current_epoch + 1:
                     raise ValueError("state transition must advance epoch exactly once")
