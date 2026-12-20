@@ -320,5 +320,46 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertEqual(orphan_anchor.checkpoint.counter, 0)
 
 
+    def test_create_backup_rejects_uninitialized_database(self):
+        uninitialized = AuthenticatedSQLiteGuardianRepository(
+            self.root / "uninitialized.sqlite",
+            key_provider=self.key_provider,
+            monotonic_anchor=InMemoryMonotonicAnchor(),
+        )
+        destination = self.root / "must-not-exist-backup.sqlite"
+        with self.assertRaisesRegex(ValueError, "uninitialized Guardian database"):
+            create_authenticated_backup(uninitialized, destination)
+        self.assertFalse(destination.exists())
+
+    def test_restore_rejects_missing_backup_without_creating_it(self):
+        missing = self.root / "missing-backup.sqlite"
+        destination = self.root / "must-not-exist-restore.sqlite"
+        with self.assertRaisesRegex(ValueError, "does not exist"):
+            restore_authenticated_backup(
+                missing,
+                destination,
+                key_provider=self.key_provider,
+                monotonic_anchor=InMemoryMonotonicAnchor(),
+            )
+        self.assertFalse(missing.exists())
+        self.assertFalse(destination.exists())
+
+    def test_restore_rejects_uninitialized_backup(self):
+        uninitialized = AuthenticatedSQLiteGuardianRepository(
+            self.root / "empty-backup.sqlite",
+            key_provider=self.key_provider,
+            monotonic_anchor=InMemoryMonotonicAnchor(),
+        )
+        destination = self.root / "must-not-exist-empty-restore.sqlite"
+        with self.assertRaisesRegex(ValueError, "no initialized Guardian state"):
+            restore_authenticated_backup(
+                uninitialized.database_path,
+                destination,
+                key_provider=self.key_provider,
+                monotonic_anchor=uninitialized._monotonic_anchor,
+            )
+        self.assertFalse(destination.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
