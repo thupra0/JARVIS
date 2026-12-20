@@ -269,6 +269,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             {"protocol_version": 1, "connection_id": CONNECTION},
         )
         writes = []
+        stop_event = threading.Event()
 
         with (
             patch(
@@ -285,17 +286,18 @@ class GuardianWindowsIpcTests(unittest.TestCase):
             channel = connect_executor_to_guardian(
                 r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
                 expected_guardian=GUARDIAN_EXPECTATION,
+                stop_event=stop_event,
             )
 
         open_client.assert_called_once_with(
             r"\\.\pipe\LOCAL\JARVIS.Guardian.Executor",
             expected_server=GUARDIAN_EXPECTATION, timeout_ms=5000,
-            stop_event=None,
+            stop_event=stop_event,
         )
         self.assertEqual(len(read.call_args_list), 2)
         self.assertTrue(all(
             call.kwargs["disconnect_on_error"] is False
-            and call.kwargs["stop_event"] is None
+            and call.kwargs["stop_event"] is stop_event
             for call in read.call_args_list
         ))
         set_mode.assert_called_once_with(456)
@@ -305,7 +307,12 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         self.assertIsNone(channel.executor_connection)
         self.assertIsNone(channel.stop_event)
         self.assertEqual(channel.peer_identity, GUARDIAN_IDENTITY)
-        self.assertTrue(all(call[1]["disconnect_on_error"] is False for call in writes))
+        self.assertTrue(all(
+            call[1]["disconnect_on_error"] is False
+            and call[1]["stop_event"] is stop_event
+            for call in writes
+        ))
+        self.assertIs(channel.stop_event, stop_event)
 
         close.assert_not_called()
         with patch("guardian.windows_ipc.close_guardian_named_pipe") as close:
