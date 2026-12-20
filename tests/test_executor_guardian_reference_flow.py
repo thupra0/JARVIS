@@ -6,6 +6,9 @@ import unittest
 from executor.canonical import ActionEnvelope, canonical_action_digest
 from executor.dispatcher import DispatchStatus, InProcessDispatcher
 from executor.registry import (
+    CancellationContract,
+    CancellationEscalation,
+    CancellationMode,
     OperationProposal,
     OperationRegistry,
     OperationRisk,
@@ -83,6 +86,9 @@ def make_fixture():
         risk=OperationRisk.READ_ONLY, retry_policy=RetryPolicy.IDEMPOTENT,
         requires_human_approval=False, max_timeout_ms=1000,
         max_output_bytes=128,
+        cancellation=CancellationContract(
+            CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE
+        ),
         parameters=(ParameterRule(
             "record_id", ParameterKind.STRING, min_length=1, max_length=32
         ),),
