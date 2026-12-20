@@ -302,7 +302,7 @@
 - Hosted Windows matrix is the only validation currently in progress; no local Python run was possible in this session.
 
 ### Remaining work / blockers
-- Integrated client-process recreation and orchestration for a fresh authenticated session after expiry; no action is automatically retried.
+- Integrated client-session recreation and orchestration for a fresh authenticated session after expiry; no action is automatically retried.
 - Trusted reconciliation for already-STARTED actions after session loss. Expired Executor completion is intentionally rejected.
 - SCM service entrypoint/registration, service-object DACL and maintenance path.
 - Native stop cancellation for in-progress connect/read/HELLO handshake waits.
