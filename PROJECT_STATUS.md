@@ -304,3 +304,11 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Full-history secret scan passed: [50605583147](https://github.com/thupra0/JARVIS/actions/runs/50605583147).
 - New stop-cancellation and peer-admission tests are mocked-kernel contract tests. Owner-machine native O4 stop-race tests, same-user pipe flood/endpoint-squatting tests, installed SCM service, production IPC/key provisioning, durable credential store/attempt guard and action-outcome reconciliation remain open.
 - No local HP laptop tests were run by the assistant. No service was installed, no elevation or protected action was performed, and `main` was not modified or merged. Guardian remains NOT PRODUCTION-READY.
+
+## 2026-12-20 — RT-59 ordered Guardian action dispatch
+
+- The generic authenticated multiplexer now has a configurable inbound worker count (default four). The Guardian service explicitly uses one worker so the per-connection ACTION_AUTHORIZE/EXECUTE/ABORT/COMPLETE lifecycle is processed in FIFO order. Control response correlation remains in the independent receive thread.
+- Regression coverage proves a second inbound handler cannot overtake a blocked first handler and asserts the service configures one worker.
+- Hosted Windows safety-core run [50606149751](https://github.com/thupra0/JARVIS/actions/runs/50606149751) passed 12/12 jobs, Python 3.11–3.14 × 3, with 869 full-suite tests per job; compileall and existing Job Object/AppContainer harness stages passed.
+- Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
+- Native owner-machine IPC ordering, same-user flood, endpoint squatting, service stop-race and installed SCM acceptance remain open. No local machine tests or service installation were performed; Guardian remains NOT PRODUCTION-READY.
