@@ -845,7 +845,11 @@ class WindowsJobSupervisor:
             return int(code.value)
 
     def _query_active_process_count_locked(self) -> int:
-        """Return the Job Object's total active process count, including descendants."""
+        """Return total Job Object processes, including descendants.
+
+        For an exit proof, callers must first release retained handles to
+        signalled direct processes and any independent observer handles.
+        """
         if not self._job:
             raise RuntimeError("Job Object handle is unavailable for accounting")
         info = JOB_BASIC_ACCOUNTING_INFORMATION()
