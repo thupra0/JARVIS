@@ -2112,5 +2112,54 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             read_guardian_pipe_message(123, stop_event=stop_event)
 
 
+    def test_pipe_pid_query_failure_consumes_unidentified_attempt_budget(self):
+        admission = Mock(return_value=True)
+
+        class FakeKernel:
+            def GetNamedPipeClientProcessId(self, *_args):
+                return 0
+
+        with (
+            patch(
+                "guardian.windows_identity._windows_api",
+                return_value=(FakeKernel(), None),
+            ),
+            patch(
+                "guardian.windows_identity._last_error",
+                side_effect=WindowsPeerIdentityError("PIPE_CLIENT_PID_QUERY_FAILED"),
+            ),
+        ):
+            from guardian.windows_identity import verify_named_pipe_client_process
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_CLIENT_PID_QUERY_FAILED"
+            ):
+                verify_named_pipe_client_process(
+                    123, self.expected, preflight_admission=admission
+                )
+
+        admission.assert_called_once_with(0, 0, 0)
+
+    def test_pipe_pid_query_failure_is_rejected_when_anonymous_budget_is_exhausted(self):
+        admission = Mock(return_value=False)
+
+        class FakeKernel:
+            def GetNamedPipeClientProcessId(self, *_args):
+                return 0
+
+        with patch(
+            "guardian.windows_identity._windows_api",
+            return_value=(FakeKernel(), None),
+        ):
+            from guardian.windows_identity import verify_named_pipe_client_process
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_CLIENT_RATE_LIMITED"
+            ):
+                verify_named_pipe_client_process(
+                    123, self.expected, preflight_admission=admission
+                )
+
+        admission.assert_called_once_with(0, 0, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
