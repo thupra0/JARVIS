@@ -2,7 +2,7 @@
 
 - Branch: `chatgpt-work`
 - Date: 2026-12-08
-- Status: **SQLite reference adapter implemented and tested; production acceptance remains an owner/security gate**
+- Status: **transactional and authenticated SQLite reference adapters implemented and hosted-tested; production key/anchor providers and owner acceptance remain open**
 - Code: `guardian/sqlite_repository.py`
 - Tests: `tests/test_guardian_sqlite_repository.py`, `tests/test_guardian_sqlite_controller.py`
 
@@ -37,7 +37,7 @@ The adapter does not invent a recovery path for an interrupted DISENGAGING runti
 
 SQLite transactions provide a useful local consistency primitive. They do **not** provide the complete security properties required for production Guardian state.
 
-This adapter currently does not provide:
+The base SQLiteGuardianRepository does not provide:
 
 - Cryptographic authentication/integrity of the database contents.
 - Anti-rollback protection if an attacker restores an older copy of the database.
@@ -76,7 +76,7 @@ The controller integration tests use fake human-authorization, action-registry, 
 
 1. Resolve the same-user attacker scope and Guardian privilege model in `OWNER_REVIEW.md`.
 2. Review whether SQLite is acceptable or whether another storage primitive is required.
-3. Define and implement authenticated state/audit integrity and anti-rollback protection compatible with the selected threat model.
+3. Deploy a production-scoped key provider and genuinely non-rollbackable external anchor for AuthenticatedSQLiteGuardianRepository; its current protocols and in-memory test providers are not production protection.
 4. Set and verify restrictive Windows DACLs for the repository directory, database, journal and backups.
 5. Approve first-install provisioning, backup/restore, interrupted-DISENGAGING recovery and DISENGAGED new-runtime semantics.
 6. Test corruption, truncation, replay, rollback, concurrent writers, power loss and file-lock failures on the supported Windows 11 target.
@@ -105,4 +105,31 @@ A transactional v1-to-v2 migration adds the nullable column. Existing v1 rows ha
 
 `SQLiteGuardianRepository.commit()` now permits a runtime-ID change only for the evidence-verified `DISENGAGING → FROZEN` recovery event described above. Ordinary same-runtime changes and arbitrary runtime-ID replacement remain rejected. Regression coverage exists in `tests/test_guardian_sqlite_repository.py` and the end-to-end reference recovery test in `tests/test_interrupted_shutdown_recovery.py`.
 
-This is a narrowly scoped state-transition exception, not cryptographic integrity or anti-rollback. The repository still lacks keyed state/audit authentication, protected key custody, a TPM-backed monotonic anchor, Windows ACL enforcement and authenticated backups. It remains a reference adapter and is not wired into operational Guardian assembly.
+This is a narrowly scoped state-transition exception, not by itself cryptographic integrity or anti-rollback. The separate AuthenticatedSQLiteGuardianRepository extension described below adds keyed state/audit authentication and an external-anchor protocol, but no production key/anchor provider or Windows ACL enforcement is wired. Neither adapter is selected in operational Guardian assembly.
+
+## Authenticated SQLite reference extension — 2026-12-20
+
+AuthenticatedSQLiteGuardianRepository in guardian/authenticated_sqlite.py extends the transactional adapter with:
+
+- HMAC-SHA256 authentication of the persisted Guardian state row using a key supplied by a GuardianIntegrityKeyProvider.
+- An ordered HMAC audit chain over every audit event, including sequence and action-epoch fields.
+- A keyed checkpoint digest binding the state MAC, audit-chain head and repository revision.
+- A GuardianMonotonicAnchor protocol that stores the latest revision and checkpoint digest outside the rollbackable SQLite file.
+- Integrity verification through the base repository's _verify_integrity hook on state load, commits, audit reads and unresolved-action reads. Commits verify the current state before updating authenticated metadata.
+- Explicit first-install checks: an orphaned external anchor or authenticated metadata without a state row prevents initialization.
+- Authenticated backup/restore helpers. They validate the source path and Guardian database schema before opening it, reject missing or uninitialized backups, and verify the restored database against the same external anchor.
+
+The anchor is advanced before the SQLite transaction commits. A crash after anchor advancement but before SQLite COMMIT leaves the external anchor ahead of the database; subsequent reads fail closed. This is an intentional availability trade-off, but a production recovery/re-provisioning procedure is still required.
+
+The audit chain is recomputed in sequence on verification. Audit rows are streamed rather than materialized in memory, but verification remains O(n) CPU in the total audit-history length. Audit retention/compaction must not be introduced without a reviewed cryptographic checkpoint design; long-lived growth remains a performance/availability concern.
+
+### Verification and evidence limits
+
+- Initial authenticated-storage Windows run [50595719037](https://github.com/thupra0/JARVIS/actions/runs/50595719037): 12/12 jobs passed, Python 3.11–3.14 × 3, 844 full-suite tests per job. Full-history secret scan [50595719034](https://github.com/thupra0/JARVIS/actions/runs/50595719034) passed.
+- The earlier run [50595643532](https://github.com/thupra0/JARVIS/actions/runs/50595643532) failed on a stale expected error message in the new anchor test; the expectation was corrected and the later 50595719037 run passed.
+- Authenticated backup preflight/empty-state regression run [50595985385](https://github.com/thupra0/JARVIS/actions/runs/50595985385): 12/12 jobs passed, 850 full-suite tests per job. It covers tampered state/audit rejection before commit, first-install anchor mismatch, empty backup rejection and missing-backup no-create behaviour.
+- Additional latest changes (all-declared-safe-point enforcement, Core/authenticated-storage static-boundary coverage, streamed audit iteration and its test) require the newest hosted run to complete before they can be called verified.
+
+### Production non-claims
+
+The key and monotonic-anchor interfaces are protocols. The test providers are in-memory and do not survive restart or resist a same-user attacker. No Windows service-scoped DPAPI/TPM-backed key provider, protected monotonic anchor, key rotation/revocation, ACL-hardening, restore drill, crash-recovery workflow or owner Windows 11 acceptance exists. HMAC provides integrity, not confidentiality. This extension remains a reference implementation, not a production security boundary.
