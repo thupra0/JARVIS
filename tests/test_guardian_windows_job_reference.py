@@ -500,6 +500,50 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             supervisor.close()
         self.assertIsNone(supervisor._job)
 
+    def test_close_does_not_extend_termination_evidence_deadline(self):
+        supervisor = self.make_supervisor()
+        process = self.launch_mocked_processes(supervisor, 1)[0]
+
+        def query_active(job, info_class, buffer, size, returned):
+            buffer._obj.ActiveProcesses = 1
+            return 1
+
+        with patch.object(
+            windows_job.time, "monotonic", side_effect=[100.0, 104.0, 106.0, 107.0]
+        ), patch.object(
+            windows_job.kernel32, "QueryInformationJobObject",
+            side_effect=query_active,
+        ), patch.object(
+            windows_job.kernel32, "TerminateJobObject", return_value=1
+        ) as terminate, patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_TIMEOUT
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle"
+        ) as close_handle:
+            supervisor.request_termination()
+            self.assertFalse(supervisor.terminate_all(timeout_ms=5000))
+            with self.assertRaises(RuntimeError):
+                supervisor.close()
+            terminate.assert_called_once_with(101, 1)
+            close_handle.assert_not_called()
+            self.assertEqual(supervisor._job, 101)
+
+        # The retry can finish once the descendants have exited, but it uses
+        # the original deadline and never reopens the evidence window.
+        with patch.object(
+            windows_job.kernel32, "QueryInformationJobObject",
+            side_effect=lambda job, info_class, buffer, size, returned: (
+                setattr(buffer._obj, "ActiveProcesses", 0) or 1
+            ),
+        ), patch.object(
+            windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+        ), patch.object(
+            windows_job.kernel32, "CloseHandle", return_value=1
+        ):
+            supervisor.close()
+        self.assertEqual(supervisor.wait(process, 0), 0)
+        self.assertIsNone(supervisor._job)
+
     def test_close_retains_job_handle_when_descendants_cannot_be_verified_exited(self):
         supervisor = self.make_supervisor()
         self.launch_mocked_processes(supervisor, 1)
