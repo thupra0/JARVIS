@@ -12,7 +12,7 @@ from guardian.action_policy import (
     GuardianParameterKind,
     GuardianParameterRule,
 )
-from guardian.contracts import AuthenticatedExecutorConnection
+from guardian.contracts import AuditEventType, AuthenticatedExecutorConnection
 from guardian.controller import GuardianController
 from guardian.runtime import InMemoryActionRuntimeRegistry
 from guardian.windows_identity import WindowsPipePeerIdentity
@@ -260,6 +260,39 @@ class GuardianActionGatewayTests(unittest.TestCase):
         self.assertEqual(completed["body"]["status"], "SUCCEEDED")
         self.assertEqual(self.gateway.in_flight_request_ids, frozenset())
         self.assertEqual(self.controller._action_registry.in_flight_action_ids(), frozenset())
+
+    def test_audit_failure_does_not_acknowledge_or_drop_started_action(self):
+        authorization = self.authorize()
+        self.execute("action-001", authorization["body"]["capability"])
+
+        repository = self.controller._repository
+        original_commit = repository.commit
+
+        def fail_completion_audit(*, expected_revision, new_state, event):
+            if event.event_type is AuditEventType.ACTION_COMPLETED:
+                raise OSError("synthetic audit persistence failure")
+            return original_commit(
+                expected_revision=expected_revision,
+                new_state=new_state,
+                event=event,
+            )
+
+        repository.commit = fail_completion_audit
+        denied = self.complete("action-001")
+
+        self.assertEqual(denied["message_type"], "ACTION_DENIED")
+        self.assertEqual(
+            denied["body"]["reason_code"], "ACTION_COMPLETION_UNVERIFIED"
+        )
+        # The registry has observed the Executor's terminal claim, but the
+        # durable audit record failed. The gateway must not acknowledge success
+        # or discard its own unresolved lifecycle record.
+        self.assertEqual(
+            self.gateway.in_flight_request_ids, frozenset({"action-001"})
+        )
+        self.assertEqual(
+            self.controller.recovery_pending_action_ids, frozenset({"action-001"})
+        )
 
     def test_invalid_completion_proof_leaves_action_inflight(self):
         authorization = self.authorize()
