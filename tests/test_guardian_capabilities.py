@@ -149,6 +149,16 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
         self.assertEqual(self.policy.calls, 0)
 
+    def test_capability_ttl_is_clamped_to_session_expiry(self):
+        session = AuthenticatedExecutorConnection(
+            principal_id="executor-role-1",
+            connection_id="near-expiry-session",
+            expires_at_monotonic=self.clock.now + 2,
+        )
+        issued = self.ledger.issue(executor=session, request=self.request)
+        self.assertEqual(issued.decision, CapabilityIssueDecision.ISSUED)
+        self.assertEqual(issued.expires_at_monotonic, session.expires_at_monotonic)
+
     def test_executor_session_expiry_revokes_pending_capability_consumption(self):
         session = AuthenticatedExecutorConnection(
             principal_id="executor-role-1",
