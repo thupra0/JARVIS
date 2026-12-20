@@ -84,8 +84,9 @@ class GuardianController:
     - Missing/unreadable state leaves the controller FROZEN and unavailable.
     - A previously RUNNING/FROZEN record is persisted as FROZEN with a new
       epoch before any resume can be considered.
-    - A persisted DISENGAGING record remains DISENGAGING and cannot be
-      finalized after restart by this implementation.
+    - A persisted DISENGAGING record remains action-disabled in recovery-only
+      mode until recover_interrupted_shutdown() verifies human authorization,
+      complete independent recovery evidence and commits a new FROZEN runtime.
     - A persisted DISENGAGED record remains terminal for ordinary resume;
       only recover_disengaged() may move it to FROZEN after master auth and
       complete independent recovery evidence.
@@ -1513,7 +1514,7 @@ class GuardianController:
             if self._interrupted_shutdown:
                 return ShutdownVerificationResult(
                     ShutdownDecision.INCOMPLETE,
-                    "INTERRUPTED_SHUTDOWN_RECOVERY_NOT_IMPLEMENTED",
+                    "INTERRUPTED_SHUTDOWN_RECOVERY_REQUIRED",
                     snapshot,
                 )
             if not self._shutdown_start_ready:
