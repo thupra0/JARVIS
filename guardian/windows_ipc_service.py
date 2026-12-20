@@ -227,6 +227,7 @@ class GuardianExecutorPipeService:
         self._input_buffer_bytes = input_buffer_bytes
         self._output_buffer_bytes = output_buffer_bytes
         self._serve_lock = threading.Lock()
+        self._fatal_shutdown = threading.Event()
         self._peer_attempt_limiter = _PeerProcessAttemptLimiter()
 
     @classmethod
@@ -329,7 +330,7 @@ class GuardianExecutorPipeService:
             raise ValueError("retry_delay_seconds must be between 0.01 and 5")
         sessions_served = 0
         last_result = None
-        while not stop_event.is_set():
+        while not stop_event.is_set() and not self._fatal_shutdown.is_set():
             last_result = self.serve_next_connection(
                 timeout_ms=timeout_ms,
                 max_messages=max_messages,
@@ -374,6 +375,8 @@ class GuardianExecutorPipeService:
             raise ValueError("receive_timeout_ms must be between 1 and 120000")
         if stop_event is not None and not isinstance(stop_event, threading.Event):
             raise TypeError("stop_event must be a threading.Event or None")
+        if self._fatal_shutdown.is_set():
+            return GuardianIpcServiceResult(False, 0, "SERVICE_FATAL_WORKER_DRAIN")
 
         # RT-52/O4: a stopping service must not publish a fresh endpoint. The
         # handshake receives stop_event and makes pending native connect/read
@@ -383,6 +386,9 @@ class GuardianExecutorPipeService:
 
         if not self._serve_lock.acquire(blocking=False):
             return GuardianIpcServiceResult(False, 0, "SERVICE_SESSION_ALREADY_ACTIVE")
+        if self._fatal_shutdown.is_set():
+            self._serve_lock.release()
+            return GuardianIpcServiceResult(False, 0, "SERVICE_FATAL_WORKER_DRAIN")
 
         pipe_handle: int | None = None
         channel: GuardianExecutorChannel | None = None
@@ -540,6 +546,16 @@ class GuardianExecutorPipeService:
                     close_guardian_named_pipe(pipe_handle)
                 except Exception:
                     reason = "PIPE_CLOSE_FAILED"
+            if multiplexer is not None:
+                try:
+                    workers_stopped = multiplexer.wait_threads_stopped(timeout=5.0)
+                except Exception:
+                    workers_stopped = False
+                if not workers_stopped:
+                    self._fatal_shutdown.set()
+                    if stop_event is not None:
+                        stop_event.set()
+                    reason = "INBOUND_WORKERS_DID_NOT_STOP"
             self._serve_lock.release()
 
         return GuardianIpcServiceResult(accepted, processed, reason)
