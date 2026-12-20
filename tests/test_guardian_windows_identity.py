@@ -553,7 +553,8 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
             )
         self.assertEqual((handle, verified), (77, server))
         open_pipe.assert_called_once_with(
-            r"\\.\pipe\LOCAL\JARVIS.Guardian.test", timeout_ms=1234
+            r"\\.\pipe\LOCAL\JARVIS.Guardian.test",
+            timeout_ms=1234, stop_event=None,
         )
         verify_server.assert_called_once_with(77, expected)
 
