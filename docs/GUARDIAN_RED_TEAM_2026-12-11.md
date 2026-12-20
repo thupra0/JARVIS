@@ -980,6 +980,6 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Fix:** Query and validate the action registry before recovery authentication/evidence collection and again immediately before committing the new FROZEN runtime. Any in-flight entry or registry failure blocks recovery. The existing master recovery password remains limited to DISENGAGED → FROZEN and does not open the action gate.
 
-**Regression:** tests cover a stranded in-flight entry with no unresolved marker, an unavailable registry, and an in-flight entry appearing during evidence collection. Exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840`; hosted CI pending.
+**Regression:** tests cover a stranded in-flight entry with no unresolved marker, an unavailable registry, and an in-flight entry appearing during evidence collection. Exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840` passed hosted Windows safety-core run [50611157485](https://github.com/thupra0/JARVIS/actions/runs/50611157485): 12/12 jobs, Python 3.11–3.14 × 3, 877 full-suite tests per job. Full-history secret scan [50611157544](https://github.com/thupra0/JARVIS/actions/runs/50611157544) passed.
 
 **Remaining:** the action registry and recovery coordinator remain reference components. Protected credential storage, durable attempt guard, independent worker/descendant/handle evidence, anti-rollback, production service integration and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
