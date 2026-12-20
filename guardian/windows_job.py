@@ -915,11 +915,26 @@ class WindowsJobSupervisor:
         # calls must never wait on and CloseHandle() the same retained HANDLE.
         with self._lock:
             self._closed = True
+            cleanup_deadline = time.monotonic() + 10.0
             if self._job:
+                # Never drop the only Job Object handle while descendants may
+                # still be active. Terminate, query the kernel's total active
+                # count (including untracked descendants), and close only
+                # after the count reaches zero. A failed query/wait preserves
+                # the handle so a later close() can retry.
+                active_processes = self._query_active_process_count_locked()
+                if active_processes:
+                    _check(
+                        kernel32.TerminateJobObject(self._job, 1),
+                        "TerminateJobObject(close)",
+                    )
+                    if not self._wait_for_job_empty_locked(cleanup_deadline):
+                        raise RuntimeError(
+                            "Job Object still has active processes; supervisor handle retained"
+                        )
                 _check(kernel32.CloseHandle(self._job), "CloseHandle(Job Object)")
                 self._job = None
 
-            cleanup_deadline = time.monotonic() + 10.0
             unresolved = []
             for process in tuple(self._processes.values()):
                 remaining_ms = max(
