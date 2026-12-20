@@ -3,10 +3,11 @@
 Guardian validates proposals and owns the action state machine. It never owns or
 calls an Executor operation handler. The Executor must wait for ACTION_STARTED
 before invoking its local read-only handler, then send a single completion
-attestation. Completion claims are not a cryptographic proof of arbitrary
-side-effect termination; the initial registry therefore admits READ_ONLY and
-IDEMPOTENT operations only. Unresolved STARTED actions remain visible to
-Guardian shutdown/recovery.
+attestation. Only SUCCEEDED is accepted as a terminal completion; every
+non-success status leaves the STARTED action unresolved. Completion claims are
+not a cryptographic proof of arbitrary side-effect termination; the initial
+registry therefore admits READ_ONLY and IDEMPOTENT operations only. Unresolved
+STARTED actions remain visible to Guardian shutdown/recovery.
 """
 from __future__ import annotations
 
