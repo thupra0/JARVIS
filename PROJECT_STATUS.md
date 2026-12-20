@@ -11,7 +11,7 @@
 - Microsoft documents that a pipe instance can be disconnected and reconnected using `DisconnectNamedPipe` followed by `ConnectNamedPipe`; retaining one first-instance handle is a candidate for O2, not an implemented fix.
 - Claude's handoff records that ARCHITECTURE.md was read after implementation, contrary to the read-first rule. ChatGPT has now independently read the current architecture and found no conflict with RT-50/51/52; the process deviation remains recorded.
 
-See `docs/GUARDIAN_RED_TEAM_2026-12-11.md` for the detailed independent review. No service installation, elevation, protected action, local Windows test or main-branch change occurred.
+Prepared `docs/GUARDIAN_IPC_AVAILABILITY_NATIVE_TEST_PLAN_2026-12-20.md` as a proposed, owner-gated sequence for native flood, squatting, starvation, FREEZE and persistent-handle tests. It is a plan only, not approval or test evidence. See `docs/GUARDIAN_RED_TEAM_2026-12-11.md` for the detailed independent review. No service installation, elevation, protected action, local Windows test or main-branch change occurred.
 
 ---
 
