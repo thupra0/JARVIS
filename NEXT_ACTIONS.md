@@ -22,8 +22,13 @@ This is the execution queue, not approval to perform gated actions. Continue saf
 This section supersedes earlier OPEN design-question wording where the same issue is covered. The full selected policies and remaining gates are in docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md. Design decisions do not constitute production approval or native test approval.
 
 ### P0 — Implement selected Guardian design policies
-- [ ] Implement the one-hour absolute authenticated IPC session lifetime, fresh OS-authenticated reconnect/HMAC handshake, grant revocation and ambiguous in-flight preservation.
-- [ ] Add regression tests for expiry during idle, active request, pre-STARTED request, in-flight side effect, disconnect and reconnect.
+- [x] Implement one-hour absolute IPC session enforcement in the Guardian/Executor multiplexer; clamp reads, writes and request waits; reject frames and queued dispatch after expiry.
+- [x] Bind a Guardian-created monotonic session expiry to the authenticated Executor connection; cap capability TTL and reject issue/consume, RESERVED-to-STARTED and Executor completion receipts after expiry.
+- [x] Add a sequential Guardian IPC accept loop with bounded retry delay and stop-event handling; it does not install or register the SCM service.
+- [x] Add regression tests for capped receive deadlines, activity not extending the lifetime, post-expiry request rejection, capability expiry, and session expiry at STARTED/completion boundaries.
+- [ ] Obtain a passing hosted Windows matrix for the current branch head; the replacement run is pending. The initial run exposed a timeout-classification edge, which was corrected.
+- [ ] Integrate explicit client-process/session recreation after expiry without retrying old actions; preserve outcome-unknown started actions for independent reconciliation.
+- [ ] Implement trusted reconciliation for already-STARTED actions after session loss; an expired Executor completion receipt is intentionally rejected.
 - [ ] Implement exact one-use grant binding to Executor process/role + connection, request, operation/schema, canonical target/parameters, runtime, epoch and expiry; preserve atomic STARTED/FREEZE ordering.
 - [ ] Implement Guardian-verified nonce-bound Windows Hello challenge/assertion for RESUME and DISENGAGE; no fallback to the DISENGAGED master recovery password.
 - [ ] Implement typed DISENGAGE confirmation phrase, 60-second expiry and stale/repeated-FREEZE invalidation before irreversible DISENGAGING.
