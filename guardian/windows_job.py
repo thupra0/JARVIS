@@ -833,6 +833,36 @@ class WindowsJobSupervisor:
             )
             return int(code.value)
 
+    def _query_active_process_count_locked(self) -> int:
+        """Return the Job Object's total active process count, including descendants."""
+        if not self._job:
+            raise RuntimeError("Job Object handle is unavailable for accounting")
+        info = JOB_BASIC_ACCOUNTING_INFORMATION()
+        _check(
+            kernel32.QueryInformationJobObject(
+                self._job,
+                JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION,
+                ctypes.byref(info),
+                ctypes.sizeof(info),
+                None,
+            ),
+            "QueryInformationJobObject(BasicAccountingInformation)",
+        )
+        active = int(info.ActiveProcesses)
+        if active > self._max_job_processes:
+            raise RuntimeError("Job Object active-process count exceeded its configured limit")
+        return active
+
+    def _wait_for_job_empty_locked(self, deadline: float) -> bool:
+        """Wait for every process in the job, including untracked descendants, to exit."""
+        while True:
+            if self._query_active_process_count_locked() == 0:
+                return True
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            time.sleep(min(0.05, remaining))
+
     def terminate_all(self, exit_code: int = 1, timeout_ms: int = 10000) -> bool:
         if type(exit_code) is not int or not 0 <= exit_code <= 0xFFFFFFFF:
             raise ValueError("exit_code must be an unsigned 32-bit integer")
