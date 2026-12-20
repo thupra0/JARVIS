@@ -214,6 +214,9 @@ This approval selects the transport candidate only. It does not approve producti
 
 **Policy selected under owner delegation (2026-12-20):** bind to exact authenticated Executor process and connection, request/action ID, operation/schema, canonical target/parameters, Guardian runtime, state epoch, expiry and one-use ID. Consume atomically before STARTED/side effect. Never automatically retry an ambiguous action; reconcile with trusted evidence. Implementation and acceptance remain open.
 
+**Reference implementation update (2026-12-20):** the capability ledger already binds each one-use grant to principal ID, connection ID, request ID, operation ID, canonical action digest, Guardian runtime, state epoch and monotonic expiry; consumption/reservation is serialized before STARTED and the Executor client consumes its copy before sending, so no retry is possible after an ambiguous send. The Windows IPC handshake now derives the versioned Executor principal ID from the OS-verified user/AppContainer SIDs, integrity, AppContainer flag, PID, process-creation time and session ID. The connection ID remains independently random per session. Hosted Windows run `50591946174` passed 12/12 jobs, including the new process-identity binding tests and 797 full-suite tests per job. **Production identity provisioning, installed-service/Session 0 acceptance, handle duplication/inheritance analysis and the full zero-side-effect matrix remain open.**
+
+
 ### F5. Human authentication and emergency UI
 
 **Policy selected under owner delegation (2026-12-20):** Windows Hello with a fresh nonce-bound Guardian-verifiable assertion for normal RESUME and DISENGAGE authentication; DISENGAGE additionally requires the exact typed phrase DISENGAGE JARVIS and a 60-second pre-transition confirmation expiry. The DISENGAGED master recovery password remains exclusive to DISENGAGED recovery. Implementation remains open.
