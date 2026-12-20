@@ -203,3 +203,5 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 See `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md` for the latest source inventory and production-gap review. The retained recovery-password tests predate this checkpoint; no duplicate test module is retained. The owner must run local Windows 11 acceptance commands and approve separately gated machine-level actions. No production service installation, administrator elevation, protected-action enablement, real desktop automation or ERP access is authorised by this worklist.
 
 - [x] Verify previous IPC reader/handler workers exit before accepting another Executor session; latch fatal shutdown if five-second drain fails (RT-64). Hosted run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605) passed 12/12 jobs with 884 full-suite tests per job; full-history scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed.
+
+- [x] Revoke the old Executor connection before teardown; fail-stop the service on revocation/detach/close/worker-drain errors; require confirmed initial freeze before session readiness (RT-65; hosted CI pending).
