@@ -93,6 +93,10 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             buffer._obj.ActiveProcesses = 0
             return 1
 
+        def get_exit_code(handle, buffer):
+            buffer._obj.value = 0
+            return 1
+
         query_patch = patch.object(
             windows_job.kernel32,
             "QueryInformationJobObject",
@@ -100,6 +104,11 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
         )
         query_patch.start()
         self.addCleanup(query_patch.stop)
+        exit_code_patch = patch.object(
+            windows_job.kernel32, "GetExitCodeProcess", side_effect=get_exit_code
+        )
+        exit_code_patch.start()
+        self.addCleanup(exit_code_patch.stop)
         with patch.object(
             windows_job.kernel32, "CreateJobObjectW", return_value=101
         ), patch.object(
