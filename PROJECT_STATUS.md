@@ -233,3 +233,14 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Added regression tests proving the principal digest changes when the process instance, user/AppContainer SID, integrity, AppContainer flag or session changes, and rejects missing process-instance identity.
 - Hosted Windows safety-core run [50591946174](https://github.com/thupra0/JARVIS/actions/runs/50591946174): **12/12 jobs passed**, Python 3.11–3.14 × 3; **797 full-suite tests per job**. Focused authenticated Windows IPC handshake tests passed.
 - This closes the reference capability-binding implementation gap, not production acceptance. Installed-service/Session 0 identity provisioning, HMAC key provisioning/rotation, handle duplication/inheritance review and the full zero-side-effect matrix remain open.
+
+
+## 2026-12-20 — Per-operation FREEZE cancellation contract
+
+- `executor/registry.py` now defines `CancellationContract` and requires every registered `OperationSpec` to supply one. Missing or `UNSUPPORTED` contracts are rejected.
+- Each contract requires a cancellation mode, one or more unique named safe-point IDs, a positive maximum safe-point interval no greater than the operation timeout, and an explicit escalation mode.
+- `TERMINATE_CONTAINED_JOB` is allowed only when the operation declares `CONTAINED_PROCESS`; contained operations may also choose cooperative-only cancellation.
+- Every contract requires terminal evidence, preserves outcome-unknown on timeout, and cannot claim rollback.
+- `ValidatedOperationProposal` carries the contract for downstream enforcement. The default operation registry remains empty.
+- Hosted Windows safety-core run [50593150456](https://github.com/thupra0/JARVIS/actions/runs/50593150456): **12/12 jobs passed**, Python 3.11–3.14 × 3; **803 full-suite tests per job**.
+- This is registry-level metadata/validation, not runtime enforcement. The dispatcher does not yet enforce named safe points or measured maximum latency, and no real operation is enabled. Per-operation runtime enforcement, Guardian FREEZE integration and independent terminal evidence remain open.
