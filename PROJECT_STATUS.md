@@ -199,3 +199,27 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - The matrix is hosted Windows CI, not the owner's HP laptop or an installed production Guardian service. The workflow's harness results do not prove SCM installation, Session 0 to interactive-session service IPC, production service DACLs, creator-death races, persistent pipe endpoint availability or same-user attacker resistance in the installed deployment.
 - Remaining blockers: integrated client-session recreation, trusted reconciliation of started actions after session loss, SCM service host/installation, interruptible native handshake waits, per-operation cancellation contracts/terminal evidence, authenticated persistence/key custody/anti-rollback, independent human review and owner Windows 11 acceptance.
 - Guardian remains NOT PRODUCTION-READY. Both primary acceptance goals remain open: validate all rules against real running production components and prove unauthorized actions cannot bypass Guardian with zero side effects.
+
+
+## 2026-12-20 — Job Object descendant accounting and shutdown windows
+
+### Implemented on `chatgpt-work`
+- `guardian/windows_job.py` now queries `QueryInformationJobObject(JobObjectBasicAccountingInformation)` and checks the kernel's `ActiveProcesses` count, including descendants.
+- Before interpreting the count, the supervisor waits for direct process handles to signal, captures their exit codes, closes those handles, and closes associated suspended/pending thread handles. Cached exit codes preserve the public `wait()` result after handle release.
+- A caller can perform the cooperative phase with `wait_for_graceful_exit()` (one shared maximum 15-second deadline; it never calls `TerminateJobObject`). The Guardian coordinator must send its cooperative stop request first.
+- `request_termination()` closes launch admission under the same lock as both launch paths, then signals the Job Object exactly once. `terminate_all()` verifies process/descendant exit with a maximum five-second deadline. `close()` shares the original termination deadline and cannot grant a second five-second extension.
+- Query failures, timeouts, unresolved process/thread handles and nonzero Job Object counts never count as success. The Job Object handle is retained for retry. Repeated graceful or termination calls cannot extend their respective deadlines.
+- Failed-launch processes outside the Job Object are separately terminated and waited. The hosted failure-path harness releases its independent observer handles before requiring the Job Object count to reach zero.
+
+### Tests and hosted evidence
+- Added reference tests for untracked descendants, accounting-query failure, transient accounting increments, process-handle release, launch-gate serialization, graceful-drain timeout, shared termination deadline and retryable cleanup.
+- Updated `tools/windows_job_harness/test_supervisor_adapter.py` and `tools/windows_job_harness/test_supervisor_failure_paths.py`.
+- Hosted Windows safety-core run [50590961010](https://github.com/thupra0/JARVIS/actions/runs/50590961010): **12/12 jobs passed**, Python 3.11–3.14, three repetitions each; **796 full-suite tests per job**. The real Job Object supervisor adapter, failure-path harness and AppContainer creation-time Job Object/DACL probe passed.
+- Full-history secret scan [50590961049](https://github.com/thupra0/JARVIS/actions/runs/50590961049) passed.
+
+### Remaining limits
+- This is reference-supervisor capability, not production Guardian service integration. `guardian/controller.py` still receives shutdown coordination/evidence through injected ports; the Windows Job Object supervisor is not wired into the installed SCM service.
+- The production coordinator must send cooperative stop, call `wait_for_graceful_exit()`, and only then escalate. It must keep Guardian DISENGAGING if any evidence is missing.
+- Creator-death races, independent handle theft/inheritance, breakaway and alternate process-creation routes, installed-service DACLs, Session 0 integration and owner Windows 11 acceptance remain open.
+- Hosted CI is not owner-laptop acceptance and does not approve local harness stages, native IPC A0–A8, service installation/elevation or protected actions.
+- No production operation was enabled; default Guardian/Executor registries remain empty. Guardian remains **NOT PRODUCTION-READY**.
