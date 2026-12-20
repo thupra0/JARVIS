@@ -315,10 +315,7 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             ):
                 self.assertFalse(supervisor.terminate_all(timeout_ms=0))
                 self.assertTrue(supervisor.terminate_all(timeout_ms=0))
-                terminate_job.assert_has_calls([
-                    unittest.mock.call(101, 1),
-                    unittest.mock.call(101, 1),
-                ])
+                terminate_job.assert_called_once_with(101, 1)
                 self.assertEqual(terminate_process.call_count, 2)
                 self.assertEqual(wait.call_args_list, [
                     unittest.mock.call(707, 0),
