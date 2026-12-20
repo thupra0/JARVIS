@@ -17,7 +17,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 ## Current evidence baseline
 
 - Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
-- Latest verified duplex IPC source/test snapshot: `80efb91813adddb748cb2ac521510b5315c627a4bba8ba116d1a466db1867ba6`.
+- Latest verified Guardian source/test snapshot: `51bc81b141112088ab353fb189748fc55cf0fd1cdc68e1775f5ea3fab9a341ab`.
 - GitHub Actions run [50531484011](https://github.com/thupra0/JARVIS/actions/runs/50531484011) validated that snapshot: **12/12 Windows/Python matrix jobs passed**, Python 3.11–3.14 with three repetitions each, **762 full-suite tests per job**, and **130 Guardian smoke tests per job**.
 - Focused IPC tests passed: control contract 12, coordinator adapter 19, multiplexer 16, service host 21, Windows identity 81, Executor client 17, Executor runtime 17, and Guardian↔Executor end-to-end 46.
 - Full-history secret scan [50531484008](https://github.com/thupra0/JARVIS/actions/runs/50531484008) scanned **2,253 commits** (about **3.96 MB**) and found no leaks.
@@ -25,6 +25,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 - Same-process pre-auth flood mitigation commit `aa631ca51eea065a7fa9915f035eaaf35fe03da0988e0bbe419fc43da1f56db4` passed safety-core run 1138: 12/12 jobs, 754 full-suite tests and 130 Guardian smoke tests per job. Full-history secret scan run 225 succeeded: 2,210 commits scanned (about 3.91 MB), no leaks.
 - The aggregate process-churn budget, exact-Executor exemption, exited-peer accounting and first-instance collision fail-closed test passed in safety-core run 1160 (12/12 jobs, 762 full-suite tests and 130 Guardian smoke tests per job).
 - Hosted CI is evidence for the tested prototype paths only. It is not owner-laptop acceptance, production service installation, real Session 0 integration, key provisioning, or proof of complete same-user malware resistance.
+- Latest hosted Windows safety-core run [50590961010](https://github.com/thupra0/JARVIS/actions/runs/50590961010) passed 12/12 jobs (Python 3.11–3.14 × 3), **796 full-suite tests per job**, including the real Job Object supervisor adapter, failure-path harness and AppContainer creation-time Job Object/DACL probe. Full-history secret scan [50590961049](https://github.com/thupra0/JARVIS/actions/runs/50590961049) passed.
 - Operational readiness: **NOT PRODUCTION-READY** for real desktop automation or ERP access.
 
 ---
@@ -93,17 +94,19 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 **Job Object groundwork exists • production isolation remains**
 
-- [x] Windows Job Object groundwork.
+- [x] Windows Job Object groundwork and standalone reference supervisor.
+- [x] Add Job Object `ActiveProcesses` accounting after reaping tracked process/thread handles; verify untracked descendants and retain the job handle on query/timeout failure.
+- [x] Add a one-shared-deadline 15-second cooperative drain and 5-second post-termination evidence phase; close launch admission under the same lock as both launch paths.
+- [x] Hosted Windows adapter, failure-path and AppContainer creation-time Job Object/DACL probes pass run 50590961010.
 - [x] Select distinct Core and Executor AppContainer identities as the owner-approved offline prototype direction (OWNER_REVIEW.md §F7).
+- [ ] Wire the supervisor into the production Guardian shutdown coordinator and installed SCM service.
+- [ ] Prove creator-death, external handle inheritance/theft, breakaway and alternate process-creation routes.
 - [ ] Prove the selected identities against the same-user attacker and complete production deployment/compatibility decisions.
-- [ ] Implement actual production process isolation.
-- [ ] Prevent unauthorised process access.
-- [ ] Implement hard cancellation and timeouts.
-- [ ] Contain child processes.
-- [ ] Prove Guardian can terminate misbehaving processes.
-- [ ] Test containment against malicious behaviour.
+- [ ] Implement actual production process isolation and per-operation cancellation.
+- [ ] Prove Guardian can terminate misbehaving workers through the installed production service on owner Windows 11.
+- [ ] Test containment against the complete same-user malicious-behaviour matrix.
 
-**Evidence / boundary:** the owner approved distinct Core and Executor AppContainer identities for offline prototyping only. A Windows launch prototype uses suspended creation, explicit process/thread DACLs, creation-time Job Object assignment and token checks before resume. Hosted probes deny the specific tested process/thread rights. This is not a full same-user malware isolation proof. Core/Executor production identity deployment, descendant accounting, creator-death windows, handle duplication/inheritance/theft, hard cancellation and production termination evidence remain open. No three-service topology or broad broker architecture is approved.
+**Evidence / boundary:** the owner approved distinct Core and Executor AppContainer identities for offline prototyping only. The reference supervisor uses suspended creation, explicit process/thread DACLs, creation-time Job Object assignment and token checks before resume. It now verifies the kernel Job Object active-process count after releasing its own direct process/thread handles; caller-owned observer handles must also be released before a zero count can be expected. A nonzero count, failed query or unresolved handle is never treated as success. Hosted Windows run 50590961010 passed the adapter, failure-path and AppContainer creation-time Job Object/DACL probes. This is not a full same-user malware isolation proof or production Guardian integration. Creator-death windows, external handle duplication/inheritance/theft, breakaway/WMI/alternate creation routes, production coordinator wiring, hard cancellation and owner Windows 11 acceptance remain open. No three-service topology or broad broker architecture is approved.
 
 # 6. Permanent security records
 
