@@ -309,6 +309,6 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 
 - The generic authenticated multiplexer now has a configurable inbound worker count (default four). The Guardian service explicitly uses one worker so the per-connection ACTION_AUTHORIZE/EXECUTE/ABORT/COMPLETE lifecycle is processed in FIFO order. Control response correlation remains in the independent receive thread.
 - Regression coverage proves a second inbound handler cannot overtake a blocked first handler and asserts the service configures one worker.
-- Hosted Windows safety-core run [50606149751](https://github.com/thupra0/JARVIS/actions/runs/50606149751) passed 12/12 jobs, Python 3.11–3.14 × 3, with 869 full-suite tests per job; compileall and existing Job Object/AppContainer harness stages passed.
+- Final hosted Windows safety-core run [50606454318](https://github.com/thupra0/JARVIS/actions/runs/50606454318) passed 12/12 jobs, Python 3.11–3.14 × 3, with 869 full-suite tests per job; compileall and existing Job Object/AppContainer harness stages passed. The ordered-dispatch regression waits for both frames to be received before asserting handler order.
 - Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
 - Native owner-machine IPC ordering, same-user flood, endpoint squatting, service stop-race and installed SCM acceptance remain open. No local machine tests or service installation were performed; Guardian remains NOT PRODUCTION-READY.
