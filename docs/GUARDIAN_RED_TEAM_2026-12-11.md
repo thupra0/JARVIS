@@ -752,3 +752,38 @@ Environment: Linux 6.18.44, Python 3.11.18, 3.12.3, 3.13.18 (3.14 not available 
 - A later documentation-only commit that records this evidence was pushed after this run; its own workflow result had not been inspected when this section was written.
 
 **Operational verdict: NOT PRODUCTION-READY.** These are mocked-transport fixes. No native flood, squatting, cross-process, Session 0, logon-SID, installed-service, owner Windows 11 or independent-review gate was closed.
+
+## Independent ChatGPT review — 2026-12-20
+
+**Review scope:** read-only independent review of Claude's RT-50/RT-51/RT-52 commit and handoff on `chatgpt-work`. Code/test commit: `81dd0c7c4145515e4c739d2e438192946b17aaee150595a6c710bfea64a80f48`. Documentation commit: `9fac2c20e631299f468aeb0d69cf7c0f52abb29bda080f1b753c67a34e986c16`. The branch contains the handoff document on top of the documentation commit.
+
+**Files independently inspected:** `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md`, `SESSION_LOG.md`, `CLAUDE_TO_CHATGPT_HANDOFF.md`, `guardian/windows_ipc_service.py`, `guardian/windows_ipc.py`, `guardian/windows_identity.py`, `ipc/multiplexer.py`, `executor/windows_client.py`, `tests/test_guardian_windows_ipc_service.py`, `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`, this red-team report, and `.github/workflows/guardian-policy-tests.yml`.
+
+### Independent review result
+
+- The current service source matches the RT-50/51/52 test expectations on static inspection. RT-50 now distinguishes endpoint-creation failure and exact native timeout codes from peer-authentication failures while remaining fail-closed.
+- RT-51 now resets the service backstop when the multiplexer receives another valid message. The multiplexer independently enforces the per-read idle timeout and a bounded inbound-message count. The change removes the unintended fixed wall-clock cutoff, but it does not define an absolute session lifetime or key-rotation policy.
+- RT-52 returns before endpoint creation when the stop event is already set. It does not interrupt an in-progress native connect/read/HELLO sequence; O4 remains open.
+- No additional RT-50/51/52 code defect was confirmed in this read-only review. This is not a full security audit or native Windows acceptance.
+
+### Verification status
+
+- GitHub Actions run 1160 (run ID `50531484011`) is verified as 12/12 Windows matrix jobs successful, with 762 full-suite tests per job. It ran on commit `80efb91813adddb748cb2ac521510b5315c627a4bba8ba116d1a466db1867ba6`, before RT-50/51/52.
+- No workflow run or commit status was returned for code/test commit `81dd0c7` or documentation commit `9fac2c2`. Therefore hosted Windows CI for RT-50/51/52 is **not verified**. Run 1160 must not be presented as verification of these changes.
+- Claude's handoff reports 29 focused service tests passing on Linux Python 3.11–3.13, plus repeated runs and compileall. It reports 750 full-suite tests per interpreter with 7 pre-existing Windows-only import errors and 9 skips. These are contributor-reported results, not tests independently run in this review.
+- No native named-pipe flood, endpoint-squatting, cross-process, Session 0, or owner-laptop Windows 11 test was performed by ChatGPT.
+
+### Owner / production gates retained
+
+1. **RT-51 / O5:** owner review is required for absolute session lifetime and HMAC key rotation/rekey semantics. The default 512-message cap bounds message count, not wall-clock lifetime; a peer can keep a session alive by sending valid traffic before each idle timeout. No policy is inferred.
+2. **O1/O2/O6:** no production accept loop exists in the inspected service adapter. The server closes and recreates its first-instance pipe after each session, leaving a name-availability/recreation window. Native sustained flood, process churn, endpoint squatting, slow-client starvation, FREEZE latency and legitimate Executor connection success remain unverified.
+3. **O3:** `ExecutorGuardianClient.connect()` is single-shot and permanently closes the client after a connection failure. Reconnect versus process restart remains an open design decision.
+4. **O4:** a stop request during native handshake waits is not promptly interruptible; bounded sequential waits can delay service stop.
+5. **O7:** the current pipe DACL includes the Executor user SID for data I/O. Same-user non-AppContainer processes can reach the connection path and are rejected by preflight; this is still an availability exposure, not proof of endpoint isolation.
+6. No service installation, elevation, production key provisioning, protected action, real ERP access or merge to `main` is authorized by this review.
+
+**O2 design note:** Microsoft documents that the server must call `DisconnectNamedPipe` before reconnecting the same instance, and that `ConnectNamedPipe` can accept a new client on a previously used instance. Reusing one held first-instance handle is therefore a candidate to evaluate for eliminating the pipe-name disappearance window, not an implemented or accepted fix. See [DisconnectNamedPipe](https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-disconnectnamedpipe), [ConnectNamedPipe](https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-connectnamedpipe), and [Named Pipe Operations](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-operations).
+
+**Process note:** Claude's handoff records that `ARCHITECTURE.md` was read after implementation rather than before, contrary to the project read-first rule. ChatGPT has now independently read the current architecture and found no conflict with RT-50/51/52; the process deviation remains recorded.
+
+**Verdict:** RT-50/51/52 are committed prototype-level fixes with Linux mocked-transport evidence reported by Claude. Hosted Windows verification for these commits and all native availability acceptance remain open. Guardian remains **NOT PRODUCTION-READY**.
