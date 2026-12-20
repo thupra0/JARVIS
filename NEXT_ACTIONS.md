@@ -632,3 +632,13 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Prevent subsequent `serve_next_connection` calls on that service instance after a failed drain.
 - [x] Add regressions for a blocked inbound handler, later worker drain, and service refusal to accept another session after a worker-drain timeout.
 - [x] Final hosted Windows safety-core run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605) passed 12/12 jobs, Python 3.11–3.14 × 3, with 884 full-suite tests per job; multiplexer drain and service fatal-stop tests passed. Full-history secret scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed. [ ] Native integrated service acceptance remains open.
+
+
+## 2026-12-20 — RT-65 session cleanup ordering and fatal cleanup failures
+
+- [x] Revoke the old authenticated Executor connection before multiplexer/channel teardown so queued handlers cannot begin new protected operations after session shutdown starts.
+- [x] Require the initial RUNNING → FROZEN transition to report `applied=True` before continuing session setup; failed freeze aborts the session.
+- [x] Catch detach, multiplexer close, channel close, pipe close, state-read and connection-revocation failures independently so one cleanup error cannot skip later cleanup or leak the service lock.
+- [x] Latch fatal shutdown and set the service stop event on any cleanup failure; refuse later sessions on that service instance.
+- [x] On connection-revocation failure, attempt a local Guardian freeze while the coordinator is still attached, then close the session.
+- [ ] Hosted CI for exact code/test checkpoint `3379a71eb194dfdd9f8c2cb19b9ec8fca03c3211533cf632e75de2e1d7f3ed58` and native SCM/service acceptance remain open.
