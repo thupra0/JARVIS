@@ -1011,3 +1011,16 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 **Regression:** tests cover a blocked handler, a later successful drain, and service refusal to create a second endpoint after a drain timeout. The final code/test checkpoint `7170f0cb3b42debccfa8e1894c471fb8603bccba905286bbbc4075a9bbbc5c15` passed hosted Windows safety-core run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605): 12/12 jobs, Python 3.11–3.14 × 3, 884 full-suite tests per job. Full-history secret scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed. Earlier CI failures were test-fixture corrections, not suppressed.
 
 **Remaining:** an uncooperative Python handler cannot be forcibly stopped; the process-level supervisor and production service lifecycle must handle that case. Native SCM acceptance, same-user flood tests and owner Windows 11 validation remain open.
+
+
+## RT-65 — Session cleanup ordering and failure handling could leave stale authority
+
+**Severity: High (authorization lifecycle / fail-closed cleanup). Status: Reference cleanup ordering and regression coverage implemented; hosted CI pending; production SCM acceptance OPEN.**
+
+**Finding:** The service closed/detached the multiplexer before revoking the old authenticated Executor connection. Handler workers already running could still reach the controller in that interval. In addition, an exception from coordinator detach could bypass later channel close and service-lock release; several cleanup failures did not disable subsequent accepts. New-session setup also ignored the result of the initial Guardian freeze.
+
+**Fix:** Revoke the old connection first. If revocation fails, attempt a local Guardian freeze while the coordinator remains attached. Then independently attempt coordinator detach, multiplexer close, channel/pipe close and bounded worker drain. Any cleanup failure latches fatal shutdown, sets the service stop event and blocks future accepts. Require the initial RUNNING → FROZEN transition to report `applied=True` before proceeding.
+
+**Regression:** tests cover connection-revocation failure, coordinator-detach failure with later cleanup still executed, and initial freeze failure. Exact checkpoint `3379a71eb194dfdd9f8c2cb19b9ec8fca03c3211533cf632e75de2e1d7f3ed58`; hosted CI pending.
+
+**Remaining:** native service process lifetime, SCM stop behavior, real pipe/worker race acceptance and owner Windows 11 validation remain open. Guardian remains NOT PRODUCTION-READY.
