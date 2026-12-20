@@ -443,6 +443,9 @@ class GuardianExecutorPipeService:
                         "ACTION_COMPLETE": {"ACTION_COMPLETED", "ACTION_DENIED"},
                     },
                     max_messages_per_connection=max_messages,
+                    # ACTION_AUTHORIZE/EXECUTE/COMPLETE are causally ordered on
+                    # this one authenticated connection; never race their handlers.
+                    max_inbound_workers=1,
                     default_timeout_ms=timeout_ms,
                     receive_timeout_ms=receive_timeout_ms,
                     max_connection_lifetime_seconds=DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS,
