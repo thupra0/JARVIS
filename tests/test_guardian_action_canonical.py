@@ -4,6 +4,7 @@ import unittest
 
 from executor.canonical import ActionEnvelope, canonical_action_bytes, canonical_action_digest
 from executor.registry import (
+    CancellationContract, CancellationEscalation, CancellationMode,
     OperationProposal,
     OperationRegistry,
     OperationRisk,
@@ -26,6 +27,10 @@ def registry():
         description="Synthetic read-only fixture", risk=OperationRisk.READ_ONLY,
         retry_policy=RetryPolicy.IDEMPOTENT, requires_human_approval=False,
         max_timeout_ms=5000, max_output_bytes=4096,
+        cancellation=CancellationContract(
+            CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE,
+            ("canonical_boundary",),
+        ),
         parameters=(
             ParameterRule("label", ParameterKind.STRING, min_length=1, max_length=80),
             ParameterRule("count", ParameterKind.INTEGER, min_integer=-10, max_integer=10),
