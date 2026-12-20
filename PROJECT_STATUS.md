@@ -170,3 +170,18 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - The scoped delegation does not authorize service installation/elevation, protected-action enablement, any individually gated native Windows test stage, ERP access, reviewer appointment, branch-protection changes or merge to main.
 - No source code or tests were modified. No local/native tests were run. No service was installed, no elevation was performed, no protected action was enabled and no main-branch change occurred.
 - Guardian remains NOT PRODUCTION-READY. Real running-component validation and zero-unauthorized-side-effect proof remain open.
+
+
+## 2026-12-20 — Guardian IPC session expiry and sequential accept-loop implementation
+
+- Implemented a one-hour absolute authenticated IPC session lifetime, independent of inbound activity and existing idle/message limits.
+- Enforced the deadline across multiplexer reads, writes, request waits, response dispatch and queued peer-request handling.
+- The Guardian Windows handshake now binds a server-created monotonic expiry to the authenticated Executor connection.
+- Capability issue/consume and the Guardian RESERVED-to-STARTED boundary reject expired sessions. Capability TTL is capped at the session expiry. Expired Executor completion receipts are rejected so started actions remain unresolved pending independent evidence.
+- Added a sequential GuardianExecutorPipeService.serve_forever() loop with bounded retry delay and stop-event handling. This is not SCM registration, installation or proof that native handshake waits are interruptible.
+- Added regression tests for expiry enforcement, non-refresh on activity, capability/session binding, STARTED races, expired completion receipts and service-loop stop/retry behaviour.
+- Code/test changes are on chatgpt-work; current documentation checkpoint follows code HEAD 122da82900e63cd85ef9d83b2f548a361808e50b43a0c63fbdfe97526fa44f5a.
+- Full-history secret scan run 50588527242 succeeded. Hosted Windows safety-core run 50588527420 was pending when this status was written. An earlier run exposed a receive-timeout classification edge; the implementation/test was corrected and the replacement run is pending. No passing result is claimed yet.
+- Client reconnection orchestration and independent reconciliation of already-STARTED actions remain incomplete. No automatic retry is introduced.
+- No local HP laptop test, native owner-machine pipe test, service installation, elevation, protected action or ERP access was performed. No main-branch change or merge occurred.
+- Guardian remains NOT PRODUCTION-READY. Both primary acceptance goals remain open: validate rules against real running production components and prove unauthorized actions cannot bypass Guardian with zero side effects.
