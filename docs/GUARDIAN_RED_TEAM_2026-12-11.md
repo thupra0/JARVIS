@@ -1015,12 +1015,23 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 ## RT-65 — Session cleanup ordering and failure handling could leave stale authority
 
-**Severity: High (authorization lifecycle / fail-closed cleanup). Status: Reference cleanup ordering and regression coverage implemented; hosted CI pending; production SCM acceptance OPEN.**
+**Severity: High (authorization lifecycle / fail-closed cleanup). Status: Reference cleanup ordering and regression coverage implemented; hosted Windows CI PASSED; production SCM acceptance OPEN.**
 
 **Finding:** The service closed/detached the multiplexer before revoking the old authenticated Executor connection. Handler workers already running could still reach the controller in that interval. In addition, an exception from coordinator detach could bypass later channel close and service-lock release; several cleanup failures did not disable subsequent accepts. New-session setup also ignored the result of the initial Guardian freeze.
 
 **Fix:** Revoke the old connection first. If revocation fails, attempt a local Guardian freeze while the coordinator remains attached. Then independently attempt coordinator detach, multiplexer close, channel/pipe close and bounded worker drain. Any cleanup failure latches fatal shutdown, sets the service stop event and blocks future accepts. Require the initial RUNNING → FROZEN transition to report `applied=True` before proceeding.
 
-**Regression:** tests cover connection-revocation failure, coordinator-detach failure with later cleanup still executed, and initial freeze failure. Exact checkpoint `3379a71eb194dfdd9f8c2cb19b9ec8fca03c3211533cf632e75de2e1d7f3ed58`; hosted CI pending.
+**Regression:** tests cover connection-revocation failure, coordinator-detach failure with later cleanup still executed, and initial freeze failure. Corrected checkpoint `e8c5421aa9e8e96b2e505ccb82001ecd93c206f68e7ad3589c996159730473a8` passed hosted Windows safety-core run [50614415251](https://github.com/thupra0/JARVIS/actions/runs/50614415251): 12/12 jobs, Python 3.11–3.14 × 3, 887 full-suite tests per job. Full-history secret scan [50614415240](https://github.com/thupra0/JARVIS/actions/runs/50614415240) passed.
 
 **Remaining:** native service process lifetime, SCM stop behavior, real pipe/worker race acceptance and owner Windows 11 validation remain open. Guardian remains NOT PRODUCTION-READY.
+
+
+## RT-66 — Partial multiplexer thread startup could leak workers
+
+**Severity: Medium (resource exhaustion / lifecycle cleanup). Status: Constructor cleanup and regression implemented; hosted CI pending.**
+
+**Finding:** The multiplexer started worker threads sequentially and then started its reader. If a later `Thread.start()` raised, earlier daemon workers could remain waiting on an object whose constructor failed, leaving the service without a multiplexer reference to drain them.
+
+**Fix:** Track successfully started threads; on startup failure mark the partial object closed, signal closure, close the channel, join every started thread within a bounded second, then re-raise.
+
+**Regression:** force the second worker start to fail and verify the first worker exits and the channel closes. Exact checkpoint `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3`; hosted CI pending.
