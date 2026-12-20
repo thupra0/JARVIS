@@ -706,7 +706,7 @@ This is reference-path synchronization plus mocked I/O tests. It does not prove 
 
 ### Regression
 - `tests/test_disengaged_recovery.py`: cover an in-flight entry with an empty unresolved marker, registry failure, and a new in-flight entry injected during evidence collection.
-- Exact code/test commit: `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840`. Hosted Windows CI and full-history scan were pending at this checkpoint.
+- Exact code/test commit: `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840`. Hosted Windows safety-core run [50611157485](https://github.com/thupra0/JARVIS/actions/runs/50611157485) passed 12/12 jobs, Python 3.11–3.14 × 3, with 877 full-suite tests per job; full-history secret scan [50611157544](https://github.com/thupra0/JARVIS/actions/runs/50611157544) passed. The documentation-updated branch checkpoint's full-history scan [50611274965](https://github.com/thupra0/JARVIS/actions/runs/50611274965) also passed.
 
 ### Limits
 The action registry is still an in-process reference component; the production trusted evidence coordinator, protected state/key custody, durable attempt guard and Windows 11 acceptance are unimplemented. Guardian remains NOT PRODUCTION-READY.
