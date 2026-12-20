@@ -263,3 +263,13 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Only complete evidence permits an atomic transition to a **new FROZEN runtime** at the next epoch. Startup recovery remains required and the action gate remains closed; a separate fresh RESUME authorization is still required. DISENGAGED master-password recovery remains a separate path.
 - Hosted Windows safety-core run [50594175934](https://github.com/thupra0/JARVIS/actions/runs/50594175934): **12/12 jobs passed**, Python 3.11–3.14 × 3; **813 full-suite tests per job**, including eight new interrupted-shutdown recovery tests.
 - This is a reference state machine only. Production Windows Hello authorizer, process/descendant evidence provider, anti-rollback/key custody, session/capability revocation integration, owner Windows 11 acceptance and independent review remain open.
+
+
+## 2026-12-20 — Absolute authenticated IPC session lifetime
+
+- The authenticated multiplexer enforces a **one-hour absolute connection lifetime** (not refreshed by traffic) in addition to idle timeout and bounded message/request counts. The Windows service and Executor client both use the same one-hour default.
+- Expiry closes the channel and fails pending requests; the sequential Guardian service loop accepts a fresh connection and performs a new OS peer-identity + HMAC handshake. No in-session rekey or automatic action retry is used.
+- On disconnect, the action gateway removes pending pre-STARTED requests and revokes unused grants for that exact connection. Work that crossed STARTED remains in-flight for trusted reconciliation and is never automatically retried.
+- A new Executor session does not inherit prior readiness; the service synchronizes or re-freezes Guardian before protected actions.
+- Hosted Windows run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 jobs and 813 full-suite tests per job, including absolute lifetime expiry/non-refresh and sequential service-loop tests.
+- Remaining gaps: production HMAC key provisioning/rotation, integrated client-process recreation, durable reconciliation of already-STARTED actions, SCM service hosting, interruptible native handshake waits, first-instance pipe availability window, and owner Windows 11 acceptance.
