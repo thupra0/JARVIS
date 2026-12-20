@@ -61,7 +61,7 @@ def _executor_principal_id(identity: WindowsPipePeerIdentity) -> str:
     fields = (
         "executor-principal-v1",
         identity.user_sid,
-        "" if identity.appcontainer_sid is None else identity.appcontainer_sid,
+        identity.appcontainer_sid,
         str(identity.integrity_rid),
         "1" if identity.is_appcontainer else "0",
         str(identity.process_id),
