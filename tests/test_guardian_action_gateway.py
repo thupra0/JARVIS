@@ -384,6 +384,30 @@ class GuardianActionGatewayTests(unittest.TestCase):
         self.assertEqual(bad_digest["body"]["reason_code"], "INVALID_COMPLETION_RECEIPT")
         self.assertEqual(self.gateway.in_flight_request_ids, frozenset({"action-001"}))
 
+    def test_non_success_terminal_status_keeps_started_action_unresolved(self):
+        authorization = self.authorize()
+        self.execute("action-001", authorization["body"]["capability"])
+
+        for status in ("HANDLER_FAILED", "CANCELLED", "TIMED_OUT", "OUTPUT_LIMIT_EXCEEDED"):
+            denied = self.complete("action-001", status=status)
+            self.assertEqual(denied["message_type"], "ACTION_DENIED")
+            self.assertEqual(
+                denied["body"]["reason_code"],
+                "ACTION_COMPLETION_OUTCOME_UNKNOWN",
+            )
+            self.assertEqual(self.gateway.in_flight_request_ids, frozenset({"action-001"}))
+            self.assertEqual(
+                self.controller._action_registry.in_flight_action_ids(),
+                frozenset({"action-001"}),
+            )
+
+        self.gateway.drop_connection(self.connection)
+        self.assertEqual(self.gateway.in_flight_request_ids, frozenset({"action-001"}))
+        self.assertEqual(
+            self.controller._action_registry.in_flight_action_ids(),
+            frozenset({"action-001"}),
+        )
+
     def test_concurrent_duplicate_completion_can_close_action_only_once(self):
         authorization = self.authorize()
         self.execute("action-001", authorization["body"]["capability"])
