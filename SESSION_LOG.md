@@ -621,3 +621,34 @@ The Microsoft API contract says GetNamedPipeClientProcessId returns zero on fail
 ### Limits
 - The new tests mock Windows APIs. They do not prove that a real same-user process can induce each failure or that the live service resists sustained connect/disconnect floods.
 - Native connection churn, endpoint squatting, service restart availability, installed SCM service and owner Windows 11 acceptance remain open. No production readiness, service installation, protected action or main merge is implied.
+
+## 2026-12-20 — Guardian IPC inbound action ordering (RT-59)
+
+### Finding
+The authenticated multiplexer had a FIFO inbound queue but dispatched it to four workers. Queue order does not guarantee handler execution order: a later ACTION_EXECUTE could acquire the gateway lock before an earlier ACTION_AUTHORIZE handler had finished. This would normally produce a denial/orphaned pending grant rather than an unauthorized action, but it makes the action lifecycle nondeterministic and can break ACTION_AUTHORIZE → ACTION_EXECUTE or ACTION_EXECUTE → ACTION_ABORT ordering.
+
+### Fix
+- `ipc/multiplexer.py`: added a validated `max_inbound_workers` constructor setting (1–16), defaulting to four so generic parallel consumers retain their existing behavior.
+- `guardian/windows_ipc_service.py`: the Guardian service now sets `max_inbound_workers=1`. This serializes all inbound action lifecycle handlers for the one authenticated Executor connection. Correlated CONTROL_FREEZE/RESUME/SHUTDOWN responses remain processed by the independent reader thread.
+- `ARCHITECTURE.md` and `docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md`: clarified the generic worker-pool behavior and Guardian's ordered action channel.
+
+### Regression
+- `tests/test_ipc_multiplexer.py`: `test_single_inbound_worker_preserves_request_order` blocks the first handler, queues a second request, and verifies the second handler cannot start until the first is released.
+- `tests/test_guardian_windows_ipc_service.py`: asserts the Guardian service configures one inbound worker.
+
+### Exact commits
+- `39ffe65a6cc770569493b33e9d9dd1818d7d2ce0f2888baa2f266b9d3c099261` — configurable inbound worker count.
+- `127c5b1305600f07ae77d0f7192432d44eab57a746332bcfd50640475e1ee886` — Guardian service single-worker dispatch.
+- `20fdd1257ecb3e7eee35ea549d76e46e616d8fe12e4a78f5fd26b7e08281ff84` — ordered dispatch regression.
+- `bdfac77d1827e33c8b0d7b85f7a92cfb66189a86e77a06418d264861a6de4e04` — service configuration assertion.
+- `fb68c386d4c683d0e4a02d1b12a5755f937d68cbac0b8041a90b1e99040b29d0` — architecture update.
+- `5e4d796a5b6087f272236c921805853a320acd65ce4455ba75770e1c639584c1` — transport ADR update.
+
+### Hosted evidence
+- Safety-core run [50606149751](https://github.com/thupra0/JARVIS/actions/runs/50606149751): 12/12 Windows jobs passed, Python 3.11–3.14 × 3; 869 full-suite tests per job; compileall and existing Windows Job Object/AppContainer harness stages passed.
+- Full-history secret scan [50606149692](https://github.com/thupra0/JARVIS/actions/runs/50606149692) passed.
+
+### Limits
+- The new ordering test is a hosted unit test using a synthetic channel. It does not prove native pipe scheduling, installed SCM service behavior, or same-user attack resistance.
+- Generic multiplexer instances that explicitly use multiple workers still do not promise handler ordering. The Guardian service's single worker is the enforced policy for its action channel.
+- No local HP laptop tests, service installation/elevation, protected action, ERP access or main merge occurred. Guardian remains NOT PRODUCTION-READY.
