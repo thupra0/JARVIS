@@ -429,6 +429,7 @@ class InterruptedShutdownRecoveryEvidence:
 
     captured_runtime_id: str
     captured_epoch: int
+    captured_revision: int
     recovered_runtime_id: str
     recovery_only_mode_verified: bool
     all_workers_stopped: bool
@@ -452,6 +453,8 @@ class InterruptedShutdownRecoveryEvidence:
                 raise ValueError(f"{name} must be a safe identifier of 1 to 128 characters")
         if type(self.captured_epoch) is not int or not 0 <= self.captured_epoch <= _MAX_EPOCH:
             raise ValueError("captured_epoch must be a non-negative signed 64-bit integer")
+        if type(self.captured_revision) is not int or not 0 <= self.captured_revision <= _MAX_EPOCH:
+            raise ValueError("captured_revision must be a non-negative signed 64-bit integer")
         for name in (
             "recovery_only_mode_verified", "all_workers_stopped",
             "all_descendants_accounted", "all_process_handles_released",
@@ -472,6 +475,7 @@ class InterruptedShutdownRecoveryEvidence:
             and snapshot.state is GuardianState.DISENGAGING
             and self.captured_runtime_id == snapshot.runtime_id
             and self.captured_epoch == snapshot.epoch
+            and self.captured_revision == snapshot.revision
             and type(next_runtime_id) is str
             and self.recovered_runtime_id == next_runtime_id
             and all((
