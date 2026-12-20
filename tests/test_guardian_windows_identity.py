@@ -2222,6 +2222,59 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         self.assertNotIn("unexpected_disconnect", calls)
         self.assertEqual(calls[-3:], ["cancel", "drain", "close_event"])
 
+    def test_client_pipe_read_stop_does_not_disconnect_server_endpoint(self):
+        calls = []
+        stop_event = threading.Event()
+
+        class FakeKernel:
+            def CreateEventW(self, *_args):
+                return 77
+
+            def ReadFile(self, *_args):
+                return 0
+
+            def WaitForSingleObject(self, _event, timeout_ms):
+                calls.append(("wait", timeout_ms))
+                stop_event.set()
+                return 258
+
+            def CancelIoEx(self, *_args):
+                calls.append("cancel")
+                return 1
+
+            def GetOverlappedResultEx(self, *_args):
+                calls.append("drain")
+                return 0
+
+            def DisconnectNamedPipe(self, *_args):
+                calls.append("unexpected_disconnect")
+                return 1
+
+            def CloseHandle(self, *_args):
+                calls.append("close_event")
+                return 1
+
+        with (
+            patch(
+                "guardian.windows_identity._windows_api",
+                return_value=(FakeKernel(), None),
+            ),
+            patch(
+                "guardian.windows_identity.ctypes.get_last_error",
+                side_effect=[997, 995], create=True,
+            ),
+        ):
+            with self.assertRaisesRegex(
+                WindowsPeerIdentityError, "PIPE_SERVICE_STOP_REQUESTED"
+            ):
+                read_guardian_pipe_message(
+                    123, timeout_ms=5000, stop_event=stop_event,
+                    disconnect_on_error=False,
+                )
+
+        self.assertNotIn("unexpected_disconnect", calls)
+        self.assertEqual(calls[-3:], ["cancel", "drain", "close_event"])
+
     def test_client_pipe_wait_is_interruptible(self):
         stop_event = threading.Event()
         calls = []
