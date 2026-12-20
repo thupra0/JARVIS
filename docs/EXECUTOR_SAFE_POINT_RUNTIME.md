@@ -10,7 +10,7 @@ This is cooperative runtime instrumentation, not a hard execution deadline or se
 
 - SAFE_POINT operations must remain trusted code and must not be enabled against untrusted planner/provider code.
 - Do not interpret a successful checkpoint as proof that an external side effect was rolled back or did not happen.
-- A handler that fails its contract has still run after Guardian STARTED; the terminal result reports handler failure or timeout, not rollback.
+- After Guardian has acknowledged STARTED, only SUCCEEDED is eligible for a completion attestation. CANCELLED, TIMED_OUT, OUTPUT_LIMIT_EXCEEDED, HANDLER_FAILED and AUTHORITY_UNRESOLVED close the Executor IPC session and leave the Guardian action unresolved for trusted reconciliation. No automatic retry or rollback is claimed.
 - Non-cooperative or uncontained side-effecting operations remain disabled.
 - Guardian's independent action authorization, process containment, terminal evidence and same-user attacker acceptance gates are unchanged.
 
