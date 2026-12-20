@@ -631,4 +631,4 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] After session teardown, require the service host to verify thread drain before it can accept another session. If any thread remains alive after five seconds or drain verification fails, latch fatal shutdown and set the service stop event.
 - [x] Prevent subsequent `serve_next_connection` calls on that service instance after a failed drain.
 - [x] Add regressions for a blocked inbound handler, later worker drain, and service refusal to accept another session after a worker-drain timeout.
-- [ ] Hosted CI for exact code/test commit `0c745019e748c4512f1b7f1242a83adf09956645bf993547aaca0a4f2070d49c` and native integrated service acceptance remain open.
+- [x] Final hosted Windows safety-core run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605) passed 12/12 jobs, Python 3.11–3.14 × 3, with 884 full-suite tests per job; multiplexer drain and service fatal-stop tests passed. Full-history secret scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed. [ ] Native integrated service acceptance remains open.
