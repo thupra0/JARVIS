@@ -310,6 +310,82 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             ):
                 supervisor.close()
 
+    def test_terminate_all_does_not_report_success_while_untracked_descendant_remains(self):
+        supervisor = self.make_supervisor()
+        self.launch_mocked_processes(supervisor, 1)
+        active_counts = iter((1, 0))
+
+        def query_active(job, info_class, buffer, size, returned):
+            buffer._obj.ActiveProcesses = next(active_counts)
+            return 1
+
+        try:
+            with patch.object(
+                windows_job.kernel32, "QueryInformationJobObject",
+                side_effect=query_active,
+            ), patch.object(
+                windows_job.kernel32, "TerminateJobObject", return_value=1
+            ), patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+            ):
+                # The tracked parent handle is signalled, but one untracked
+                # descendant is still counted by the Job Object.
+                self.assertFalse(supervisor.terminate_all(timeout_ms=0))
+                self.assertTrue(supervisor.terminate_all(timeout_ms=0))
+        finally:
+            supervisor.close()
+
+    def test_terminate_all_fails_closed_when_job_accounting_query_fails(self):
+        supervisor = self.make_supervisor()
+        try:
+            with patch.object(
+                windows_job.kernel32, "QueryInformationJobObject", return_value=0
+            ), patch.object(
+                windows_job.kernel32, "TerminateJobObject", return_value=1
+            ), patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+            ):
+                self.assertFalse(supervisor.terminate_all(timeout_ms=0))
+        finally:
+            supervisor.close()
+
+    def test_close_retains_job_handle_when_descendants_cannot_be_verified_exited(self):
+        supervisor = self.make_supervisor()
+        self.launch_mocked_processes(supervisor, 1)
+
+        def query_active(job, info_class, buffer, size, returned):
+            buffer._obj.ActiveProcesses = 1
+            return 1
+
+        try:
+            with patch.object(
+                windows_job.kernel32, "QueryInformationJobObject",
+                side_effect=query_active,
+            ), patch.object(
+                windows_job.kernel32, "TerminateJobObject", return_value=1
+            ), patch.object(
+                windows_job.time, "monotonic", side_effect=[100.0, 111.0]
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle"
+            ) as close_handle:
+                with self.assertRaisesRegex(RuntimeError, "active processes"):
+                    supervisor.close()
+                self.assertEqual(supervisor._job, 101)
+                close_handle.assert_not_called()
+        finally:
+            def query_empty(job, info_class, buffer, size, returned):
+                buffer._obj.ActiveProcesses = 0
+                return 1
+            with patch.object(
+                windows_job.kernel32, "QueryInformationJobObject",
+                side_effect=query_empty,
+            ), patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ):
+                supervisor.close()
+
     def test_terminate_all_rejects_invalid_timeout_before_job_termination(self):
         supervisor = self.make_supervisor()
         try:
