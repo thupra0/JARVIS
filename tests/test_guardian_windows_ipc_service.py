@@ -487,7 +487,10 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 self.close_reason = "MULTIPLEXER_CLOSED"
 
             def request(self, message, *, expected_response_type, timeout_ms):
-                raise OSError("peer unavailable")
+                request = parse_guardian_control_message(message)
+                return make_guardian_control_ack(
+                    request, accepted=True, reason_code="ACKNOWLEDGED"
+                ).to_wire()
 
             def wait_closed(self, timeout=None):
                 return True
