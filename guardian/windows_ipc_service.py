@@ -463,7 +463,9 @@ class GuardianExecutorPipeService:
                 # explicitly synchronize the already-frozen/terminal state.
                 snapshot = self._gateway.snapshot
                 if snapshot.state is GuardianState.RUNNING:
-                    self._gateway.freeze_for_new_executor_session()
+                    freeze_result = self._gateway.freeze_for_new_executor_session()
+                    if not freeze_result.applied:
+                        raise RuntimeError("GUARDIAN_FREEZE_NOT_CONFIRMED")
                 elif snapshot.state is GuardianState.FROZEN:
                     self._control_coordinator.notify_frozen(snapshot)
                 elif snapshot.state in (GuardianState.DISENGAGING, GuardianState.DISENGAGED):
