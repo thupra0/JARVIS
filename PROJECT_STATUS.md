@@ -253,3 +253,13 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Latest full-history secret scan [50593433787](https://github.com/thupra0/JARVIS/actions/runs/50593433787) passed on the final branch HEAD.
 - Compared final HEAD to the tested code checkpoint: 7 commits ahead, 0 behind, and only Markdown documentation changed after the successful safety-core run.
 - No main-branch write, merge, rebase, force-push, service installation, elevation, owner-laptop test, gated native stage, protected action or ERP access occurred.
+
+
+## 2026-12-20 — Interrupted DISENGAGING recovery state machine
+
+- Added `InterruptedShutdownRecoveryEvidence`, `InterruptedShutdownRecoveryCoordinator` and `InterruptedShutdownRecoveryAuthorizer` contracts.
+- `GuardianController.recover_interrupted_shutdown()` is available only for a persisted interrupted DISENGAGING runtime. It fails closed if persistence, the authorizer or coordinator is unavailable; if queued, in-flight or unresolved actions remain; or if the action registry cannot provide valid evidence.
+- Human authorization is required before evidence collection. Evidence binds to the exact old runtime ID, epoch and persisted revision, plus a proposed new runtime ID. It must verify recovery-only mode, all workers/descendants stopped, all process handles released, launch gate closed, actions reconciled, no unresolved actions, storage integrity, anti-rollback, old capability/session invalidation, fresh Core/Executor identities and peer reauthentication.
+- Only complete evidence permits an atomic transition to a **new FROZEN runtime** at the next epoch. Startup recovery remains required and the action gate remains closed; a separate fresh RESUME authorization is still required. DISENGAGED master-password recovery remains a separate path.
+- Hosted Windows safety-core run [50594175934](https://github.com/thupra0/JARVIS/actions/runs/50594175934): **12/12 jobs passed**, Python 3.11–3.14 × 3; **812 full-suite tests per job**, including eight new interrupted-shutdown recovery tests.
+- This is a reference state machine only. Production Windows Hello authorizer, process/descendant evidence provider, anti-rollback/key custody, session/capability revocation integration, owner Windows 11 acceptance and independent review remain open.
