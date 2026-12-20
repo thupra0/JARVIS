@@ -17,6 +17,8 @@ from guardian.windows_identity import (
 from guardian.windows_ipc import GuardianExecutorChannel, GuardianIpcHandshakeRejected
 from guardian.windows_ipc_service import (
     GuardianExecutorPipeService,
+    GuardianIpcServiceLoopResult,
+    GuardianIpcServiceResult,
     _PeerProcessAttemptLimiter,
 )
 from guardian.windows_ipc_control import GuardianIpcControlCoordinator
@@ -122,6 +124,59 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
             allow_action_only_compatibility=True,
         )
         self.channel = FakeChannel()
+
+    def test_serve_forever_retries_sessions_and_stops_cleanly(self):
+        stop_event = threading.Event()
+        results = [
+            GuardianIpcServiceResult(True, 1, "SESSION_ENDED"),
+            GuardianIpcServiceResult(False, 0, "PEER_OR_HANDSHAKE_REJECTED"),
+            GuardianIpcServiceResult(True, 2, "SESSION_ENDED"),
+        ]
+        calls = []
+
+        def serve_next(**kwargs):
+            calls.append(kwargs)
+            result = results[len(calls) - 1]
+            if len(calls) == len(results):
+                stop_event.set()
+            return result
+
+        with patch.object(
+            self.service, "serve_next_connection", side_effect=serve_next
+        ):
+            result = self.service.serve_forever(
+                stop_event=stop_event,
+                retry_delay_seconds=0.01,
+                timeout_ms=100,
+                max_messages=20,
+                receive_timeout_ms=200,
+            )
+
+        self.assertIs(type(result), GuardianIpcServiceLoopResult)
+        self.assertEqual(result.sessions_served, 2)
+        self.assertEqual(result.last_result, results[-1])
+        self.assertTrue(result.stop_requested)
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(all(call["stop_event"] is stop_event for call in calls))
+
+    def test_serve_forever_does_not_create_endpoint_after_stop_requested(self):
+        stop_event = threading.Event()
+        stop_event.set()
+        with patch.object(self.service, "serve_next_connection") as serve:
+            result = self.service.serve_forever(stop_event=stop_event)
+        self.assertEqual(result.sessions_served, 0)
+        self.assertIsNone(result.last_result)
+        self.assertTrue(result.stop_requested)
+        serve.assert_not_called()
+
+    def test_serve_forever_rejects_unbounded_or_invalid_retry_delay(self):
+        for invalid in (0, -1, 5.01, float("inf"), float("nan"), True):
+            with self.subTest(value=invalid):
+                with self.assertRaises(ValueError):
+                    self.service.serve_forever(
+                        stop_event=threading.Event(),
+                        retry_delay_seconds=invalid,
+                    )
 
     def test_peer_process_attempt_limiter_bounds_repeated_handshakes_and_expires(self):
         now = [100.0]
