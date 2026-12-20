@@ -856,6 +856,71 @@ class WindowsJobSupervisor:
             raise RuntimeError("Job Object active-process count exceeded its configured limit")
         return active
 
+    def _reap_signalled_process_handles_locked(self) -> bool:
+        """Close exited direct-worker handles so Job Object accounting can drain."""
+        all_reaped = True
+        for handle, process in tuple(self._processes.items()):
+            result = kernel32.WaitForSingleObject(handle, 0)
+            if result == WAIT_TIMEOUT:
+                all_reaped = False
+                continue
+            if result != WAIT_OBJECT_0:
+                raise ctypes.WinError(
+                    ctypes.get_last_error(),
+                    "WaitForSingleObject(Job Object member)",
+                )
+            exit_code = DWORD()
+            _check(
+                kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)),
+                "GetExitCodeProcess(Job Object member)",
+            )
+            if not kernel32.CloseHandle(handle):
+                all_reaped = False
+                continue
+            self._processes.pop(handle, None)
+            self._completed_processes[handle] = (process, int(exit_code.value))
+        return all_reaped and not self._processes
+
+    def _reap_pending_cleanup_locked(self) -> bool:
+        """Wait for and close failed-launch processes that were never job members."""
+        all_reaped = True
+        for handle in tuple(self._pending_cleanup):
+            result = kernel32.WaitForSingleObject(handle, 0)
+            if result == WAIT_TIMEOUT:
+                all_reaped = False
+                continue
+            if result != WAIT_OBJECT_0:
+                raise ctypes.WinError(
+                    ctypes.get_last_error(),
+                    "WaitForSingleObject(pending launch cleanup)",
+                )
+            if not kernel32.CloseHandle(handle):
+                all_reaped = False
+                continue
+            self._pending_cleanup.pop(handle, None)
+        return all_reaped and not self._pending_cleanup
+
+    def _reap_thread_handles_locked(self) -> bool:
+        """Release thread handles only after their owning process has exited."""
+        all_reaped = True
+        for process_handle, thread_handle in tuple(self._suspended_thread_handles.items()):
+            if process_handle not in self._completed_processes:
+                all_reaped = False
+                continue
+            if not kernel32.CloseHandle(thread_handle):
+                all_reaped = False
+                continue
+            self._suspended_thread_handles.pop(process_handle, None)
+        if self._processes or self._pending_cleanup:
+            all_reaped = False
+        else:
+            for thread_handle in tuple(self._pending_thread_handles):
+                if not kernel32.CloseHandle(thread_handle):
+                    all_reaped = False
+                    continue
+                self._pending_thread_handles.discard(thread_handle)
+        return all_reaped and not self._suspended_thread_handles and not self._pending_thread_handles
+
     def _wait_for_job_empty_locked(self, deadline: float) -> bool:
         """Wait for every process in the job, including untracked descendants, to exit."""
         while True:
