@@ -64,9 +64,11 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
         finally:
             supervisor.close()
 
-    def test_assignment_failure_terminates_and_reaps_suspended_process(self):
+    def test_creation_time_membership_verification_failure_reaps_suspended_process(self):
         supervisor = WindowsJobSupervisor()
         original_create = windows_job.kernel32.CreateProcessW
+        original_terminate = windows_job.kernel32.TerminateProcess
+        original_wait = windows_job.kernel32.WaitForSingleObject
         created_pids: list[int] = []
 
         def create_and_record(*args):
@@ -75,25 +77,36 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
                 created_pids.append(int(args[-1]._obj.dwProcessId))
             return result
 
-        original_terminate = windows_job.kernel32.TerminateProcess
-        original_wait = windows_job.kernel32.WaitForSingleObject
+        def reject_membership(process, job, member):
+            member._obj.value = 0
+            return 1
+
         try:
             with patch.object(
                 windows_job.kernel32, "CreateProcessW", side_effect=create_and_record
             ), patch.object(
-                windows_job.kernel32, "AssignProcessToJobObject", return_value=0
-            ), patch.object(
+                windows_job.kernel32, "IsProcessInJob", side_effect=reject_membership
+            ) as membership, patch.object(
                 windows_job.kernel32, "TerminateProcess", wraps=original_terminate
             ) as terminate, patch.object(
                 windows_job.kernel32, "WaitForSingleObject", wraps=original_wait
             ) as wait:
-                with self.assertRaises(OSError):
+                with self.assertRaisesRegex(
+                    RuntimeError, "worker was not in its Job Object"
+                ):
                     supervisor.launch(
                         sys.executable, ["-c", "import time; time.sleep(60)"]
                     )
+                membership.assert_called_once()
                 terminate.assert_called_once()
                 wait.assert_called_once()
+
             self.assertEqual(len(created_pids), 1)
+            self.assertEqual(supervisor._processes, {})
+            self.assertEqual(supervisor._pending_cleanup, {})
+            self.assertEqual(supervisor._suspended_thread_handles, {})
+            with supervisor._lock:
+                self.assertEqual(supervisor._query_active_process_count_locked(), 0)
         finally:
             supervisor.close()
 
