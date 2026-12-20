@@ -1002,12 +1002,12 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 ## RT-64 — Inbound handler workers could outlive an authenticated session
 
-**Severity: Medium (session isolation / resource exhaustion). Status: Bounded drain API and service fatal-stop gate implemented; hosted CI pending; native integration acceptance OPEN.**
+**Severity: Medium (session isolation / resource exhaustion). Status: Bounded drain API and service fatal-stop gate implemented; hosted Windows CI PASSED; native integration acceptance OPEN.**
 
 **Finding:** Multiplexer close shut down the channel and queued stop sentinels but did not join handler workers. A handler already running could remain alive after `serve_next_connection` returned, while the service accepted a new authenticated session. Repeated stuck handlers could accumulate across sessions.
 
 **Fix:** Add a monotonic-deadline `wait_threads_stopped()` for the reader and inbound workers. After revoking the old connection and closing its channel, the service waits up to five seconds. If drain cannot be proven, it latches fatal shutdown, sets the service stop event and rejects all subsequent sessions on that service instance. No thread is force-killed.
 
-**Regression:** tests cover a blocked handler, a later successful drain, and service refusal to create a second endpoint after a drain timeout. Exact code/test commit `0c745019e748c4512f1b7f1242a83adf09956645bf993547aaca0a4f2070d49c`; hosted CI pending.
+**Regression:** tests cover a blocked handler, a later successful drain, and service refusal to create a second endpoint after a drain timeout. The final code/test checkpoint `7170f0cb3b42debccfa8e1894c471fb8603bccba905286bbbc4075a9bbbc5c15` passed hosted Windows safety-core run [50613696605](https://github.com/thupra0/JARVIS/actions/runs/50613696605): 12/12 jobs, Python 3.11–3.14 × 3, 884 full-suite tests per job. Full-history secret scan [50613696730](https://github.com/thupra0/JARVIS/actions/runs/50613696730) passed. Earlier CI failures were test-fixture corrections, not suppressed.
 
 **Remaining:** an uncooperative Python handler cannot be forcibly stopped; the process-level supervisor and production service lifecycle must handle that case. Native SCM acceptance, same-user flood tests and owner Windows 11 validation remain open.
