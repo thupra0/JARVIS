@@ -1725,6 +1725,11 @@ class GuardianController:
 
         current = self._record
         try:
+            if next_runtime_id is not None and (
+                type(next_runtime_id) is not str
+                or next_runtime_id == current.runtime_id
+            ):
+                raise ValueError("next_runtime_id must be a distinct runtime identifier")
             candidate = PersistedGuardianState(
                 state=next_state,
                 epoch=next_epoch,
