@@ -703,11 +703,11 @@ Static review found a narrow stale-confirmation race in GuardianController.reque
 
 ### RT-52 — A stopping service still published a fresh endpoint and blocked in a handshake wait
 
-**Severity: Low. Status: Partially fixed (pre-serve check only); hosted Windows CI PASSED 12/12 on commit 3625768.**
+**Severity: Low. Status: Pre-serve check fixed in RT-52; in-progress connect/read cancellation later implemented in RT-57. Native owner-machine acceptance remains OPEN.**
 
 **Root cause:** `stop_event` was consulted only after a successful handshake. With it already set, `serve_next_connection()` still created a new first-instance pipe and waited up to the handshake timeouts.
 
-**Fix:** return `SERVICE_STOP_REQUESTED` before the lock and endpoint creation when `stop_event` is set. **Not fixed:** interrupting an in-progress native connect/read wait (O4) needs sliced native waits and Windows validation.
+**RT-52 fix:** return `SERVICE_STOP_REQUESTED` before the lock and endpoint creation when `stop_event` is set. At that time, in-progress native connect/read waits remained uninterruptible; RT-57 later added sliced waits, CancelIoEx and bounded completion drain. Native Windows validation remains open.
 
 ### Reviewed and NOT confirmed as defects
 
