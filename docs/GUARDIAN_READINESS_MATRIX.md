@@ -70,3 +70,10 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 - Static production-gap review: `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md`.
 - No new recovery tests are retained in this checkpoint; the existing direct coverage was verified and the duplicate was removed. This does not implement a protected credential store, durable cross-process attempt guard, production human-authentication UI, installed Guardian service, production key custody, Session 0 IPC, cross-process FREEZE/RESUME, authenticated anti-rollback storage, or integrated process containment.
 - **Readiness remains NOT PRODUCTION-READY.** No local Windows 11 acceptance or independent integrated red-team review was performed in this checkpoint. The default operation registries remain empty and protected actions remain disabled.
+
+
+## 2026-12-20 — RT-62 DISENGAGED recovery registry guard
+
+- Added pre-evidence and pre-commit checks of the live Guardian action registry to the DISENGAGED → FROZEN master recovery path. Live in-flight entries or registry errors block recovery even if unresolved-action markers appear empty.
+- Added three regression cases. Exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840`; hosted Windows CI pending.
+- This is a reference controller hardening only. Production credential custody, durable attempt limiting, trusted recovery evidence, anti-rollback and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
