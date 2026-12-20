@@ -212,6 +212,11 @@ class ActionCapabilityLedger:
         except Exception:
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
 
+        capability_expires_at = now + self._ttl
+        if executor.expires_at_monotonic is not None:
+            capability_expires_at = min(
+                capability_expires_at, executor.expires_at_monotonic
+            )
         grant = _IssuedCapability(
             request_id=request.request_id,
             operation_id=request.operation_id,
@@ -220,7 +225,7 @@ class ActionCapabilityLedger:
             executor_connection_id=executor.connection_id,
             runtime_id=snapshot.runtime_id or "",
             state_epoch=snapshot.epoch,
-            expires_at=now + self._ttl,
+            expires_at=capability_expires_at,
         )
 
         def commit_if_current(current: GuardianSnapshot) -> CapabilityIssueResult:
