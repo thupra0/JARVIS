@@ -157,9 +157,7 @@ class WindowsSupervisorFailurePathTests(unittest.TestCase):
                 # Terminate the whole job first. Observer handles are
                 # process-object references too, so wait and close them before
                 # asking Job Object accounting to prove ActiveProcesses == 0.
-                self.assertTrue(
-                    windows_job.kernel32.TerminateJobObject(supervisor._job, 1)
-                )
+                supervisor.request_termination(exit_code=1)
                 for handle in child_handles:
                     self.assertEqual(
                         windows_job.kernel32.WaitForSingleObject(handle, 10000),
