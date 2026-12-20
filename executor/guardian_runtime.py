@@ -274,7 +274,7 @@ class GuardianBoundExecutor:
                     self._control_state = "DISENGAGED"
                 elif self._control_state != "DISENGAGED":
                     self._control_state = "FROZEN"
-                self._control_running.clear()
+                self._cancel_active_dispatches_locked()
                 reason = "CONTROL_REQUEST_BUDGET_EXHAUSTED"
                 remember_request = False
             elif self._control_runtime_id is not None and request.runtime_id != self._control_runtime_id:
