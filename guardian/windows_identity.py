@@ -20,6 +20,8 @@ from __future__ import annotations
 import ctypes
 import os
 import re
+import threading
+import time
 from ctypes import wintypes
 from dataclasses import dataclass, replace
 
@@ -1268,6 +1270,39 @@ def _fail_stop_after_pipe_cancel_timeout() -> None:
     raise WindowsPeerIdentityError("PIPE_CANCEL_DRAIN_TIMEOUT")  # defensive if replaced
 
 
+def _validate_pipe_stop_event(stop_event) -> None:
+    if stop_event is not None and not isinstance(stop_event, threading.Event):
+        raise TypeError("stop_event must be a threading.Event or None")
+
+
+def _raise_if_pipe_stop_requested(stop_event) -> None:
+    if stop_event is not None and stop_event.is_set():
+        raise WindowsPeerIdentityError("PIPE_SERVICE_STOP_REQUESTED")
+
+
+def _wait_for_pipe_operation(
+    kernel32,
+    event,
+    timeout_ms: int,
+    stop_event,
+) -> tuple[int, bool]:
+    """Wait in short slices only when a service stop event is supplied."""
+    if stop_event is None:
+        return kernel32.WaitForSingleObject(event, timeout_ms), False
+    deadline = time.monotonic() + timeout_ms / 1000
+    while True:
+        if stop_event.is_set():
+            return WAIT_TIMEOUT, True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return WAIT_TIMEOUT, False
+        result = kernel32.WaitForSingleObject(event, min(50, max(1, int(remaining * 1000))))
+        if result != WAIT_TIMEOUT:
+            return result, False
+        if stop_event.is_set():
+            return WAIT_TIMEOUT, True
+
+
 def write_guardian_pipe_message(
     pipe_handle: int,
     message: bytes,
@@ -1356,6 +1391,7 @@ def read_guardian_pipe_message(
     *,
     max_bytes: int = MAX_PIPE_MESSAGE_BYTES,
     timeout_ms: int = 5000,
+    stop_event=None,
 ) -> bytes:
     """Read exactly one bounded message using overlapped I/O.
 
@@ -1370,6 +1406,8 @@ def read_guardian_pipe_message(
         raise ValueError("max_bytes must be between 1 byte and 1 MiB")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
         raise ValueError("timeout_ms must be between 1 and 120000")
+    _validate_pipe_stop_event(stop_event)
+    _raise_if_pipe_stop_requested(stop_event)
     kernel32, _ = _windows_api()
     event = kernel32.CreateEventW(None, True, False, None)
     if not event:
@@ -1391,7 +1429,23 @@ def read_guardian_pipe_message(
                 _disconnect_after_protocol_error(
                     pipe_handle, f"PIPE_READ_FAILED:WIN32_{error}"
                 )
-            wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
+            wait_result, stop_requested = _wait_for_pipe_operation(
+                kernel32, event, timeout_ms, stop_event
+            )
+            if stop_requested:
+                cancelled, cancel_error, completed, completion_error = (
+                    _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
+                )
+                if not completed and not cancelled and cancel_error != ERROR_NOT_FOUND:
+                    _disconnect_after_protocol_error(
+                        pipe_handle, f"PIPE_READ_CANCEL_FAILED:WIN32_{cancel_error}"
+                    )
+                if not completed and completion_error != ERROR_OPERATION_ABORTED:
+                    _disconnect_after_protocol_error(
+                        pipe_handle,
+                        f"PIPE_READ_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}",
+                    )
+                _disconnect_after_protocol_error(pipe_handle, "PIPE_SERVICE_STOP_REQUESTED")
             if wait_result == WAIT_TIMEOUT:
                 cancelled, cancel_error, completed, completion_error = (
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
@@ -1445,12 +1499,16 @@ def read_guardian_pipe_message(
         kernel32.CloseHandle(event)
 
 
-def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> None:
+def connect_guardian_named_pipe(
+    pipe_handle: int, *, timeout_ms: int = 5000, stop_event=None
+) -> None:
     """Accept one local client with overlapped I/O and a hard connection timeout."""
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
         raise ValueError("timeout_ms must be between 1 and 120000")
+    _validate_pipe_stop_event(stop_event)
+    _raise_if_pipe_stop_requested(stop_event)
     kernel32, _ = _windows_api()
     event = kernel32.CreateEventW(None, True, False, None)
     if not event:
@@ -1468,7 +1526,27 @@ def connect_guardian_named_pipe(pipe_handle: int, *, timeout_ms: int = 5000) -> 
             return
         if error != ERROR_IO_PENDING:
             raise WindowsPeerIdentityError(f"PIPE_CONNECT_FAILED:WIN32_{error}")
-        wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
+        wait_result, stop_requested = _wait_for_pipe_operation(
+            kernel32, event, timeout_ms, stop_event
+        )
+        if stop_requested:
+            transferred = wintypes.DWORD()
+            cancelled, cancel_error, completed, completion_error = (
+                _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
+            )
+            if completed:
+                _disconnect_after_protocol_error(
+                    pipe_handle, "PIPE_SERVICE_STOP_REQUESTED"
+                )
+            if not cancelled and cancel_error != ERROR_NOT_FOUND:
+                raise WindowsPeerIdentityError(
+                    f"PIPE_CONNECT_CANCEL_FAILED:WIN32_{cancel_error}"
+                )
+            if completion_error != ERROR_OPERATION_ABORTED:
+                raise WindowsPeerIdentityError(
+                    f"PIPE_CONNECT_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}"
+                )
+            raise WindowsPeerIdentityError("PIPE_SERVICE_STOP_REQUESTED")
         if wait_result == WAIT_TIMEOUT:
             transferred = wintypes.DWORD()
             cancelled, cancel_error, completed, completion_error = (
@@ -1588,10 +1666,13 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
     )
 
 
-def _receive_fixed_pipe_hello(pipe_handle: int, *, timeout_ms: int) -> None:
-    message = read_guardian_pipe_message(
-        pipe_handle, max_bytes=len(PIPE_HELLO), timeout_ms=timeout_ms
-    )
+def _receive_fixed_pipe_hello(
+    pipe_handle: int, *, timeout_ms: int, stop_event=None
+) -> None:
+    read_options = {"max_bytes": len(PIPE_HELLO), "timeout_ms": timeout_ms}
+    if stop_event is not None:
+        read_options["stop_event"] = stop_event
+    message = read_guardian_pipe_message(pipe_handle, **read_options)
     if message != PIPE_HELLO:
         _disconnect_after_protocol_error(pipe_handle, "UNEXPECTED_PIPE_HELLO")
         raise WindowsPeerIdentityError("UNEXPECTED_PIPE_HELLO")
@@ -1629,6 +1710,7 @@ def receive_guardian_hello_and_verify(
     *,
     timeout_ms: int = 5000,
     preflight_admission=None,
+    stop_event=None,
 ) -> WindowsPipePeerIdentity:
     """Pre-authenticate the process, read HELLO, then verify pipe impersonation.
 
@@ -1638,6 +1720,8 @@ def receive_guardian_hello_and_verify(
     """
     if type(expected) is not WindowsPipePeerExpectation:
         raise TypeError("expected must be a WindowsPipePeerExpectation")
+    _validate_pipe_stop_event(stop_event)
+    _raise_if_pipe_stop_requested(stop_event)
     try:
         if preflight_admission is None:
             process_identity = verify_named_pipe_client_process(pipe_handle, expected)
@@ -1656,7 +1740,13 @@ def receive_guardian_hello_and_verify(
             raise disconnect_result from authentication_error
         raise authentication_error
 
-    _receive_fixed_pipe_hello(pipe_handle, timeout_ms=timeout_ms)
+    if stop_event is None:
+        _receive_fixed_pipe_hello(pipe_handle, timeout_ms=timeout_ms)
+    else:
+        _receive_fixed_pipe_hello(
+            pipe_handle, timeout_ms=timeout_ms, stop_event=stop_event
+        )
+    _raise_if_pipe_stop_requested(stop_event)
     try:
         identity = verify_named_pipe_client(pipe_handle, expected)
         if (
