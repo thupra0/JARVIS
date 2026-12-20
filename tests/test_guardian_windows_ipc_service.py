@@ -530,7 +530,6 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 gateway, "freeze_for_new_executor_session",
                 return_value=mock.Mock(applied=False),
             ),
-            patch.object(gateway, "drop_connection", return_value=0),
         ):
             result = service.serve_next_connection()
 
@@ -600,7 +599,6 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 AckingMultiplexer,
             ),
             patch.object(coordinator, "detach", side_effect=OSError("detach failed")),
-            patch.object(gateway, "drop_connection", return_value=0),
         ):
             result = service.serve_next_connection(stop_event=stop_event)
             self.assertEqual(result.reason_code, "CONTROL_COORDINATOR_DETACH_FAILED")
@@ -657,7 +655,6 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
                 "guardian.windows_ipc_service.AuthenticatedMessageMultiplexer",
                 StuckMultiplexer,
             ),
-            patch.object(gateway, "drop_connection", return_value=0),
         ):
             result = service.serve_next_connection(stop_event=stop_event)
             self.assertEqual(result.reason_code, "INBOUND_WORKERS_DID_NOT_STOP")
