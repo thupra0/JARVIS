@@ -6,7 +6,7 @@
 - [x] Confirm no run/status is attached directly to `81dd0c7` or `9fac2c2`; the later branch-tip run includes the code/test commit in its ancestry and is the applicable hosted verification.
 - [x] Owner selected a one-hour absolute authenticated-session lifetime and no in-session rekey in protocol v1 on 2026-12-20; the multiplexer/service/client reference path is implemented and hosted-tested. HMAC key provisioning/rotation and production client recreation remain open.
 - [ ] Owner-approved Windows-only O2/O6 validation using the staged matrix in `docs/GUARDIAN_IPC_AVAILABILITY_NATIVE_TEST_PLAN_2026-12-20.md`: process churn, endpoint squatting, slow clients, concurrent opens, legitimate Executor connection and FREEZE latency. The persistent-handle candidate is test-only until separately reviewed.
-- [ ] Design the production accept loop and stop/reconnect policy (O1/O3/O4) before any SCM integration.
+- [ ] Design the production accept loop and reconnect policy (O1/O3) before any SCM integration; O4 reference cancellation is implemented, but native stop-race acceptance remains open.
 - [ ] Preserve NOT PRODUCTION-READY status; no service install, elevation, protected action or merge to `main` without owner approval and acceptance evidence.
 
 # JARVIS — Next Actions
@@ -50,7 +50,7 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Complete logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
 - [x] Add hosted-Windows-tested Job Object active-process accounting, including an untracked-descendant regression, fail-closed query handling and handle-release-before-zero verification in the reference supervisor.
 - [ ] Resolve process creator-death, external handle inheritance/theft, breakaway/alternate creation routes and production service wiring before treating process containment as proven.
-- [ ] Complete sustained/concurrent same-user flood, endpoint-squatting, starvation and emergency-responsiveness acceptance. A native test plan is not test approval.
+- [ ] Complete sustained/concurrent same-user flood, endpoint-squatting, starvation and emergency-responsiveness acceptance. The per-process + aggregate reference throttles are implemented, but native availability testing is still open. A native test plan is not test approval.
 - [ ] Obtain independent human security review (actual reviewer appointment still pending) and owner Windows 11 acceptance.
 - [ ] Keep default Guardian/Executor operation registries empty and protected actions disabled until every acceptance gate passes.
 
@@ -91,7 +91,7 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [x] Add a bounded sequential IPC accept loop with stop-event handling in the Guardian service adapter; hosted Windows CI covers its focused tests. This does not install/register the SCM service.
 - [ ] Wire the service adapter into the installed SCM service lifecycle and verify stop/restart/FROZEN recovery on owner Windows 11.
 - [ ] Decide the Executor reconnect policy: `ExecutorGuardianClient.connect()` is single-shot and permanently closes the client on any failure (O3).
-- [ ] Make an in-progress native connect/read wait interruptible by `stop_event` using sliced waits, then validate natively (O4).
+- [x] Implement stop-event-interruptible native connect/read waits using at-most-50-ms slices, CancelIoEx and bounded completion drain (O4 reference path; hosted-tested). [ ] Run owner-approved native stop-race/latency/handle-cleanup validation (A7).
 - [ ] Complete protected production identity/key provisioning, rotation/revocation, persistence integrity, anti-rollback and backup/restore.
 - [ ] Obtain independent integrated security review before any production action is enabled.
 Gate: do not install the SCM service, elevate, enable protected actions or merge to `main` without the required owner approval and acceptance evidence. The hosted end-to-end tests use in-memory channel callbacks and do not substitute for Windows 11 cross-process acceptance.
