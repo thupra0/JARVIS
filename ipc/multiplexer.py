@@ -5,8 +5,10 @@ This adapter adds bounded correlation and allowlisted dispatch, not policy.
 """
 from __future__ import annotations
 
+import math
 import queue
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -29,6 +31,7 @@ class _PendingResponse:
 
 
 _STOP = object()
+DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS = 60 * 60
 
 
 class AuthenticatedMessageMultiplexer:
@@ -52,6 +55,8 @@ class AuthenticatedMessageMultiplexer:
         max_messages_per_connection: int = 512,
         default_timeout_ms: int = 5000,
         receive_timeout_ms: int = 120000,
+        max_connection_lifetime_seconds: int | float = DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if not callable(getattr(channel, "send_message", None)) or not callable(
             getattr(channel, "receive_message", None)
@@ -77,6 +82,17 @@ class AuthenticatedMessageMultiplexer:
         ):
             if type(value) is not int or not 1 <= value <= maximum:
                 raise ValueError(f"{name} is out of range")
+        if (
+            type(max_connection_lifetime_seconds) not in (int, float)
+            or not math.isfinite(max_connection_lifetime_seconds)
+            or not 1 <= max_connection_lifetime_seconds <= 24 * 60 * 60
+        ):
+            raise ValueError("max_connection_lifetime_seconds must be between 1 and 86400")
+        if not callable(clock):
+            raise TypeError("clock must be callable")
+        started_at = clock()
+        if type(started_at) not in (int, float) or not math.isfinite(started_at):
+            raise ValueError("clock must return a finite number")
         self._channel = channel
         self._handler = inbound_handler
         self._max_pending = max_pending
@@ -85,6 +101,9 @@ class AuthenticatedMessageMultiplexer:
         self._received_count = 0
         self._timeout = default_timeout_ms
         self._receive_timeout = receive_timeout_ms
+        self._max_connection_lifetime = float(max_connection_lifetime_seconds)
+        self._clock = clock
+        self._started_at = float(started_at)
         self._lock = threading.RLock()
         self._write_lock = threading.Lock()
         self._pending: dict[str, _PendingResponse] = {}
@@ -157,6 +176,8 @@ class AuthenticatedMessageMultiplexer:
         self, message: Mapping[str, Any], *, expected_response_type: str | tuple[str, ...] | set[str] | frozenset[str],
         timeout_ms: int | None = None,
     ) -> Mapping[str, Any]:
+        if not self._ensure_lifetime():
+            raise MultiplexerRejected(self.close_reason)
         envelope = self._validate_envelope(message)
         expected_types = self._expected_types(expected_response_type)
         request_id, kind = envelope["request_id"], envelope["message_type"]
@@ -189,9 +210,18 @@ class AuthenticatedMessageMultiplexer:
         try:
             self._send(envelope, wait_ms)
         except BaseException as exc:
+            if self.closed:
+                raise MultiplexerRejected(self.close_reason) from exc
             self._fail_closed("SEND_FAILED")
             raise MultiplexerRejected("SEND_FAILED") from exc
-        if not pending.event.wait(wait_ms / 1000):
+        remaining_ms = self._remaining_lifetime_ms()
+        if remaining_ms <= 0:
+            self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
+            raise MultiplexerRejected(self.close_reason)
+        if not pending.event.wait(min(wait_ms, remaining_ms) / 1000):
+            if self._remaining_lifetime_ms() <= 0:
+                self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
+                raise MultiplexerRejected(self.close_reason)
             self._fail_closed("RESPONSE_TIMEOUT")
             raise TimeoutError("authenticated IPC response timed out; channel closed")
         if pending.error is not None:
@@ -201,12 +231,19 @@ class AuthenticatedMessageMultiplexer:
         return pending.response
 
     def _send(self, message: Mapping[str, Any], timeout_ms: int) -> None:
-        # The underlying pipe/HMAC writer is not assumed thread-safe.
+        # The underlying pipe/HMAC writer is not assumed thread-safe. Clamp
+        # writes to the remaining absolute session lifetime as well.
         with self._write_lock:
+            remaining_ms = self._remaining_lifetime_ms()
+            if remaining_ms <= 0:
+                self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
+                raise MultiplexerRejected(self.close_reason)
             with self._lock:
                 if self._closed:
-                    raise OSError("multiplexer closed")
-            self._channel.send_message(dict(message), timeout_ms=timeout_ms)
+                    raise OSError(self._close_reason)
+            self._channel.send_message(
+                dict(message), timeout_ms=min(timeout_ms, remaining_ms)
+            )
 
     def close(self) -> None:
         self._fail_closed("MULTIPLEXER_CLOSED")
@@ -217,10 +254,22 @@ class AuthenticatedMessageMultiplexer:
                 with self._lock:
                     if self._closed:
                         return
-                # GuardianExecutorChannel closes itself on any receive error,
-                # including TimeoutError. Treat an idle read deadline as a
-                # terminal session timeout; never pretend the channel survived.
-                incoming = self._channel.receive_message(timeout_ms=self._receive_timeout)
+                remaining_ms = self._remaining_lifetime_ms()
+                if remaining_ms <= 0:
+                    self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
+                    return
+                # The absolute lifetime is independent of message activity.
+                # Clamp each native read so an idle peer cannot keep the
+                # authenticated channel alive beyond the session deadline.
+                try:
+                    incoming = self._channel.receive_message(
+                        timeout_ms=min(self._receive_timeout, remaining_ms)
+                    )
+                except TimeoutError:
+                    if self._remaining_lifetime_ms() <= 0:
+                        self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
+                        return
+                    raise
                 envelope = self._validate_envelope(incoming)
                 request_id, kind = envelope["request_id"], envelope["message_type"]
                 with self._lock:
@@ -297,6 +346,28 @@ class AuthenticatedMessageMultiplexer:
         if not isinstance(value.get("body"), Mapping):
             raise MultiplexerRejected("BODY_NOT_OBJECT")
         return value
+
+    def _remaining_lifetime_ms(self) -> int:
+        try:
+            now = self._clock()
+        except Exception:
+            self._fail_closed("SESSION_CLOCK_FAILED")
+            return 0
+        if type(now) not in (int, float) or not math.isfinite(now):
+            self._fail_closed("SESSION_CLOCK_FAILED")
+            return 0
+        remaining = self._max_connection_lifetime - (float(now) - self._started_at)
+        if remaining <= 0:
+            return 0
+        return max(1, math.ceil(remaining * 1000))
+
+    def _ensure_lifetime(self) -> bool:
+        if self.closed:
+            return False
+        if self._remaining_lifetime_ms() <= 0:
+            self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
+            return False
+        return not self.closed
 
     def _fail_closed(self, reason: str) -> None:
         with self._lock:
