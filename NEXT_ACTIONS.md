@@ -49,6 +49,7 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Prove actual Session 0 Guardian service to interactive-session Executor named-pipe communication on owner Windows 11.
 - [ ] Complete logon-SID scoping, installed-service endpoint ownership and service/process DACLs.
 - [x] Add hosted-Windows-tested Job Object active-process accounting, including an untracked-descendant regression, fail-closed query handling and handle-release-before-zero verification in the reference supervisor.
+- [x] Remove the generic supervisor's post-return Job Object assignment gap: generic and AppContainer launches use `PROC_THREAD_ATTRIBUTE_JOB_LIST`, verify membership before resume and retain failed-launch handles. Hosted run [50626145334](https://github.com/thupra0/JARVIS/actions/runs/50626145334) passed 12/12 jobs and 890 full-suite tests/job; full-history scan [50626145328](https://github.com/thupra0/JARVIS/actions/runs/50626145328) passed.
 - [ ] Resolve process creator-death, external handle inheritance/theft, breakaway/alternate creation routes and production service wiring before treating process containment as proven.
 - [ ] Complete sustained/concurrent same-user flood, endpoint-squatting, starvation and emergency-responsiveness acceptance. The per-process + aggregate reference throttles are implemented, but native availability testing is still open. A native test plan is not test approval.
 - [ ] Obtain independent human security review (actual reviewer appointment still pending) and owner Windows 11 acceptance.

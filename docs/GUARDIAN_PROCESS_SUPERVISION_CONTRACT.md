@@ -68,7 +68,7 @@ A boolean flag read independently by multiple threads is not enough. The impleme
 
 ### I-04 — Containment before resume
 
-For suspended creation, the child remains suspended until assignment succeeds and membership is independently confirmed using the original process handle. On any failure, the child is never resumed. Its state must be established through the original handle; assignment failure may already have caused termination under documented limit conditions.
+The current reference adapter uses `PROC_THREAD_ATTRIBUTE_JOB_LIST` for both generic and AppContainer launch paths. The process remains suspended until the supervisor has transferred ownership of the original process/thread handles and independently verified membership using the original process handle. On any failure, the child is never resumed; unresolved handles remain owned for retry. This removes the deterministic post-return assignment gap in the previous generic `CreateProcessW` then `AssignProcessToJobObject` sequence. It does not resolve creator termination while `CreateProcessW` is executing and is not production acceptance.
 
 ### I-05 — No breakaway by default
 
@@ -107,13 +107,13 @@ Process termination and resource release are distinct. The process supervisor ca
 
 ## 4. Launch protocol contract
 
-The following is an abstract sequence. It does not choose between `CREATE_SUSPENDED` + assignment and `PROC_THREAD_ATTRIBUTE_JOB_LIST`; that choice remains blocked on the harness evidence and owner review.
+The following is an abstract sequence. The current reference adapter uses `PROC_THREAD_ATTRIBUTE_JOB_LIST` during `CreateProcessW` for both generic and AppContainer launches. This is implementation evidence only; it is not an owner-approved production launch selection, production integration or acceptance.
 
 1. Guardian checks that the runtime is in a state that permits the requested action.
 2. Guardian checks authorization and validates a bounded launch specification (executable, arguments, working directory, environment, limits and run identifier).
 3. Guardian registers the launch request as accepted and in-flight in controller-owned state.
 4. Guardian invokes the selected process-creation method using an explicit executable path and no shell.
-5. Before the worker can execute, Guardian must establish Job Object membership and retain the original process/thread handles.
+5. Guardian supplies `PROC_THREAD_ATTRIBUTE_JOB_LIST` in `CreateProcessW` so the suspended worker is assigned to the owned Job Object at creation, and retains the original process/thread handles before any resume.
 6. Guardian records immutable process identity from the retained handle (including creation time and image path where available) and associates it with the accepted launch request.
 7. Guardian independently verifies membership.
 8. Only after the required checks succeed may Guardian resume a suspended worker or otherwise permit it to execute.
@@ -121,16 +121,11 @@ The following is an abstract sequence. It does not choose between `CREATE_SUSPEN
 
 Any error before step 8 leaves the worker unresumed. Guardian must determine whether the process is already signalled; if it remains alive, cleanup must use the original verified handle. If its state cannot be established, record INCONCLUSIVE and keep the runtime fail-closed.
 
-### 4.1 Critical unresolved creation window
+### 4.1 Post-return assignment window — removed in the current reference paths; production acceptance remains open
 
-With `CREATE_SUSPENDED`, a process object exists between `CreateProcessW` returning and successful Job Object assignment. If Guardian dies in that interval, the suspended child may remain outside the Job Object and cannot run its own TTL because it has not been resumed. A controller-side `finally` block does not protect against process termination, power loss or forced kill.
+The earlier generic launch path used `CREATE_SUSPENDED`, then called `AssignProcessToJobObject` after `CreateProcessW` returned. That deterministic window is removed from the current reference adapter: both generic and AppContainer launch methods now supply `PROC_THREAD_ATTRIBUTE_JOB_LIST` as part of `CreateProcessW` and independently verify membership before resuming the child. The generic path no longer calls `AssignProcessToJobObject` after process creation.
 
-This is a **production-blocking gap**, not something this document assumes away. The future design must either:
-- demonstrate a launch primitive that atomically establishes the required job membership for the supported Windows versions; or
-- provide a separately owned, independently surviving recovery mechanism with verified identity and bounded scope; or
-- reject the launch design as insufficient.
-
-The harness plan includes empirical investigation, but a finite test cannot prove undocumented atomicity. If the API contract and test evidence do not support a defensible guarantee, the production design must retain the limitation and must not claim crash-safe containment.
+Hosted Windows tests now verify the generic launch attribute, membership-before-resume ordering, failed-membership cleanup, and the real supervisor adapter path. This is evidence for the reference code only. It is not owner Windows 11 acceptance, production SCM integration, or an API-level guarantee about creator termination while process creation is in progress. Any production path that reintroduces post-return assignment remains prohibited.
 
 ### 4.2 Creator termination inside process creation
 
@@ -207,7 +202,8 @@ No production process supervisor may be approved until all applicable items are 
 
 - [ ] Every process-creation route used by JARVIS is inventoried; unmediated routes are prohibited or separately brought under the contract.
 - [ ] The selected launch method establishes containment before execution for every supported Windows version.
-- [ ] Both creator-death windows are addressed separately: (a) after process creation returns but before assignment, and (b) while the creator is still inside `CreateProcessW`/JOB_LIST setup. A documented, tested mechanism must cover the supported case or the unresolved window explicitly blocks the design.
+- [x] Reference adapter removes the post-return assignment window by using `PROC_THREAD_ATTRIBUTE_JOB_LIST` in both generic and AppContainer launch paths; hosted tests verify membership before resume. Owner Windows 11 and production acceptance remain open.
+- [ ] Creator termination while the creator is still inside `CreateProcessW`/JOB_LIST setup is separately addressed. A documented, tested mechanism must cover the supported case or the unresolved window explicitly blocks the design.
 - [ ] The launch gate is serialized with process creation; accepted in-flight requests are reconciled at shutdown.
 - [ ] Job Object configuration disables breakaway and silent breakaway.
 - [ ] Job/process handle ownership, inheritance and close semantics are tested.
@@ -227,7 +223,7 @@ No production process supervisor may be approved until all applicable items are 
 - Job Object inheritance does not cover every possible process-creation API or external service.
 - A process snapshot is not an exhaustive process-tree oracle.
 - A successful `TerminateJobObject` call is a request/result from an API, not by itself proof that every relevant process and resource is gone.
-- The creator-death behaviour inside `CreateProcessW`, JOB_LIST minimum access mask and multi-job rollback details remain uncertain unless authoritative documentation and reproducible evidence settle them.
+- The creator-death behaviour inside `CreateProcessW`, JOB_LIST minimum access mask and multi-job rollback details remain uncertain unless authoritative documentation and reproducible evidence settle them. Hosted JOB_LIST tests do not establish owner Windows 11 or production acceptance.
 - This contract does not define the owner-open graceful timeout, escalation, confirmation, persistence or recovery decisions.
 
 ## 10. Relationship to existing project documents
@@ -241,7 +237,7 @@ No production process supervisor may be approved until all applicable items are 
 
 ## 11. Review status
 
-- Static design draft prepared on `chatgpt-work`; no production code changed.
-- Not yet reviewed by the owner or an independently assigned reviewer.
-- Not implemented or experimentally validated.
-- The process-creation/assignment crash window in §4.1 is an explicit blocker.
+- Static design draft prepared on `chatgpt-work`; not yet reviewed by the owner or an independently assigned reviewer.
+- The standalone reference adapter now uses JOB_LIST in both generic and AppContainer launch paths, but it is not wired into GuardianController or an installed SCM service.
+- Hosted Windows tests validate the reference path; owner Windows 11 acceptance and production integration remain open.
+- The deterministic post-return assignment window in §4.1 is closed in the reference paths. Creator termination during `CreateProcessW`/JOB_LIST setup in §4.2 remains an explicit blocker.
