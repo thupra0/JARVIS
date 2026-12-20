@@ -261,12 +261,19 @@ class AuthenticatedMessageMultiplexer:
                 # The absolute lifetime is independent of message activity.
                 # Clamp each native read so an idle peer cannot keep the
                 # authenticated channel alive beyond the session deadline.
+                read_timeout_ms = min(self._receive_timeout, remaining_ms)
                 try:
                     incoming = self._channel.receive_message(
-                        timeout_ms=min(self._receive_timeout, remaining_ms)
+                        timeout_ms=read_timeout_ms
                     )
                 except TimeoutError:
-                    if self._remaining_lifetime_ms() <= 0:
+                    # If the read was capped by the absolute deadline, its
+                    # timeout is the session-expiry event. Do not depend on
+                    # sub-millisecond float rounding from the native wait.
+                    if (
+                        read_timeout_ms < self._receive_timeout
+                        or self._remaining_lifetime_ms() <= 0
+                    ):
                         self._fail_closed("CONNECTION_LIFETIME_EXPIRED")
                         return
                     raise
