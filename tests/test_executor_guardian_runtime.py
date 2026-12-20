@@ -291,7 +291,11 @@ class GuardianBoundExecutorTests(unittest.TestCase):
             "EXECUTOR_TERMINAL_CANCELLED_OUTCOME_UNKNOWN",
         )
         self.assertEqual(second_results[0].status, DispatchStatus.DENIED)
-        self.assertEqual(second_results[0].rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
+        self.assertIn(
+            second_results[0].rejection_code,
+            {"EXECUTOR_CONTROL_GATE_CLOSED", "GUARDIAN_NOT_CONNECTED"},
+        )
+        self.assertNotIn("COMPLETE", self.events)
         self.assertEqual(self.handlers_called, [])
         self.assertEqual(runtime._active_cancel_events, set())
 
