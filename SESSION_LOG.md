@@ -169,3 +169,68 @@
 - Remaining items: O1 production accept loop; O2 instance-recreate gap/squat window; O3 single-shot Executor reconnect; O4 mid-handshake stop latency; O5 owner-defined session lifetime/rekey; O6 native sustained flood/squatting/starvation/FREEZE tests; O7 same-user DACL exposure. Guardian remains NOT PRODUCTION-READY.
 - Drafted `docs/GUARDIAN_IPC_AVAILABILITY_NATIVE_TEST_PLAN_2026-12-20.md` as a proposed owner-gated test matrix covering baseline handshake, slow/malformed HELLO, per-process/aggregate flood, simultaneous opens, endpoint squatting, persistent first-instance reuse, FREEZE under pressure, disconnect/stop and recovery. No stage is approved for execution by this plan.
 - No source code was modified by ChatGPT. Only continuity/review documentation was updated. No merge, rebase, force-push, service installation, elevation, protected action, local Windows test or main-branch change occurred.
+
+
+## 2026-12-20 — Owner-delegated complete technical decision review
+
+### Authorization and scope
+- The owner explicitly authorized ChatGPT to decide the best technical design defaults for unresolved JARVIS decisions after Claude became unavailable.
+- This was treated as a scoped design-decision delegation, not authorization for privileged operations, production release, individually gated native tests, ERP access, reviewer appointment, branch protection changes or main integration.
+- Re-read the live GitHub branch rules and core documents before recording decisions. Working branch: chatgpt-work. Baseline HEAD before this update: 29d964f5dcb5fbfa2781a717cdaaac9ff26701971c2176010bc99796b1e129c5.
+
+### Files inspected
+- PROJECT_RULES.md, ARCHITECTURE.md, DECISIONS.md, OWNER_REVIEW.md, NEXT_ACTIONS.md, PROJECT_STATUS.md and SESSION_LOG.md.
+- docs/CORE_EXECUTOR_ARCHITECTURE_AND_BUILD_PLAN.md
+- docs/CORE_EXECUTOR_STATIC_REVIEW_2026-12-10.md
+- docs/EXECUTOR_INPUT_BOUNDARY.md
+- docs/EXECUTOR_REFERENCE_IMPLEMENTATION_2026-12-10.md
+- docs/EXECUTOR_RED_TEAM_2026-12-10.md
+- docs/DISENGAGED_RECOVERY_ARCHITECTURE.md
+- docs/GUARDIAN_IPC_TRANSPORT_ADR_2026-12-19.md
+- docs/GUARDIAN_STORAGE_DESIGN.md
+- docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md
+- docs/GUARDIAN_IPC_AVAILABILITY_NATIVE_TEST_PLAN_2026-12-20.md
+- docs/GUARDIAN_COMPLETION_WORKLIST.md
+- docs/FAILURE_STRESS_RECOVERY_PLAN.md
+- docs/REQUIREMENTS_TRACEABILITY.md
+- core/task_graph.py, executor/dispatcher.py, executor/registry.py and guardian/recovery_password.py.
+- Inspected repository tree: 148 tracked paths; the relevant Guardian/Core/Executor/docs paths are enumerated in the decision catalogue.
+
+### Decisions and documentation changed
+- Created docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md.
+- Updated OWNER_REVIEW.md with the selected Guardian product, IPC and recovery policies, and retained independent-review appointment and native-test gates.
+- Updated DECISIONS.md §7 to mark the former open list superseded and added §13 with the delegated design defaults.
+- Updated ARCHITECTURE.md with the selected human-authentication, IPC, persistence, Core/Executor, voice, memory and browser/ERP defaults.
+- Updated PROJECT_RULES.md to record the scoped delegation and its limits.
+- Updated NEXT_ACTIONS.md with the prioritized implementation queue.
+- Updated PROJECT_STATUS.md with the decision checkpoint.
+- No source code or tests were modified.
+
+### Selected design defaults
+- One-hour absolute authenticated IPC session lifetime, plus current idle/message bounds; fresh OS-authenticated reconnect/HMAC handshake at expiry; no v1 in-session rekey.
+- Exact one-use authorization bound to Executor process/role and connection, request, operation/schema, canonical target/parameters, Guardian runtime, epoch and expiry; atomic consumption before STARTED; no automatic retry of ambiguous side effects.
+- Per-operation FREEZE cancellation; immediate gate closure and queued-work cancellation; force termination only for independently verified Guardian-owned contained workers.
+- Windows Hello with nonce-bound Guardian-verifiable assertion for normal RESUME and DISENGAGE; DISENGAGE additionally requires exact phrase DISENGAGE JARVIS and 60-second pre-transition expiry.
+- 15-second cooperative DISENGAGE shutdown, verified contained-worker escalation and 5-second terminal-evidence window; otherwise remain DISENGAGING.
+- Interrupted DISENGAGING starts recovery-only/action-disabled and may reach a new FROZEN runtime only after complete evidence and human authorization.
+- SQLite plus keyed integrity, tamper-evident audit, OS-protected keys, restrictive ACLs, external anti-rollback anchor, authenticated backup and restore drill.
+- Independent human security review mandatory before production; actual reviewer appointment remains with owner.
+- Core bounded DAGs and provider-neutral local/free-first routing; Executor empty-by-default and no generic shell; Playwright dedicated profile for future prototype; local/private school-data handling; push-to-talk; local/task-scoped memory; HUD deferred.
+
+### Exact GitHub commits
+- Decision catalogue: 022e8c98f9c487ef0eb2043c4791bd014652312c5be35ed2f9df9f65a0ed5a5a
+- OWNER_REVIEW.md: abe1e9a17ca549ca3b05bb033b653b3c9582601d0726d00bda2021b862f7fb2c
+- DECISIONS.md: 33add8a65f84014e04c5dc8b8d48b4d6be520c7417dd98bea9b1154a307221ed
+- ARCHITECTURE.md: 31dbaa25b9cc29c98b50b5d1f6804930e7c7195cdca865c59ebab9d204aeea43
+- NEXT_ACTIONS.md: 2d46ab8076dd5d9e515e86f95ec3a89d601835326783f7067c87a209b8479e1a
+- PROJECT_RULES.md: 56af9529edf541096cd84913dc5a94860565bc2d7089c97d470504d184a91e77
+- PROJECT_STATUS.md: 3c143e4a4c58359be8fde93d58987bba60c2177321d1e1b36a37cc02a4c237fc
+- SESSION_LOG.md: this commit
+
+### Verification and limits
+- Each file update returned a GitHub commit SHA on chatgpt-work. No main-branch write was attempted.
+- No tests were run or claimed. No local Windows 11 access was available in this task.
+- No native A0-A8 or Job Object stage was approved or executed.
+- No service installation, elevation, production key provisioning, protected action, real browser/ERP access, branch-protection change, merge, rebase or force-push occurred.
+- The branch was read at the baseline SHA above; the final branch head must be checked after this documentation sequence before further work.
+- Guardian remains NOT PRODUCTION-READY. Both primary acceptance goals remain open: validate all rules against real running components and prove unauthorized actions cannot bypass Guardian with zero side effects.
