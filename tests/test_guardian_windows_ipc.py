@@ -305,7 +305,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
         client_ready = server.decode(writes[1][0])
         self.assertEqual(client_ready["message_type"], "SESSION_READY")
         self.assertIsNone(channel.executor_connection)
-        self.assertIsNone(channel.stop_event)
+        self.assertIs(channel.stop_event, stop_event)
         self.assertEqual(channel.peer_identity, GUARDIAN_IDENTITY)
         self.assertTrue(all(
             call[1]["disconnect_on_error"] is False
