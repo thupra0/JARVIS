@@ -349,4 +349,10 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 
 - Guardian IPC session teardown now revokes the old Executor connection before multiplexer/channel close. A failure to revoke attempts a Guardian freeze while the control coordinator is still attached. Detach, multiplexer close, channel/pipe close, state-read and worker-drain failures are handled independently; any cleanup failure latches fatal shutdown, sets the service stop event and blocks all subsequent accepts.
 - New session setup now requires the Guardian's initial freeze transition to return `applied=True`; a failed freeze aborts the session before readiness can proceed.
-- Added service regressions for connection-revocation failure, coordinator-detach failure (ensuring remaining cleanup still runs), and initial freeze failure. Exact code/test checkpoint `3379a71eb194dfdd9f8c2cb19b9ec8fca03c3211533cf632e75de2e1d7f3ed58`; hosted CI pending. Guardian remains NOT PRODUCTION-READY.
+- Added service regressions for connection-revocation failure, coordinator-detach failure (ensuring remaining cleanup still runs), and initial freeze failure. Final hosted Windows safety-core run [50614415251](https://github.com/thupra0/JARVIS/actions/runs/50614415251) passed 12/12 jobs, Python 3.11–3.14 × 3, with 887 full-suite tests per job; full-history secret scan [50614415240](https://github.com/thupra0/JARVIS/actions/runs/50614415240) passed. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-66 multiplexer partial thread-start cleanup
+
+- Multiplexer construction now cleans up any reader/worker threads that started before a later `Thread.start()` failure: mark closed, signal closure, close the channel and join started threads before re-raising.
+- Added a synthetic second-worker-start failure regression. Exact code/test commit `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3`; hosted CI pending. Guardian remains NOT PRODUCTION-READY.
