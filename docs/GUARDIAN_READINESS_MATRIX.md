@@ -100,4 +100,4 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 ## 2026-12-20 — RT-67 post-sync state revalidation
 
 - Service now verifies the authoritative state, epoch and runtime ID again after initial peer synchronization; stale or changed state aborts session setup.
-- Regression added for a freeze coordinator reporting success without a corresponding FROZEN state. Hosted CI pending for commit `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb`.
+- Regression added for a freeze coordinator reporting success without a corresponding FROZEN state. Hosted Windows run [50614930437](https://github.com/thupra0/JARVIS/actions/runs/50614930437) passed 12/12 jobs, 889 full-suite tests per job; full-history scan [50614930428](https://github.com/thupra0/JARVIS/actions/runs/50614930428) passed.
