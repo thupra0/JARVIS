@@ -596,3 +596,12 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Propagate the service stop event to the Guardian handshake's `SESSION_BOOTSTRAP` and `SESSION_ACCEPTED` writes.
 - [x] Add mocked-kernel tests for pending-write cancellation, pre-set stop and handshake propagation.
 - [ ] Native owner-machine write cancellation, cancellation-race and handle-cleanup acceptance remains open. This does not close the active-session write/stop race or prove installed SCM behavior.
+
+
+## 2026-12-20 — RT-61 established-channel stop and close ordering
+
+- [x] Carry the service stop event into the authenticated Guardian-side `GuardianExecutorChannel`; active-session reads and writes now use the same bounded cancellation/drain path as handshake I/O.
+- [x] Make channel close wait for both serialized send and receive operations to leave their native I/O critical sections before closing the pipe handle.
+- [x] Move failure-triggered close calls outside send/receive locks and add a close-completion event so concurrent close callers wait for teardown completion.
+- [x] Add regressions for stop-event propagation to active duplex reads/writes and for pipe-handle close occurring only after a pending receive exits.
+- [ ] Hosted CI for this exact test commit and native owner-machine A7 cancellation/handle-cleanup acceptance remain open. No production service acceptance inferred.
