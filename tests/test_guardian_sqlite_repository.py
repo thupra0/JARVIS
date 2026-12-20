@@ -345,6 +345,49 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
             )
         self.assertEqual(self.repository.load_state(), current)
 
+    def test_interrupted_shutdown_recovery_can_rotate_runtime_identity(self):
+        current = self.initialize()
+        disengaging = PersistedGuardianState(
+            state=GuardianState.DISENGAGING,
+            epoch=1,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=disengaging,
+            event=AuditEvent(
+                event_type=AuditEventType.DISENGAGE_STARTED,
+                epoch=1,
+                state=GuardianState.DISENGAGING,
+                reason_code="OWNER_CONFIRMED_DISENGAGE",
+            ),
+        )
+
+        recovered = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=2,
+            revision=2,
+            runtime_id="new-recovered-runtime",
+        )
+        self.repository.commit(
+            expected_revision=1,
+            new_state=recovered,
+            event=AuditEvent(
+                event_type=AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED,
+                epoch=2,
+                state=GuardianState.FROZEN,
+                reason_code="HUMAN_AUTHENTICATED_AND_RECOVERY_EVIDENCE_VERIFIED",
+            ),
+        )
+
+        self.assertEqual(self.repository.load_state(), recovered)
+        events = self.repository.read_audit_events(limit=3)
+        self.assertEqual(
+            events[-1].event_type,
+            AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED,
+        )
+
     def test_audit_tail_is_bounded_and_ordered(self):
         current = self.initialize()
         for index in range(3):
