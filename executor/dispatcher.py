@@ -63,7 +63,7 @@ class ExecutionContext:
 
     __slots__ = (
         "_deadline", "_cancel_event", "_output", "_cancellation",
-        "_last_safe_point_at", "_safe_point_seen", "_safe_point_violation",
+        "_last_safe_point_at", "_safe_point_seen_ids", "_safe_point_violation",
     )
 
     def __init__(
@@ -80,7 +80,7 @@ class ExecutionContext:
         self._output = output
         self._cancellation = cancellation
         self._last_safe_point_at = time.monotonic()
-        self._safe_point_seen = False
+        self._safe_point_seen_ids: set[str] = set()
         self._safe_point_violation = False
 
     def checkpoint(self) -> None:
@@ -92,7 +92,7 @@ class ExecutionContext:
     def _begin_handler(self) -> None:
         """Start measuring the operation's safe-point interval at handler entry."""
         self._last_safe_point_at = time.monotonic()
-        self._safe_point_seen = False
+        self._safe_point_seen_ids.clear()
         self._safe_point_violation = False
 
     def safe_point(self, checkpoint_id: str) -> None:
@@ -117,7 +117,7 @@ class ExecutionContext:
             self._safe_point_violation = True
             raise ExecutionTimedOut()
         self._last_safe_point_at = now
-        self._safe_point_seen = True
+        self._safe_point_seen_ids.add(checkpoint_id)
         self.checkpoint()
 
     def _verify_safe_point_contract(self) -> None:
@@ -125,7 +125,7 @@ class ExecutionContext:
         if contract is None or contract.mode is not CancellationMode.SAFE_POINT:
             return
         self.checkpoint()
-        if self._safe_point_violation or not self._safe_point_seen:
+        if self._safe_point_violation or self._safe_point_seen_ids != set(contract.safe_point_ids):
             raise ExecutionSafePointViolation()
         if (time.monotonic() - self._last_safe_point_at) * 1000 > contract.max_safe_point_ms:
             self._safe_point_violation = True
