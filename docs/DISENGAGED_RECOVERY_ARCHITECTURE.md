@@ -66,3 +66,35 @@ This limits memory/CPU exhaustion from concurrent recovery requests within one p
 Hosted verification: workflow [48857935682](https://github.com/thupra0/JARVIS/actions/runs/48857935682) passed 12/12 Windows jobs across Python 3.11–3.14, three repetitions each. The process-wide concurrency change and its regression test were included. This does not implement a protected Windows credential store, durable attempt guard, enrollment workflow, or audit provider.
 
 Python does not guarantee secure zeroization of immutable password strings or temporary interpreter copies. The verifier does not persist or log plaintext, but production UI/IPC must minimize the lifetime and number of copies of the password. Operational readiness remains **NOT READY**.
+
+
+## Interrupted DISENGAGING recovery — 2026-12-20
+
+This is a separate recovery path from terminal DISENGAGED master-password recovery.
+
+### State-machine implementation
+
+`GuardianController.recover_interrupted_shutdown()` is available only when startup found a persisted DISENGAGING record and set the controller to recovery-only/action-disabled mode. It does not resume the old runtime and does not use the DISENGAGED master recovery password.
+
+The method requires:
+1. A separate Guardian-owned human authorization result for interrupted-shutdown recovery.
+2. A configured recovery coordinator returning the exact `InterruptedShutdownRecoveryEvidence` type.
+3. No queued, in-flight or unresolved actions; an unavailable or malformed action registry fails closed.
+4. Evidence bound to the exact old runtime ID, epoch and persisted revision, and to the proposed new runtime ID.
+5. Verified recovery-only mode, worker/descendant termination, released process handles, closed launch gate, reconciled action outcomes, no unresolved actions, storage integrity, anti-rollback, old capability/session invalidation, and fresh Core/Executor identities and peer authentication.
+
+Only complete evidence permits an atomic transition to a **new FROZEN runtime** with a new runtime ID and incremented epoch. The controller retains `startup_recovery_required=True`, leaves the action gate closed, and requires a separate fresh RESUME authorization. It never automatically transitions to RUNNING.
+
+### Fail-closed outcomes
+
+- Missing authorizer/coordinator, denied authorization, evidence-provider exception, stale revision/runtime, incomplete process or storage evidence, active/unresolved actions, or persistence failure all leave Guardian DISENGAGING/action-disabled.
+- The recovery attempt and outcome are audit-recorded.
+- Old capabilities are invalidated by runtime rotation; old IPC sessions must be explicitly invalidated by the recovery coordinator.
+- The DISENGAGED terminal recovery flow remains separate and continues to use its dedicated master recovery credential before reaching FROZEN.
+
+### Implementation and evidence boundary
+
+- Reference code: `guardian/contracts.py`, `guardian/controller.py`.
+- Regression tests: `tests/test_interrupted_shutdown_recovery.py`.
+- Hosted Windows run [50594175934](https://github.com/thupra0/JARVIS/actions/runs/50594175934): 12/12 jobs passed, Python 3.11–3.14 × 3, 812 full-suite tests per job.
+- Production Windows Hello authorizer, process/descendant/handle evidence provider, TPM anti-rollback, DPAPI/key custody, service/Session 0 integration, owner Windows 11 acceptance and independent review are not implemented. The reference state machine does not make Guardian production-ready.
