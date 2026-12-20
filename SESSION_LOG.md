@@ -792,3 +792,6 @@ The service selected a synchronization path from an initial Guardian snapshot, b
 ### Regression
 - Simulate a freeze coordinator returning `applied=True` while the authoritative snapshot remains RUNNING; the service must close the session before processing requests.
 - Exact code/test commit `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb` passed hosted Windows safety-core run [50614930437](https://github.com/thupra0/JARVIS/actions/runs/50614930437): 12/12 jobs, Python 3.11–3.14 × 3, 889 full-suite tests per job. Full-history secret scan [50614930428](https://github.com/thupra0/JARVIS/actions/runs/50614930428) passed.
+
+### RT-65 follow-up — unconditional local freeze on revocation failure
+Connection revocation failure now triggers `freeze_for_new_executor_session()` unconditionally, then re-reads the snapshot and treats a still-RUNNING state as a freeze failure. The regression asserts that the local freeze attempt occurs. Exact code/test commit `dec846d009516e88cdca7cbe3020fbd2d16cea4d5536cacd9091d501622f256d`; safety-core run [50615385889](https://github.com/thupra0/JARVIS/actions/runs/50615385889) pending; secret scan [50615385909](https://github.com/thupra0/JARVIS/actions/runs/50615385909) passed.
