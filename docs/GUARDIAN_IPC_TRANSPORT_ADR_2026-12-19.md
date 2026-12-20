@@ -158,3 +158,13 @@ The capability ledger binds this principal digest **and** the independently rand
 Regression tests vary each identity field and confirm the digest changes. Hosted Windows run [50591946174](https://github.com/thupra0/JARVIS/actions/runs/50591946174) passed 12/12 jobs and 797 full-suite tests per job.
 
 This does not close production deployment gates: installed SCM service identity provisioning, Session 0/logon-SID scoping, protected key provisioning/rotation, handle duplication/inheritance and owner Windows 11 acceptance remain open.
+
+
+## Absolute authenticated session lifetime and expiry semantics — 2026-12-20
+
+- `DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS` is one hour. The authenticated multiplexer enforces an absolute monotonic deadline that is not refreshed by successful traffic; it clamps read/write/request waits and closes the session on expiry.
+- The Guardian service and Executor client use the same one-hour default. The service accepts sequential fresh sessions through `serve_forever()`; each connection repeats OS peer verification and the HMAC handshake. Protocol v1 has no in-session rekey.
+- On disconnect/expiry, `GuardianActionGateway.drop_connection()` removes pending pre-STARTED requests and asks Guardian to revoke unused grants bound to the exact connection. Work already across RESERVED→STARTED remains in-flight for trusted reconciliation; no automatic retry or rollback claim is made.
+- A new Executor session never inherits prior readiness. The service synchronizes the current state or forces a RUNNING Guardian back to FROZEN before new action admission.
+- Hosted run [50594521845](https://github.com/thupra0/JARVIS/actions/runs/50594521845) passed 12/12 Windows jobs and 813 full-suite tests per job, including absolute expiry/non-refresh and sequential accept-loop coverage.
+- Remaining: production HMAC key provisioning/rotation, client-process recreation orchestration, durable reconciliation of STARTED actions, SCM service hosting, interruptible native handshake waits, first-instance pipe availability window, owner Windows 11 acceptance and independent review.
