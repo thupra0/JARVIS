@@ -682,5 +682,8 @@ RT-60 made handshake writes stop-aware, but after SESSION_ACCEPTED the `Guardian
 - `close()` marks the channel closed to new operations, then acquires send and receive locks in a fixed order before releasing the native pipe handle. A completion event makes concurrent close callers wait for the first teardown to finish.
 - `tests/test_guardian_windows_ipc.py`: add tests for active duplex stop-event propagation and verify the pipe handle is closed only after a pending receive exits.
 
+### Test correction
+The first hosted run [50610297278](https://github.com/thupra0/JARVIS/actions/runs/50610297278) exposed a test-only assertion against a nonexistent public `closed` property; the channel stores `_closed` internally. The test was corrected to assert the actual internal teardown state. The initial run's handshake tests otherwise passed where reached; the corrected exact commit is `974e1edf0bc39bfb5ff8f375c8012806efeaf3c2cd31de8a925a6f1e683fc9db` and its CI is pending.
+
 ### Limits
 This is reference-path synchronization plus mocked I/O tests. It does not prove native cancellation timing, kernel completion races, handle cleanup, or SCM stop behavior on the owner's Windows 11 machine. Hosted CI for the exact test commit remains pending at this checkpoint. Guardian remains NOT PRODUCTION-READY.
