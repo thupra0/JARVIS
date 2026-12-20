@@ -361,5 +361,57 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertFalse(destination.exists())
 
 
+    def test_integrity_calculation_streams_audit_rows(self):
+        state_row = {
+            "schema_version": 1,
+            "state": "FROZEN",
+            "epoch": 2,
+            "revision": 7,
+            "runtime_id": "streaming-test-runtime",
+            "updated_utc": "2026-12-20T00:00:00Z",
+        }
+        audit_row = {
+            "sequence": 1,
+            "schema_version": 1,
+            "event_type": "STARTUP_FAIL_CLOSED",
+            "epoch": 0,
+            "state": "FROZEN",
+            "request_id": None,
+            "operation_id": None,
+            "reason_code": "TEST",
+            "action_epoch": None,
+            "created_utc": "2026-12-20T00:00:00Z",
+        }
+
+        class Cursor:
+            def __init__(self, rows):
+                self.rows = rows
+
+            def fetchone(self):
+                return self.rows[0] if self.rows else None
+
+            def __iter__(self):
+                return iter(self.rows)
+
+            def fetchall(self):
+                raise AssertionError("audit history must be streamed, not materialized")
+
+        class Connection:
+            def execute(self, query):
+                if "FROM guardian_state" in query:
+                    return Cursor([state_row])
+                if "FROM guardian_audit" in query:
+                    return Cursor([audit_row])
+                raise AssertionError("unexpected integrity query")
+
+        revision, state_mac, audit_mac, checkpoint = self.repository._calculate_integrity(
+            Connection(), self.key_provider.key
+        )
+        self.assertEqual(revision, 7)
+        self.assertEqual(len(state_mac), 64)
+        self.assertEqual(len(audit_mac), 64)
+        self.assertEqual(len(checkpoint), 64)
+
+
 if __name__ == "__main__":
     unittest.main()
