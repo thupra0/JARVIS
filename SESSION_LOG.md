@@ -723,5 +723,9 @@ RT-61 made channel close wait for active send/receive locks, but the Executor-si
 - `executor/windows_client.py`: own a client stop event, pass it through connection and active channel setup, set it before transport/explicit close, and do not hold the client lock while waiting for the pipe handshake. Close during connect now cancels setup and cleans up any channel that races to completion.
 - Tests cover stop-aware WaitNamedPipe, client-side read/write cancellation without server disconnect, channel-local cancellation of sibling pending read/write, correct server disconnect ownership, and close during client connection setup.
 
+### Test correction
+- First RT-63 CI run [50612173504](https://github.com/thupra0/JARVIS/actions/runs/50612173504) found a missing private stop-helper import and a server-channel test fixture that omitted its authenticated connection identity; fixed in commits `48342262a8f8841db89293c808391a50684dc053ed87b78ad77f3d3558408536` and `2273519a1f24df687a6e9a48708105acbed82a5814db13a248aea15187d3cc1b`.
+- The follow-up [50612269437](https://github.com/thupra0/JARVIS/actions/runs/50612269437) exposed a stale test assertion expecting the client channel not to retain its stop event. Corrected in `117104f305d337a6827a70965689e645dbeeb778446a9af676b1507933f31bb5`; the exact corrected CI run is pending.
+
 ### Limits
 Hosted CI for the latest exact code/test commit remains pending at this checkpoint. This remains mocked/reference IPC, not native Windows acceptance. Owner A7 tests must still measure real cancellation latency, normal-completion/cancel races and handle cleanup. Guardian remains NOT PRODUCTION-READY.
