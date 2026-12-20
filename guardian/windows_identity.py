@@ -52,6 +52,7 @@ ERROR_IO_PENDING = 997
 ERROR_PIPE_CONNECTED = 535
 ERROR_OPERATION_ABORTED = 995
 ERROR_NOT_FOUND = 1168
+ERROR_SEM_TIMEOUT = 121
 CANCEL_DRAIN_TIMEOUT_MS = 5000
 WAIT_OBJECT_0 = 0
 WAIT_TIMEOUT = 258
@@ -1188,6 +1189,7 @@ def open_guardian_named_pipe_client(
     pipe_name: str,
     *,
     timeout_ms: int = 5000,
+    stop_event=None,
 ) -> int:
     """Open a role-authorized local pipe with data-I/O-only rights.
 
@@ -1201,9 +1203,30 @@ def open_guardian_named_pipe_client(
         raise ValueError("pipe_name must use the reserved local JARVIS Guardian namespace")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
         raise ValueError("timeout_ms must be between 1 and 120000")
+    _validate_pipe_stop_event(stop_event)
+    _raise_if_pipe_stop_requested(stop_event)
     kernel32, _ = _windows_api()
-    if not kernel32.WaitNamedPipeW(pipe_name, timeout_ms):
-        raise _last_error("PIPE_WAIT_FAILED")
+    if stop_event is None:
+        if not kernel32.WaitNamedPipeW(pipe_name, timeout_ms):
+            raise _last_error("PIPE_WAIT_FAILED")
+    else:
+        deadline = time.monotonic() + timeout_ms / 1000
+        while True:
+            _raise_if_pipe_stop_requested(stop_event)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise WindowsPeerIdentityError(
+                    f"PIPE_WAIT_FAILED:WIN32_{ERROR_SEM_TIMEOUT}"
+                )
+            wait_slice = min(50, max(1, int(remaining * 1000)))
+            if kernel32.WaitNamedPipeW(pipe_name, wait_slice):
+                break
+            error = ctypes.get_last_error()
+            if error != ERROR_SEM_TIMEOUT:
+                raise WindowsPeerIdentityError(
+                    f"PIPE_WAIT_FAILED:WIN32_{error}"
+                )
+    _raise_if_pipe_stop_requested(stop_event)
     handle = kernel32.CreateFileW(
         pipe_name,
         PIPE_CLIENT_ACCESS,
@@ -1309,6 +1332,7 @@ def write_guardian_pipe_message(
     *,
     timeout_ms: int = 5000,
     stop_event=None,
+    disconnect_on_error: bool = True,
 ) -> None:
     """Write one bounded message; an optional stop event cancels pending I/O."""
     if type(pipe_handle) is not int or pipe_handle <= 0:
@@ -1317,8 +1341,14 @@ def write_guardian_pipe_message(
         raise ValueError("message must be 1 byte to 1 MiB of exact bytes")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
         raise ValueError("timeout_ms must be between 1 and 120000")
+    if type(disconnect_on_error) is not bool:
+        raise TypeError("disconnect_on_error must be an exact bool")
     _validate_pipe_stop_event(stop_event)
     _raise_if_pipe_stop_requested(stop_event)
+    def fail(reason: str) -> None:
+        if disconnect_on_error:
+            _disconnect_after_protocol_error(pipe_handle, reason)
+        raise WindowsPeerIdentityError(reason)
     kernel32, _ = _windows_api()
     event = kernel32.CreateEventW(None, True, False, None)
     if not event:
@@ -1414,6 +1444,7 @@ def read_guardian_pipe_message(
     max_bytes: int = MAX_PIPE_MESSAGE_BYTES,
     timeout_ms: int = 5000,
     stop_event=None,
+    disconnect_on_error: bool = True,
 ) -> bytes:
     """Read exactly one bounded message using overlapped I/O.
 
@@ -1429,8 +1460,14 @@ def read_guardian_pipe_message(
         raise ValueError("max_bytes must be between 1 byte and 1 MiB")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
         raise ValueError("timeout_ms must be between 1 and 120000")
+    if type(disconnect_on_error) is not bool:
+        raise TypeError("disconnect_on_error must be an exact bool")
     _validate_pipe_stop_event(stop_event)
     _raise_if_pipe_stop_requested(stop_event)
+    def fail(reason: str) -> None:
+        if disconnect_on_error:
+            _disconnect_after_protocol_error(pipe_handle, reason)
+        raise WindowsPeerIdentityError(reason)
     kernel32, _ = _windows_api()
     event = kernel32.CreateEventW(None, True, False, None)
     if not event:
@@ -1903,6 +1940,7 @@ def open_verified_guardian_named_pipe_client(
     *,
     expected_server: WindowsServicePeerExpectation,
     timeout_ms: int = 5000,
+    stop_event=None,
 ) -> tuple[int, WindowsPipeServerIdentity]:
     """Open the Guardian pipe and return it only after OS-token server verification.
 
@@ -1913,10 +1951,12 @@ def open_verified_guardian_named_pipe_client(
     if type(expected_server) is not WindowsServicePeerExpectation:
         raise TypeError("expected_server must be a WindowsServicePeerExpectation")
     pipe_handle = open_guardian_named_pipe_client(
-        pipe_name, timeout_ms=timeout_ms
+        pipe_name, timeout_ms=timeout_ms, stop_event=stop_event
     )
     try:
+        _raise_if_pipe_stop_requested(stop_event)
         server = verify_named_pipe_service_server(pipe_handle, expected_server)
+        _raise_if_pipe_stop_requested(stop_event)
     except BaseException as authentication_error:
         try:
             close_guardian_named_pipe(pipe_handle)
