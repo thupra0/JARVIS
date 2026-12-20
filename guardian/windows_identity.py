@@ -1398,7 +1398,8 @@ def read_guardian_pipe_message(
     Oversized messages disconnect the peer so unread message tails cannot
     desynchronize the next protocol operation. This function is also the
     required first read before ImpersonateNamedPipeClient-based peer identity
-    inspection.
+    inspection. When stop_event is supplied, a pending read is polled in short
+    slices, cancelled and drained, then the peer is disconnected.
     """
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
@@ -1502,7 +1503,11 @@ def read_guardian_pipe_message(
 def connect_guardian_named_pipe(
     pipe_handle: int, *, timeout_ms: int = 5000, stop_event=None
 ) -> None:
-    """Accept one local client with overlapped I/O and a hard connection timeout."""
+    """Accept one local client with bounded overlapped I/O.
+
+    When stop_event is supplied, the pending connect wait is polled in short
+    slices and cancelled/drained before the handle is returned or rejected.
+    """
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
@@ -1933,10 +1938,10 @@ def verify_named_pipe_client_process(
 
     This process-handle preflight prevents a same-user non-AppContainer client
     from holding the single pipe instance while the server waits for a message.
-    The pipe PID and session are read before opening the process. The retained
-    process handle supplies the creation time; if the client exits before it can
-    be opened, the admission hook still counts the attempt with a zero-time
-    sentinel before the original open error is returned.
+    The pipe PID and session are read before opening the process. Failed PID
+    queries charge the anonymous aggregate budget; later partial-identity query
+    failures charge a zero-creation-time sentinel before the original error is
+    returned.
     """
     if type(expected) is not WindowsPipePeerExpectation:
         raise TypeError("expected must be a WindowsPipePeerExpectation")
