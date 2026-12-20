@@ -35,7 +35,7 @@ def make_registry(*, timeout=1000, output=16):
         max_timeout_ms=timeout,
         max_output_bytes=output,
         cancellation=CancellationContract(
-            CancellationMode.COOPERATIVE, min(timeout, 1000), CancellationEscalation.NONE
+            CancellationMode.COOPERATIVE, min(timeout, 1000), CancellationEscalation.NONE, ("fixture_boundary",)
         ),
         parameters=(ParameterRule("value", ParameterKind.STRING, min_length=1, max_length=32),),
     )
