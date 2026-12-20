@@ -24,6 +24,8 @@ A standard-library SQLite adapter has been implemented as a concrete candidate. 
 - `BEGIN IMMEDIATE` transactions for state updates and audit append.
 - Revision compare-and-swap to reject stale concurrent writers.
 - Exact runtime identity preservation within one runtime.
+
+- Runtime identity cannot change during ordinary commits. The sole exception is the evidence-verified interrupted-shutdown recovery commit: the current state must be DISENGAGING, the new state must be FROZEN at exactly the next epoch, the event must be `INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED` with reason `HUMAN_AUTHENTICATED_AND_RECOVERY_EVIDENCE_VERIFIED`, and the new runtime ID must differ. This lets the controller create a new FROZEN runtime only after the recovery coordinator has verified all required evidence.
 - Epoch fencing: a state change advances the epoch exactly once; an audit-only write may keep the epoch, while startup fail-closed FROZEN persistence may increment it without changing the state enum.
 - Audit-event matching to the exact state and epoch being committed.
 - `PRAGMA synchronous=FULL`, rollback-journal mode, foreign-key enforcement, trusted-schema disabled, busy timeout and SQLite quick-check on reads.
@@ -97,3 +99,10 @@ The backup helper remains a local consistency primitive, not a complete disaster
 The SQLite file schema is version 2. The audit table includes nullable action_epoch for lifecycle correlation. epoch continues to describe the Guardian state represented by the transaction and must match the persisted state record. action_epoch records the epoch in which a specific action was authorized/started, allowing a completion committed after FREEZE or DISENGAGE to close the correct earlier start.
 
 A transactional v1-to-v2 migration adds the nullable column. Existing v1 rows have no recoverable action-epoch field; the recovery scan falls back to the event epoch. If an old cross-epoch completion cannot be proven to match its start, the start remains unresolved and blocks resume. The migration deliberately prefers a false-positive recovery block over silently treating an unknown side effect as complete.
+
+
+## Interrupted recovery runtime rotation — 2026-12-20
+
+`SQLiteGuardianRepository.commit()` now permits a runtime-ID change only for the evidence-verified `DISENGAGING → FROZEN` recovery event described above. Ordinary same-runtime changes and arbitrary runtime-ID replacement remain rejected. Regression coverage exists in `tests/test_guardian_sqlite_repository.py` and the end-to-end reference recovery test in `tests/test_interrupted_shutdown_recovery.py`.
+
+This is a narrowly scoped state-transition exception, not cryptographic integrity or anti-rollback. The repository still lacks keyed state/audit authentication, protected key custody, a TPM-backed monotonic anchor, Windows ACL enforcement and authenticated backups. It remains a reference adapter and is not wired into operational Guardian assembly.
