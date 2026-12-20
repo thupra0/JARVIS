@@ -656,4 +656,4 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] After initial RUNNING → FROZEN, re-read Guardian state and require FROZEN, a strictly advanced epoch and unchanged runtime ID before serving messages.
 - [x] After FROZEN/DISENGAGING/DISENGAGED peer synchronization, re-read and require state, epoch and runtime ID to remain exactly bound to the synchronized snapshot.
 - [x] Add a regression where the freeze coordinator reports success but the authoritative snapshot remains RUNNING; abort the session fail-closed.
-- [ ] Hosted CI for exact code/test checkpoint `07d5dbf78a8b4b232b8d44640af2e15b4b33c0261789748e167faf70908204fb` is pending.
+- [x] Hosted Windows safety-core run [50614930437](https://github.com/thupra0/JARVIS/actions/runs/50614930437) passed 12/12 jobs, Python 3.11–3.14 × 3, with 889 full-suite tests per job. Full-history secret scan [50614930428](https://github.com/thupra0/JARVIS/actions/runs/50614930428) passed.
