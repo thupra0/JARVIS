@@ -388,6 +388,43 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
             AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED,
         )
 
+    def test_runtime_rotation_rejects_recovery_event_without_exact_reason(self):
+        current = self.initialize()
+        disengaging = PersistedGuardianState(
+            state=GuardianState.DISENGAGING,
+            epoch=1,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=disengaging,
+            event=AuditEvent(
+                event_type=AuditEventType.DISENGAGE_STARTED,
+                epoch=1,
+                state=GuardianState.DISENGAGING,
+                reason_code="OWNER_CONFIRMED_DISENGAGE",
+            ),
+        )
+        recovered = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=2,
+            revision=2,
+            runtime_id="replacement-runtime",
+        )
+        with self.assertRaisesRegex(ValueError, "runtime_id may change only"):
+            self.repository.commit(
+                expected_revision=1,
+                new_state=recovered,
+                event=AuditEvent(
+                    event_type=AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED,
+                    epoch=2,
+                    state=GuardianState.FROZEN,
+                    reason_code="UNVERIFIED_RECOVERY",
+                ),
+            )
+        self.assertEqual(self.repository.load_state(), disengaging)
+
     def test_audit_tail_is_bounded_and_ordered(self):
         current = self.initialize()
         for index in range(3):
