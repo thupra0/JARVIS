@@ -653,3 +653,19 @@ The authenticated multiplexer had a FIFO inbound queue but dispatched it to four
 - The new ordering test is a hosted unit test using a synthetic channel. It does not prove native pipe scheduling, installed SCM service behavior, or same-user attack resistance.
 - Generic multiplexer instances that explicitly use multiple workers still do not promise handler ordering. The Guardian service's single worker is the enforced policy for its action channel.
 - No local HP laptop tests, service installation/elevation, protected action, ERP access or main merge occurred. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-60 native pipe write cancellation
+
+### Finding
+RT-57 made pending Guardian-side native pipe connects and reads stop-aware, but `write_guardian_pipe_message()` still waited the full configured timeout. During SESSION_BOOTSTRAP or SESSION_ACCEPTED, a service stop could therefore be delayed by a blocked write.
+
+### Changes
+- `guardian/windows_identity.py`: added optional `stop_event` to `write_guardian_pipe_message()`. Pending writes use the existing at-most-50-ms wait helper, cancel the exact OVERLAPPED operation with `CancelIoEx`, drain through bounded `GetOverlappedResultEx`, and disconnect/reject the session on stop. A pre-set stop is rejected before native I/O.
+- `guardian/windows_ipc.py`: propagate the stop event to SESSION_BOOTSTRAP and SESSION_ACCEPTED writes. Existing callers without a stop event retain the original timeout-only behavior.
+- `tests/test_guardian_windows_identity.py`: add mocked-kernel tests for pending-write cancellation and pre-set stop.
+- `tests/test_guardian_windows_ipc.py`: assert both Guardian handshake writes receive the service stop event.
+- Native A7 testing plan, NEXT_ACTIONS and PROJECT_STATUS updated to remove stale claims that pipe writes are not interruptible.
+
+### Limits
+The tests are mocked-kernel tests, not real Windows named-pipe acceptance. They do not establish kernel cancellation timing, service stop latency, or handle cleanup on the owner's Windows 11 machine. Active-session write/stop concurrency still needs native acceptance and integrated service lifecycle review. Guardian remains NOT PRODUCTION-READY.
