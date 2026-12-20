@@ -85,9 +85,9 @@ class AuthenticatedMessageMultiplexer:
         if (
             type(max_connection_lifetime_seconds) not in (int, float)
             or not math.isfinite(max_connection_lifetime_seconds)
-            or not 1 <= max_connection_lifetime_seconds <= 24 * 60 * 60
+            or not 0 < max_connection_lifetime_seconds <= 24 * 60 * 60
         ):
-            raise ValueError("max_connection_lifetime_seconds must be between 1 and 86400")
+            raise ValueError("max_connection_lifetime_seconds must be greater than 0 and at most 86400")
         if not callable(clock):
             raise TypeError("clock must be callable")
         started_at = clock()
