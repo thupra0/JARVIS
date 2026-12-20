@@ -7,6 +7,7 @@ from unittest.mock import patch
 from executor.dispatcher import DispatchStatus, InProcessDispatcher
 from executor.guardian_lifecycle import GuardianDispatchLifecycle, GuardianLifecycleError
 from executor.registry import (
+    CancellationContract, CancellationEscalation, CancellationMode,
     OperationProposal, OperationRegistry, OperationRisk, OperationSpec,
     RetryPolicy,
     ValidatedOperationProposal,
@@ -801,6 +802,10 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             max_timeout_ms=1000,
             max_output_bytes=128,
             parameters=(),
+            cancellation=CancellationContract(
+                CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE,
+                ("dispatch_boundary",),
+            ),
         ),))
         validated = registry.validate(proposal)
         action = GuardianActionDescription(
@@ -881,6 +886,10 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
             timeout_ms=1000,
             max_output_bytes=512,
             parameters=(),
+            cancellation=CancellationContract(
+                CancellationMode.COOPERATIVE, 1000, CancellationEscalation.NONE,
+                ("dispatch_boundary",),
+            ),
         )
         issued = self.controller.issue_action_capability(
             executor=self.executor, request=self.request
