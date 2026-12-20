@@ -9,6 +9,9 @@ from executor.canonical import (
     canonical_action_digest,
 )
 from executor.registry import (
+    CancellationContract,
+    CancellationEscalation,
+    CancellationMode,
     OperationProposal,
     OperationRegistry,
     OperationRisk,
@@ -29,6 +32,9 @@ def registry():
         requires_human_approval=False,
         max_timeout_ms=5000,
         max_output_bytes=4096,
+        cancellation=CancellationContract(
+            CancellationMode.COOPERATIVE, 5000, CancellationEscalation.NONE
+        ),
         parameters=(
             ParameterRule("label", ParameterKind.STRING, min_length=1, max_length=80),
             ParameterRule("count", ParameterKind.INTEGER, min_integer=-10, max_integer=10),
@@ -97,6 +103,9 @@ class CanonicalActionTests(unittest.TestCase):
             operation_id="fixture.value", schema_version=1, description="Typed fixture",
             risk=OperationRisk.READ_ONLY, retry_policy=RetryPolicy.IDEMPOTENT,
             requires_human_approval=False, max_timeout_ms=100, max_output_bytes=100,
+            cancellation=CancellationContract(
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE
+            ),
             parameters=(ParameterRule("value", ParameterKind.STRING, min_length=1, max_length=8),),
         ),))
         a = ActionEnvelope("r", "rt", 1, OperationProposal("fixture.value", 1, {"value": "1"}, 10, 10))
