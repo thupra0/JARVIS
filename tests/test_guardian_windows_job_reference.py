@@ -395,6 +395,41 @@ class WindowsJobSupervisorOwnershipTests(unittest.TestCase):
             with patch.object(windows_job.kernel32, "CloseHandle", return_value=1):
                 supervisor.close()
 
+    def test_repeated_graceful_waits_cannot_extend_fifteen_second_deadline(self):
+        supervisor = self.make_supervisor()
+        self.launch_mocked_processes(supervisor, 1)
+
+        def query_active(job, info_class, buffer, size, returned):
+            buffer._obj.ActiveProcesses = 1
+            return 1
+
+        try:
+            with patch.object(
+                windows_job.time, "monotonic",
+                side_effect=[100.0, 116.0, 120.0, 121.0],
+            ), patch.object(
+                windows_job.kernel32, "QueryInformationJobObject",
+                side_effect=query_active,
+            ), patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_TIMEOUT
+            ):
+                self.assertFalse(supervisor.wait_for_graceful_exit(timeout_ms=15000))
+                self.assertEqual(supervisor._graceful_deadline, 115.0)
+                self.assertFalse(supervisor.wait_for_graceful_exit(timeout_ms=15000))
+                self.assertEqual(supervisor._graceful_deadline, 115.0)
+        finally:
+            with patch.object(
+                windows_job.kernel32, "QueryInformationJobObject",
+                side_effect=lambda job, info_class, buffer, size, returned: (
+                    setattr(buffer._obj, "ActiveProcesses", 0) or 1
+                ),
+            ), patch.object(
+                windows_job.kernel32, "WaitForSingleObject", return_value=WAIT_OBJECT_0
+            ), patch.object(
+                windows_job.kernel32, "CloseHandle", return_value=1
+            ):
+                supervisor.close()
+
     def test_graceful_exit_timeout_is_bounded_and_cannot_follow_termination(self):
         supervisor = self.make_supervisor()
         with self.assertRaises(ValueError):
