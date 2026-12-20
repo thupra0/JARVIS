@@ -995,4 +995,6 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 **Regression:** tests cover client-side WaitNamedPipe/read/write stop behavior, absence of client-side DisconnectNamedPipe, server-side disconnect ownership, per-channel close cancellation of pending reads and writes, and concurrent close during connect. Hosted CI for the latest exact code/test commit is pending.
 
+**Test corrections:** first hosted run [50612173504](https://github.com/thupra0/JARVIS/actions/runs/50612173504) found a missing helper import and an incomplete server-side test fixture; corrected. Follow-up [50612269437](https://github.com/thupra0/JARVIS/actions/runs/50612269437) found a stale assertion about the client channel's stop event; corrected in commit `117104f305d337a6827a70965689e645dbeeb778446a9af676b1507933f31bb5`. The corrected hosted run is pending.
+
 **Remaining:** real Windows cancellation, driver completion races, service stop latency and native handle cleanup remain open under owner-approved A7 testing. No production readiness is inferred.
