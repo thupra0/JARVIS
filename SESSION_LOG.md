@@ -685,5 +685,10 @@ RT-60 made handshake writes stop-aware, but after SESSION_ACCEPTED the `Guardian
 ### Test correction
 The first hosted run [50610297278](https://github.com/thupra0/JARVIS/actions/runs/50610297278) exposed a test-only assertion against a nonexistent public `closed` property; the channel stores `_closed` internally. The test was corrected to assert the actual internal teardown state. The initial run's handshake tests otherwise passed where reached; the corrected exact commit is `974e1edf0bc39bfb5ff8f375c8012806efeaf3c2cd31de8a925a6f1e683fc9db` and its CI is pending.
 
+### Verification
+- The initial run [50610297278](https://github.com/thupra0/JARVIS/actions/runs/50610297278) caught a test-only assertion error against a nonexistent public `closed` property; corrected in commit `974e1edf0bc39bfb5ff8f375c8012806efeaf3c2cd31de8a925a6f1e683fc9db`. That corrected checkpoint passed 12/12 jobs with 873 full-suite tests per job.
+- Added the symmetric pending-send drain regression. Final exact code/test commit `d64c1dd7daf19cf4f1d1a2b6b968a7063c6d06c15ec0c7161dfa21aa7faad532` passed hosted Windows safety-core run [50610524394](https://github.com/thupra0/JARVIS/actions/runs/50610524394): 12/12 jobs, Python 3.11–3.14 × 3, 874 full-suite tests per job. Full-history secret scan [50610524372](https://github.com/thupra0/JARVIS/actions/runs/50610524372) passed.
+- The preceding RT-60 stop-aware handshake-write change passed run [50610057267](https://github.com/thupra0/JARVIS/actions/runs/50610057267): 12/12 jobs, 871 full-suite tests per job; full-history secret scan [50610057296](https://github.com/thupra0/JARVIS/actions/runs/50610057296) passed.
+
 ### Limits
-This is reference-path synchronization plus mocked I/O tests. It does not prove native cancellation timing, kernel completion races, handle cleanup, or SCM stop behavior on the owner's Windows 11 machine. Hosted CI for the exact test commit remains pending at this checkpoint. Guardian remains NOT PRODUCTION-READY.
+This is reference-path synchronization plus mocked I/O tests. It does not prove native cancellation timing, kernel completion races, handle cleanup, or SCM stop behavior on the owner's Windows 11 machine. Native Windows A7 acceptance remains open. Guardian remains NOT PRODUCTION-READY.
