@@ -283,6 +283,7 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(second_results[0].status, DispatchStatus.DENIED)
         self.assertEqual(second_results[0].rejection_code, "EXECUTOR_CONTROL_GATE_CLOSED")
         self.assertEqual(self.handlers_called, [])
+        self.assertEqual(runtime._active_cancel_events, set())
 
     def test_disconnect_closes_executor_admission_gate(self):
         runtime = self.runtime()
