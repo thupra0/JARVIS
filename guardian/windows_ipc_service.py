@@ -391,12 +391,18 @@ class GuardianExecutorPipeService:
             creating_endpoint = False
             transferred_handle = pipe_handle
             pipe_handle = None
+            handshake_options = {
+                "expected_executor": self._expected_executor,
+                "timeout_ms": timeout_ms,
+                "preflight_admission": self._admit_pipe_peer,
+            }
+            if stop_event is not None:
+                handshake_options["stop_event"] = stop_event
             channel = accept_guardian_executor_channel(
-                transferred_handle,
-                expected_executor=self._expected_executor,
-                timeout_ms=timeout_ms,
-                preflight_admission=self._admit_pipe_peer,
+                transferred_handle, **handshake_options
             )
+            if stop_event is not None and stop_event.is_set():
+                raise WindowsPeerIdentityError("PIPE_SERVICE_STOP_REQUESTED")
             accepted = True
             if self._control_coordinator is None:
                 # Explicitly opt-in compatibility path for isolated legacy tests.
@@ -477,7 +483,9 @@ class GuardianExecutorPipeService:
             # them distinguishable from an actually rejected peer so operators
             # and any future accept loop can tell squatting, idleness and a
             # hostile peer apart. All of these still fail closed.
-            if creating_endpoint and isinstance(error, WindowsPeerIdentityError):
+            if getattr(error, "code", None) == "PIPE_SERVICE_STOP_REQUESTED":
+                reason = "SERVICE_STOP_REQUESTED"
+            elif creating_endpoint and isinstance(error, WindowsPeerIdentityError):
                 reason = "ENDPOINT_CREATE_FAILED"
             elif getattr(error, "code", None) in _PIPE_TIMEOUT_CODES:
                 reason = "CONNECTION_CLOSED_OR_TIMED_OUT"
