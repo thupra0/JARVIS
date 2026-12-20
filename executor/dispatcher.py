@@ -22,6 +22,8 @@ from .registry import (
     OperationRegistry,
     OperationRejected,
     ValidatedOperationProposal,
+    CancellationMode,
+    CancellationContract,
 )
 
 
@@ -40,7 +42,11 @@ class ExecutionCancelled(Exception):
 
 
 class ExecutionTimedOut(Exception):
-    """Raised by a cooperative handler after its deadline."""
+    """Raised by a cooperative handler after its deadline or safe-point interval."""
+
+
+class ExecutionSafePointViolation(Exception):
+    """Raised when a SAFE_POINT handler violates its declared checkpoint contract."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,22 +61,74 @@ class DispatchResult:
 class ExecutionContext:
     """Cooperative deadline/cancellation checkpoints exposed to trusted code."""
 
-    __slots__ = ("_deadline", "_cancel_event", "_output")
+    __slots__ = (
+        "_deadline", "_cancel_event", "_output", "_cancellation",
+        "_last_safe_point_at", "_safe_point_seen", "_safe_point_violation",
+    )
 
     def __init__(
         self,
         deadline: float,
         cancel_event: threading.Event,
         output: BoundedOutputBuffer,
+        cancellation: CancellationContract | None = None,
     ) -> None:
+        if cancellation is not None and type(cancellation) is not CancellationContract:
+            raise TypeError("cancellation must be a CancellationContract or None")
         self._deadline = deadline
         self._cancel_event = cancel_event
         self._output = output
+        self._cancellation = cancellation
+        self._last_safe_point_at = time.monotonic()
+        self._safe_point_seen = False
+        self._safe_point_violation = False
 
     def checkpoint(self) -> None:
         if self._cancel_event.is_set():
             raise ExecutionCancelled()
         if time.monotonic() >= self._deadline:
+            raise ExecutionTimedOut()
+
+    def _begin_handler(self) -> None:
+        """Start measuring the operation's safe-point interval at handler entry."""
+        self._last_safe_point_at = time.monotonic()
+        self._safe_point_seen = False
+        self._safe_point_violation = False
+
+    def safe_point(self, checkpoint_id: str) -> None:
+        """Run a declared SAFE_POINT checkpoint cooperatively.
+
+        This detects missed/late checkpoints when trusted handler code calls
+        into the context. It cannot preempt a blocked or malicious handler.
+        """
+        contract = self._cancellation
+        if (
+            contract is None
+            or contract.mode is not CancellationMode.SAFE_POINT
+            or type(checkpoint_id) is not str
+            or checkpoint_id not in contract.safe_point_ids
+        ):
+            self._safe_point_violation = True
+            raise ExecutionSafePointViolation()
+        self.checkpoint()
+        now = time.monotonic()
+        elapsed_ms = (now - self._last_safe_point_at) * 1000
+        if elapsed_ms > contract.max_safe_point_ms:
+            self._safe_point_violation = True
+            raise ExecutionTimedOut()
+        self._last_safe_point_at = now
+        self._safe_point_seen = True
+        self.checkpoint()
+
+    def _verify_safe_point_contract(self) -> None:
+        contract = self._cancellation
+        if contract is None or contract.mode is not CancellationMode.SAFE_POINT:
+            return
+        self.checkpoint()
+        if self._safe_point_violation or not self._safe_point_seen:
+            raise ExecutionSafePointViolation()
+        if (time.monotonic() - self._last_safe_point_at) * 1000 > contract.max_safe_point_ms:
+            self._safe_point_violation = True
             raise ExecutionTimedOut()
 
     def write(self, chunk: bytes) -> None:
@@ -232,7 +290,9 @@ class InProcessDispatcher:
                 )
 
             output = BoundedOutputBuffer(validated.max_output_bytes)
-            context = ExecutionContext(deadline, cancel_event, output)
+            context = ExecutionContext(
+                deadline, cancel_event, output, validated.cancellation
+            )
             parameters = MappingProxyType(dict(validated.parameters))
             try:
                 # Perform the final pre-start checkpoint before Guardian crosses
@@ -254,12 +314,19 @@ class InProcessDispatcher:
                             DispatchStatus.DENIED, validated.operation_id,
                             rejection_code="ACTION_START_REQUIRED",
                         )
+                context._begin_handler()
                 returned = self._handlers[validated.operation_id](context, parameters)
+                context._verify_safe_point_contract()
                 context.checkpoint()
                 if type(returned) is not bytes:
                     raise TypeError("handler must return exact bytes")
                 output.append(returned)
                 context.checkpoint()
+            except ExecutionSafePointViolation:
+                return DispatchResult(
+                    DispatchStatus.HANDLER_FAILED, validated.operation_id,
+                    error_type="ExecutionSafePointViolation",
+                )
             except ExecutionCancelled:
                 return DispatchResult(
                     DispatchStatus.CANCELLED, validated.operation_id
