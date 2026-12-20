@@ -1,13 +1,19 @@
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 
 from guardian.contracts import (
     AuthorizationDecision,
     AuditEvent,
     AuditEventType,
     InterruptedShutdownRecoveryEvidence,
+    AuditEvent,
+    AuditEventType,
+    PersistedGuardianState,
 )
 from guardian.controller import GuardianController
+from guardian.sqlite_repository import SQLiteGuardianRepository
 from guardian.state import GuardianState
 from tests.test_guardian_controller import (
     FakeActionRegistry,
@@ -130,6 +136,40 @@ class InterruptedShutdownRecoveryTests(unittest.TestCase):
         )
         self.assertEqual(self.coordinator.last_next_runtime_id, result.snapshot.runtime_id)
         self.assertEqual(self.coordinator.last_unresolved, frozenset())
+
+    def test_sqlite_repository_commits_new_runtime_only_after_recovery_evidence(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        repository = SQLiteGuardianRepository(Path(temp.name) / "guardian.sqlite")
+        initial = repository.initialize_frozen(runtime_id="interrupted-runtime")
+        disengaging = PersistedGuardianState(
+            state=GuardianState.DISENGAGING,
+            epoch=1,
+            revision=1,
+            runtime_id=initial.runtime_id,
+        )
+        repository.commit(
+            expected_revision=0,
+            new_state=disengaging,
+            event=AuditEvent(
+                event_type=AuditEventType.DISENGAGE_STARTED,
+                epoch=1,
+                state=GuardianState.DISENGAGING,
+                reason_code="OWNER_CONFIRMED_DISENGAGE",
+            ),
+        )
+        controller = self.make_controller(repository=repository)
+
+        result = controller.recover_interrupted_shutdown()
+
+        self.assertTrue(result.applied, result.reason_code)
+        self.assertEqual(result.snapshot.state, GuardianState.FROZEN)
+        self.assertNotEqual(result.snapshot.runtime_id, initial.runtime_id)
+        self.assertEqual(repository.load_state().runtime_id, result.snapshot.runtime_id)
+        self.assertEqual(
+            repository.read_audit_events(limit=4)[-1].event_type,
+            AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED,
+        )
 
     def test_recovery_does_not_run_without_authorizer_or_coordinator(self):
         controller = self.make_controller(coordinator=None)
