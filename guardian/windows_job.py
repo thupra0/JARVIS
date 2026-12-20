@@ -313,12 +313,13 @@ class WindowsJobSupervisor:
                args: Sequence[str] = (), *,
                working_directory: str | os.PathLike[str] | None = None,
                environment: dict[str, str] | None = None) -> ManagedProcess:
-        """Create suspended, assign to this job, then resume.
+        """Create a suspended worker with creation-time Job Object membership.
 
-        Executable must be an absolute existing file. Arguments are individual
-        strings; shell execution and caller-supplied raw command lines are not
-        supported. The child receives only the explicitly supplied environment;
-        the supervisor never inherits the caller's full environment.
+        JOB_LIST assigns the child as part of CreateProcessW, removing the
+        post-creation AssignProcessToJobObject window. The process remains
+        suspended until membership is verified and its retained handles are
+        registered. This does not resolve creator death while CreateProcessW
+        itself is in progress.
         """
         with self._lock:
             self._ensure_launchable()
@@ -359,72 +360,126 @@ class WindowsJobSupervisor:
             command_buffer = ctypes.create_unicode_buffer(command)
             environment_block = _build_environment_block(environment)
             environment_buffer = ctypes.create_unicode_buffer(environment_block)
-            startup = STARTUPINFO()
-            startup.cb = ctypes.sizeof(STARTUPINFO)
-            info = PROCESS_INFORMATION()
-            flags = CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
 
-            _check(
-                kernel32.CreateProcessW(
-                    str(exe), command_buffer, None, None, False, flags,
-                    ctypes.cast(environment_buffer, ctypes.c_void_p), cwd,
-                    ctypes.cast(ctypes.byref(startup), ctypes.POINTER(STARTUPINFO)),
-                    ctypes.byref(info)
-                ),
-                "CreateProcessW",
+            # JOB_LIST places the suspended child in the Job Object as part
+            # of CreateProcessW. It removes the deterministic gap between
+            # CreateProcessW returning and a later AssignProcessToJobObject.
+            job_handles = (HANDLE * 1)(HANDLE(self._job))
+            required = SIZE_T()
+            kernel32.InitializeProcThreadAttributeList(
+                None, 1, 0, ctypes.byref(required)
             )
-            process_handle = info.hProcess
-            thread_handle = info.hThread
+            if required.value <= 0:
+                raise ctypes.WinError(
+                    ctypes.get_last_error(),
+                    "InitializeProcThreadAttributeList(size)",
+                )
+            attribute_storage = ctypes.create_string_buffer(required.value)
+            attributes = ctypes.cast(attribute_storage, ctypes.c_void_p)
+            attribute_list_initialized = False
+            info = PROCESS_INFORMATION()
+            managed: ManagedProcess | None = None
+            registered = False
             try:
                 _check(
-                    kernel32.AssignProcessToJobObject(self._job, process_handle),
-                    "AssignProcessToJobObject",
+                    kernel32.InitializeProcThreadAttributeList(
+                        attributes, 1, 0, ctypes.byref(required)
+                    ),
+                    "InitializeProcThreadAttributeList",
                 )
-                previous = kernel32.ResumeThread(thread_handle)
-                if previous == 0xFFFFFFFF:
-                    raise ctypes.WinError(ctypes.get_last_error(), "ResumeThread")
-                if previous != 1:
-                    raise RuntimeError(
-                        f"unexpected initial thread suspend count: {previous}"
-                    )
-                managed = ManagedProcess(int(info.dwProcessId), int(process_handle))
+                attribute_list_initialized = True
+                _check(
+                    kernel32.UpdateProcThreadAttribute(
+                        attributes,
+                        0,
+                        PROC_THREAD_ATTRIBUTE_JOB_LIST,
+                        ctypes.cast(job_handles, ctypes.c_void_p),
+                        ctypes.sizeof(job_handles),
+                        None,
+                        None,
+                    ),
+                    "UpdateProcThreadAttribute(JOB_LIST)",
+                )
+                startup = STARTUPINFOEX()
+                startup.StartupInfo.cb = ctypes.sizeof(STARTUPINFOEX)
+                startup.lpAttributeList = attributes
+                flags = (
+                    CREATE_SUSPENDED
+                    | CREATE_NO_WINDOW
+                    | CREATE_UNICODE_ENVIRONMENT
+                    | EXTENDED_STARTUPINFO_PRESENT
+                )
+                _check(
+                    kernel32.CreateProcessW(
+                        str(exe),
+                        command_buffer,
+                        None,
+                        None,
+                        False,
+                        flags,
+                        ctypes.cast(environment_buffer, ctypes.c_void_p),
+                        cwd,
+                        ctypes.cast(
+                            ctypes.byref(startup), ctypes.POINTER(STARTUPINFO)
+                        ),
+                        ctypes.byref(info),
+                    ),
+                    "CreateProcessW(JOB_LIST)",
+                )
+                managed = ManagedProcess(
+                    int(info.dwProcessId), int(info.hProcess), int(info.dwThreadId)
+                )
                 self._processes[managed._handle] = managed
-                return managed
-            except Exception:
-                # Preserve the original handle before cleanup. If termination
-                # or the wait is inconclusive, close() must retain the ability
-                # to retry rather than orphaning an unverified suspended process.
-                pending = ManagedProcess(
-                    int(info.dwProcessId), int(process_handle)
+                self._suspended_thread_handles[managed._handle] = int(info.hThread)
+                registered = True
+                # Ownership transfers to the supervisor before any resume.
+                info.hProcess = None
+                info.hThread = None
+
+                member = BOOL()
+                _check(
+                    kernel32.IsProcessInJob(
+                        HANDLE(managed._handle), self._job, ctypes.byref(member)
+                    ),
+                    "IsProcessInJob(creation-time assignment)",
                 )
-                with self._lock:
-                    self._pending_cleanup[pending._handle] = pending
-                try:
-                    # Terminate only this process handle; never terminate
-                    # unrelated processes already in the shared Job Object.
-                    kernel32.TerminateProcess(process_handle, 1)
-                    result = kernel32.WaitForSingleObject(process_handle, 5000)
-                    if result != WAIT_OBJECT_0:
-                        raise RuntimeError(
-                            f"launch cleanup remains unresolved for PID {pending.process_id}"
-                        )
-                    _check(
-                        kernel32.CloseHandle(process_handle),
-                        "CloseHandle(failed launch process)",
-                    )
-                    with self._lock:
-                        self._pending_cleanup.pop(pending._handle, None)
-                except Exception as cleanup_error:
+                if not member.value:
                     raise RuntimeError(
-                        f"launch failed and process cleanup is unresolved for PID {pending.process_id}"
-                    ) from cleanup_error
+                        "worker was not in its Job Object at process creation"
+                    )
+                self.resume(managed)
+                return managed
+            except BaseException:
+                if managed is not None and registered:
+                    if managed._handle in self._processes:
+                        self._abort_failed_launch(managed)
+                elif info.hProcess:
+                    pending = ManagedProcess(
+                        int(info.dwProcessId), int(info.hProcess), int(info.dwThreadId)
+                    )
+                    self._pending_cleanup[pending._handle] = pending
+                    try:
+                        kernel32.TerminateProcess(info.hProcess, 1)
+                        waited = kernel32.WaitForSingleObject(info.hProcess, 5000)
+                        if waited != WAIT_OBJECT_0:
+                            raise RuntimeError(
+                                f"launch failed and process cleanup is unresolved for PID {pending.process_id}"
+                            )
+                        _check(
+                            kernel32.CloseHandle(info.hProcess),
+                            "CloseHandle(failed launch process)",
+                        )
+                        self._pending_cleanup.pop(pending._handle, None)
+                    except Exception as cleanup_error:
+                        raise RuntimeError(
+                            f"launch failed and process cleanup is unresolved for PID {pending.process_id}"
+                        ) from cleanup_error
+                    if info.hThread and not kernel32.CloseHandle(info.hThread):
+                        self._pending_thread_handles.add(int(info.hThread))
                 raise
             finally:
-                # A failed thread-handle close must remain owned for close()
-                # retry; silently dropping it would leak a kernel handle.
-                if thread_handle and not kernel32.CloseHandle(thread_handle):
-                    with self._lock:
-                        self._pending_thread_handles.add(int(thread_handle))
+                if attribute_list_initialized:
+                    kernel32.DeleteProcThreadAttributeList(attributes)
 
     def launch_appcontainer(
         self,
@@ -707,7 +762,7 @@ class WindowsJobSupervisor:
                     # It removes the process from our live registry, so this
                     # second check is harmless and never reuses a PID.
                     if managed._handle in self._processes:
-                        self._abort_failed_appcontainer_launch(managed)
+                        self._abort_failed_launch(managed)
                 elif info.hProcess:
                     temporary = ManagedProcess(
                         int(info.dwProcessId), int(info.hProcess), int(info.dwThreadId)
@@ -771,8 +826,9 @@ class WindowsJobSupervisor:
             )
 
     def resume(self, process: ManagedProcess) -> None:
-        """Resume only a still-owned AppContainer worker created by this supervisor."""
+        """Resume only a still-owned suspended worker created by this supervisor."""
         with self._lock:
+            self._ensure_launchable()
             self._require_owned(process)
             thread_handle = self._suspended_thread_handles.get(process._handle)
             if thread_handle is None:
@@ -781,7 +837,7 @@ class WindowsJobSupervisor:
                 previous = kernel32.ResumeThread(HANDLE(thread_handle))
                 if previous == 0xFFFFFFFF:
                     raise ctypes.WinError(
-                        ctypes.get_last_error(), "ResumeThread(AppContainer worker)"
+                        ctypes.get_last_error(), "ResumeThread(supervised worker)"
                     )
                 if previous != 1:
                     raise RuntimeError(
@@ -791,22 +847,28 @@ class WindowsJobSupervisor:
                 if not kernel32.CloseHandle(HANDLE(thread_handle)):
                     self._pending_thread_handles.add(thread_handle)
             except BaseException:
-                self._abort_failed_appcontainer_launch(process)
+                self._abort_failed_launch(process)
                 raise
 
-    def _abort_failed_appcontainer_launch(self, process: ManagedProcess) -> None:
-        """Terminate by the retained creation handle and keep unresolved handles owned."""
+    def _abort_failed_launch(self, process: ManagedProcess) -> None:
+        """Terminate by the retained creation handle and retain unresolved cleanup."""
         with self._lock:
             current = self._processes.pop(process._handle, None)
             if current is None:
                 current = self._pending_cleanup.get(process._handle, process)
+            self._pending_cleanup[process._handle] = current
             thread_handle = self._suspended_thread_handles.pop(process._handle, None)
             kernel32.TerminateProcess(HANDLE(process._handle), 1)
             waited = kernel32.WaitForSingleObject(HANDLE(process._handle), 5000)
-            if waited == WAIT_OBJECT_0 and kernel32.CloseHandle(HANDLE(process._handle)):
-                self._pending_cleanup.pop(process._handle, None)
-            else:
-                self._pending_cleanup[process._handle] = current
+            if waited != WAIT_OBJECT_0:
+                raise RuntimeError(
+                    f"launch failed and process cleanup is unresolved for PID {process.process_id}"
+                )
+            if not kernel32.CloseHandle(HANDLE(process._handle)):
+                raise RuntimeError(
+                    f"launch process handle cleanup remains unresolved for PID {process.process_id}"
+                )
+            self._pending_cleanup.pop(process._handle, None)
             if thread_handle is not None and not kernel32.CloseHandle(HANDLE(thread_handle)):
                 self._pending_thread_handles.add(thread_handle)
 
