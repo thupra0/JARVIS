@@ -89,6 +89,18 @@ class _PeerProcessAttemptLimiter:
         self._attempts = OrderedDict()
         self._global_attempts = deque()
 
+    def allow_unidentified(self) -> bool:
+        """Charge a global attempt when Windows cannot identify the pipe peer."""
+        now = self._clock()
+        with self._lock:
+            cutoff = now - self._window_seconds
+            while self._global_attempts and self._global_attempts[0] <= cutoff:
+                self._global_attempts.popleft()
+            if len(self._global_attempts) >= self._max_global_attempts:
+                return False
+            self._global_attempts.append(now)
+            return True
+
     def allow(self, process_id: int, creation_time_100ns: int, session_id: int) -> bool:
         if type(process_id) is not int or process_id <= 0:
             raise ValueError("process_id must be positive")
@@ -270,6 +282,8 @@ class GuardianExecutorPipeService:
     ) -> bool:
         """Exempt only the exact supervised Executor; throttle every other peer."""
         expected = self._expected_executor
+        if process_id == 0 and creation_time_100ns == 0 and session_id == 0:
+            return self._peer_attempt_limiter.allow_unidentified()
         if (
             process_id == expected.process_id
             and creation_time_100ns == expected.process_creation_time_100ns
