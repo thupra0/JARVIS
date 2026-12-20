@@ -124,12 +124,12 @@ class ExecutorRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outcome-unknown"):
             CancellationContract(
                 CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
-                outcome_unknown_on_timeout=False,
+                ("fixture_boundary",), outcome_unknown_on_timeout=False,
             )
         with self.assertRaisesRegex(ValueError, "cannot claim rollback"):
             CancellationContract(
                 CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE,
-                rollback_claimed=True,
+                ("fixture_boundary",), rollback_claimed=True,
             )
 
     def test_termination_escalation_requires_contained_process_mode(self):
