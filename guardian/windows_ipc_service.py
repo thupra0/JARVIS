@@ -314,9 +314,9 @@ class GuardianExecutorPipeService:
         The loop owns no SCM registration or installation. A service host may
         run it on its already-authorized Guardian service thread. Rejected
         peers and endpoint failures are rate-limited by a bounded retry delay.
-        An in-progress native connect/HELLO wait is still bounded by the
-        underlying pipe timeout and is not made asynchronously interruptible
-        by this loop.
+        When a stop event is supplied, pending native connect/read waits poll it
+        in short slices and cancel/drain the exact overlapped operation. Native
+        stop latency and cancellation races still require owner-machine testing.
         """
         if not isinstance(stop_event, threading.Event):
             raise TypeError("stop_event must be a threading.Event")
@@ -375,9 +375,9 @@ class GuardianExecutorPipeService:
         if stop_event is not None and not isinstance(stop_event, threading.Event):
             raise TypeError("stop_event must be a threading.Event or None")
 
-        # RT-52: a stopping service must not publish a fresh endpoint or block
-        # in a handshake wait. (Interrupting an in-progress native connect/read
-        # wait needs sliced native waits and is a Windows-validation blocker.)
+        # RT-52/O4: a stopping service must not publish a fresh endpoint. The
+        # handshake receives stop_event and makes pending native connect/read
+        # waits cancellable; owner-machine latency/race validation remains open.
         if stop_event is not None and stop_event.is_set():
             return GuardianIpcServiceResult(False, 0, "SERVICE_STOP_REQUESTED")
 
