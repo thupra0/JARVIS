@@ -275,10 +275,12 @@ class WindowsJobSupervisor:
         _configure_api()
         self._lock = threading.RLock()
         self._processes: dict[int, ManagedProcess] = {}  # keyed by retained HANDLE, not reusable PID
+        self._completed_processes: dict[int, tuple[ManagedProcess, int]] = {}
         self._pending_cleanup: dict[int, ManagedProcess] = {}
         self._pending_thread_handles: set[int] = set()
         self._suspended_thread_handles: dict[int, int] = {}
         self._max_processes = max_processes
+        self._shutdown_requested = False
         self._closed = False
         self._job = _check_handle(
             kernel32.CreateJobObjectW(None, None), "CreateJobObjectW"
@@ -316,7 +318,7 @@ class WindowsJobSupervisor:
         the supervisor never inherits the caller's full environment.
         """
         with self._lock:
-            self._ensure_open()
+            self._ensure_launchable()
             if len(self._processes) + len(self._pending_cleanup) >= self._max_processes:
                 raise RuntimeError("supervisor process capacity is exhausted")
             executable_path = validate_windows_path_syntax(
@@ -470,7 +472,7 @@ class WindowsJobSupervisor:
         )
 
         with self._lock:
-            self._ensure_open()
+            self._ensure_launchable()
             if len(self._processes) + len(self._pending_cleanup) >= self._max_processes:
                 raise RuntimeError("supervisor process capacity is exhausted")
 
