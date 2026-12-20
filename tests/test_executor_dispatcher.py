@@ -11,6 +11,9 @@ from executor.dispatcher import (
     InProcessDispatcher,
 )
 from executor.registry import (
+    CancellationContract,
+    CancellationEscalation,
+    CancellationMode,
     OperationProposal,
     OperationRegistry,
     OperationRisk,
@@ -31,6 +34,9 @@ def make_registry(*, timeout=1000, output=16):
         requires_human_approval=False,
         max_timeout_ms=timeout,
         max_output_bytes=output,
+        cancellation=CancellationContract(
+            CancellationMode.COOPERATIVE, min(timeout, 1000), CancellationEscalation.NONE
+        ),
         parameters=(ParameterRule("value", ParameterKind.STRING, min_length=1, max_length=32),),
     )
     return OperationRegistry((spec,))
