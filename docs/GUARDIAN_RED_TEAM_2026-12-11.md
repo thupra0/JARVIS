@@ -1028,10 +1028,10 @@ These are hosted Windows GitHub Actions runs against reference adapters and mock
 
 ## RT-66 — Partial multiplexer thread startup could leak workers
 
-**Severity: Medium (resource exhaustion / lifecycle cleanup). Status: Constructor cleanup and regression implemented; hosted CI pending.**
+**Severity: Medium (resource exhaustion / lifecycle cleanup). Status: Constructor cleanup and regression implemented; hosted Windows CI PASSED.**
 
 **Finding:** The multiplexer started worker threads sequentially and then started its reader. If a later `Thread.start()` raised, earlier daemon workers could remain waiting on an object whose constructor failed, leaving the service without a multiplexer reference to drain them.
 
 **Fix:** Track successfully started threads; on startup failure mark the partial object closed, signal closure, close the channel, join every started thread within a bounded second, then re-raise.
 
-**Regression:** force the second worker start to fail and verify the first worker exits and the channel closes. Exact checkpoint `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3`; hosted CI pending.
+**Regression:** force the second worker start to fail and verify the first worker exits and the channel closes. Exact checkpoint `51d9d825ab97fab2ebbb2bd30d8429d0e7b63e473debc65de7bc003a229b9ed3` passed hosted Windows safety-core run [50614581141](https://github.com/thupra0/JARVIS/actions/runs/50614581141): 12/12 jobs, 888 full-suite tests per job. Full-history secret scan [50614581070](https://github.com/thupra0/JARVIS/actions/runs/50614581070) passed.
