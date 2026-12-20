@@ -452,6 +452,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
 
         self.assertEqual(close_observations, [(123, True)])
         self.assertTrue(channel._closed)
+        self.assertFalse(stop_event.is_set())
 
     def test_channel_close_waits_for_pending_send_to_drain(self):
         stop_event = threading.Event()
@@ -511,6 +512,7 @@ class GuardianWindowsIpcTests(unittest.TestCase):
 
         self.assertEqual(close_observations, [(124, True)])
         self.assertTrue(channel._closed)
+        self.assertFalse(stop_event.is_set())
 
 if __name__ == "__main__":
     unittest.main()
