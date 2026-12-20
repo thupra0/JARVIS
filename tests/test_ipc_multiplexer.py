@@ -63,7 +63,7 @@ class _ProgressLifetimeEndpoint:
                 self.incoming.get(timeout=timeout_ms / 1000)
             except queue.Empty:
                 raise TimeoutError("request was not sent")
-            self.clock.advance(0.02)
+            self.clock.advance(0.4)
             return _message("ACK", "progress-request")
         self.clock.advance(timeout_ms / 1000)
         raise TimeoutError("absolute lifetime elapsed")
@@ -143,7 +143,7 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             inbound_handler=lambda message: _message("UNUSED", message["request_id"]),
             response_types={"REQUEST": "ACK"},
             receive_timeout_ms=120000,
-            max_connection_lifetime_seconds=0.05,
+            max_connection_lifetime_seconds=1.0,
             clock=clock,
         )
         try:
@@ -153,7 +153,7 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
             )
             self.assertEqual(response["message_type"], "ACK")
             self.assertTrue(mux.wait_closed(1))
-            self.assertEqual(channel.timeouts, [50, 30])
+            self.assertEqual(channel.timeouts, [1000, 600])
             self.assertEqual(mux.close_reason, "CONNECTION_LIFETIME_EXPIRED")
             self.assertTrue(channel.closed)
         finally:
