@@ -243,3 +243,78 @@
 - Verified F4, F5, F6 and F8 now display the delegated policy text; the previous OPEN wording for these choices is superseded.
 - Follow-up commit: 9c19f72b2cfb32dce094c4405425ca2554c6b21be0a91da44e8abd0edbdb33ee.
 - No code or tests changed; no test stage, installation, elevation, protected action, ERP access or main integration was performed.
+
+
+## 2026-12-20 — Implement absolute IPC session expiry and sequential Guardian accept loop
+
+### Scope and authorization
+- The owner explicitly granted full permission to proceed with implementation on the working branch.
+- Work remained within chatgpt-work. No main merge, history rewrite, service installation, elevation, protected action, ERP access or individually gated owner-machine native test was attempted.
+- Re-read the current project rules, architecture, decisions, owner review, next actions, status and decision catalogue before changing code.
+
+### Implementation files modified
+- ipc/multiplexer.py
+- guardian/contracts.py
+- guardian/windows_ipc.py
+- guardian/windows_ipc_service.py
+- guardian/capabilities.py
+- guardian/controller.py
+- executor/windows_client.py
+
+### Regression test files modified
+- tests/test_ipc_multiplexer.py
+- tests/test_guardian_capabilities.py
+- tests/test_guardian_capability_controller.py
+- tests/test_guardian_windows_ipc.py
+- tests/test_guardian_windows_ipc_service.py
+- tests/test_executor_windows_client.py
+
+### Behaviour implemented
+- Default authenticated IPC absolute lifetime is 3600 seconds, in addition to idle timeout and message/request bounds.
+- The multiplexer clamps native reads, writes and request waits to the remaining lifetime; rejects frames received at/after expiry; drops queued inbound work after expiry; and does not refresh the absolute deadline when traffic progresses.
+- A lifetime-capped receive timeout is classified as CONNECTION_LIFETIME_EXPIRED rather than an ordinary idle/read failure.
+- Guardian's authenticated Windows pipe handshake binds an expires_at_monotonic deadline to the exact server-created AuthenticatedExecutorConnection.
+- Capability issuance and consumption reject expired sessions; a capability's own TTL cannot outlive its IPC session.
+- GuardianController rechecks expiry during capability consumption and at the final serialized RESERVED-to-STARTED boundary. It rejects a late start after audit persistence.
+- GuardianController rejects completion receipts from an expired Executor session. Already-STARTED work stays unresolved rather than being falsely cleared by an expired peer report.
+- Both Guardian service and Executor client duplex multiplexers use the one-hour default.
+- Added GuardianExecutorPipeService.serve_forever() for sequential authenticated session acceptance, bounded retry delay and stop-event handling. It does not install/register the SCM service and does not solve interruptible native handshake waits.
+
+### Regression tests added
+- Multiplexer absolute deadline clamps a read and closes the channel.
+- Successful message progress does not extend the absolute session deadline.
+- A request made after expiry is rejected before transport send.
+- Lifetime configuration rejects invalid/unbounded values.
+- Expired Executor session cannot receive a capability.
+- Capability TTL is clamped to session expiry.
+- Session expiry during policy evaluation prevents grant issuance.
+- Expiry at the final STARTED boundary prevents start.
+- Expiry after STARTED prevents an Executor completion receipt from clearing the in-flight reservation.
+- Windows handshake returns a bounded server-created expiry.
+- Executor duplex client uses the one-hour lifetime.
+- Guardian service loop retries sequential sessions, stops cleanly and rejects invalid retry delays.
+
+### Hosted CI evidence
+- Initial safety-core run 50588101128 failed in the new multiplexer timeout test: floating-point boundary rounding classified the lifetime-capped read as RECEIVE_OR_DISPATCH_FAILED. This was a real test finding, not hidden.
+- Corrected timeout classification to treat a read capped by the absolute deadline as session expiry; added an activity-progress regression test and synchronization.
+- Subsequent pushes cancelled older in-progress matrix runs as expected. Latest safety-core run at the time of this log: 50588527420, pending; no passing test result is claimed.
+- Full-history secret scan run 50588527242 succeeded.
+- Hosted Windows matrix is the only validation currently in progress; no local Python run was possible in this session.
+
+### Remaining work / blockers
+- Integrated client-process recreation and orchestration for a fresh authenticated session after expiry; no action is automatically retried.
+- Trusted reconciliation for already-STARTED actions after session loss. Expired Executor completion is intentionally rejected.
+- SCM service entrypoint/registration, service-object DACL and maintenance path.
+- Native stop cancellation for in-progress connect/read/HELLO handshake waits.
+- Persistent first-instance pipe handle experiment and endpoint recreation-gap remediation remain separate review/test gates.
+- Native owner Windows 11 acceptance, same-user flood/endpoint-squatting tests, independent human review, authenticated persistent storage/key custody/anti-rollback and production acceptance remain open.
+
+### Documentation updated
+- OWNER_REVIEW.md — F8 implementation status and remaining limits.
+- NEXT_ACTIONS.md — completed implementation tasks and remaining validation/orchestration work.
+- PROJECT_STATUS.md — current implementation checkpoint and hosted CI state.
+- This SESSION_LOG.md entry records the work and limits.
+
+### Code checkpoint
+- Latest code checkpoint before the documentation updates: 122da82900e63cd85ef9d83b2f548a361808e50b43a0c63fbdfe97526fa44f5a.
+- Documentation commits for this checkpoint: OWNER_REVIEW.md ac4dea0b568af26a892d71ac93160f055d40978705451db02e8a28afc18ef039; NEXT_ACTIONS.md eb3ca17e3cb5666d6413607250727180c09a35ad6ce1985e4a139d3d472e6b8a; PROJECT_STATUS.md 2cc6e2fda9fcbe662d74aa5d50e5725fa822ccb59600728ad5692e71cde6205c.
