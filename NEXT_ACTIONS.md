@@ -567,3 +567,14 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Owner-approved native O4/A7 test: request stop during real ConnectNamedPipe and HELLO/SESSION_READY waits; measure stop latency and handle cleanup on the owner Windows 11 machine.
 - [ ] Review stop responsiveness during native pipe writes; writes remain bounded by their existing timeout and are not yet stop-event-interruptible.
 - [ ] Keep installed SCM service integration, Session 0 acceptance, endpoint squatting/flood tests and protected actions gated.
+
+## 2026-12-20 — RT-58 unidentified named-pipe peer accounting
+
+- [x] Charge a global admission attempt when GetNamedPipeClientProcessId fails or returns an invalid PID; unidentified peers use the aggregate budget and cannot bypass it by lacking a process key.
+- [x] Charge partial-identity attempts when process creation-time lookup fails after OpenProcess succeeds; use the known PID/session with a zero creation-time sentinel.
+- [x] Keep the exact supervised Executor exemption bound to the complete PID + creation-time + session tuple.
+- [x] Add five regression tests for unidentified-peer budget exhaustion, PID query failure, process creation-time query failure and service sentinel routing.
+- [x] Hosted Windows safety-core run [50605583129](https://github.com/thupra0/JARVIS/actions/runs/50605583129): 12/12 jobs passed, Python 3.11–3.14 × 3; 868 full-suite tests per job, compileall and existing Windows harness stages passed.
+- [x] Full-history secret scan [50605583147](https://github.com/thupra0/JARVIS/actions/runs/50605583147) passed.
+- [ ] Native Windows same-user connection churn/flood test remains open; the static failure paths are hardened, but actual OS timing and service availability are not proven.
+- [ ] Do not treat this as endpoint-squatting or sustained-flood acceptance. Those native tests and installed-service acceptance remain open.
