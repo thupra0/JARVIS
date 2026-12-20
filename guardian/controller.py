@@ -633,6 +633,13 @@ class GuardianController:
             raise ValueError("runtime_id must be a non-empty string")
 
         with self._lock:
+            if (
+                executor.expires_at_monotonic is not None
+                and time.monotonic() >= executor.expires_at_monotonic
+            ):
+                return ControllerOperationResult(
+                    False, "EXECUTOR_SESSION_EXPIRED", self._snapshot_locked()
+                )
             if runtime_id != self._runtime_id:
                 return ControllerOperationResult(
                     False, "ACTION_COMPLETION_WRONG_RUNTIME", self._snapshot_locked()
