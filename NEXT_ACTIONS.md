@@ -605,3 +605,11 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Move failure-triggered close calls outside send/receive locks and add a close-completion event so concurrent close callers wait for teardown completion.
 - [x] Add regressions for stop-event propagation to active duplex reads/writes and for pipe-handle close occurring only after a pending receive exits.
 - [x] Final hosted Windows safety-core run [50610524394](https://github.com/thupra0/JARVIS/actions/runs/50610524394) passed 12/12 jobs (Python 3.11–3.14 × 3), 874 full-suite tests per job, including active read/write drain regressions; full-history secret scan [50610524372](https://github.com/thupra0/JARVIS/actions/runs/50610524372) passed. [ ] Native owner-machine A7 cancellation/handle-cleanup acceptance remains open. No production service acceptance inferred.
+
+
+## 2026-12-20 — RT-62 DISENGAGED recovery registry cross-check
+
+- [x] Check the Guardian action registry for in-flight IDs before master recovery authorization/evidence collection; fail closed on registry errors or any live entry.
+- [x] Recheck the registry immediately before committing DISENGAGED → FROZEN, in addition to the durable unresolved-action marker.
+- [x] Add regressions for a stranded registry entry, registry query failure and an in-flight entry appearing during evidence collection.
+- [ ] Hosted CI for exact code/test commit `4dcba94ec3baddba498ec49525ba016f6933f12c47b029d0e63e57070a8f8840` is pending; native/production recovery evidence remains unimplemented.
