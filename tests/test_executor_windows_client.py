@@ -368,6 +368,23 @@ class ExecutorGuardianClientTests(unittest.TestCase):
             self.authorize(client)
         channel.close.assert_called_once()
         self.assertFalse(client.connected)
+        self.assertTrue(client._stop_event.is_set())
+
+    def test_client_close_signals_its_channel_stop_event(self):
+        channel = make_channel([])
+        with patch(
+            "executor.windows_client.connect_executor_to_guardian",
+            return_value=channel,
+        ) as connect:
+            client = ExecutorGuardianClient(
+                pipe_name=PIPE, expected_guardian=EXPECTED
+            )
+            client.connect()
+        self.assertIs(connect.call_args.kwargs["stop_event"], client._stop_event)
+        self.assertFalse(client._stop_event.is_set())
+        client.close()
+        self.assertTrue(client._stop_event.is_set())
+        channel.close.assert_called_once()
 
     def test_denial_reason_is_checked(self):
         with self.assertRaises(ValueError):
