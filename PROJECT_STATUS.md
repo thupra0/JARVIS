@@ -185,3 +185,16 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Client reconnection orchestration and independent reconciliation of already-STARTED actions remain incomplete. No automatic retry is introduced.
 - No local HP laptop test, native owner-machine pipe test, service installation, elevation, protected action or ERP access was performed. No main-branch change or merge occurred.
 - Guardian remains NOT PRODUCTION-READY. Both primary acceptance goals remain open: validate rules against real running production components and prove unauthorized actions cannot bypass Guardian with zero side effects.
+
+
+## 2026-12-20 — Guardian IPC expiry and FREEZE cancellation hosted validation passed
+
+- Code checkpoint tested: c76eae7ac6a037c032290ff7fe476800bd15fa1f21e7354680510831fbdfbb7c.
+- GitHub Actions safety-core run 50588866915 completed SUCCESS: 12/12 Windows jobs across Python 3.11, 3.12, 3.13 and 3.14, three repetitions per version.
+- Each job passed the focused Guardian/IPC/Executor tests, Python compileall, the full JARVIS unit suite (786 tests) and the existing hosted Windows Job Object/AppContainer harness steps.
+- Specifically passed: one-hour absolute IPC expiry, no lifetime refresh from traffic, capability expiry binding, expiry at RESERVED-to-STARTED, rejection of expired Executor completion receipts, bounded sequential IPC accept loop, and cooperative FREEZE cancellation of in-flight Executor handlers.
+- Full-history secret scan run 50588866875 completed SUCCESS.
+- Earlier initial CI run 50588101128 exposed a timeout-classification edge at the lifetime boundary; the code and deterministic tests were corrected before the successful run. No failed run was hidden.
+- The matrix is hosted Windows CI, not the owner's HP laptop or an installed production Guardian service. The workflow's harness results do not prove SCM installation, Session 0 to interactive-session service IPC, production service DACLs, creator-death races, persistent pipe endpoint availability or same-user attacker resistance in the installed deployment.
+- Remaining blockers: integrated client-process recreation, trusted reconciliation of started actions after session loss, SCM service host/installation, interruptible native handshake waits, per-operation cancellation contracts/terminal evidence, authenticated persistence/key custody/anti-rollback, independent human review and owner Windows 11 acceptance.
+- Guardian remains NOT PRODUCTION-READY. Both primary acceptance goals remain open: validate all rules against real running production components and prove unauthorized actions cannot bypass Guardian with zero side effects.
