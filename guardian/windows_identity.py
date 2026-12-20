@@ -1308,14 +1308,17 @@ def write_guardian_pipe_message(
     message: bytes,
     *,
     timeout_ms: int = 5000,
+    stop_event=None,
 ) -> None:
-    """Write one bounded message using overlapped I/O and a hard timeout."""
+    """Write one bounded message; an optional stop event cancels pending I/O."""
     if type(pipe_handle) is not int or pipe_handle <= 0:
         raise ValueError("pipe_handle must be a positive native handle")
     if type(message) is not bytes or not 1 <= len(message) <= MAX_PIPE_MESSAGE_BYTES:
         raise ValueError("message must be 1 byte to 1 MiB of exact bytes")
     if type(timeout_ms) is not int or not 1 <= timeout_ms <= 120000:
         raise ValueError("timeout_ms must be between 1 and 120000")
+    _validate_pipe_stop_event(stop_event)
+    _raise_if_pipe_stop_requested(stop_event)
     kernel32, _ = _windows_api()
     event = kernel32.CreateEventW(None, True, False, None)
     if not event:
@@ -1335,7 +1338,26 @@ def write_guardian_pipe_message(
                 _disconnect_after_protocol_error(
                     pipe_handle, f"PIPE_WRITE_FAILED:WIN32_{error}"
                 )
-            wait_result = kernel32.WaitForSingleObject(event, timeout_ms)
+            wait_result, stop_requested = _wait_for_pipe_operation(
+                kernel32, event, timeout_ms, stop_event
+            )
+            if stop_requested:
+                cancelled, cancel_error, completed, completion_error = (
+                    _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
+                )
+                if not completed:
+                    if not cancelled and cancel_error != ERROR_NOT_FOUND:
+                        _disconnect_after_protocol_error(
+                            pipe_handle, f"PIPE_WRITE_CANCEL_FAILED:WIN32_{cancel_error}"
+                        )
+                    if completion_error != ERROR_OPERATION_ABORTED:
+                        _disconnect_after_protocol_error(
+                            pipe_handle,
+                            f"PIPE_WRITE_CANCEL_COMPLETION_FAILED:WIN32_{completion_error}",
+                        )
+                _disconnect_after_protocol_error(
+                    pipe_handle, "PIPE_SERVICE_STOP_REQUESTED"
+                )
             if wait_result == WAIT_TIMEOUT:
                 cancelled, cancel_error, completed, completion_error = (
                     _cancel_and_drain_pipe_io(kernel32, pipe_handle, operation, transferred)
