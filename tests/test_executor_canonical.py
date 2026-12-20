@@ -33,7 +33,7 @@ def registry():
         max_timeout_ms=5000,
         max_output_bytes=4096,
         cancellation=CancellationContract(
-            CancellationMode.COOPERATIVE, 5000, CancellationEscalation.NONE
+            CancellationMode.COOPERATIVE, 5000, CancellationEscalation.NONE, ("fixture_boundary",)
         ),
         parameters=(
             ParameterRule("label", ParameterKind.STRING, min_length=1, max_length=80),
@@ -104,7 +104,7 @@ class CanonicalActionTests(unittest.TestCase):
             risk=OperationRisk.READ_ONLY, retry_policy=RetryPolicy.IDEMPOTENT,
             requires_human_approval=False, max_timeout_ms=100, max_output_bytes=100,
             cancellation=CancellationContract(
-                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE
+                CancellationMode.COOPERATIVE, 100, CancellationEscalation.NONE, ("fixture_boundary",)
             ),
             parameters=(ParameterRule("value", ParameterKind.STRING, min_length=1, max_length=8),),
         ),))
