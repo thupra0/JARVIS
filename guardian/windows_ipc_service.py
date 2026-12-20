@@ -138,6 +138,21 @@ class GuardianIpcServiceResult:
             raise ValueError("reason_code must be a bounded uppercase code")
 
 
+@dataclass(frozen=True, slots=True)
+class GuardianIpcServiceLoopResult:
+    sessions_served: int
+    last_result: GuardianIpcServiceResult | None
+    stop_requested: bool
+
+    def __post_init__(self) -> None:
+        if type(self.sessions_served) is not int or self.sessions_served < 0:
+            raise ValueError("sessions_served must be a non-negative integer")
+        if self.last_result is not None and type(self.last_result) is not GuardianIpcServiceResult:
+            raise TypeError("last_result must be a GuardianIpcServiceResult or None")
+        if type(self.stop_requested) is not bool:
+            raise TypeError("stop_requested must be an exact bool")
+
+
 class GuardianExecutorPipeService:
     """Single-session server adapter intended to run inside JARVISGuardian.
 
@@ -267,6 +282,56 @@ class GuardianExecutorPipeService:
         if self._control_coordinator is None or not self._control_coordinator.action_gate_ready:
             return self._gateway.deny_peer_not_ready(channel, message)
         return self._gateway.handle_message(channel, message)
+
+    def serve_forever(
+        self,
+        *,
+        stop_event: threading.Event,
+        retry_delay_seconds: float = 0.25,
+        timeout_ms: int = 5000,
+        max_messages: int = 512,
+        receive_timeout_ms: int = 120000,
+    ) -> GuardianIpcServiceLoopResult:
+        """Continuously accept sequential authenticated sessions until stopped.
+
+        The loop owns no SCM registration or installation. A service host may
+        run it on its already-authorized Guardian service thread. Rejected
+        peers and endpoint failures are rate-limited by a bounded retry delay.
+        An in-progress native connect/HELLO wait is still bounded by the
+        underlying pipe timeout and is not made asynchronously interruptible
+        by this loop.
+        """
+        if not isinstance(stop_event, threading.Event):
+            raise TypeError("stop_event must be a threading.Event")
+        if (
+            type(retry_delay_seconds) not in (int, float)
+            or retry_delay_seconds < 0.01
+            or retry_delay_seconds > 5
+        ):
+            raise ValueError("retry_delay_seconds must be between 0.01 and 5")
+        sessions_served = 0
+        last_result = None
+        while not stop_event.is_set():
+            last_result = self.serve_next_connection(
+                timeout_ms=timeout_ms,
+                max_messages=max_messages,
+                receive_timeout_ms=receive_timeout_ms,
+                stop_event=stop_event,
+            )
+            if last_result.accepted:
+                sessions_served += 1
+            if (
+                stop_event.is_set()
+                or last_result.reason_code == "SERVICE_STOP_REQUESTED"
+            ):
+                break
+            if stop_event.wait(float(retry_delay_seconds)):
+                break
+        return GuardianIpcServiceLoopResult(
+            sessions_served=sessions_served,
+            last_result=last_result,
+            stop_requested=stop_event.is_set(),
+        )
 
     def serve_next_connection(
         self,
