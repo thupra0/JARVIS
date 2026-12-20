@@ -2,6 +2,7 @@ import threading
 from dataclasses import replace
 import time
 import unittest
+from unittest.mock import patch
 
 from executor.dispatcher import DispatchStatus, InProcessDispatcher
 from executor.guardian_lifecycle import GuardianDispatchLifecycle, GuardianLifecycleError
@@ -266,6 +267,44 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         self.assertTrue(aborted.applied)
         self.assertEqual(self.action_registry.in_flight_action_ids(), frozenset())
+
+    def test_session_expiry_during_audit_cannot_cross_started_boundary(self):
+        self.start_running()
+        snapshot = self.controller.snapshot()
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="expiry-race-session",
+            expires_at_monotonic=100.5,
+        )
+        self.assertIs(
+            self.action_registry.reserve_authorized_action(
+                executor=executor,
+                request=self.request,
+                snapshot=snapshot,
+            ),
+            ActionReservationDecision.RESERVED,
+        )
+
+        # The first check is valid; the final check after audit persistence is
+        # expired. No RESERVED -> STARTED transition may occur.
+        with patch("guardian.controller.time.monotonic", side_effect=[100.0, 101.0]):
+            started = self.controller.start_authorized_action(
+                executor=executor,
+                request=self.request,
+                state_epoch=snapshot.epoch,
+            )
+        self.assertFalse(started.applied)
+        self.assertEqual(started.reason_code, "EXECUTOR_SESSION_EXPIRED")
+        self.assertEqual(
+            self.action_registry.in_flight_action_ids(),
+            frozenset({self.request.request_id}),
+        )
+        aborted = self.controller.abort_unstarted_action(
+            executor=executor,
+            request=self.request,
+            state_epoch=snapshot.epoch,
+        )
+        self.assertTrue(aborted.applied)
 
     def test_real_freeze_invalidates_existing_capability_immediately(self):
         self.start_running()
