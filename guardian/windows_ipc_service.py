@@ -397,6 +397,7 @@ class GuardianExecutorPipeService:
         creating_endpoint = False
         processed = 0
         reason = "SESSION_ENDED"
+        cleanup_failed = False
         try:
             creating_endpoint = True
             pipe_handle = create_guardian_executor_pipe(
@@ -520,42 +521,75 @@ class GuardianExecutorPipeService:
             # Storage, gateway or transport failures never become permission.
             reason = "SESSION_FAILED_CLOSED"
         finally:
-            if multiplexer is not None:
-                if self._control_coordinator is not None:
-                    self._control_coordinator.detach(multiplexer)
-                try:
-                    multiplexer.close()
-                except Exception:
-                    reason = "MULTIPLEXER_CLOSE_FAILED"
-                processed = multiplexer.received_count
-            if channel is not None:
-                connection = channel.executor_connection
-                if connection is not None:
+            try:
+                # Revoke the old connection before a queued handler can begin
+                # another protected operation after transport teardown starts.
+                if channel is not None:
+                    connection = channel.executor_connection
+                    if connection is not None:
+                        try:
+                            self._gateway.drop_connection(connection)
+                        except Exception:
+                            cleanup_failed = True
+                            reason = "CONNECTION_GRANT_REVOCATION_FAILED"
+                            # Keep the local Guardian gate shut if revocation
+                            # itself could not be proven.
+                            try:
+                                snapshot = self._gateway.snapshot
+                                if snapshot.state is GuardianState.RUNNING:
+                                    freeze_result = self._gateway.freeze_for_new_executor_session()
+                                    if not freeze_result.applied:
+                                        reason = "GUARDIAN_FREEZE_AFTER_REVOCATION_FAILURE_FAILED"
+                            except Exception:
+                                reason = "GUARDIAN_FREEZE_AFTER_REVOCATION_FAILURE_FAILED"
+
+                if multiplexer is not None:
+                    if self._control_coordinator is not None:
+                        try:
+                            self._control_coordinator.detach(multiplexer)
+                        except Exception:
+                            cleanup_failed = True
+                            reason = "CONTROL_COORDINATOR_DETACH_FAILED"
                     try:
-                        self._gateway.drop_connection(connection)
+                        multiplexer.close()
                     except Exception:
-                        reason = "CONNECTION_GRANT_REVOCATION_FAILED"
-                try:
-                    channel.close()
-                except Exception:
-                    reason = "CHANNEL_CLOSE_FAILED"
-            elif pipe_handle is not None:
-                # Covers failures before ownership transfers to the handshake.
-                from guardian.windows_identity import close_guardian_named_pipe
-                try:
-                    close_guardian_named_pipe(pipe_handle)
-                except Exception:
-                    reason = "PIPE_CLOSE_FAILED"
-            if multiplexer is not None:
-                try:
-                    workers_stopped = multiplexer.wait_threads_stopped(timeout=5.0)
-                except Exception:
-                    workers_stopped = False
-                if not workers_stopped:
+                        cleanup_failed = True
+                        reason = "MULTIPLEXER_CLOSE_FAILED"
+                    try:
+                        processed = multiplexer.received_count
+                    except Exception:
+                        cleanup_failed = True
+                        reason = "MULTIPLEXER_STATE_UNAVAILABLE"
+
+                if channel is not None:
+                    try:
+                        channel.close()
+                    except Exception:
+                        cleanup_failed = True
+                        reason = "CHANNEL_CLOSE_FAILED"
+                elif pipe_handle is not None:
+                    # Covers failures before ownership transfers to the handshake.
+                    from guardian.windows_identity import close_guardian_named_pipe
+                    try:
+                        close_guardian_named_pipe(pipe_handle)
+                    except Exception:
+                        cleanup_failed = True
+                        reason = "PIPE_CLOSE_FAILED"
+
+                if multiplexer is not None:
+                    try:
+                        workers_stopped = multiplexer.wait_threads_stopped(timeout=5.0)
+                    except Exception:
+                        workers_stopped = False
+                    if not workers_stopped:
+                        cleanup_failed = True
+                        reason = "INBOUND_WORKERS_DID_NOT_STOP"
+
+                if cleanup_failed:
                     self._fatal_shutdown.set()
                     if stop_event is not None:
                         stop_event.set()
-                    reason = "INBOUND_WORKERS_DID_NOT_STOP"
-            self._serve_lock.release()
+            finally:
+                self._serve_lock.release()
 
         return GuardianIpcServiceResult(accepted, processed, reason)
