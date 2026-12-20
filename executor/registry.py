@@ -17,6 +17,7 @@ from typing import Mapping
 
 _OPERATION_ID = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
 _PARAMETER_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_SAFE_POINT_ID = re.compile(r"^[a-z][a-z0-9_.-]{0,63}$")
 
 
 class OperationRejected(ValueError):
@@ -66,6 +67,7 @@ class CancellationContract:
     mode: CancellationMode
     max_safe_point_ms: int
     escalation: CancellationEscalation
+    safe_point_ids: tuple[str, ...]
     terminal_evidence_required: bool = True
     outcome_unknown_on_timeout: bool = True
     rollback_claimed: bool = False
@@ -75,6 +77,15 @@ class CancellationContract:
             raise TypeError("mode must be a CancellationMode")
         if type(self.escalation) is not CancellationEscalation:
             raise TypeError("escalation must be a CancellationEscalation")
+        if type(self.safe_point_ids) is not tuple or not 1 <= len(self.safe_point_ids) <= 16:
+            raise ValueError("safe_point_ids must contain 1 to 16 named checkpoints")
+        if any(
+            type(point) is not str or not _SAFE_POINT_ID.fullmatch(point)
+            for point in self.safe_point_ids
+        ):
+            raise ValueError("safe_point_ids contain an invalid checkpoint name")
+        if len(set(self.safe_point_ids)) != len(self.safe_point_ids):
+            raise ValueError("safe_point_ids must be unique")
         if (
             type(self.max_safe_point_ms) is not int
             or not 1 <= self.max_safe_point_ms <= 3_600_000
