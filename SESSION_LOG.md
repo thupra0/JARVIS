@@ -748,3 +748,21 @@ Native Windows A7 acceptance remains open; this remains mocked/reference IPC, no
 
 ### Limits
 The worker deadline is a reference fail-closed policy. It does not forcibly stop an uncooperative handler; a stuck thread remains until process exit. Native SCM integration, action-gate behavior under a stuck handler, and owner Windows 11 acceptance remain open. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-20 — RT-65 session cleanup could preserve stale authority after errors
+
+### Findings
+- The service detached/closed the multiplexer before revoking the old Executor connection, leaving a window for already-queued handler code to reach the controller before revocation.
+- Cleanup exceptions from coordinator detach could escape the `finally` block and skip channel close and `_serve_lock.release()`.
+- Revocation, multiplexer close, channel close and worker-drain failures did not consistently disable future accepts.
+- The initial RUNNING → FROZEN result was ignored during new-session setup.
+
+### Fix
+- Revoke the authenticated Executor connection first, then detach coordinator, close multiplexer/channel and verify thread drain.
+- If revocation fails, attempt a Guardian freeze while the coordinator is still attached.
+- Independently catch cleanup failures so all later cleanup steps still run and the service lock is always released. Any cleanup failure latches fatal shutdown and sets the external stop event.
+- Require `freeze_for_new_executor_session().applied` before proceeding with a new session; otherwise abort setup fail-closed.
+
+### Regression
+- Tests cover failed connection revocation, failed coordinator detach while ensuring channel close/lock release, and initial freeze failure. Exact checkpoint `3379a71eb194dfdd9f8c2cb19b9ec8fca03c3211533cf632e75de2e1d7f3ed58`; hosted CI pending.
