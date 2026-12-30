@@ -1,16 +1,14 @@
-# RESUMPTION NOTICE — 2026-12-30
+# JARVIS — Next Actions
 
-**The owner explicitly resumed scoped JARVIS work on `chatgpt-resume-2026-12-30`.** This supersedes the 2026-12-30 suspension status for safe research, documentation, static review and approved low-risk implementation on this branch only. The historical suspension record remains preserved at `PROJECT_PAUSE_2026-12-30.md`.
+Last updated: 2026-12-30
+Status: SUSPENDED UNTIL FURTHER NOTICE
+Active branch: chatgpt-work
 
-- Owner request: continue all safe work toward Guardian and Core completion.
-- Active branch: `chatgpt-resume-2026-12-30`, created from `chatgpt-work` at `3ceb63e943e8bff2914afe46b917e67323ec13288fd9f25af3b92fa09b28294c`.
-- Budget remains ₹0; no paid API, billing, subscription, hosting or hardware purchase is authorized.
-- Guardian remains **NOT PRODUCTION-READY**. Keep default operation registries empty and protected actions disabled.
-- This resumption does not authorize service installation, elevation, machine-security changes, gated native Windows experiments, real ERP/browser access, or any protected operation.
-- No merge to `main`, force-push, rebase, history rewrite, branch deletion or repository-settings change is authorized.
-- Gemini API research found significant terms/privacy restrictions; do not create or use an API key until the intended use is confirmed permitted. See `docs/RESUMPTION_AND_GEMINI_API_FEASIBILITY_2026-12-30.md`.
+The owner clarified that JARVIS remains paused. The previous assistant-created resumption wording was incorrect. No implementation or active development is authorized. Routine repository/documentation housekeeping only. Keep all engineering tasks as a dormant backlog; they are not current authorization.
 
-See `PROJECT_RESUMPTION_2026-12-30.md` for the exact scope, evidence, blockers and recommended work order.
+The owner explicitly authorized Gemini AI Studio API use, subject to Google's current eligibility and service terms. No key has been created or used, and no API calls or data transfers have occurred. Do not activate integration until eligibility, permitted purpose and privacy constraints are confirmed.
+
+Preserve chatgpt-resume-2026-12-30; do not delete it. Its documentation changes are being consolidated into chatgpt-work. Do not merge to main.
 
 ---
 
