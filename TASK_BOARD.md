@@ -1,3 +1,18 @@
+# SUSPENSION NOTICE — 2026-12-30
+
+**JARVIS development is SUSPENDED UNTIL FURTHER NOTICE by owner decision.** This task board is retained as historical project context, not an active assignment queue. No contributor may begin or continue tasks unless the owner explicitly resumes the project and separately approves any gated work.
+
+- Active development: PAUSED.
+- Restart date: none set.
+- Budget: ₹0 (unchanged).
+- Hardware constraint recorded: Windows laptop with 8 GB RAM; intended local model workload is not currently practical for the owner.
+- Preserve all branches, commits, code, documentation and history.
+- No merge to `main`, force-push, history rewrite, branch deletion, paid service, model purchase, production service installation, elevation, protected action or real ERP/browser access is authorized by this notice.
+- Guardian remains NOT PRODUCTION-READY; security acceptance gates remain open.
+- Full record: `PROJECT_PAUSE_2026-12-30.md`.
+
+---
+
 # JARVIS — AI Collaboration Task Board
 
 ## Project Status
