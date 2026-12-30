@@ -14,6 +14,17 @@ See `PROJECT_RESUMPTION_2026-12-30.md` for the exact scope, evidence, blockers a
 
 ---
 
+## 2026-12-20 — ChatGPT independent review of RT-50/RT-51/RT-52
+
+- [x] Independently inspect Claude's code/test diff and handoff; current RT-50/51/52 source matches the new focused tests on static review.
+- [x] Verify hosted run 1160 (12/12 jobs, 762 full-suite tests/job) and establish that it predates RT-50/51/52.
+- [x] Verify hosted Windows safety-core run 1164 (`50585747748`) on branch-tip handoff commit `3625768`, two commits after code/test commit `81dd0c7`: 12/12 Windows jobs passed; inspected job log confirms 29 service tests, 771 full-suite tests and 131 Guardian smoke tests.
+- [x] Confirm no run/status is attached directly to `81dd0c7` or `9fac2c2`; the later branch-tip run includes the code/test commit in its ancestry and is the applicable hosted verification.
+- [x] Owner selected a one-hour absolute authenticated-session lifetime and no in-session rekey in protocol v1 on 2026-12-20; the multiplexer/service/client reference path is implemented and hosted-tested. HMAC key provisioning/rotation and production client recreation remain open.
+- [ ] Owner-approved Windows-only O2/O6 validation using the staged matrix in `docs/GUARDIAN_IPC_AVAILABILITY_NATIVE_TEST_PLAN_2026-12-20.md`: process churn, endpoint squatting, slow clients, concurrent opens, legitimate Executor connection and FREEZE latency. The persistent-handle candidate is test-only until separately reviewed.
+- [ ] Design the production accept loop and reconnect policy (O1/O3) before any SCM integration; O4 reference cancellation is implemented, but native stop-race acceptance remains open.
+- [ ] Preserve NOT PRODUCTION-READY status; no service install, elevation, protected action or merge to `main` without owner approval and acceptance evidence.
+
 # JARVIS — Next Actions
 
 Last updated: 2026-12-30
