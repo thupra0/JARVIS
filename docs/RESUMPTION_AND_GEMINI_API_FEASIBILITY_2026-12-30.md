@@ -127,7 +127,13 @@ Even if a future eligible use is confirmed, the following must remain mandatory:
 
 **Decision for this checkpoint:** do not integrate or activate Gemini API. Keep the existing provider-neutral interface. The next Core implementation can continue with fake-provider tests and a provider interface design without transmitting personal data or creating an API dependency.
 
-## 6. Recommended work order
+## 6. Governance snapshot
+
+- GitHub's branch endpoint reports `main` as protected, but the accompanying protection summary reports required status-check enforcement as off with no required contexts. The detailed branch-protection endpoint returned HTTP 403 to this integration, so the effective rule set could not be independently verified. The owner should verify branch protection and required checks directly in repository settings.
+- The new resumption branch is not protected. No repository settings were changed.
+- GitHub compare reports the resumption branch diverged from `main`: 2,162 commits ahead and 11 behind at the time of this check. No merge or synchronization was attempted.
+
+## 7. Recommended work order
 
 1. Reconcile the latest source branch and current CI state; maintain a separate working branch.
 2. Produce a focused, line-referenced static review of the current Guardian service/IPC/identity/persistence/process-supervision modules. Do not conflate code correctness with deployment proof.
@@ -138,7 +144,7 @@ Even if a future eligible use is confirmed, the following must remain mandatory:
 7. Obtain the independent human reviewer appointment and owner approvals before gated native testing, installation or protected-action enablement.
 8. Only after all acceptance evidence passes may a production-readiness decision be considered. A green CI matrix is not sufficient.
 
-## 7. Exact files inspected in this checkpoint
+## 8. Exact files inspected in this checkpoint
 
 Repository governance and status:
 - `PROJECT_RULES.md`
@@ -178,7 +184,7 @@ Project evidence/design:
 - `docs/WINDOWS_OS_IDENTITY_ISOLATION_ADR_2026-12-11.md`
 - `docs/GEMINI_REVIEW_BATCHES.md`
 
-## 8. Exact changes and verification
+## 9. Exact changes and verification
 
 This checkpoint is a documentation/research resumption record. It does not implement or enable any protected operation. No tests were run for this documentation update. The hosted CI results above are historical results from the exact cited commits and are not tests run by this checkpoint.
 
