@@ -76,6 +76,10 @@ class ReconciliationTests(unittest.TestCase):
     def test_no_retry_api_exists(self):
         self.assertFalse(hasattr(self.reconciler, "retry"))
         self.assertFalse(hasattr(self.journal, "retry_action"))
+    def test_resolved_action_key_cannot_be_started_again(self):
+        self.run_reconcile()
+        with self.assertRaises(ValueError):
+            self.journal.record_started(self.action)
 
 if __name__ == "__main__":
     unittest.main()
