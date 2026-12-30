@@ -884,7 +884,7 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 
 ### SCM service lifecycle design
 
-- Added `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md` as an engineering draft for the approved restricted `NT SERVICE\\JARVISGuardian` service identity.
+- Added `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md` as an engineering draft for the approved restricted `NT SERVICE\JARVISGuardian` service identity.
 - Reviewed `guardian/windows_ipc_service.py`, `guardian/windows_identity.py`, `guardian/windows_job.py`, `guardian/controller.py`, `guardian/authenticated_sqlite.py`, and the Guardian readiness/gap documents.
 - The draft separates SCM `SERVICE_RUNNING` from Guardian's internal RUNNING state; defines SCM startup/status/control-handler expectations; and records service DACL, maintenance, restart, failure, and acceptance requirements.
 - A key unresolved distinction is recorded: SCM STOP must not forge the typed phrase/Windows Hello confirmation for DISENGAGE. The current controller has durable unresolved action-start history and fail-closed RUNNING/FROZEN startup, but a dedicated SCM-stop worker-reconciliation marker/contract and exact Core/Executor stop semantics remain open.
