@@ -68,6 +68,8 @@ class GuardianServiceControlBridge:
         GuardianServiceControl.SESSION_LOCK,
         GuardianServiceControl.SESSION_LOGOFF,
         GuardianServiceControl.SESSION_DISCONNECT,
+        GuardianServiceControl.SESSION_UNLOCK,
+        GuardianServiceControl.SESSION_LOGON,
     })
 
     def __init__(self, *, controller: GuardianController) -> None:
@@ -104,15 +106,6 @@ class GuardianServiceControlBridge:
             return ServiceControlResult(
                 ServiceControlDisposition.ACCEPTED,
                 "STATUS_ONLY",
-                False,
-                self.stop_requested,
-                self.shutdown_requested,
-            )
-
-        if control in (GuardianServiceControl.SESSION_UNLOCK, GuardianServiceControl.SESSION_LOGON):
-            return ServiceControlResult(
-                ServiceControlDisposition.ACCEPTED,
-                "NO_AUTOMATIC_RESUME",
                 False,
                 self.stop_requested,
                 self.shutdown_requested,
