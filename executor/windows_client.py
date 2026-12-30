@@ -164,6 +164,25 @@ class ExecutorGuardianClient:
         with self._lock:
             return self._channel is not None and not self._closed and (self._multiplexer is None or not self._multiplexer.closed)
 
+    def wait_closed(self, timeout: float | None = None) -> bool:
+        """Wait for the authenticated transport to close.
+
+        The receive multiplexer signals this event on peer disconnect and on
+        every local fail-closed transport path. Callers must not interpret a
+        timeout as proof that the peer is healthy.
+        """
+        if timeout is not None and (
+            type(timeout) not in (int, float) or timeout < 0
+        ):
+            raise ValueError("timeout must be a non-negative number or None")
+        with self._lock:
+            if self._closed:
+                return True
+            multiplexer = self._multiplexer
+        if multiplexer is None:
+            return False
+        return multiplexer.wait_closed(timeout)
+
     def set_control_handler(self, handler) -> None:
         """Enable the duplex channel before any action request is issued."""
         if not callable(handler):
