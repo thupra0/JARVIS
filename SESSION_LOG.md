@@ -902,6 +902,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 
 ### Remaining findings and limits
 
-- Claude's Executor boundary finding remains open: Guardian connection loss closes the channel and denies new dispatches, but does not yet signal cancellation to an already-running Executor handler. The handler's next cooperative checkpoint can still pass. This needs a focused mid-handler disconnect regression and fix.
-- Guardian remains **NOT PRODUCTION-READY**. Production SCM hosting, service-stop recovery semantics, protected key custody, non-rollbackable anchor, Windows Hello verifier, Session 0 IPC acceptance, production process-supervisor wiring, owner-approved native tests, and independent human security review remain open.
+### Executor Guardian connection-loss cancellation
+
+- Independently reviewed Claude's finding that transport loss denied new Executor dispatches but did not signal already-running handler cancellation.
+- Added `ExecutorGuardianClient.wait_closed()`, backed by the authenticated multiplexer close event. `GuardianBoundExecutor` starts one monitor per connected runtime; an unexpected transport close closes the local admission gate and signals every active dispatch cancellation token. A runtime explicitly closed by its owner stops the monitor and cancels active dispatches through its existing close path.
+- Added `test_guardian_disconnect_signals_inflight_handler_cancellation` in `tests/test_executor_guardian_runtime.py`. It blocks a handler after STARTED, closes the Guardian transport, verifies the local gate and cancellation token close before releasing the handler, then proves no later side effect or completion is reported and the action remains outcome-unknown.
+- Hosted Windows safety-core run [52824619641](https://github.com/thupra0/JARVIS/actions/runs/52824619641) passed **12/12 jobs**, Python 3.11–3.14 × 3. The full unit suite, compileall, Guardian/IPC tests, Job Object harnesses and AppContainer/native named-pipe probes passed. Full-history secret scan [52824619525](https://github.com/thupra0/JARVIS/actions/runs/52824619525) passed on code/test commit `b700398`.
+- Cancellation is cooperative at declared handler checkpoints; it does not preempt arbitrary non-cooperative Python code, terminate a process, or prove that an external side effect was rolled back. No automatic retry is performed.
+
+- Guardian remains **NOT PRODUCTION-READY**. Production SCM hosting, SCM-stop interruption/reconciliation semantics, interactive-session Executor launcher, authenticated human-control channel, durable human-authorized reconciliation of unresolved STARTED actions, protected key custody, non-rollbackable anchor, Windows Hello verifier, Session 0 IPC acceptance, production process-supervisor wiring, owner-approved native tests, and independent human security review remain open.
 - `main` was not modified. No service was installed, no elevation or DACL changes were made, no protected action was enabled, and no owner-laptop acceptance test was performed.
