@@ -1,3 +1,14 @@
+## 2026-12-30 — Owner clarification: project remains paused
+
+- Owner clarified that JARVIS remains SUSPENDED UNTIL FURTHER NOTICE. The previous assistant-created resumption wording was incorrect; no active development has resumed.
+- This checkpoint is routine repository/documentation housekeeping only. Active branch remains chatgpt-work.
+- Owner requested consolidation of the documentation-only checkpoint into chatgpt-work and explicitly instructed that chatgpt-resume-2026-12-30 must not be deleted. The temporary branch is preserved.
+- Owner explicitly authorized Gemini AI Studio API use. This is owner consent, not a waiver of Google's current age, eligibility, permitted-purpose, privacy or other terms. No key was created, no API request was made, and no project data was transmitted.
+- No production code changed and no tests were run. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled; ₹0 budget unchanged.
+- No changes to main.
+
+---
+
 ## 2026-12-30 — Focused Guardian/Core static source review
 
 - Inspected Guardian service host, Windows identity helpers, authenticated SQLite reference, disabled Guardian assembly, action gateway, controller shutdown verification, Executor cancellation contract/dispatcher and Core conversation/task-graph contracts.
