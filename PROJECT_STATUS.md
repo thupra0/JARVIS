@@ -1,3 +1,20 @@
+## 2026-12-30 — Owner-directed resumption of scoped work
+
+**JARVIS work is reopened on `chatgpt-resume-2026-12-30` by explicit owner request.** This supersedes the same-day suspension status only for safe work on this branch; the historical pause record remains preserved.
+
+- Owner requested continued work toward Guardian and Core completion.
+- The new branch starts from `chatgpt-work` at `3ceb63e943e8bff2914afe46b917e67323ec13288fd9f25af3b92fa09b28294c`; no work was done on `main` or the original branch.
+- Re-read the current branch's PROJECT_RULES.md, ARCHITECTURE.md and DECISIONS.md. Inspected the Guardian worklist, readiness/gap reviews, Core plan/contract, storage/identity ADRs, source inventories and relevant implementation modules.
+- Verified hosted Windows run [50626145334](https://github.com/thupra0/JARVIS/actions/runs/50626145334): 12/12 jobs passed on commit `1f12fef`; inspected Python 3.11 log reports 890 full-suite tests. The preceding run [50625960157](https://github.com/thupra0/JARVIS/actions/runs/50625960157) failed in a Job Object test fixture; a following test-only fix is included in the successful run. This is hosted prototype evidence, not production acceptance.
+- Official Gemini Developer API research identified free model token pricing but also an 18+ requirement, professional/business-not-consumer restriction, project-level quotas and unpaid-data review/use terms. No Gemini API key was created or used; integration is blocked pending eligibility/purpose clarification.
+- Guardian remains **NOT PRODUCTION-READY**. Service installation, real Session 0 IPC, production identity/key custody, authenticated storage/anti-rollback, human-auth providers, process containment wiring, crash reconciliation, same-user adversarial acceptance, independent human review and owner Windows 11 acceptance remain open.
+- Core currently has a provider-neutral bounded conversation engine and DAG validator; no production provider, voice stack, scheduler or full orchestration runtime is implemented.
+- This checkpoint made documentation/research changes only. No code changed and no tests were run by this checkpoint.
+
+Full record: `PROJECT_RESUMPTION_2026-12-30.md`; technical review: `docs/RESUMPTION_AND_GEMINI_API_FEASIBILITY_2026-12-30.md`.
+
+---
+
 ## 2026-12-30 — Owner-directed project suspension
 
 **JARVIS development is SUSPENDED UNTIL FURTHER NOTICE.** This is the owner's decision; there is no restart date or automatic resumption. See [PROJECT_PAUSE_2026-12-30.md](PROJECT_PAUSE_2026-12-30.md) for the full record and resumption protocol.
