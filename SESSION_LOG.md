@@ -1,3 +1,11 @@
+## 2026-12-31 — Working branch renamed to `work` (Claude, owner request)
+
+- `chatgpt-work` is now `work`, created at `e10c590`. Open pull requests #5–#12 were retargeted to `work`.
+- The environment refused GitHub's rename function and branch deletion, so the old `chatgpt-work` branch still exists until the owner deletes it. Do not push to it.
+- Updated CI triggers, the Gemini batch script and current-instruction references; added `AGENTS.md` and `CLAUDE.md`. Historical entries keep the old name.
+
+---
+
 ## 2026-12-31 — Claude maintenance review (project remains suspended)
 
 - Contributor: Claude. Branch `chatgpt-work`, inspected at `6ef4894`. Documentation-only change; no code, tests, workflows or security boundaries changed. `main` untouched; no branch created, merged or deleted.

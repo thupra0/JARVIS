@@ -3,7 +3,7 @@ name: Gemini review-batch tooling
 on:
   push:
     branches:
-      - chatgpt-work
+      - work
     paths:
       - "tools/Create-JARVIS-Gemini-Review-Batches.ps1"
       - ".github/workflows/gemini-review-batch-tooling.yml"

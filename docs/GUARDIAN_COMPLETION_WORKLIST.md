@@ -16,7 +16,7 @@ Purpose: track the work required to turn Guardian's existing foundations and pro
 
 ## Current evidence baseline
 
-- Repository: `thupra0/JARVIS`, working branch `chatgpt-work`.
+- Repository: `thupra0/JARVIS`, working branch `work` (renamed from `chatgpt-work` on 2026-12-31).
 - Latest verified Guardian source/test snapshot: `51bc81b141112088ab353fb189748fc55cf0fd1cdc68e1775f5ea3fab9a341ab`.
 - GitHub Actions run [50531484011](https://github.com/thupra0/JARVIS/actions/runs/50531484011) validated that snapshot: **12/12 Windows/Python matrix jobs passed**, Python 3.11–3.14 with three repetitions each, **762 full-suite tests per job**, and **130 Guardian smoke tests per job**.
 - Focused IPC tests passed: control contract 12, coordinator adapter 19, multiplexer 16, service host 21, Windows identity 81, Executor client 17, Executor runtime 17, and Guardian↔Executor end-to-end 46.

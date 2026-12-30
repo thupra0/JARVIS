@@ -1,6 +1,6 @@
 # JARVIS — Owner Review Brief
 
-- Branch: `chatgpt-work`
+- Branch: `work` (renamed from `chatgpt-work` on 2026-12-31)
 - Prepared: 2026-12-08
 - Status: **Partially approved; remaining owner decisions and execution gates remain open**
 - This file contains choices for the human owner. Explicitly approved choices are marked below; all other choices remain open. No unapproved choice is inferred.

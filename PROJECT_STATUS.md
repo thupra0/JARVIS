@@ -2,7 +2,7 @@
 
 **Status: ACTIVE — GUARDIAN COMPLETION ONLY.** The owner explicitly instructed that Guardian work continue. This supersedes the 2026-12-30 suspension only for the Guardian completion scope. General Core/Executor feature development remains paused except narrowly necessary peer-boundary work. All security gates remain in force.
 
-- Active working branch: `chatgpt-work`.
+- Active working branch: `work` (renamed from `chatgpt-work` on 2026-12-31; see `AGENTS.md`).
 - Added `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md`, an engineering draft. It records the missing SCM host, Session 0 Executor-launcher problem, missing authenticated human-control channel, service-stop/action-reconciliation gaps, start/restart policy questions, and required native acceptance. No service is installed and no DACL/elevation changes were made.
 - Fixed the stale emergency-freeze latch on FREEZE received during DISENGAGED/DISENGAGING recovery; added two regression tests. Hosted safety-core run [52823784264](https://github.com/thupra0/JARVIS/actions/runs/52823784264) passed 12/12 Windows jobs.
 - Fixed Executor cancellation on Guardian transport loss; added a mid-handler disconnect regression. Hosted safety-core run [52824619641](https://github.com/thupra0/JARVIS/actions/runs/52824619641) passed 12/12 Windows jobs, Python 3.11–3.14 × 3. Full-history secret scan [52824619525](https://github.com/thupra0/JARVIS/actions/runs/52824619525) passed.

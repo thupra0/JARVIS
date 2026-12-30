@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-31
 Status: ACTIVE — GUARDIAN COMPLETION ONLY (owner instruction 2026-12-31)
-Active branch: chatgpt-work
+Active branch: work (renamed from chatgpt-work on 2026-12-31; see AGENTS.md)
 
 ## Current owner authorization — 2026-12-31
 
@@ -79,7 +79,7 @@ Last updated: 2026-12-30
 Status: SUSPENDED UNTIL FURTHER NOTICE
 Working branch: `chatgpt-resume-2026-12-30`
 
-> **Superseded (noted 2026-12-31):** this second header and the paragraph below are historical. The active branch is `chatgpt-work` and the project is suspended; see the top of this file.
+> **Superseded (noted 2026-12-31):** this second header and the paragraph below are historical. The active branch is `work` (then `chatgpt-work`) and the project is suspended; see the top of this file.
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
@@ -229,7 +229,7 @@ Gate: no history rewrite, force-push, branch-protection change, visibility chang
 - [ ] Preserve the broad personal-assistant vision; ERP is one workflow, not the product.
 
 ## Operating loop
-1. Fetch latest chatgpt-work head before every write.
+1. Fetch latest work head before every write.
 2. Read relevant rules, architecture and decisions.
 3. Implement safe, sufficiently specified work.
 4. Add/update tests and run checks when available; record exact evidence.
