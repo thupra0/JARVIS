@@ -1,0 +1,37 @@
+# Guardian unresolved-action reconciliation design
+
+Status: reference design and test-only policy implementation; not production-wired.
+
+## Problem
+A durable ACTION_START_REQUESTED record without a terminal record is ambiguous after a Guardian, Executor, service, or machine interruption. The side effect may have happened, may still be running, may have partially happened, or may not have begun. Loss of an in-memory reservation is not evidence that the action did not run.
+
+## Invariants
+1. A Guardian-owned authenticator authorizes each exact reconciliation challenge. A tray/UI process, Core model, or interactive helper is an untrusted display/input surface and cannot supply an approval Boolean or proof.
+2. Approval binds the original runtime, action epoch, request ID, operation ID, canonical action digest, proposed outcome/reason, and current journal revision. Any change makes the approval stale.
+3. Preserve the original start event. Append a separate denial or reconciliation event. Never edit, truncate, compact away, or delete action history.
+4. Reconciliation has no Executor dispatch, capability issuance, retry, or replay path.
+5. Outcomes are OBSERVED_SUCCEEDED, OBSERVED_FAILED, and OUTCOME_UNKNOWN. Unknown is never silently converted to success or failure.
+6. Missing/corrupt history, unavailable authentication, invalid result types, revision conflicts, or failed audit writes leave the action unresolved and the Guardian gate closed.
+7. Recording OUTCOME_UNKNOWN is an explicit human acknowledgment of uncertainty, not proof the side effect stopped or was rolled back. It must not itself open the action gate. Recovery still requires separate Guardian human authorization and trusted worker/descendant, peer/session, storage-integrity and anti-rollback evidence.
+8. Reconcile one exact action per authorization. Duplicate and stale attempts cannot create a second terminal record.
+
+## Proposed durable audit shape
+Persist runtime ID, action epoch, request ID, operation ID and canonical action digest in each start record. Append a challenge-authorization record with a non-secret authorization reference, then append a disposition record with the same action identity, outcome, reason code and authorization reference. Commit to the same authenticated Guardian audit chain using revision compare-and-swap.
+
+The current Guardian audit schema does not persist runtime ID or canonical action digest on ACTION_START_REQUESTED. Current SQLite pending-action correlation uses action epoch and request ID only. That is insufficient to reconstruct the exact action for high-assurance production reconciliation. Audit schema and authenticated-integrity migration are therefore integration gates.
+
+## Sequence
+1. Guardian reads a verified journal snapshot and selects one pending start.
+2. Guardian constructs a challenge bound to the exact action, proposed disposition and journal revision.
+3. Guardian-owned authentication verifies the human. Any interactive helper only displays the challenge and forwards input.
+4. Denial is appended and leaves the action pending.
+5. Approval must be a typed result bound to the exact challenge digest. Guardian re-reads the journal and rejects stale revision/action identity.
+6. Guardian atomically appends the disposition. The original start record remains intact.
+7. Any failure leaves the action pending. The side effect is never retried.
+
+## Reference implementation limits
+guardian/action_reconciliation.py provides a protocol-driven policy state machine and in-memory append-only test journal. It demonstrates exact challenge binding, explicit unknown outcomes, denial, stale-revision rejection, duplicate rejection and preservation of the original start event. It is not durable and is not connected to GuardianController, GuardianRepository or SQLiteGuardianRepository.
+
+Before production use: extend the real start audit record with runtime ID and canonical digest; add typed events to the authenticated audit chain; add a transactionally atomic repository operation and startup pending-action reconstruction; update the controller's in-memory unresolved set only after durable append; verify workers/descendants and operation-specific evidence before recovery; test SQLite/authenticated-SQLite migrations and anchor/MAC compatibility; obtain owner-approved Windows acceptance and independent security review.
+
+No action is retried. No existing history is removed. No protected action is enabled.
