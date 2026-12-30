@@ -1,7 +1,7 @@
 # JARVIS Guardian/Core Static Review Checkpoint
 
 **Date:** 2026-12-30  
-**Branch:** `chatgpt-resume-2026-12-30`  
+**Review checkpoint branch:** `chatgpt-resume-2026-12-30` (preserved); documentation consolidated into active `chatgpt-work`.  
 **Scope:** Focused source inspection of Guardian IPC/service identity, persistence, action gateway, Executor cancellation boundary and Core contracts.  
 **Review type:** Static source review only; not an independent security audit or Windows acceptance.
 
