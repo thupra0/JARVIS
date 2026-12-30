@@ -79,12 +79,15 @@ Required before any installation:
 
 SCM controls are not a substitute for this channel.
 
-### 3.5 Start type, restart and DISENGAGED (proposed, owner to confirm)
+### 3.5 Start type, restart and DISENGAGED (delegated defaults selected 2026-12-31)
 
-- Use demand (manual) start, matching the `ARCHITECTURE.md` rule that restart after DISENGAGED requires manual launch and authentication. While Guardian is not running, no action may be authorized. Decide who is allowed to start the service.
-- After a verified DISENGAGED, report `SERVICE_STOPPED` with exit code 0. SCM failure actions must not restart it.
-- A persisted DISENGAGED state stays terminal until `recover_disengaged()` succeeds with the master recovery password, which enters FROZEN only.
+The owner delegated lifecycle design choices in the 2026-12-31 autonomy instruction. The selected defaults are recorded in `DECISIONS.md` §14:
 
+- **Manual (demand) start.** A human explicitly starts Guardian after boot or a normal DISENGAGED stop. This prevents unattended creation of a new JARVIS runtime. No SCM configuration has been changed.
+- **Unexpected failure:** bounded SCM recovery restarts after 5, 30 and 120 seconds, then no further restart until the 24-hour failure counter reset. Each process restart loads persisted state and starts FROZEN/recovery-only or remains unavailable. Restart never authorizes RUNNING.
+- **Normal DISENGAGED:** report `SERVICE_STOPPED` with success; SCM failure actions do not restart it. A later manual start still sees the terminal persisted state and requires the separately designed authenticated new-runtime/recovery path.
+- **No automatic recovery from DISENGAGED or interrupted DISENGAGING.** The former remains terminal; the latter remains recovery-only until evidence and human authorization permit a new FROZEN runtime.
+- The service object's DACL must permit only the approved owner/maintenance principal to start or control the service. The exact installer and maintenance security design remain open; no ACL is inferred or modified by this decision.
 ## 4. SCM control handling
 
 The SCM callback must be short and non-blocking. It must not perform SQLite work, wait for a pipe, terminate a Job Object, join worker threads, or run a human-authentication flow.
@@ -122,7 +125,7 @@ Do not map SCM PAUSE/CONTINUE to Guardian FREEZE/RESUME. Guardian FREEZE/RESUME 
 
 ### Power and session events
 
-Accept `SERVICE_ACCEPT_POWEREVENT` and `SERVICE_ACCEPT_SESSIONCHANGE`. FREEZE on suspend, session lock and logoff, and confirm FROZEN again on resume. The handler only sets the emergency signal.
+Accept `SERVICE_ACCEPT_POWEREVENT` and `SERVICE_ACCEPT_SESSIONCHANGE`. Signal FREEZE on suspend/hibernate, session lock, logoff or session disconnect; reassert FREEZE on resume. Unlock, logon or reconnect never automatically resumes automation. The handler only sets the emergency signal and wakes the coordinator; persistence and peer notification run on the worker thread. These are selected design defaults, not tested native event subscriptions.
 
 With Fast Startup, which Windows enables by default, shutting down logs off users but saves Session 0 to disk. A later power-on may therefore restore the same Guardian process instead of starting a new one, so "FROZEN after restart" cannot rest on process start alone. A new Executor session already forces FREEZE, but the design must not rely only on that.
 
@@ -235,7 +238,7 @@ All tests below require a separately approved owner Windows 11 test stage. Hoste
 
 ## 9. Implementation sequence
 
-1. **Design review:** owner and independent security reviewer review this draft; resolve SCM STOP versus human DISENGAGE semantics, service status mapping, the Executor launcher (§3.3), the human control channel (§3.4), start type (§3.5) and action reconciliation.
+1. **Design review:** the owner-delegated start/restart and power/session defaults are recorded in `DECISIONS.md` §14. Remaining review gates include SCM STOP versus human DISENGAGE semantics, service status mapping, the Executor launcher (§3.3), the trusted human control/display/input path (§3.4), durable action reconciliation and independent security review.
 2. **Non-privileged harness:** implement a fake SCM/status/control adapter and deterministic lifecycle tests. No Windows service registration or DACL changes.
 3. **Service entry-point prototype:** implement the SCM dispatcher and status/control bridge behind an explicit Windows-only module, with no installer and no protected operation registry. Run unit tests and compile checks.
 4. **Composition root:** assemble controller, authenticated persistence, key/anchor providers, process supervisor, IPC host and recovery coordinator only after each production provider and lifecycle contract is independently reviewed.
