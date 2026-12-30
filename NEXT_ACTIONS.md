@@ -1,8 +1,25 @@
 # JARVIS — Next Actions
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 Status: SUSPENDED UNTIL FURTHER NOTICE
 Active branch: chatgpt-work
+
+## Reconciliation note — 2026-12-31 (maintenance review; not authorization)
+
+Older sections below are kept as historical record. Where they disagree with this header or `DECISIONS.md`, the header and decisions apply.
+
+- Unchecked "owner decides/selects" items about same-user attacker scope, Guardian privilege, IPC transport, human authentication, resume, DISENGAGE confirmation and recovery UX are answered at design level by `DECISIONS.md` §9, §11, §12 and §13. Implementation and acceptance remain open. The Core/Executor identity mechanism is still not selected (§10).
+- Items proposing work "proactively" do not apply while the project is suspended.
+- `chatgpt-resume-2026-12-30` was not present on `origin` when checked on 2026-12-31. The last hosted CI run listed for it was on `6ef4894`, which was the tip of `chatgpt-work`, so no commits appear to be lost. The preservation instruction below is retained for the record.
+
+- `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md` (added in `9183edb` during this review; not reviewed here) is a draft for the SCM service lifecycle item below. It still needs owner and independent review.
+
+Dormant backlog from this review (do not start until the owner lifts the suspension):
+
+- [ ] Executor: on loss of the Guardian connection, signal cancellation to in-flight dispatches, and add a mid-handler disconnect test. Today the handler's next checkpoint still passes. Reproduced on Linux with an in-memory channel; new dispatches are denied and completion is not reported as success.
+- [ ] Guardian: a FREEZE received while DISENGAGED leaves `_emergency_freeze_latch` set, so after `recover_disengaged()` the next `resume()` reports RUNNING while the action gate stays closed. Fails closed (availability defect). Add a test; check the interrupted-DISENGAGING recovery path too (same code by reading, not reproduced).
+- [ ] Owner: decide what to do with the unique, unmerged work on `chatgpt/guardian-scanner-exception-tests-2026-12-15`, which contains the commits of the two related Guardian hardening branches (PRs #9, #11, #13).
+- [ ] Owner: confirm which `OWNER_REVIEW.md` §A6 stage, if any, covers the owner-reported Job Object harness runs; §A6 still says no stage is approved.
 
 The owner clarified that JARVIS remains paused. The previous assistant-created resumption wording was incorrect. No implementation or active development is authorized. Routine repository/documentation housekeeping only. Keep all engineering tasks as a dormant backlog; they are not current authorization.
 
@@ -45,6 +62,8 @@ Preserve chatgpt-resume-2026-12-30; do not delete it. Its documentation changes 
 Last updated: 2026-12-30
 Status: SUSPENDED UNTIL FURTHER NOTICE
 Working branch: `chatgpt-resume-2026-12-30`
+
+> **Superseded (noted 2026-12-31):** this second header and the paragraph below are historical. The active branch is `chatgpt-work` and the project is suspended; see the top of this file.
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 

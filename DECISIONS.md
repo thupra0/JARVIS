@@ -140,6 +140,8 @@ The 2026-12-11 AppContainer / multi-service direction was an engineering proposa
 - A three-service topology for Guardian, Core and Executor is **not approved**.
 - No proposed mechanism may be described as implemented or as satisfying the same-user attacker requirement until the required Windows negative tests pass.
 
+Cross-reference (added 2026-12-31, no decision change): `OWNER_REVIEW.md` §F7 records a 2026-12-12 approval of distinct AppContainer identities for Core and Executor **for prototyping only**. It is not a production selection; the statements above still apply.
+
 ## 11. Guardian service privilege and deployment model — owner-approved 2026-12-12
 
 1. **Runtime identity:** Guardian runs as a Windows service under `NT SERVICE\\JARVISGuardian` with `SERVICE_SID_TYPE_RESTRICTED`. Normal runtime must not use LocalSystem or a broad administrator token.

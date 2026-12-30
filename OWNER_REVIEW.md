@@ -5,6 +5,7 @@
 - Status: **Partially approved; remaining owner decisions and execution gates remain open**
 - This file contains choices for the human owner. Explicitly approved choices are marked below; all other choices remain open. No unapproved choice is inferred.
 - Engineering documentation and static review may continue without these decisions. Harness implementation, process experiments and GuardianController implementation remain gated as described below.
+- Note (2026-12-31): the line above and parts of §D and §E predate later work. Read them with "Status reconciliation — 2026-12-09", the later §F entries and §G. No approval is added or changed by this note.
 
 ## A. Windows Job Object harness choices
 
@@ -135,6 +136,8 @@ Even after harness experiments, the production supervisor must meet the acceptan
 
 ## D. Current status
 
+> Historical (noted 2026-12-31): written on 2026-12-08. A Job Object reference adapter, harnesses and `GuardianController` have since been implemented (see "Status reconciliation — 2026-12-09" and §B).
+
 - Guardian transition-policy foundation exists; the owner reports all 17 transition tests passed on Windows. This is not Windows process-supervision evidence.
 - Windows Job Object research and test plans are documentation only; no harness code or Job Object experiment has run.
 - The process-supervision contract is a design draft, not owner-approved or implemented.
@@ -144,6 +147,8 @@ Even after harness experiments, the production supervisor must meet the acceptan
 ## E. Browser and school-ERP pilot decisions — future gate
 
 These choices are not required to continue offline design and synthetic testing. They must be resolved before any real ERP pilot. No credentials or school account details should be placed in this file.
+
+> Noted 2026-12-31: §G (G-14, G-15), selected on 2026-12-20, supersedes the OPEN labels in E2–E5 where it addresses the same question. ERP origin, school/ERP permission, profile creation and pilot approval remain open.
 
 ### E1. ERP origin and permission
 

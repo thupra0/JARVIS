@@ -1,3 +1,23 @@
+## 2026-12-31 — Claude maintenance review (project remains suspended)
+
+- Contributor: Claude. Branch `chatgpt-work`, inspected at `6ef4894`. Documentation-only change; no code, tests, workflows or security boundaries changed. `main` untouched; no branch created, merged or deleted.
+- Documentation: added dated status notes and corrected outdated statements in `ARCHITECTURE.md`, `OWNER_REVIEW.md`, `DECISIONS.md` (cross-reference only) and `NEXT_ACTIONS.md`.
+- Guardian review (static, plus two local reproduction scripts not committed): (1) Guardian connection loss does not signal in-flight Executor handlers; (2) FREEZE while DISENGAGED leaves the emergency latch set, so the first RESUME after recovery reports RUNNING with the action gate closed. Details in `NEXT_ACTIONS.md`.
+- Tests on Linux, Python 3.13.18:
+  - `python3 -m unittest discover -s tests`: ran 858; FAILED (errors=8, skipped=9). All 8 errors come from Windows-only functionality.
+  - `python3 -m unittest tests.test_guardian_controller tests.test_executor_guardian_runtime tests.test_disengaged_recovery tests.test_interrupted_shutdown_recovery tests.test_guardian_static_boundary tests.test_guardian_executor_end_to_end`: ran 162; OK.
+  - `python3 -m tools.guardian_smoke_test`: could not run (requires Windows).
+  - `python3 -m compileall -q guardian executor core ipc tests tools`: exit 0, with a `SyntaxWarning` at `tests/test_executor_windows_client.py:329`.
+- Hosted evidence read, not run here: `guardian-policy-tests` run `50626929997` on `32dce12` (12/12 jobs succeeded). `guardian/`, `executor/`, `core/`, `ipc/`, `tests/` and `tools/` are unchanged since that commit.
+- Branch survey (no deletions):
+  - Redundant: `core/conversation-engine-2026-12-15` (PR #12 open), `gemini-work`, and the three `executor-ci-validation-2026-12-10*` branches (temporary CI markers and older test content).
+  - Unique work: `chatgpt/guardian-scanner-exception-tests-2026-12-15` (includes `guardian-production-hardening` and `guardian-session-boundary-hardening`), `chatgpt/windows11-acceptance-prep`, `claude-work`, `claude/appcontainer-feasibility-review`, `chatgpt/claude-architecture-reconciliation`, `chatgpt/repository-hygiene-survey`.
+  - Needs investigation: `chatgpt/guardian-session-budget` (probably superseded by the one-hour lifetime), `chatgpt/ipc-doc-reconciliation`, `codex/guardian-hardening-2026-12-12`.
+  - `main` has `tests/test_guardian_runtime_phases.py`, not on `chatgpt-work`; against current code all 5 of its tests error (stale API).
+- Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+---
+
 ## 2026-12-30 — Owner clarification: project remains paused
 
 - Owner clarified that JARVIS remains SUSPENDED UNTIL FURTHER NOTICE. The previous assistant-created resumption wording was incorrect; no active development has resumed.
