@@ -5,7 +5,7 @@ Standalone reference only: not wired into GuardianController or durable storage.
 from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
-import hashlib, json, re
+import hashlib, json, re, threading
 from typing import Protocol
 
 _ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -53,7 +53,14 @@ class StartedAction:
             raise ValueError("invalid canonical action digest")
     @property
     def key(self):
-        return f"{self.runtime_id}:{self.action_epoch}:{self.request_id}"
+        # Hash a canonical tuple so delimiter characters inside identifiers
+        # cannot make two distinct actions share the same journal key.
+        payload = json.dumps(
+            [self.runtime_id, self.action_epoch, self.request_id],
+            separators=(",", ":"),
+            ensure_ascii=True,
+        ).encode("ascii")
+        return hashlib.sha256(b"JARVIS-ACTION-KEY-v1\0" + payload).hexdigest()
 
 @dataclass(frozen=True, slots=True)
 class ReconciliationChallenge:
@@ -143,42 +150,58 @@ class ReferenceActionReconciliationJournal:
     def __init__(self):
         self._events = []
         self._revision = 0
+        self._lock = threading.RLock()
     def snapshot(self):
-        pending = {}
-        for event in self._events:
-            if event.event_type is JournalEventType.ACTION_STARTED:
-                pending[event.action.key] = event.action
-            elif event.event_type is JournalEventType.ACTION_RECONCILED:
-                pending.pop(event.action.key, None)
-        return JournalSnapshot(self._revision, tuple(self._events), tuple(pending[k] for k in sorted(pending)))
+        with self._lock:
+            pending = {}
+            for event in self._events:
+                if event.event_type is JournalEventType.ACTION_STARTED:
+                    pending[event.action.key] = event.action
+                elif event.event_type is JournalEventType.ACTION_RECONCILED:
+                    pending.pop(event.action.key, None)
+            return JournalSnapshot(
+                self._revision,
+                tuple(self._events),
+                tuple(pending[k] for k in sorted(pending)),
+            )
     def record_started(self, action):
         if type(action) is not StartedAction:
             raise TypeError("action must be StartedAction")
-        snap = self.snapshot()
-        if any(a.key == action.key for a in snap.pending_actions):
-            raise ValueError("action already pending")
-        if any(prior.action.key == action.key for prior in snap.events):
-            raise ValueError("action key has already appeared in immutable history")
-        return self.append(expected_revision=snap.revision, event=JournalEvent(
-            snap.revision + 1, JournalEventType.ACTION_STARTED, action, None, "ACTION_START_DURABLY_RECORDED"))
+        with self._lock:
+            snap = self.snapshot()
+            if any(a.key == action.key for a in snap.pending_actions):
+                raise ValueError("action already pending")
+            if any(prior.action.key == action.key for prior in snap.events):
+                raise ValueError("action key has already appeared in immutable history")
+            return self.append(
+                expected_revision=snap.revision,
+                event=JournalEvent(
+                    snap.revision + 1,
+                    JournalEventType.ACTION_STARTED,
+                    action,
+                    None,
+                    "ACTION_START_DURABLY_RECORDED",
+                ),
+            )
     def append(self, *, expected_revision, event):
         if type(event) is not JournalEvent or type(expected_revision) is not int:
             raise TypeError("invalid append arguments")
-        if expected_revision != self._revision or event.sequence != self._revision + 1:
-            raise RuntimeError("journal revision conflict")
-        pending = {a.key: a for a in self.snapshot().pending_actions}
-        if event.event_type is JournalEventType.ACTION_STARTED:
-            if any(
-                prior.event_type is JournalEventType.ACTION_STARTED
-                and prior.action.key == event.action.key
-                for prior in self._events
-            ):
-                raise RuntimeError("action key has already appeared in immutable history")
-        elif pending.get(event.action.key) != event.action:
-            raise RuntimeError("action is no longer pending")
-        self._events.append(event)
-        self._revision += 1
-        return self._revision
+        with self._lock:
+            if expected_revision != self._revision or event.sequence != self._revision + 1:
+                raise RuntimeError("journal revision conflict")
+            pending = {a.key: a for a in self.snapshot().pending_actions}
+            if event.event_type is JournalEventType.ACTION_STARTED:
+                if any(
+                    prior.event_type is JournalEventType.ACTION_STARTED
+                    and prior.action.key == event.action.key
+                    for prior in self._events
+                ):
+                    raise RuntimeError("action key has already appeared in immutable history")
+            elif pending.get(event.action.key) != event.action:
+                raise RuntimeError("action is no longer pending")
+            self._events.append(event)
+            self._revision += 1
+            return self._revision
 
 class GuardianActionReconciler:
     """Append a human-authorized disposition. There is deliberately no retry API."""
