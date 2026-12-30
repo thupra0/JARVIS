@@ -1,3 +1,15 @@
+## 2026-12-30 — Owner-directed resumption and Gemini API feasibility checkpoint
+
+- Owner explicitly reopened JARVIS and requested continued safe work toward Guardian/Core completion. Work resumed on `chatgpt-resume-2026-12-30`, created from `chatgpt-work` at `3ceb63e943e8bff2914afe46b917e67323ec13288fd9f25af3b92fa09b28294c`.
+- Preserved the historical pause record; no changes to `main` or `chatgpt-work`.
+- Re-read PROJECT_RULES.md, ARCHITECTURE.md and DECISIONS.md and inspected the current Guardian/Core/Executor inventories, worklists, readiness/gap documents, owner review and selected source modules.
+- Verified hosted Windows run 50626145334 (12/12 jobs) on `1f12fef`; one inspected Python 3.11 job log reports 890 full-suite tests. Prior run 50625960157 failed on a test fixture; follow-up test-only fix passed in 50626145334.
+- Researched official Gemini API pricing, rate limits, getting-started and Additional Terms. Free token pricing exists for selected models, but the 18+ requirement, professional/business-not-consumer restriction, project-level quotas and unpaid-data handling mean JARVIS personal use is not cleared. No key created or used.
+- Guardian remains NOT PRODUCTION-READY. No production code changed; no tests were run by this checkpoint.
+- Exact review and next steps: `PROJECT_RESUMPTION_2026-12-30.md` and `docs/RESUMPTION_AND_GEMINI_API_FEASIBILITY_2026-12-30.md`.
+
+---
+
 ## 2026-12-30 — Owner-directed indefinite suspension
 
 - Owner decision: suspend active JARVIS development until further notice. No restart date, deadline or automatic resumption is set.
