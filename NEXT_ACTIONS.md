@@ -3,6 +3,7 @@
 Last updated: 2026-12-31
 Status: ACTIVE — GUARDIAN COMPLETION ONLY (owner instruction 2026-12-31)
 Active branch: work (renamed from chatgpt-work on 2026-12-31; see AGENTS.md)
+Branch reconciliation: PR #15 merged both divergent-but-identical working-branch histories into `work` without changing the Git tree; PRs #5–#12 now target `work`. The old remote `chatgpt-work` ref is pending deletion after local branch rename/tracking verification. See `SESSION_LOG.md`.
 
 ## Current owner authorization — 2026-12-31
 
