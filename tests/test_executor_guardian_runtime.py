@@ -307,6 +307,49 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertEqual(result.rejection_code, "GUARDIAN_NOT_CONNECTED")
         self.assertEqual(self.handlers_called, [])
 
+    def test_guardian_disconnect_signals_inflight_handler_cancellation(self):
+        self.install_successful_guardian_exchange()
+        handler_entered = threading.Event()
+        release_handler = threading.Event()
+
+        def blocking_handler(context, parameters):
+            handler_entered.set()
+            release_handler.wait(2)
+            context.checkpoint()
+            self.handlers_called.append(parameters["path"])
+            return b"in-flight-result"
+
+        runtime = self.runtime(blocking_handler)
+        first_results = []
+        first = threading.Thread(
+            target=lambda: first_results.append(runtime.dispatch(make_proposal()))
+        )
+        first.start()
+        self.assertTrue(handler_entered.wait(1))
+
+        self.client.close()
+        deadline = time.monotonic() + 1
+        while runtime._control_running.is_set() and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertFalse(runtime._control_running.is_set())
+        self.assertTrue(runtime._active_cancel_events)
+        self.assertTrue(
+            all(event.is_set() for event in runtime._active_cancel_events)
+        )
+
+        release_handler.set()
+        first.join(1)
+        self.assertFalse(first.is_alive())
+        self.assertEqual(len(first_results), 1)
+        self.assertEqual(first_results[0].status, DispatchStatus.AUTHORITY_UNRESOLVED)
+        self.assertEqual(
+            first_results[0].rejection_code,
+            "EXECUTOR_TERMINAL_CANCELLED_OUTCOME_UNKNOWN",
+        )
+        self.assertNotIn("COMPLETE", self.events)
+        self.assertEqual(self.handlers_called, [])
+        self.assertEqual(runtime._active_cancel_events, set())
+
     def test_control_request_id_cannot_be_reused_for_another_control(self):
         runtime = self.runtime()
         self.deliver_control(make_freeze_message(
