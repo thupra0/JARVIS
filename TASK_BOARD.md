@@ -2,10 +2,10 @@
 
 ## Project Status
 
-**Status: SUSPENDED UNTIL FURTHER NOTICE.** No active implementation or development is authorized. The previous assistant-created resumption wording was incorrect. Routine documentation/repository housekeeping only.
+**Status: ACTIVE — GUARDIAN COMPLETION ONLY** under the owner's instruction dated 2026-12-31. General Core/Executor feature development remains paused; only narrowly necessary Executor peer-boundary work required for Guardian security is in scope. Historical suspension notes elsewhere in this file are retained as history and are superseded by this status and the top of `NEXT_ACTIONS.md`.
 
-- Active working branch: work (renamed from chatgpt-work on 2026-12-31).
-- Preserve chatgpt-resume-2026-12-30; do not delete it. Its documentation-only changes are being consolidated into chatgpt-work.
+- Active working branch: `work` (renamed from `chatgpt-work` on 2026-12-31). Do not write to the retired `chatgpt-work` branch; it is pending deletion verification.
+- `chatgpt-resume-2026-12-30` was deleted on 2026-12-31.
 - Budget: ₹0. No billing, paid APIs, subscriptions, hosting or hardware purchases.
 - Guardian remains NOT PRODUCTION-READY; default action/operation registries stay empty and protected actions remain disabled.
 - The owner explicitly authorized Gemini AI Studio API use, subject to Google's current eligibility and terms. No API key or request has been created/sent.
