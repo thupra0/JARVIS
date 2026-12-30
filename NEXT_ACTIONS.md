@@ -1,3 +1,16 @@
+# SUSPENSION NOTICE — 2026-12-30
+
+**Execution queue is FROZEN. JARVIS development is suspended until further notice by owner decision.** This notice overrides all unfinished action items below: unchecked tasks are historical/open work, not permission to continue. Do not start implementation, model installation, review, native experiments, service installation, elevation, ERP access or protected actions unless the owner explicitly resumes the project and separately approves any gated activity.
+
+- Preserve all source, documentation, branches, commits and Git history.
+- Keep the ₹0 budget and 8 GB RAM resource constraint recorded.
+- Do not merge to `main`, rewrite history, force-push, delete branches or change repository settings.
+- Guardian remains NOT PRODUCTION-READY; all security acceptance gates remain open unless separately evidenced and approved.
+- No restart date or automatic resumption is set.
+- Full suspension record: `PROJECT_PAUSE_2026-12-30.md`.
+
+---
+
 ## 2026-12-20 — ChatGPT independent review of RT-50/RT-51/RT-52
 
 - [x] Independently inspect Claude's code/test diff and handoff; current RT-50/51/52 source matches the new focused tests on static review.
@@ -11,7 +24,8 @@
 
 # JARVIS — Next Actions
 
-Last updated: 2026-12-20
+Last updated: 2026-12-30
+Status: SUSPENDED UNTIL FURTHER NOTICE
 Working branch: chatgpt-work
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
