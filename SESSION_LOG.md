@@ -897,6 +897,7 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - The draft separates SCM `SERVICE_RUNNING` from Guardian's internal RUNNING state; defines SCM startup/status/control-handler expectations; and records service DACL, maintenance, restart, failure, and acceptance requirements.
 - A key unresolved distinction is recorded: SCM STOP must not forge the typed phrase/Windows Hello confirmation for DISENGAGE. The current controller has durable unresolved action-start history and fail-closed RUNNING/FROZEN startup, but a dedicated SCM-stop worker-reconciliation marker/contract and exact Core/Executor stop semantics remain open.
 - No service entry point, installer, service registration, elevation, DACL change, or machine-level operation was performed. The design requires owner and independent security review.
+- Claude's follow-up static review expanded the draft with explicit open gates for the interactive-session Executor launcher, a separate authenticated human-control channel, manual start/restart policy, suspend/lock/logoff/power events, and durable reconciliation of unresolved STARTED actions. These are design findings only; no production choice or owner approval is implied.
 
 ### Guardian emergency-freeze latch defect
 
