@@ -722,6 +722,19 @@ class GuardianController:
         with self._lock:
             return self._freeze_notification_ready
 
+    def signal_emergency_freeze(self) -> None:
+        """Set only the emergency action-gate latch.
+
+        This bounded signal primitive is suitable for an OS/service-control
+        callback: it does not acquire the controller state lock, persist state,
+        notify peers, or perform IPC. The caller must schedule freeze() on a
+        coordinator thread to persist FROZEN and notify peers. This signal
+        alone is not a durable Guardian state transition.
+        """
+        with self._emergency_signal_lock:
+            self._freeze_generation += 1
+            self._emergency_freeze_latch.set()
+
     def freeze(self) -> ControllerOperationResult:
         """Close the local gate immediately, then notify other components.
 
@@ -730,10 +743,8 @@ class GuardianController:
         does not claim that in-flight operations were cancelled or rolled back.
         Repeated calls are idempotent and retry a previously failed notification.
         """
-        # Set before acquiring the state lock so a slow commit cannot keep the public gate open.
-        with self._emergency_signal_lock:
-            self._freeze_generation += 1
-            self._emergency_freeze_latch.set()
+        # Signal before acquiring the state lock so a slow commit cannot keep the public gate open.
+        self.signal_emergency_freeze()
         with self._lock:
             if self._state is GuardianState.DISENGAGED:
                 # The terminal state already keeps the action gate closed.
