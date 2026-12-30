@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+import threading
 
 from guardian.controller import GuardianController
 from guardian.runtime import InMemoryActionRuntimeRegistry
@@ -58,6 +59,27 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         self.assertIsNotNone(worker.freeze_result)
         self.assertTrue(worker.freeze_result.applied)
         self.assertTrue(worker.stop_requested)
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
+
+    def test_stop_callback_does_not_wait_for_controller_state_lock(self):
+        results = []
+        self.controller._lock.acquire()
+        try:
+            callback = threading.Thread(
+                target=lambda: results.append(
+                    self.bridge.handle_control(GuardianServiceControl.STOP)
+                )
+            )
+            callback.start()
+            callback.join(timeout=1.0)
+            self.assertFalse(callback.is_alive())
+        finally:
+            self.controller._lock.release()
+
+        self.assertEqual(len(results), 1)
+        self.assertIs(results[0].disposition, ServiceControlDisposition.ACCEPTED)
+        self.assertFalse(self.controller.snapshot().action_gate_open)
+        self.bridge.process_pending()
         self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
 
     def test_shutdown_freezes_but_never_enters_disengaging(self):
