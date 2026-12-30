@@ -99,6 +99,25 @@ class DisengagedRecoveryTests(unittest.TestCase):
         self.assertEqual(self.repository.events[-1].event_type.value, "DISENGAGED_RECOVERY_COMPLETED")
         self.assertEqual(self.authorization.passwords_seen, ["test-master-secret"])
 
+    def test_freeze_while_disengaged_does_not_poison_resume_after_recovery(self):
+        controller = self.make_controller(
+            evidence=lambda snapshot, unresolved: complete_evidence(snapshot.epoch)
+        )
+
+        freeze_result = controller.freeze()
+        self.assertFalse(freeze_result.applied)
+        self.assertEqual(freeze_result.reason_code, "ALREADY_DISENGAGED")
+        self.assertFalse(controller._emergency_freeze_latch.is_set())
+
+        recovered = controller.recover_disengaged(master_password="secret")
+        self.assertTrue(recovered.applied, recovered.reason_code)
+        self.assertEqual(controller.state, GuardianState.FROZEN)
+
+        resumed = controller.resume()
+        self.assertTrue(resumed.applied, resumed.reason_code)
+        self.assertEqual(controller.state, GuardianState.RUNNING)
+        self.assertTrue(controller.action_gate_open)
+
     def test_wrong_master_password_does_not_call_recovery_coordinator(self):
         auth = RecoveryAuthorization()
         auth.recovery_decision = AuthorizationDecision.DENIED
