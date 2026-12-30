@@ -1,15 +1,19 @@
 # JARVIS — Next Actions
 
 Last updated: 2026-12-31
-Status: SUSPENDED UNTIL FURTHER NOTICE
+Status: ACTIVE — GUARDIAN COMPLETION ONLY (owner instruction 2026-12-31)
 Active branch: chatgpt-work
 
-## Reconciliation note — 2026-12-31 (maintenance review; not authorization)
+## Current owner authorization — 2026-12-31
+
+The owner explicitly authorized continued work to finish Guardian. This supersedes earlier suspension wording only for the Guardian completion scope. It does **not** authorize service installation, elevation, unapproved native Windows test stages, production key/anti-rollback provisioning, protected-action enablement, real ERP access, appointment of an independent reviewer, or a merge to main. General Core/Executor feature development remains paused; only narrowly necessary peer-boundary work may be considered when required to validate Guardian security.
+
+## Reconciliation note — 2026-12-31 (maintenance review; historical context)
 
 Older sections below are kept as historical record. Where they disagree with this header or `DECISIONS.md`, the header and decisions apply.
 
 - Unchecked "owner decides/selects" items about same-user attacker scope, Guardian privilege, IPC transport, human authentication, resume, DISENGAGE confirmation and recovery UX are answered at design level by `DECISIONS.md` §9, §11, §12 and §13. Implementation and acceptance remain open. The Core/Executor identity mechanism is still not selected (§10).
-- Items proposing work "proactively" do not apply while the project is suspended.
+- The earlier suspension statement below records the status at that time; the current Guardian-only authorization above supersedes it for Guardian completion work.
 - `chatgpt-resume-2026-12-30` was not present on `origin` when checked on 2026-12-31. The last hosted CI run listed for it was on `6ef4894`, which was the tip of `chatgpt-work`, so no commits appear to be lost. The preservation instruction below is retained for the record.
 
 - `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md` (added in `9183edb` during this review; not reviewed here) is a draft for the SCM service lifecycle item below. It still needs owner and independent review.
@@ -21,7 +25,7 @@ Dormant backlog from this review (do not start until the owner lifts the suspens
 - [ ] Owner: decide what to do with the unique, unmerged work on `chatgpt/guardian-scanner-exception-tests-2026-12-15`, which contains the commits of the two related Guardian hardening branches (PRs #9, #11, #13).
 - [ ] Owner: confirm which `OWNER_REVIEW.md` §A6 stage, if any, covers the owner-reported Job Object harness runs; §A6 still says no stage is approved.
 
-The owner clarified that JARVIS remains paused. The previous assistant-created resumption wording was incorrect. No implementation or active development is authorized. Routine repository/documentation housekeeping only. Keep all engineering tasks as a dormant backlog; they are not current authorization.
+Historical status note (2026-12-30): the owner clarified that JARVIS remained paused at that time. The earlier assistant-created resumption wording was incorrect. This note is retained as history; the owner's 2026-12-31 instruction now authorizes Guardian completion only, subject to all existing security and machine-approval gates.
 
 The owner explicitly authorized Gemini AI Studio API use, subject to Google's current eligibility and service terms. No key has been created or used, and no API calls or data transfers have occurred. Do not activate integration until eligibility, permitted purpose and privacy constraints are confirmed.
 
