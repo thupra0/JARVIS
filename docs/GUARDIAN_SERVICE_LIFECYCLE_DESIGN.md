@@ -70,14 +70,14 @@ On receipt:
 
 1. Atomically close Guardian's local action gate before waiting for any peer.
 2. Set a dedicated service-stop signal and return promptly from the control callback.
-3. A separate shutdown coordinator records the stop request and moves the persisted lifecycle into a recovery-safe state. It must not forge the user-confirmed DISENGAGE phrase or Windows Hello assertion.
-4. Revoke unused grants and stop new/queued Executor work. Already-STARTED work remains in-flight/outcome-unknown until trusted operation-specific evidence resolves it.
-5. Request cooperative worker shutdown. Apply the owner-selected 15-second cooperative drain and bounded termination only to independently verified Guardian-owned contained workers, followed by the single five-second terminal-evidence window.
-6. Wire the reference `WindowsJobSupervisor` only after production ownership, creator-death, handle-inheritance/theft, alternate process-creation routes, and evidence semantics are accepted.
-7. If termination/resource release cannot be verified, never record DISENGAGED. Preserve DISENGAGING/recovery-only state where durable storage is available; on restart, require the full interrupted-shutdown recovery process.
-8. Release IPC, process, database and other owned resources only after their respective users have stopped. Report `SERVICE_STOPPED` once, from the final service thread, only after required cleanup has completed. Use a nonzero exit code when cleanup or required evidence failed.
+3. The shutdown coordinator invokes Guardian's immediate FREEZE path (or an equivalent service-stop gate-close operation) before waiting for any peer. It must not call the normal DISENGAGE transition, forge the typed phrase, or fabricate a Windows Hello assertion. The exact interaction between a service stop and the existing FREEZE notification coordinator must be tested.
+4. Revoke unused grants and stop new/queued Executor work. Already-STARTED work remains in-flight/outcome-unknown until trusted operation-specific evidence resolves it. The current controller persists unresolved action-start records, and startup recovery must inspect them rather than treating a fresh process as an empty action registry.
+5. **Open design gate:** the exact policy for stopping Core/Executor and Guardian-owned workers in response to SCM STOP is not yet selected or production-wired. The 15-second cooperative drain and five-second terminal-evidence window were selected for the Guardian DISENGAGE shutdown contract; do not silently assume they fully specify SCM maintenance-stop, OS-shutdown, or forced-service-termination behavior.
+6. Do not close or release an authoritative Job Object handle while required descendants remain unverified. The reference `WindowsJobSupervisor` may be wired only after production ownership, creator-death, handle-inheritance/theft, alternate process-creation routes, and evidence semantics are accepted.
+7. If termination/resource release cannot be verified, never record DISENGAGED and never report a clean Guardian shutdown. The SCM service may ultimately be stopped by an authorized maintenance/OS action, but any unresolved action or worker state must remain durably represented for startup recovery. The current state model's interrupted-DISENGAGING recovery path applies only to a genuine DISENGAGING record; an additional service-stop interruption marker or equivalent reconciliation contract must be designed before claiming complete stop/restart recovery.
+8. Release IPC, process, database and other owned resources only after their respective users have stopped. Report `SERVICE_STOPPED` once, from the final service thread, only after the service process has completed its own cleanup. A stopped SCM process is not proof that all workers or side effects stopped. Use a nonzero exit code when cleanup or required evidence failed.
 
-An SCM STOP is an operating-system service-control request, not the user's typed DISENGAGE confirmation. It must not be used as a shortcut to authorize a normal DISENGAGE transition or to claim successful DISENGAGED completion.
+An SCM STOP is an operating-system service-control request, not the user's typed DISENGAGE confirmation. It must not be used as a shortcut to authorize a normal DISENGAGE transition or to claim successful DISENGAGED completion. The existing controller converts a persisted RUNNING/FROZEN record to FROZEN on restart and retains durable unresolved action-start records, but the repository does not yet define a dedicated SCM-stop interruption record or prove that every supervised worker is reconciled after a service process exits. This is a production blocker, not a detail to infer from SCM status.
 
 ### SERVICE_CONTROL_INTERROGATE
 
@@ -144,7 +144,7 @@ A service SID is not a complete service security design. The service object DACL
 | IPC setup, endpoint ownership, or handshake fails | Revoke session authority, keep gate closed, and retry only under bounded service policy. |
 | Worker shutdown times out or Job Object evidence fails | Remain unresolved/DISENGAGING; do not claim DISENGAGED. |
 | Stop arrives during startup | Cancel initialization through an explicit stop signal; never continue startup into an open action gate. |
-| Service process crashes or is killed | On next start, initialize FROZEN/recovery-only; reconcile prior in-flight actions and process evidence before any new runtime can be authorized. |
+| Service process crashes or is killed | On next start, ordinary persisted RUNNING/FROZEN state is converted to FROZEN with startup recovery required; durable unresolved action-start records remain visible. Persisted DISENGAGING uses the dedicated interrupted-shutdown recovery path. A service-stop-specific worker reconciliation marker/contract is still required before production deployment. |
 | Update interrupted | Start unavailable/recovery-only if integrity or version state is ambiguous; never fall back to an older trusted state without an external anchor. |
 
 SCM automatic restart/recovery settings may restart the service process, but must never authorize Guardian RUNNING. A restart is not a recovery authorization.
