@@ -137,6 +137,19 @@ class InterruptedShutdownRecoveryTests(unittest.TestCase):
         self.assertEqual(self.coordinator.last_next_runtime_id, result.snapshot.runtime_id)
         self.assertEqual(self.coordinator.last_unresolved, frozenset())
 
+    def test_freeze_while_disengaging_does_not_poison_interrupted_recovery(self):
+        controller = self.make_controller()
+
+        freeze_result = controller.freeze()
+        self.assertFalse(freeze_result.applied)
+        self.assertEqual(freeze_result.reason_code, "SHUTDOWN_ALREADY_IN_PROGRESS")
+        self.assertFalse(controller._emergency_freeze_latch.is_set())
+
+        recovered = controller.recover_interrupted_shutdown()
+        self.assertTrue(recovered.applied, recovered.reason_code)
+        self.assertEqual(controller.state, GuardianState.FROZEN)
+        self.assertFalse(controller._emergency_freeze_latch.is_set())
+
     def test_sqlite_repository_commits_new_runtime_only_after_recovery_evidence(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
