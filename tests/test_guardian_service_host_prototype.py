@@ -99,17 +99,19 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
             bridge.process_pending()
             self.assertIs(controller.snapshot().state, GuardianState.FROZEN)
 
-    def test_unlock_and_logon_never_resume_or_change_running_state(self):
+    def test_unlock_and_logon_reassert_freeze_without_auto_resume(self):
         for control in (
             GuardianServiceControl.SESSION_UNLOCK,
             GuardianServiceControl.SESSION_LOGON,
         ):
-            result = self.bridge.handle_control(control)
+            controller = make_running_controller()
+            bridge = GuardianServiceControlBridge(controller=controller)
+            result = bridge.handle_control(control)
             self.assertIs(result.disposition, ServiceControlDisposition.ACCEPTED)
-            self.assertEqual(result.reason_code, "NO_AUTOMATIC_RESUME")
-            self.assertFalse(result.worker_woken)
-            self.assertTrue(self.controller.snapshot().action_gate_open)
-            self.assertIs(self.controller.snapshot().state, GuardianState.RUNNING)
+            self.assertTrue(result.worker_woken)
+            self.assertFalse(controller.snapshot().action_gate_open)
+            bridge.process_pending()
+            self.assertIs(controller.snapshot().state, GuardianState.FROZEN)
 
     def test_interrogate_is_read_only_and_preshutdown_is_not_advertised(self):
         interrogate = self.bridge.handle_control(GuardianServiceControl.INTERROGATE)
