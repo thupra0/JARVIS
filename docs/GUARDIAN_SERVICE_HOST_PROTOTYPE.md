@@ -1,0 +1,51 @@
+# Non-installing Guardian service-control bridge prototype
+
+Status: portable Python callback/worker bridge prototype only. This is not a Windows SCM service host and is not installable.
+
+## Purpose
+
+Exercise the security-critical separation between a short SCM callback and Guardian's normal worker-thread FREEZE path before any native service dispatcher is written.
+
+The bridge is deliberately limited to:
+- signal-only emergency FREEZE from the callback path;
+- coalesce repeated power/session/stop signals;
+- wake a service worker;
+- invoke the normal durable GuardianController.freeze() only when the worker calls process_pending();
+- preserve STOP/SHUTDOWN intent without confusing either event with human DISENGAGE.
+
+## Event policy
+
+| Event | Callback action | Worker action |
+|---|---|---|
+| STOP | signal FREEZE; record stop request; wake | persist/notify FROZEN; later host owns cleanup and final SCM status |
+| SHUTDOWN | signal FREEZE; record shutdown request; wake | persist/notify FROZEN; no long PRESHUTDOWN drain |
+| POWER_SUSPEND / POWER_RESUME | signal FREEZE; wake | persist/notify FROZEN |
+| SESSION_LOCK / LOGOFF / DISCONNECT | signal FREEZE; wake | persist/notify FROZEN |
+| SESSION_UNLOCK / LOGON | reassert FREEZE; wake | persist/notify FROZEN; never auto-resume |
+| INTERROGATE | read-only accepted result | none |
+| PRESHUTDOWN | not accepted | none |
+
+The callback calls only signal_emergency_freeze(), takes the bridge's short in-process lock to set flags, and sets a threading.Event. It does not call freeze(), write SQLite, wait for IPC, terminate processes, join threads, or authenticate a human.
+
+process_pending() must be called by the service coordinator/worker thread. It invokes freeze() and returns the captured STOP/SHUTDOWN intent. It does not claim that peer notification, process cleanup, worker termination, or action reconciliation succeeded. A future host must not report SERVICE_STOPPED until its separately reviewed cleanup/evidence contract is satisfied.
+
+## Implementation and tests
+
+- Module: guardian/service_host_prototype.py
+- Tests: tests/test_guardian_service_host_prototype.py
+- The tests construct the in-process GuardianController with in-memory test adapters and exercise the callback/worker boundary.
+- No native SCM API, ctypes binding, service registration, service DACL, service account, installer, Task Scheduler task, elevation or machine configuration is used.
+
+## Explicit non-goals and blockers
+
+This prototype does not implement:
+- StartServiceCtrlDispatcher, ServiceMain, RegisterServiceCtrlHandlerExW, SetServiceStatus, SCM status checkpoints or exit codes;
+- SCM service start/recovery configuration;
+- native power/session event subscription or Windows callback ABI validation;
+- service identity, service SID, executable/data/pipe DACLs or protected key provisioning;
+- actual Guardian service composition, production persistence/key/anti-rollback providers, human control channel or Executor interactive-session launcher;
+- stop-time process supervision, descendant accounting, unresolved-action reconciliation or verified cleanup.
+
+The selected Manual start, bounded 5/30/120-second unexpected-failure restarts, normal DISENGAGED no-restart behaviour and FREEZE-on-power/session defaults are design decisions only (DECISIONS.md §14). They are not applied to Windows.
+
+Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled.
