@@ -40,6 +40,12 @@ The latest relevant implementation checkpoint inspected was `1f12fef18fd25af46e9
 
 This is hosted Windows CI evidence for the tested reference paths. It is not a production service installation, owner Windows 11 acceptance, real Session 0 integration or complete same-user attacker proof.
 
+## Governance snapshot
+
+- GitHub's branch endpoint reports `main` as protected, but the accompanying protection summary reports required status-check enforcement as off with no required contexts. The detailed branch-protection endpoint returned HTTP 403 to this integration, so the effective rule set could not be independently verified. Treat required CI enforcement as unverified until the owner checks repository settings directly.
+- The new resumption branch is not protected. No repository settings were changed.
+- GitHub compare reports this branch is diverged from `main`: 2,162 commits ahead and 11 behind at the time of this check. Do not merge or synchronize histories as part of this work without a deliberate review and owner approval.
+
 ## Current technical verdict
 
 ### Guardian
