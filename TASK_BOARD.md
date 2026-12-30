@@ -9,7 +9,7 @@
 - Budget: ₹0. No billing, paid APIs, subscriptions, hosting or hardware purchases.
 - Guardian remains NOT PRODUCTION-READY; default action/operation registries stay empty and protected actions remain disabled.
 - The owner explicitly authorized Gemini AI Studio API use, subject to Google's current eligibility and terms. No API key or request has been created/sent.
-- All existing engineering tasks remain dormant backlog items until the owner explicitly ends the pause.
+- The Guardian-only completion queue is active; unrelated Core/Executor feature work remains paused.
 
 ---
 
