@@ -8,15 +8,26 @@ It was renamed from `chatgpt-work` on 2026-12-31 at the owner's request.
 - Do **not** push to `chatgpt-work`. It is retired and waiting for the owner to delete it.
 - Older documents, logs and handoffs still say `chatgpt-work`. Read that as `work`. Historical records are deliberately not rewritten.
 
-If your clone is still on the old branch (this keeps unpushed commits):
+If your clone is still on the retired local branch, use a fast-forward-only migration. First inspect `git status --short` and preserve any uncommitted work. Do not rebase, reset, force-push, or delete local branches as part of this migration.
 
-```sh
-git fetch origin
-git switch chatgpt-work
-git branch -m work
-git branch --set-upstream-to=origin/work
-git pull --rebase
+```powershell
+git fetch origin --prune
+git status --short
+git branch --show-current
+git branch --list work
 ```
+
+Only if the current branch is `chatgpt-work`, no local `work` branch exists, and there are no tracked modifications:
+
+```powershell
+git branch -m work
+git branch --set-upstream-to=origin/work work
+git merge --ff-only origin/work
+git status -sb
+git rev-list --left-right --count HEAD...origin/work
+```
+
+The final count must be `0 0`. If any precondition fails or the fast-forward is rejected, stop and inspect the histories; do not use `git pull --rebase` or any history-rewriting workaround.
 
 ## Before editing
 
