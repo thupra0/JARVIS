@@ -8,7 +8,7 @@
 
 The repository contains a bounded Guardian named-pipe host in `guardian/windows_ipc_service.py`. Its constructor verifies that the current process has the configured restricted Guardian service identity, and its accept loop supports bounded, stop-aware sessions. It does not register a Windows service, provide an SCM `ServiceMain` entry point, report SCM status, or define the elevated maintenance boundary.
 
-This document proposes the lifecycle contract needed to host that adapter as the owner-approved `NT SERVICE\\JARVISGuardian` service.
+This document proposes the lifecycle contract needed to host that adapter as the owner-approved `NT SERVICE\JARVISGuardian` service.
 
 This is not approval to:
 - install or start a service on the owner's machine;
@@ -23,7 +23,7 @@ The SCM service's `SERVICE_RUNNING` state must never be interpreted as Guardian'
 
 The design must preserve:
 
-1. Guardian runs as `NT SERVICE\\JARVISGuardian` with `SERVICE_SID_TYPE_RESTRICTED`; it must not run as LocalSystem or a broad administrator token during normal operation.
+1. Guardian runs as `NT SERVICE\JARVISGuardian` with `SERVICE_SID_TYPE_RESTRICTED`; it must not run as LocalSystem or a broad administrator token during normal operation.
 2. One-time administrator approval may be used for initial installation/configuration only.
 3. Updates and uninstall are owner-authorized maintenance operations. Elevated work belongs in a separate, narrowly scoped maintenance process with an audit trail; uninstall requires explicit owner approval.
 4. The approved threat model includes malicious software running as the same standard Windows user. Local-administrator compromise, kernel compromise, and arbitrary code execution inside Guardian remain explicit exclusions.
