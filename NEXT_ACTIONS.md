@@ -25,6 +25,23 @@ See `PROJECT_RESUMPTION_2026-12-30.md` for the exact scope, evidence, blockers a
 - [ ] Design the production accept loop and reconnect policy (O1/O3) before any SCM integration; O4 reference cancellation is implemented, but native stop-race acceptance remains open.
 - [ ] Preserve NOT PRODUCTION-READY status; no service install, elevation, protected action or merge to `main` without owner approval and acceptance evidence.
 
+## 2026-12-30 — Resumed engineering queue
+
+- [x] Re-read PROJECT_RULES.md, ARCHITECTURE.md and DECISIONS.md from the repository branch.
+- [x] Create isolated `chatgpt-resume-2026-12-30` branch; preserve `main` and `chatgpt-work`.
+- [x] Verify the latest relevant hosted Guardian/Windows CI result and inspect the preceding failure/follow-up fix.
+- [x] Research official Gemini API pricing, quotas and Additional Terms; block integration until use is confirmed permitted and privacy controls are designed.
+- [x] Reconcile Guardian/Core implementation state and document the focused static source review in `docs/GUARDIAN_CORE_STATIC_REVIEW_2026-12-30.md`.
+- [ ] Design the Guardian SCM service lifecycle and narrowly scoped maintenance principal; stop before installation or DACL changes without owner approval.
+- [ ] Specify production key custody and a genuinely non-rollbackable anti-rollback anchor.
+- [ ] Design and acceptance-test real Session 0 Guardian ↔ interactive Executor IPC on owner Windows 11; separately approve native test stages.
+- [ ] Wire process supervision into production Guardian only after service identity, containment and recovery designs are reviewed.
+- [ ] Advance Core's provider-neutral orchestration and fake-provider tests; keep all model outputs untrusted and action-free.
+- [ ] Appoint an independent human security reviewer and complete the zero-unauthorized-side-effect acceptance matrix.
+- [ ] Verify main-branch protection and required CI settings directly; API metadata was insufficient to confirm the effective ruleset.
+
+---
+
 # JARVIS — Next Actions
 
 Last updated: 2026-12-30
