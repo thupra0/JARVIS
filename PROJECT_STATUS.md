@@ -1,9 +1,23 @@
-## 2026-12-30 — Routine housekeeping; project remains paused
+## 2026-12-31 — Owner-authorized Guardian completion (current status)
+
+**Status: ACTIVE — GUARDIAN COMPLETION ONLY.** The owner explicitly instructed that Guardian work continue. This supersedes the 2026-12-30 suspension only for the Guardian completion scope. General Core/Executor feature development remains paused except narrowly necessary peer-boundary work. All security gates remain in force.
+
+- Active working branch: `chatgpt-work`.
+- Added `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md`, an engineering draft. It records the missing SCM host, Session 0 Executor-launcher problem, missing authenticated human-control channel, service-stop/action-reconciliation gaps, start/restart policy questions, and required native acceptance. No service is installed and no DACL/elevation changes were made.
+- Fixed the stale emergency-freeze latch on FREEZE received during DISENGAGED/DISENGAGING recovery; added two regression tests. Hosted safety-core run [52823784264](https://github.com/thupra0/JARVIS/actions/runs/52823784264) passed 12/12 Windows jobs.
+- Fixed Executor cancellation on Guardian transport loss; added a mid-handler disconnect regression. Hosted safety-core run [52824619641](https://github.com/thupra0/JARVIS/actions/runs/52824619641) passed 12/12 Windows jobs, Python 3.11–3.14 × 3. Full-history secret scan [52824619525](https://github.com/thupra0/JARVIS/actions/runs/52824619525) passed.
+- `main` remains unchanged. No protected action was enabled, no service installed, no owner-laptop acceptance test performed, and no merge to `main` occurred.
+- Guardian remains **NOT PRODUCTION-READY**. Open gates include production SCM hosting, interactive-session Executor launch, authenticated human control, durable reconciliation of unresolved actions, service-stop recovery, production key custody and anti-rollback, Windows Hello, Session 0 IPC acceptance, production process-supervisor wiring, owner-approved native testing, and independent human security review.
+- ₹0 budget remains unchanged.
+
+---
+
+## 2026-12-30 — Routine housekeeping; project remains paused (historical checkpoint)
 
 **JARVIS remains SUSPENDED UNTIL FURTHER NOTICE.** The owner clarified that the earlier assistant-created resumption wording was incorrect. No active development has resumed. This checkpoint is routine repository/documentation housekeeping only.
 
 - Active working branch: chatgpt-work.
-- The documentation-only checkpoint is being consolidated into chatgpt-work. Preserve chatgpt-resume-2026-12-30; do not delete it.
+- At that checkpoint, the documentation-only update was being consolidated into chatgpt-work and the temporary resume branch was to be preserved. The owner later deleted `chatgpt-resume-2026-12-30` on 2026-12-31 after confirming it duplicated `chatgpt-work`.
 - The owner explicitly authorized Gemini AI Studio API use. This does not override Google's age, eligibility, permitted-purpose or privacy terms. No key was created or used, no requests were sent and no integration was activated.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled.
 - No code changes or tests were performed. The ₹0 budget remains in force.
