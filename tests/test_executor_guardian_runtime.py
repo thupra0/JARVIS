@@ -328,22 +328,24 @@ class GuardianBoundExecutorTests(unittest.TestCase):
         self.assertTrue(handler_entered.wait(1))
 
         self.client.close()
-        deadline = time.monotonic() + 1
-        cancelled = False
-        while time.monotonic() < deadline:
-            with runtime._control_lock:
-                gate_closed = not runtime._control_running.is_set()
-                active_events = tuple(runtime._active_cancel_events)
-                cancelled = bool(active_events) and all(
-                    event.is_set() for event in active_events
-                )
-            if gate_closed and cancelled:
-                break
-            time.sleep(0.005)
-        self.assertFalse(runtime._control_running.is_set())
-        self.assertTrue(cancelled)
+        try:
+            deadline = time.monotonic() + 1
+            cancelled = False
+            while time.monotonic() < deadline:
+                with runtime._control_lock:
+                    gate_closed = not runtime._control_running.is_set()
+                    active_events = tuple(runtime._active_cancel_events)
+                    cancelled = bool(active_events) and all(
+                        event.is_set() for event in active_events
+                    )
+                if gate_closed and cancelled:
+                    break
+                time.sleep(0.005)
+            self.assertFalse(runtime._control_running.is_set())
+            self.assertTrue(cancelled)
+        finally:
+            release_handler.set()
 
-        release_handler.set()
         first.join(1)
         self.assertFalse(first.is_alive())
         self.assertEqual(len(first_results), 1)
