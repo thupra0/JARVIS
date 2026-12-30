@@ -1,0 +1,223 @@
+"""Fail-closed reference policy for human-authorized action reconciliation.
+
+Standalone reference only: not wired into GuardianController or durable storage.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+from enum import Enum
+import hashlib, json, re
+from typing import Protocol
+
+_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+_OP = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
+_REASON = re.compile(r"^[A-Z][A-Z0-9_.:-]{0,127}$")
+_SHA = re.compile(r"^[0-9a-f]{64}$")
+
+class ActionOutcome(Enum):
+    OBSERVED_SUCCEEDED = "OBSERVED_SUCCEEDED"
+    OBSERVED_FAILED = "OBSERVED_FAILED"
+    OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN"
+
+class AuthorizationDecision(Enum):
+    APPROVED = "APPROVED"
+    DENIED = "DENIED"
+
+class JournalEventType(Enum):
+    ACTION_STARTED = "ACTION_STARTED"
+    RECONCILIATION_AUTHORIZATION_DENIED = "RECONCILIATION_AUTHORIZATION_DENIED"
+    ACTION_RECONCILED = "ACTION_RECONCILED"
+
+class ReconciliationResultCode(Enum):
+    RECONCILED = "RECONCILED"
+    AUTHORIZATION_DENIED = "AUTHORIZATION_DENIED"
+    NOT_PENDING = "NOT_PENDING"
+    STALE_SNAPSHOT = "STALE_SNAPSHOT"
+    UNAVAILABLE = "UNAVAILABLE"
+
+@dataclass(frozen=True, slots=True)
+class StartedAction:
+    runtime_id: str
+    request_id: str
+    operation_id: str
+    action_epoch: int
+    canonical_action_digest: str
+    def __post_init__(self):
+        for name in ("runtime_id", "request_id"):
+            if type(getattr(self, name)) is not str or not _ID.fullmatch(getattr(self, name)):
+                raise ValueError(f"{name} must be a safe identifier")
+        if type(self.operation_id) is not str or not _OP.fullmatch(self.operation_id):
+            raise ValueError("invalid operation_id")
+        if type(self.action_epoch) is not int or not 0 <= self.action_epoch <= 0x7FFFFFFFFFFFFFFF:
+            raise ValueError("invalid action_epoch")
+        if type(self.canonical_action_digest) is not str or not _SHA.fullmatch(self.canonical_action_digest):
+            raise ValueError("invalid canonical action digest")
+    @property
+    def key(self):
+        return f"{self.runtime_id}:{self.action_epoch}:{self.request_id}"
+
+@dataclass(frozen=True, slots=True)
+class ReconciliationChallenge:
+    action: StartedAction
+    outcome: ActionOutcome
+    reason_code: str
+    journal_revision: int
+    def __post_init__(self):
+        if type(self.action) is not StartedAction or type(self.outcome) is not ActionOutcome:
+            raise TypeError("challenge requires exact action and outcome types")
+        if type(self.reason_code) is not str or not _REASON.fullmatch(self.reason_code):
+            raise ValueError("invalid reason_code")
+        if type(self.journal_revision) is not int or self.journal_revision < 0:
+            raise ValueError("invalid journal_revision")
+    @property
+    def digest(self):
+        payload = {"runtime_id": self.action.runtime_id, "request_id": self.action.request_id,
+          "operation_id": self.action.operation_id, "action_epoch": self.action.action_epoch,
+          "canonical_action_digest": self.action.canonical_action_digest,
+          "outcome": self.outcome.value, "reason_code": self.reason_code,
+          "journal_revision": self.journal_revision}
+        raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("ascii")
+        return hashlib.sha256(b"JARVIS-ACTION-RECONCILIATION-v1\\0" + raw).hexdigest()
+
+@dataclass(frozen=True, slots=True)
+class HumanAuthorizationResult:
+    decision: AuthorizationDecision
+    challenge_digest: str | None = None
+    authorization_id: str | None = None
+    def __post_init__(self):
+        if type(self.decision) is not AuthorizationDecision:
+            raise TypeError("decision must be exact AuthorizationDecision")
+        if self.decision is AuthorizationDecision.APPROVED:
+            if type(self.challenge_digest) is not str or not _SHA.fullmatch(self.challenge_digest):
+                raise ValueError("approval must bind challenge digest")
+            if type(self.authorization_id) is not str or not _ID.fullmatch(self.authorization_id):
+                raise ValueError("approval must include safe authorization ID")
+        elif self.challenge_digest is not None or self.authorization_id is not None:
+            raise ValueError("denial cannot carry an authorization grant")
+
+@dataclass(frozen=True, slots=True)
+class JournalEvent:
+    sequence: int
+    event_type: JournalEventType
+    action: StartedAction
+    outcome: ActionOutcome | None
+    reason_code: str
+    authorization_id: str | None = None
+    def __post_init__(self):
+        if type(self.sequence) is not int or self.sequence < 1:
+            raise ValueError("invalid event sequence")
+        if type(self.event_type) is not JournalEventType or type(self.action) is not StartedAction:
+            raise TypeError("invalid event types")
+        if type(self.reason_code) is not str or not _REASON.fullmatch(self.reason_code):
+            raise ValueError("invalid reason_code")
+        if self.event_type is JournalEventType.ACTION_STARTED:
+            if self.outcome is not None or self.authorization_id is not None:
+                raise ValueError("start event cannot carry reconciliation data")
+        elif self.event_type is JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED:
+            if type(self.outcome) is not ActionOutcome or self.authorization_id is not None:
+                raise ValueError("invalid denial event")
+        elif self.event_type is JournalEventType.ACTION_RECONCILED:
+            if type(self.outcome) is not ActionOutcome or type(self.authorization_id) is not str or not _ID.fullmatch(self.authorization_id):
+                raise ValueError("invalid reconciliation event")
+
+@dataclass(frozen=True, slots=True)
+class JournalSnapshot:
+    revision: int
+    events: tuple[JournalEvent, ...]
+    pending_actions: tuple[StartedAction, ...]
+
+@dataclass(frozen=True, slots=True)
+class ReconciliationResult:
+    code: ReconciliationResultCode
+    action_key: str
+    journal_revision: int
+
+class HumanReconciliationAuthorizer(Protocol):
+    def authorize(self, challenge: ReconciliationChallenge) -> HumanAuthorizationResult: ...
+
+class ActionReconciliationJournal(Protocol):
+    def snapshot(self) -> JournalSnapshot: ...
+    def append(self, *, expected_revision: int, event: JournalEvent) -> int: ...
+
+class ReferenceActionReconciliationJournal:
+    """In-memory test journal; intentionally not a durable production adapter."""
+    def __init__(self):
+        self._events = []
+        self._revision = 0
+    def snapshot(self):
+        pending = {}
+        for event in self._events:
+            if event.event_type is JournalEventType.ACTION_STARTED:
+                pending[event.action.key] = event.action
+            elif event.event_type is JournalEventType.ACTION_RECONCILED:
+                pending.pop(event.action.key, None)
+        return JournalSnapshot(self._revision, tuple(self._events), tuple(pending[k] for k in sorted(pending)))
+    def record_started(self, action):
+        if type(action) is not StartedAction:
+            raise TypeError("action must be StartedAction")
+        snap = self.snapshot()
+        if any(a.key == action.key for a in snap.pending_actions):
+            raise ValueError("action already pending")
+        return self.append(expected_revision=snap.revision, event=JournalEvent(
+            snap.revision + 1, JournalEventType.ACTION_STARTED, action, None, "ACTION_START_DURABLY_RECORDED"))
+    def append(self, *, expected_revision, event):
+        if type(event) is not JournalEvent or type(expected_revision) is not int:
+            raise TypeError("invalid append arguments")
+        if expected_revision != self._revision or event.sequence != self._revision + 1:
+            raise RuntimeError("journal revision conflict")
+        pending = {a.key: a for a in self.snapshot().pending_actions}
+        if event.event_type is JournalEventType.ACTION_STARTED:
+            if event.action.key in pending:
+                raise RuntimeError("duplicate pending action")
+        elif pending.get(event.action.key) != event.action:
+            raise RuntimeError("action is no longer pending")
+        self._events.append(event)
+        self._revision += 1
+        return self._revision
+
+class GuardianActionReconciler:
+    """Append a human-authorized disposition. There is deliberately no retry API."""
+    def __init__(self, *, journal: ActionReconciliationJournal, authorizer: HumanReconciliationAuthorizer):
+        if not callable(getattr(journal, "snapshot", None)) or not callable(getattr(journal, "append", None)):
+            raise TypeError("journal must expose snapshot/append")
+        if not callable(getattr(authorizer, "authorize", None)):
+            raise TypeError("authorizer must expose authorize")
+        self._journal, self._authorizer = journal, authorizer
+    def reconcile(self, *, action_key, outcome, reason_code):
+        if type(action_key) is not str or not action_key:
+            raise ValueError("action_key is required")
+        if type(outcome) is not ActionOutcome:
+            raise TypeError("outcome must be exact ActionOutcome")
+        if type(reason_code) is not str or not _REASON.fullmatch(reason_code):
+            raise ValueError("invalid reason_code")
+        try:
+            snap = self._journal.snapshot()
+            if type(snap) is not JournalSnapshot:
+                raise TypeError("invalid journal snapshot")
+            action = next((a for a in snap.pending_actions if a.key == action_key), None)
+            if action is None:
+                return ReconciliationResult(ReconciliationResultCode.NOT_PENDING, action_key, snap.revision)
+            challenge = ReconciliationChallenge(action, outcome, reason_code, snap.revision)
+            auth = self._authorizer.authorize(challenge)
+            if type(auth) is not HumanAuthorizationResult:
+                return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key, snap.revision)
+            current = self._journal.snapshot()
+            if type(current) is not JournalSnapshot or current.revision != snap.revision:
+                return ReconciliationResult(ReconciliationResultCode.STALE_SNAPSHOT, action_key, current.revision if type(current) is JournalSnapshot else snap.revision)
+            if auth.decision is AuthorizationDecision.DENIED:
+                event = JournalEvent(snap.revision + 1, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
+                    action, outcome, "HUMAN_AUTHORIZATION_DENIED")
+                revision = self._journal.append(expected_revision=snap.revision, event=event)
+                return ReconciliationResult(ReconciliationResultCode.AUTHORIZATION_DENIED, action_key, revision)
+            if auth.challenge_digest != challenge.digest:
+                return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key, snap.revision)
+            event = JournalEvent(snap.revision + 1, JournalEventType.ACTION_RECONCILED,
+                action, outcome, reason_code, auth.authorization_id)
+            revision = self._journal.append(expected_revision=snap.revision, event=event)
+            return ReconciliationResult(ReconciliationResultCode.RECONCILED, action_key, revision)
+        except RuntimeError:
+            latest = self._journal.snapshot()
+            return ReconciliationResult(ReconciliationResultCode.STALE_SNAPSHOT, action_key, latest.revision)
+        except Exception:
+            latest = self._journal.snapshot()
+            return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key,
+                latest.revision if type(latest) is JournalSnapshot else 0)
