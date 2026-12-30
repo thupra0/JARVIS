@@ -877,3 +877,31 @@ Connection revocation failure now triggers `freeze_for_new_executor_session()` u
 - **Intermediate failures recorded:** run 1398 exposed an incorrect ctypes pointer assertion in the new regression; corrected. Run 1399 passed the 890-test unit suite but exposed a stale failure-harness mock that still expected `AssignProcessToJobObject`; updated the harness to exercise membership-verification failure instead. Run 1400 is the successful checkpoint.
 - **Limits:** this removes only the deterministic post-return assignment window in the reference paths. The generic same-token path does not apply AppContainer process/thread DACLs and is test/reference-only, not a same-user isolation boundary; it must not be used for protected Core/Executor roles. Only the AppContainer path applies role-specific process/thread DACLs, and that remains a prototype. Creator termination while inside `CreateProcessW`/JOB_LIST remains unresolved. The supervisor is not integrated into GuardianController or an installed SCM service. External handle theft/inheritance, breakaway and alternate creation routes, complete descendant accounting, trusted operation-specific terminal evidence, production key custody, Session 0 integration, owner Windows 11 acceptance and independent human review remain open.
 - No owner-laptop test stage, service installation, elevation, protected action, ERP access or merge to `main` was performed. Guardian remains **NOT PRODUCTION-READY**.
+
+## 2026-12-31 — Owner-authorized Guardian completion work
+
+The owner explicitly authorized continuing Guardian completion work. This supersedes the earlier project-suspension status only for Guardian completion; it does not authorize SCM installation, elevation, unapproved native Windows test stages, production key/anti-rollback provisioning, protected-action enablement, ERP access, or a merge to `main`. General Core/Executor feature work remains paused except narrowly necessary peer-boundary work.
+
+### SCM service lifecycle design
+
+- Added `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md` as an engineering draft for the approved restricted `NT SERVICE\\JARVISGuardian` service identity.
+- Reviewed `guardian/windows_ipc_service.py`, `guardian/windows_identity.py`, `guardian/windows_job.py`, `guardian/controller.py`, `guardian/authenticated_sqlite.py`, and the Guardian readiness/gap documents.
+- The draft separates SCM `SERVICE_RUNNING` from Guardian's internal RUNNING state; defines SCM startup/status/control-handler expectations; and records service DACL, maintenance, restart, failure, and acceptance requirements.
+- A key unresolved distinction is recorded: SCM STOP must not forge the typed phrase/Windows Hello confirmation for DISENGAGE. The current controller has durable unresolved action-start history and fail-closed RUNNING/FROZEN startup, but a dedicated SCM-stop worker-reconciliation marker/contract and exact Core/Executor stop semantics remain open.
+- No service entry point, installer, service registration, elevation, DACL change, or machine-level operation was performed. The design requires owner and independent security review.
+
+### Guardian emergency-freeze latch defect
+
+- Independently traced the maintenance-review finding in `guardian/controller.py`: `freeze()` set the transient emergency latch before checking state, then returned from DISENGAGED/DISENGAGING without clearing it. A later recovery to FROZEN could therefore leave the action gate permanently closed even after a successful RESUME transition.
+- Updated the terminal-state branches to clear the transient latch. DISENGAGED/DISENGAGING themselves remain action-disabled; the clear prevents a no-op FREEZE request from poisoning a later authenticated recovery.
+- Added regressions:
+  - `tests/test_disengaged_recovery.py`: FREEZE while DISENGAGED, recover, then verify normal authenticated RESUME reaches RUNNING with the action gate open.
+  - `tests/test_interrupted_shutdown_recovery.py`: FREEZE while DISENGAGING, then verify interrupted-shutdown recovery reaches FROZEN without a stale latch.
+- Hosted Windows safety-core run [52823784264](https://github.com/thupra0/JARVIS/actions/runs/52823784264) passed **12/12 jobs**, Python 3.11–3.14 × 3. The full unit suite, compileall, Guardian/IPC tests, Job Object adapter/failure-path harnesses, AppContainer probes, native named-pipe peer probe, and AppContainer creation-time Job Object/DACL launch probe all passed in that run.
+- Full-history secret scan [52823784263](https://github.com/thupra0/JARVIS/actions/runs/52823784263) passed on the same code/test commit `96c55c2`.
+
+### Remaining findings and limits
+
+- Claude's Executor boundary finding remains open: Guardian connection loss closes the channel and denies new dispatches, but does not yet signal cancellation to an already-running Executor handler. The handler's next cooperative checkpoint can still pass. This needs a focused mid-handler disconnect regression and fix.
+- Guardian remains **NOT PRODUCTION-READY**. Production SCM hosting, service-stop recovery semantics, protected key custody, non-rollbackable anchor, Windows Hello verifier, Session 0 IPC acceptance, production process-supervisor wiring, owner-approved native tests, and independent human security review remain open.
+- `main` was not modified. No service was installed, no elevation or DACL changes were made, no protected action was enabled, and no owner-laptop acceptance test was performed.
