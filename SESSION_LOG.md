@@ -1,3 +1,18 @@
+## 2026-12-30 — Owner-directed indefinite suspension
+
+- Owner decision: suspend active JARVIS development until further notice. No restart date, deadline or automatic resumption is set.
+- Reason recorded: the owner considers the available 8 GB RAM Windows laptop insufficient for the intended local AI model workload under the project's ₹0 budget, and reports being overwhelmed / lacking personal capacity to continue at present.
+- Prior Ollama experiments included Qwen3 1.7B and 0.6B; the 1.7B run left very little free memory. No suitable configuration for the intended Core workload was established. This is a hardware/resource constraint, not a personal failure.
+- Preserve the repository, source, branches, commits, documentation, prototypes and historical test evidence. No archive deletion, branch deletion, force-push, history rewrite, rebase, merge or main change is authorized.
+- No paid workaround or hardware purchase is authorized. ₹0 remains the project budget.
+- No implementation, model installation, review, local experiment, service installation/elevation, protected action or real ERP/browser operation is authorized by this pause.
+- Existing security requirements remain unchanged. Guardian is NOT PRODUCTION-READY; production service/identity/key/persistence/IPC/process-containment/independent-review/owner-Windows-acceptance and zero-unauthorized-side-effect gates remain open as documented.
+- GitHub compare snapshot: `chatgpt-work` was 2,148 commits ahead and 11 behind `main`; histories diverged. No merge or synchronization was performed.
+- This was a documentation-only update. No tests were run and no test result is claimed.
+- Full record: `PROJECT_PAUSE_2026-12-30.md`.
+
+---
+
 ## 2026-12-12 — Continuation checkpoint: implementation paused for owner questions
 
 - Confirmed latest `chatgpt-work` head: `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`. The preceding implementation record and readiness matrix already describe the Guardian/Executor lifecycle work and its limitations; this entry records the exact pause point.
