@@ -1,26 +1,27 @@
-# JARVIS Resumption and Gemini API Feasibility Review
+# JARVIS Gemini API and Guardian/Core Feasibility Notes
 
 **Date:** 2026-12-30  
-**Working branch:** `chatgpt-resume-2026-12-30`  
+**Active working branch:** `chatgpt-work`  
+**Preserved documentation checkpoint:** `chatgpt-resume-2026-12-30`  
 **Starting commit:** `3ceb63e943e8bff2914afe46b917e67323ec13288fd9f25af3b92fa09b28294c`  
 **Base:** `chatgpt-work`  
-**Authority:** Owner explicitly requested resumption and further work in the project conversation on 2026-12-30.  
+**Authority:** Routine documentation review; project remains suspended.  
 **Production verdict:** **NOT PRODUCTION-READY.**  
 **Budget:** ₹0. No billing, paid API, purchase, hosting, or hardware upgrade is authorized.
 
-## 1. Scope of this resumption
+## 1. Scope of this documentation checkpoint
 
 The owner explicitly reopened JARVIS after the 2026-12-30 suspension record and requested that safe work continue toward Guardian and Core completion. This record supersedes the suspension's "no active implementation" status only for work on this new branch. It does not waive any separate owner-approval, independent-review, local-machine, installation, elevation, or protected-action gate.
 
 The historical `PROJECT_PAUSE_2026-12-30.md` remains intact. It records the correct decision at the time it was made. The owner has now chosen to resume; no prior history is rewritten.
 
-Work performed in this checkpoint:
+Routine review recorded in this checkpoint:
 - Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, and `DECISIONS.md` from the repository branch.
 - Reconciled the pause/status/task queue and inspected the Guardian completion worklist, production-gap review, readiness matrix, Core build plan, Core conversation contract, IPC identity ADR, storage design and owner-review gates.
 - Inspected the current repository root and the tracked Guardian, Core, Executor, test and documentation inventories.
 - Verified the current branch head and latest relevant hosted Windows workflow evidence.
 - Researched current official Gemini API pricing, rate-limit and Additional Terms pages.
-- Created this isolated working branch. No changes were made to `main` or `chatgpt-work`.
+- A temporary documentation checkpoint branch was created. Its documentation-only changes are being consolidated into `chatgpt-work`; the temporary branch is preserved and must not be deleted. No changes were made to `main`.
 
 No production code was modified in this checkpoint. No tests were run by this checkpoint. The report must not be interpreted as a new test result.
 
