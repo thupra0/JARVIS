@@ -1,3 +1,35 @@
+## 2026-12-31 — Guardian-only completion continuation (ChatGPT + Claude)
+
+- Scope: followed the owner's instruction to continue Guardian completion only. Read `AGENTS.md`, `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and the top of `NEXT_ACTIONS.md` on `work`. No Core feature development was resumed.
+- Reconciled current status wording in `README.md` and `TASK_BOARD.md`; preserved older suspension entries as historical records.
+- Added `guardian/action_reconciliation.py`, `tests/test_guardian_action_reconciliation.py`, and `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`. The reference state machine binds human authorization to the exact action/outcome/reason/journal revision, rejects stale/duplicate actions, appends denial/disposition events, preserves the original start event, represents unknown outcomes explicitly, and exposes no retry API. It is an in-memory test reference only and is not connected to GuardianController or durable authenticated storage.
+- Claude's follow-up commit `4fe94bd` fixed a failing duplicate-key test, separated verifier failure from journal conflict reporting, added failure-path tests, and corrected the challenge digest domain separator. The first hosted run 1416 (`52827380940`) failed one new test because the reference journal raised RuntimeError where the test expected ValueError. Follow-up run 1417 (`52828023979`) passed 12/12 Windows jobs, Python 3.11–3.14 × 3; an inspected job log reports 906 full-suite tests, and all compile/focused/hosted native probe steps passed. Full-history secret scan `52828023951` passed.
+- Added `docs/GUARDIAN_HUMAN_CONTROL_CHANNEL_DESIGN.md`. It specifies a separate Guardian-owned request channel and treats the interactive helper as untrusted. Trusted display and protected input for Windows Hello, DISENGAGE phrase and the DISENGAGED recovery credential remain unresolved.
+- Added `docs/EXECUTOR_INTERACTIVE_SESSION_LAUNCHER_OPTIONS.md`. Recommendation: Task Scheduler logon task plus minimal untrusted user-session launcher for a non-privileged prototype, only if Guardian-owned containment can be proven before execution. No launcher was selected.
+- Reviewed `chatgpt/guardian-scanner-exception-tests-2026-12-15` at head `c8ed45a` against `work` head `4fe94bd`. GitHub comparison reported 495 branch-side commits and 857 work-side commits from merge base `c25fa6b`, with 64 branch-side changed paths (27 added, 37 modified). Unique material includes authenticated persistence/CNG/registry-anchor, WebAuthn challenge, session launch, scanner, tests and Windows harnesses. No hosted CI run was returned for that branch tip. Recommendation: keep read-only for reference; no wholesale merge or deletion. Review recorded in `docs/SCANNER_EXCEPTION_BRANCH_REVIEW_2026-12-31.md`.
+- Updated `NEXT_ACTIONS.md` to record B's reference milestone, C/D design documents, and scanner-branch review. Production reconciliation integration remains open.
+- `chatgpt-work` still exists remotely; no branch-delete capability was available in the GitHub connector. Issue #14 remains open. No other branch was deleted. The owner must run the local diff/delete/ls-remote verification commands before the notes and issue are updated.
+- `main` untouched. No service install, elevation, DACL changes, owner-laptop native tests, protected-action enablement, or merge to `main`. Guardian remains NOT PRODUCTION-READY. Budget remains ₹0.
+
+Files created:
+- `guardian/action_reconciliation.py`
+- `tests/test_guardian_action_reconciliation.py`
+- `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`
+- `docs/GUARDIAN_HUMAN_CONTROL_CHANNEL_DESIGN.md`
+- `docs/EXECUTOR_INTERACTIVE_SESSION_LAUNCHER_OPTIONS.md`
+- `docs/SCANNER_EXCEPTION_BRANCH_REVIEW_2026-12-31.md`
+
+Files modified:
+- `README.md`
+- `TASK_BOARD.md`
+- `NEXT_ACTIONS.md`
+- `PROJECT_STATUS.md`
+- `SESSION_LOG.md`
+
+Key commits: reference module `1195fd2`, initial tests `7f8150e`, reconciliation design `de2db0d`, reference fixes `fb49592`/`cd79492`, Claude test fix `4fe94bd`, human-control design `b76a752`, launcher options `782e5d0`, scanner review `325f57d`, current project-status/session-log updates recorded in subsequent commits.
+
+---
+
 ## 2026-12-31 — Working branch renamed to `work` (Claude, owner request)
 
 - `chatgpt-work` is now `work`, created at `e10c590`. Open pull requests #5–#12 were retargeted to `work`.
