@@ -193,3 +193,18 @@ The same-user standard-user malware threat model, its explicit exclusions, restr
 ### Gates not resolved by the design delegation
 
 The actual independent human reviewer appointment; exact ERP origin and school permission; individual native test-stage approvals; owner Windows 11 acceptance; production service installation/elevation; protected-action enablement; branch protection/main integration; hardware verification for anti-rollback; and any real browser-profile/login/ERP access remain open and require their specific approval/evidence.
+
+
+## 14. Guardian service lifecycle defaults selected under owner autonomy delegation — 2026-12-31
+
+The owner explicitly delegated technical and architectural decisions in the 2026-12-31 autonomy instruction. These lifecycle defaults are selected for the non-installing prototype and future review. They do not authorize service installation, SCM configuration changes, elevation, DACL changes, native owner-machine tests, or protected-action enablement.
+
+1. **Start type: Manual (demand start).** A human must explicitly start Guardian after boot or after a normal DISENGAGED stop. This preserves the existing manual-launch requirement and avoids starting a new JARVIS runtime unattended. A manually started service may still use the bounded crash-recovery actions below.
+2. **Unexpected service failure: bounded SCM restart.** For a nonzero/unexpected service termination while active, request restarts after 5 seconds, 30 seconds and 120 seconds, then take no further recovery action until the 24-hour failure counter reset. Every new process must load durable state and start FROZEN/recovery-only or remain unavailable. A restart is not a human authorization and never opens the action gate.
+3. **Normal DISENGAGED stop: no restart.** A verified DISENGAGED service exit reports normal success. SCM failure actions must not restart it. A later manual service start must still respect the persisted terminal state and require the separately designed, authenticated new-runtime/recovery path. No automatic transition to RUNNING is permitted.
+4. **Suspend/hibernate and resume: FREEZE.** Signal emergency FREEZE on suspend/hibernate and reassert it on resume. Resume from sleep never automatically resumes automation.
+5. **Session lock/logoff/disconnect and unlock/logon: FREEZE, no auto-resume.** Signal FREEZE on session lock, logoff or disconnect. Unlock, logon or reconnect does not authorize RESUME; Guardian remains FROZEN until its separate human-authentication path succeeds.
+6. **SCM STOP and system SHUTDOWN are not DISENGAGE.** They signal emergency FREEZE and use a bounded worker-thread cleanup path. They must not fabricate the typed DISENGAGE phrase or authentication assertion. The initial prototype does not advertise PRESHUTDOWN; unresolved STARTED actions remain durable and block recovery until separately reconciled.
+7. **Failure to persist/notify/verify:** keep the action gate closed, report a nonzero service exit where the SCM lifecycle permits, preserve unresolved state, and require recovery. Never convert an SCM status into proof of worker termination or action rollback.
+
+The initial non-installing service-host prototype may model these choices with fake SCM callbacks only. Native SCM configuration, service registration, power/session event acceptance, service DACLs and owner-machine acceptance remain gated.
