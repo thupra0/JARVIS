@@ -16,12 +16,19 @@ Older sections below are kept as historical record. Where they disagree with thi
 - The earlier suspension statement below records the status at that time; the current Guardian-only authorization above supersedes it for Guardian completion work.
 - `chatgpt-resume-2026-12-30` was not present on `origin` when checked on 2026-12-31. The last hosted CI run listed for it was on `6ef4894`, which was the tip of `chatgpt-work`, so no commits appear to be lost. The preservation instruction below is retained for the record.
 
-- `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md` (added in `9183edb` during this review; not reviewed here) is a draft for the SCM service lifecycle item below. It still needs owner and independent review.
+## Active Guardian completion queue — 2026-12-31
 
-Dormant backlog from this review (do not start until the owner lifts the suspension):
+- [x] Draft `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md`; initial static review recorded the distinction between SCM STOP and authenticated DISENGAGE. Owner and independent security review remain required.
+- [x] Fix the transient emergency-freeze latch left by FREEZE requests received in DISENGAGED/DISENGAGING; add regressions for both recovery paths. Commits `a556440`, `6b0c0ab`, `96c55c2`; hosted Windows safety-core run `52823784264` passed 12/12 jobs.
+- [ ] Executor peer-boundary fix: loss of the Guardian connection must signal cancellation to in-flight dispatches; add a mid-handler disconnect regression. New dispatches are denied today, but a running handler's next checkpoint still passes. Reproduced on Linux with an in-memory channel.
+- [ ] Implement a non-installing SCM service-host prototype only after SCM stop/recovery semantics and the lifecycle draft are reviewed. No service registration or DACL changes are authorized by this queue.
+- [ ] Specify production key custody, key rotation/recovery, and a genuinely non-rollbackable anti-rollback anchor.
+- [ ] Design and owner-approve real Session 0 Guardian ↔ interactive Executor acceptance; separately approve each native Windows test stage.
+- [ ] Wire process supervision into the production Guardian only after service identity, containment, handle ownership and recovery designs are reviewed.
+- [ ] Appoint an independent human security reviewer and complete the zero-unauthorized-side-effect acceptance matrix.
 
-- [ ] Executor: on loss of the Guardian connection, signal cancellation to in-flight dispatches, and add a mid-handler disconnect test. Today the handler's next checkpoint still passes. Reproduced on Linux with an in-memory channel; new dispatches are denied and completion is not reported as success.
-- [ ] Guardian: a FREEZE received while DISENGAGED leaves `_emergency_freeze_latch` set, so after `recover_disengaged()` the next `resume()` reports RUNNING while the action gate stays closed. Fails closed (availability defect). Add a test; check the interrupted-DISENGAGING recovery path too (same code by reading, not reproduced).
+## Open owner and repository gates
+
 - [ ] Owner: decide what to do with the unique, unmerged work on `chatgpt/guardian-scanner-exception-tests-2026-12-15`, which contains the commits of the two related Guardian hardening branches (PRs #9, #11, #13).
 - [ ] Owner: confirm which `OWNER_REVIEW.md` §A6 stage, if any, covers the owner-reported Job Object harness runs; §A6 still says no stage is approved.
 
@@ -29,7 +36,7 @@ Historical status note (2026-12-30): the owner clarified that JARVIS remained pa
 
 The owner explicitly authorized Gemini AI Studio API use, subject to Google's current eligibility and service terms. No key has been created or used, and no API calls or data transfers have occurred. Do not activate integration until eligibility, permitted purpose and privacy constraints are confirmed.
 
-Preserve chatgpt-resume-2026-12-30; do not delete it. Its documentation changes are being consolidated into chatgpt-work. Do not merge to main.
+Historical instruction to preserve `chatgpt-resume-2026-12-30` is superseded: the owner explicitly deleted it on 2026-12-31 after confirming it duplicated `chatgpt-work`. Do not merge to main.
 
 ---
 
