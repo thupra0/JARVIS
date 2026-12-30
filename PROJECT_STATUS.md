@@ -1,3 +1,18 @@
+## 2026-12-30 — Owner-directed project suspension
+
+**JARVIS development is SUSPENDED UNTIL FURTHER NOTICE.** This is the owner's decision; there is no restart date or automatic resumption. See [PROJECT_PAUSE_2026-12-30.md](PROJECT_PAUSE_2026-12-30.md) for the full record and resumption protocol.
+
+- The owner reports that the current 8 GB RAM Windows laptop does not have sufficient practical headroom for the intended local Core model workload under the strict ₹0 budget. Previous Ollama/Qwen3 experiments did not establish a suitable local-model configuration for the intended workload.
+- The owner also reports being overwhelmed and not having the personal capacity to continue at present. This is recorded as a capacity constraint, not a personal failing or technical defect.
+- No paid APIs, subscriptions, hosting, purchases or hardware upgrades are authorized. The ₹0 budget remains unchanged.
+- All existing source, prototypes, documentation, test evidence, branches, commits and Git history must be preserved. No destructive archive, deletion, branch rewrite or history rewrite is authorized.
+- No new implementation, model installation, review, native experiment, service installation, elevation, ERP access or protected action is authorized by this pause.
+- Guardian remains **NOT PRODUCTION-READY**. Existing security invariants and all open acceptance gates remain in force; no requirement is marked complete by this status change.
+- Repository snapshot: GitHub compare reported `chatgpt-work` 2,148 commits ahead and 11 behind `main` (diverged). No merge or change to `main` was performed.
+- This entry records a pause only. No tests were run for this documentation update.
+
+---
+
 ## 2026-12-20 — ChatGPT independent review of Guardian IPC availability red-team
 
 **Working branch: `chatgpt-work`; no merge to `main`. Guardian remains NOT PRODUCTION-READY.**
