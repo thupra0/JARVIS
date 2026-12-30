@@ -1,14 +1,19 @@
 ## 2026-12-31 — Owner-authorized Guardian completion (current status)
 
-**Status: ACTIVE — GUARDIAN COMPLETION ONLY.** The owner explicitly instructed that Guardian work continue. This supersedes the 2026-12-30 suspension only for the Guardian completion scope. General Core/Executor feature development remains paused except narrowly necessary peer-boundary work. All security gates remain in force.
+**Status: ACTIVE — GUARDIAN COMPLETION ONLY.** The owner explicitly instructed that Guardian work continue. General Core/Executor feature development remains paused except narrowly necessary peer-boundary work. All security gates remain in force.
 
-- Active working branch: `work` (renamed from `chatgpt-work` on 2026-12-31; see `AGENTS.md`).
-- Added `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md`, an engineering draft. It records the missing SCM host, Session 0 Executor-launcher problem, missing authenticated human-control channel, service-stop/action-reconciliation gaps, start/restart policy questions, and required native acceptance. No service is installed and no DACL/elevation changes were made.
-- Fixed the stale emergency-freeze latch on FREEZE received during DISENGAGED/DISENGAGING recovery; added two regression tests. Hosted safety-core run [52823784264](https://github.com/thupra0/JARVIS/actions/runs/52823784264) passed 12/12 Windows jobs.
-- Fixed Executor cancellation on Guardian transport loss; added a mid-handler disconnect regression. Hosted safety-core run [52824619641](https://github.com/thupra0/JARVIS/actions/runs/52824619641) passed 12/12 Windows jobs, Python 3.11–3.14 × 3. Full-history secret scan [52824619525](https://github.com/thupra0/JARVIS/actions/runs/52824619525) passed.
-- `main` remains unchanged. No protected action was enabled, no service installed, no owner-laptop acceptance test performed, and no merge to `main` occurred.
-- Guardian remains **NOT PRODUCTION-READY**. Open gates include production SCM hosting, interactive-session Executor launch, authenticated human control, durable reconciliation of unresolved actions, service-stop recovery, production key custody and anti-rollback, Windows Hello, Session 0 IPC acceptance, production process-supervisor wiring, owner-approved native testing, and independent human security review.
+- Active working branch: `work` (see `AGENTS.md`). The retired remote `chatgpt-work` branch still exists and is waiting for owner-side deletion; do not write to it. Issue #14 remains open until deletion is verified.
+- Reconciled the current status in `README.md` and the top of `TASK_BOARD.md`; historical pause notes remain in place.
+- Added a protocol-driven reference policy/journal for human-authorized action reconciliation, tests, and `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`. This is a test-only in-memory reference, **not** wired into `GuardianController` or the authenticated SQLite audit chain. Current action-start audit records still lack runtime ID and canonical action digest; production integration and migration are open.
+- Added `docs/GUARDIAN_HUMAN_CONTROL_CHANNEL_DESIGN.md`. The interactive helper is explicitly untrusted. A trusted display and protected credential-entry path remain unresolved; no control endpoint/helper is implemented.
+- Added `docs/EXECUTOR_INTERACTIVE_SESSION_LAUNCHER_OPTIONS.md`. Recommendation is a Task Scheduler logon task plus a minimal untrusted user-session launcher for a non-privileged prototype, conditional on race-free Guardian-owned containment. No launcher is selected; owner decision required.
+- Reviewed `chatgpt/guardian-scanner-exception-tests-2026-12-15`; see `docs/SCANNER_EXCEPTION_BRANCH_REVIEW_2026-12-31.md`. Recommendation: keep it read-only for reference; do not merge wholesale or delete.
+- Hosted Windows safety-core run [52828023979](https://github.com/thupra0/JARVIS/actions/runs/52828023979) passed 12/12 jobs (Python 3.11–3.14 × 3), including 906 full-suite tests per job, compileall, focused Guardian/IPC/Executor tests, and hosted Job Object/AppContainer/native named-pipe probes. Full-history secret scan [52828023951](https://github.com/thupra0/JARVIS/actions/runs/52828023951) passed. The preceding run 1416 failed one new duplicate-key regression expectation; Claude corrected the error handling in commit `4fe94bd`, and run 1417 passed.
+- These are hosted CI results only. No tests were run on the owner's laptop and no new owner-approved native test stage was performed.
+- `main` remains unchanged. No service is installed, no elevation or DACL changes were made, no protected action was enabled, and no merge to `main` occurred.
+- Guardian remains **NOT PRODUCTION-READY**. Open gates include production durable reconciliation, trusted human control/display/input, owner choice of Executor launcher, owner decisions on service start/restart and power/session FREEZE policy, production key custody/anti-rollback, SCM host integration, native acceptance, process-supervisor wiring, and independent human security review.
 - ₹0 budget remains unchanged.
+
 
 ---
 
