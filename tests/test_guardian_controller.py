@@ -1121,6 +1121,20 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
         self.assertFalse(self.controller.action_gate_open)
 
+    def test_resume_refuses_while_signal_only_emergency_freeze_is_pending(self):
+        record_before = self.repository.record
+        self.controller.signal_emergency_freeze()
+
+        result = self.controller.resume()
+
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "EMERGENCY_FREEZE_PENDING")
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertIs(self.repository.record, record_before)
+        self.assertEqual(self.authorization.resume_calls, 0)
+        self.assertEqual(self.resume_coordinator.calls, 0)
+        self.assertTrue(self.controller._emergency_freeze_latch.is_set())
+
     def test_emergency_freeze_latch_closes_gate_without_waiting_for_state_lock(self):
         self.start_running()
         self.controller._lock.acquire()
