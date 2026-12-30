@@ -2,7 +2,7 @@
 
 **Status: ACTIVE — GUARDIAN COMPLETION ONLY.** The owner explicitly instructed that Guardian work continue. General Core/Executor feature development remains paused except narrowly necessary peer-boundary work. All security gates remain in force.
 
-- Active working branch: `work` (see `AGENTS.md`). The retired remote `chatgpt-work` branch still exists and is waiting for owner-side deletion; do not write to it. Issue #14 remains open until deletion is verified.
+- Active working branch: `work` (see `AGENTS.md`). GitHub branch search currently returns no matching `chatgpt-work` branch and commit-ref lookup returns no commit. However, the exact owner-clone command `git ls-remote --heads origin chatgpt-work` has not been run, so under the owner's rule deletion remains unverified. Issue #14 stays open and the pending-deletion notes remain unchanged.
 - Reconciled the current status in `README.md` and the top of `TASK_BOARD.md`; historical pause notes remain in place.
 - Added a protocol-driven reference policy/journal for human-authorized action reconciliation, tests, and `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`. This is a test-only in-memory reference, **not** wired into `GuardianController` or the authenticated SQLite audit chain. Current action-start audit records still lack runtime ID and canonical action digest; production integration and migration are open.
 - Added `docs/GUARDIAN_HUMAN_CONTROL_CHANNEL_DESIGN.md`. The interactive helper is explicitly untrusted. A trusted display and protected credential-entry path remain unresolved; no control endpoint/helper is implemented.
