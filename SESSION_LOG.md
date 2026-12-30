@@ -1,3 +1,13 @@
+## 2026-12-30 — Focused Guardian/Core static source review
+
+- Inspected Guardian service host, Windows identity helpers, authenticated SQLite reference, disabled Guardian assembly, action gateway, controller shutdown verification, Executor cancellation contract/dispatcher and Core conversation/task-graph contracts.
+- Confirmed from source that the service host is not an SCM installer, service-control DACL mutation deliberately fails closed pending a maintenance principal, authenticated SQLite depends on abstract key/anchor providers, action gateway admits only READ_ONLY + IDEMPOTENT operations, and safe points are cooperative rather than hard preemption.
+- Confirmed Core's current provider port is bounded plain text with no tool/network/Guardian/Executor surface; DAG validation is structural only.
+- No new code-level defect is declared from this limited inspection; this is not an exhaustive audit or evidence of defect-free code.
+- Added `docs/GUARDIAN_CORE_STATIC_REVIEW_2026-12-30.md`. No production code changed and no tests/native Windows APIs were run.
+
+---
+
 ## 2026-12-30 — Owner-directed resumption and Gemini API feasibility checkpoint
 
 - Owner explicitly reopened JARVIS and requested continued safe work toward Guardian/Core completion. Work resumed on `chatgpt-resume-2026-12-30`, created from `chatgpt-work` at `3ceb63e943e8bff2914afe46b917e67323ec13288fd9f25af3b92fa09b28294c`.
