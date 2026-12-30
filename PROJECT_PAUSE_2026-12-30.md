@@ -1,3 +1,13 @@
+## 2026-12-30 — Owner clarification after routine documentation checkpoint
+
+The owner clarified that JARVIS remains **SUSPENDED UNTIL FURTHER NOTICE**. The preceding assistant-created "resumption" wording was incorrect and must not be treated as a change to the owner's pause decision. The owner did not authorize active development to resume. This checkpoint is routine documentation/repository housekeeping only.
+
+The owner also explicitly authorized the use of the Gemini AI Studio Developer API. This records owner consent only; it does not override Google's API eligibility, age, purpose-of-use, privacy, or service terms. No API key was created, no request was sent, no project data was transmitted, and no API integration was activated. Before any use, confirm the owner's eligibility under the current Google Additional Terms and ensure that the intended JARVIS use is permitted.
+
+The owner requested that the documentation changes be placed in the existing chatgpt-work branch. The temporary chatgpt-resume-2026-12-30 branch is to be preserved, not deleted; it is not the active working branch. Its documentation-only changes are being fast-forwarded into chatgpt-work. No changes to main, no implementation work, no tests and no protected actions are authorized by this housekeeping note.
+
+---
+
 # JARVIS — Project Suspension Record
 
 **Effective date:** 2026-12-30  
