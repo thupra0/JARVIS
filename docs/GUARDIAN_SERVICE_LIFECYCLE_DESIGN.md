@@ -93,7 +93,7 @@ The SCM callback must be short and non-blocking. It must not perform SQLite work
 
 On receipt:
 
-1. In the control callback, only set a lock-free emergency signal that closes the action gate. `freeze()` must not be called there: it takes the controller state lock and writes to storage. The controller needs a public latch-only method for this; it does not have one yet.
+1. In the control callback, call a future bounded signal-only emergency-latch primitive that closes the action gate without acquiring the controller state lock or performing storage/IPC work. `freeze()` must not be called there: it takes the controller state lock and writes to storage. The controller does not expose this latch-only primitive yet; it is an implementation prerequisite.
 2. Set a dedicated service-stop signal and return promptly from the control callback.
 3. The shutdown coordinator, on its own thread, invokes Guardian's FREEZE path before waiting for any peer. It must not call the normal DISENGAGE transition, forge the typed phrase, or fabricate a Windows Hello assertion. The exact interaction between a service stop and the existing FREEZE notification coordinator must be tested.
 4. Revoke unused grants and stop new/queued Executor work. Already-STARTED work remains in-flight/outcome-unknown until trusted operation-specific evidence resolves it (see "Reconciliation of unresolved actions"). The Executor must also signal cancellation to in-flight dispatches when it loses the Guardian connection; the reference runtime does this cooperatively since `6e29841`, and native acceptance remains open.
