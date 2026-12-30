@@ -1,4 +1,5 @@
 import unittest
+import threading
 from guardian.action_reconciliation import (
     ActionOutcome, AuthorizationDecision, GuardianActionReconciler,
     HumanAuthorizationResult, JournalEventType, ReconciliationChallenge,
@@ -91,6 +92,75 @@ class ReconciliationTests(unittest.TestCase):
             raise OSError("storage unavailable")
         self.journal.snapshot = fail
         self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.UNAVAILABLE)
+
+
+    def test_action_key_does_not_collide_for_delimiter_containing_identifiers(self):
+        left = StartedAction("a", "b:2:c", "files.read", 1, "a" * 64)
+        right = StartedAction("a:1:b", "c", "files.read", 2, "a" * 64)
+        self.assertNotEqual(left.key, right.key)
+
+    def test_concurrent_reconciliation_appends_only_one_disposition(self):
+        barrier = threading.Barrier(2)
+        self.auth.mutate = lambda: barrier.wait(timeout=5)
+        results = []
+        errors = []
+
+        def reconcile():
+            try:
+                results.append(self.run_reconcile())
+            except Exception as exc:
+                errors.append(exc)
+
+        workers = [threading.Thread(target=reconcile) for _ in range(2)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=10)
+
+        self.assertFalse(any(worker.is_alive() for worker in workers))
+        self.assertEqual(errors, [])
+        self.assertEqual(len(results), 2)
+        self.assertEqual(
+            sum(result.code is ReconciliationResultCode.RECONCILED for result in results),
+            1,
+        )
+        snapshot = self.journal.snapshot()
+        self.assertEqual(snapshot.revision, 2)
+        self.assertEqual(
+            sum(event.event_type is JournalEventType.ACTION_RECONCILED for event in snapshot.events),
+            1,
+        )
+        self.assertEqual(snapshot.pending_actions, ())
+
+    def test_concurrent_start_appends_have_unique_monotonic_sequences(self):
+        journal = ReferenceActionReconciliationJournal()
+        errors = []
+
+        def record(index):
+            try:
+                action = StartedAction(
+                    "runtime-concurrent",
+                    f"request-{index}",
+                    "files.read",
+                    index,
+                    "b" * 64,
+                )
+                journal.record_started(action)
+            except Exception as exc:
+                errors.append(exc)
+
+        workers = [threading.Thread(target=record, args=(index,)) for index in range(16)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=10)
+
+        self.assertFalse(any(worker.is_alive() for worker in workers))
+        self.assertEqual(errors, [])
+        snapshot = journal.snapshot()
+        self.assertEqual(snapshot.revision, 16)
+        self.assertEqual([event.sequence for event in snapshot.events], list(range(1, 17)))
+        self.assertEqual(len(snapshot.pending_actions), 16)
 
 if __name__ == "__main__":
     unittest.main()
