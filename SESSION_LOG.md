@@ -921,3 +921,14 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 
 - Guardian remains **NOT PRODUCTION-READY**. Production SCM hosting, SCM-stop interruption/reconciliation semantics, interactive-session Executor launcher, authenticated human-control channel, durable human-authorized reconciliation of unresolved STARTED actions, protected key custody, non-rollbackable anchor, Windows Hello verifier, Session 0 IPC acceptance, production process-supervisor wiring, owner-approved native tests, and independent human security review remain open.
 - `main` was not modified. No service was installed, no elevation or DACL changes were made, no protected action was enabled, and no owner-laptop acceptance test was performed.
+
+## 2026-12-31 — Working-branch rename reconciliation
+
+- The owner reported that Claude had been asked to rename `chatgpt-work` to `work`. GitHub inspection showed both refs existed; this was not a completed in-place rename.
+- Compared both branch heads: `work` (`862466b3`) and `chatgpt-work` (`8455519f`) had the exact same Git tree `c0fb543a847e0f348e5d3493a6e6e7a217575dc8bdeb5578bdad3b06ba0487ae`.
+- Independently fetched and compared all 18 files reported by the three-dot branch comparison; every file was byte-for-byte identical between the two heads. Their commit histories had diverged into duplicate/recreated commit sequences, so deleting either ref immediately would have dropped unique commit objects from the visible branch graph.
+- Retargeted all eight open PRs #5–#12 that used `chatgpt-work` as their base to `work`. PR #13 was left unchanged because its base is `chatgpt/guardian-production-hardening`.
+- Opened and merged PR #15 from `chatgpt-work` into `work` using a normal merge commit, preserving both histories without changing the tree. New `work` head: `83a4204ecf3bef4fa3daa2699cbef29f2bf40e5bde069c776d09cbf47bd27427`; tree remains the identical `c0fb543a...`.
+- Verified `main` remains at `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`. No merge to `main`.
+- The Windows safety-core matrix passed 12/12 on pre-merge `work` head `862466b3`; full-history secret scan also passed. CI for the new merge commit is pending at time of this log.
+- Remaining housekeeping: rename the owner's local branch to `work`, set it to track `origin/work`, then delete the now-redundant remote `chatgpt-work` ref. Do not delete the remote ref before the local branch is safely renamed and tracking is verified.
