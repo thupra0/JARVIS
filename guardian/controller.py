@@ -736,10 +736,18 @@ class GuardianController:
             self._emergency_freeze_latch.set()
         with self._lock:
             if self._state is GuardianState.DISENGAGED:
+                # The terminal state already keeps the action gate closed.
+                # Do not retain this transient latch across master recovery
+                # into FROZEN, where it would block a later authorized RESUME.
+                self._emergency_freeze_latch.clear()
                 return ControllerOperationResult(
                     False, "ALREADY_DISENGAGED", self._snapshot_locked()
                 )
             if self._state is GuardianState.DISENGAGING:
+                # DISENGAGING is also permanently action-disabled. A FREEZE
+                # request here is a no-op; leaving its transient latch set
+                # would poison a later verified interrupted-shutdown recovery.
+                self._emergency_freeze_latch.clear()
                 return ControllerOperationResult(
                     False, "SHUTDOWN_ALREADY_IN_PROGRESS", self._snapshot_locked()
                 )
