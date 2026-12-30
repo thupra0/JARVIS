@@ -29,7 +29,7 @@ See `PROJECT_RESUMPTION_2026-12-30.md` for the exact scope, evidence, blockers a
 
 Last updated: 2026-12-30
 Status: SUSPENDED UNTIL FURTHER NOTICE
-Working branch: chatgpt-work
+Working branch: `chatgpt-resume-2026-12-30`
 
 This is the execution queue, not approval to perform gated actions. Continue safe documentation, static analysis and non-invasive tests proactively. Pause at genuine owner, external-reviewer or local-machine approval gates.
 
