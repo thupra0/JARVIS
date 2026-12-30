@@ -1082,6 +1082,45 @@ class GuardianControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
         self.assertEqual(self.action_registry.in_flight, frozenset({"already-running"}))
         self.assertEqual(self.freeze_coordinator.calls, 2)
+    def test_signal_only_emergency_freeze_does_not_wait_for_state_lock_or_persist(self):
+        self.start_running()
+        record_before = self.repository.record
+        event_count_before = len(self.repository.events)
+        notification_count_before = self.freeze_coordinator.calls
+        completed = threading.Event()
+        errors = []
+
+        self.controller._lock.acquire()
+        def signal_only():
+            try:
+                self.controller.signal_emergency_freeze()
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                completed.set()
+
+        thread = threading.Thread(target=signal_only)
+        try:
+            thread.start()
+            self.assertTrue(completed.wait(timeout=1))
+            self.assertTrue(self.controller._emergency_freeze_latch.is_set())
+        finally:
+            self.controller._lock.release()
+        thread.join(timeout=1)
+
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(errors, [])
+        self.assertEqual(self.controller.state, GuardianState.RUNNING)
+        self.assertIs(self.repository.record, record_before)
+        self.assertEqual(len(self.repository.events), event_count_before)
+        self.assertEqual(self.freeze_coordinator.calls, notification_count_before)
+        self.assertFalse(self.controller.action_gate_open)
+
+        persisted_freeze = self.controller.freeze()
+        self.assertTrue(persisted_freeze.applied, persisted_freeze.reason_code)
+        self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
     def test_emergency_freeze_latch_closes_gate_without_waiting_for_state_lock(self):
         self.start_running()
         self.controller._lock.acquire()
