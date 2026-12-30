@@ -36,7 +36,7 @@ Older sections below are kept as historical record. Where they disagree with thi
 
 ## Open owner and repository gates
 
-- [ ] Owner: decide what to do with the unique, unmerged work on `chatgpt/guardian-scanner-exception-tests-2026-12-15`, which contains the commits of the two related Guardian hardening branches (PRs #9, #11, #13).
+- [x] Review `chatgpt/guardian-scanner-exception-tests-2026-12-15` against current `work`; see `docs/SCANNER_EXCEPTION_BRANCH_REVIEW_2026-12-31.md`. It contains substantial unique authenticated-persistence/CNG/registry-anchor/WebAuthn/session-launch/scanner work. Recommendation: keep it read-only for reference; do not merge wholesale or delete. No hosted CI run was found for its tip.
 - [ ] Owner: confirm which `OWNER_REVIEW.md` §A6 stage, if any, covers the owner-reported Job Object harness runs; §A6 still says no stage is approved.
 
 Historical status note (2026-12-30): the owner clarified that JARVIS remained paused at that time. The earlier assistant-created resumption wording was incorrect. This note is retained as history; the owner's 2026-12-31 instruction now authorizes Guardian completion only, subject to all existing security and machine-approval gates.
