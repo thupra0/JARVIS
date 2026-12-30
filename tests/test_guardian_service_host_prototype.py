@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+import unittest
+
+from guardian.controller import GuardianController
+from guardian.runtime import InMemoryActionRuntimeRegistry
+from guardian.service_host_prototype import (
+    GuardianServiceControl,
+    GuardianServiceControlBridge,
+    ServiceControlDisposition,
+)
+from guardian.state import GuardianState
+from tests.test_guardian_capability_controller import (
+    AcceptedShutdown,
+    AllowHumanAuth,
+    CompleteEvidence,
+    DeliveredFreeze,
+    DeliveredResume,
+    MemoryRepository,
+)
+
+
+def make_running_controller():
+    controller = GuardianController(
+        repository=MemoryRepository(),
+        authorization=AllowHumanAuth(),
+        action_registry=InMemoryActionRuntimeRegistry(),
+        shutdown_evidence=CompleteEvidence(),
+        shutdown_coordinator=AcceptedShutdown(),
+        freeze_coordinator=DeliveredFreeze(),
+        resume_coordinator=DeliveredResume(),
+        max_queued_actions=4,
+    )
+    resumed = controller.resume()
+    if not resumed.applied:
+        raise AssertionError(resumed.reason_code)
+    return controller
+
+
+class GuardianServiceControlBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.controller = make_running_controller()
+        self.bridge = GuardianServiceControlBridge(controller=self.controller)
+        self.assertIs(self.controller.snapshot().state, GuardianState.RUNNING)
+
+    def test_stop_callback_signals_only_and_worker_persists_freeze(self):
+        callback = self.bridge.handle_control(GuardianServiceControl.STOP)
+
+        self.assertIs(callback.disposition, ServiceControlDisposition.ACCEPTED)
+        self.assertTrue(callback.worker_woken)
+        self.assertTrue(callback.stop_requested)
+        self.assertFalse(callback.shutdown_requested)
+        snapshot = self.controller.snapshot()
+        self.assertIs(snapshot.state, GuardianState.RUNNING)
+        self.assertFalse(snapshot.action_gate_open)
+
+        worker = self.bridge.process_pending()
+        self.assertIsNotNone(worker.freeze_result)
+        self.assertTrue(worker.freeze_result.applied)
+        self.assertTrue(worker.stop_requested)
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
+
+    def test_shutdown_freezes_but_never_enters_disengaging(self):
+        callback = self.bridge.handle_control(GuardianServiceControl.SHUTDOWN)
+        self.assertTrue(callback.shutdown_requested)
+        self.assertFalse(callback.stop_requested)
+
+        worker = self.bridge.process_pending()
+        self.assertTrue(worker.shutdown_requested)
+        self.assertIsNotNone(worker.freeze_result)
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
+
+    def test_suspend_and_resume_both_require_frozen_state(self):
+        suspended = self.bridge.handle_control(GuardianServiceControl.POWER_SUSPEND)
+        self.assertTrue(suspended.worker_woken)
+        self.bridge.process_pending()
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
+
+        # Simulate a fresh authorized RUNNING state only in a new fixture.
+        controller = make_running_controller()
+        bridge = GuardianServiceControlBridge(controller=controller)
+        resumed = bridge.handle_control(GuardianServiceControl.POWER_RESUME)
+        self.assertTrue(resumed.worker_woken)
+        self.assertFalse(controller.snapshot().action_gate_open)
+        bridge.process_pending()
+        self.assertIs(controller.snapshot().state, GuardianState.FROZEN)
+
+    def test_lock_logoff_and_disconnect_signal_freeze(self):
+        for control in (
+            GuardianServiceControl.SESSION_LOCK,
+            GuardianServiceControl.SESSION_LOGOFF,
+            GuardianServiceControl.SESSION_DISCONNECT,
+        ):
+            controller = make_running_controller()
+            bridge = GuardianServiceControlBridge(controller=controller)
+            result = bridge.handle_control(control)
+            self.assertIs(result.disposition, ServiceControlDisposition.ACCEPTED)
+            self.assertFalse(controller.snapshot().action_gate_open)
+            bridge.process_pending()
+            self.assertIs(controller.snapshot().state, GuardianState.FROZEN)
+
+    def test_unlock_and_logon_never_resume_or_change_running_state(self):
+        for control in (
+            GuardianServiceControl.SESSION_UNLOCK,
+            GuardianServiceControl.SESSION_LOGON,
+        ):
+            result = self.bridge.handle_control(control)
+            self.assertIs(result.disposition, ServiceControlDisposition.ACCEPTED)
+            self.assertEqual(result.reason_code, "NO_AUTOMATIC_RESUME")
+            self.assertFalse(result.worker_woken)
+            self.assertTrue(self.controller.snapshot().action_gate_open)
+            self.assertIs(self.controller.snapshot().state, GuardianState.RUNNING)
+
+    def test_interrogate_is_read_only_and_preshutdown_is_not_advertised(self):
+        interrogate = self.bridge.handle_control(GuardianServiceControl.INTERROGATE)
+        self.assertIs(interrogate.disposition, ServiceControlDisposition.ACCEPTED)
+        self.assertEqual(interrogate.reason_code, "STATUS_ONLY")
+        self.assertFalse(interrogate.worker_woken)
+        self.assertTrue(self.controller.snapshot().action_gate_open)
+
+        preshutdown = self.bridge.handle_control(GuardianServiceControl.PRESHUTDOWN)
+        self.assertIs(preshutdown.disposition, ServiceControlDisposition.NOT_ACCEPTED)
+        self.assertEqual(preshutdown.reason_code, "PRESHUTDOWN_NOT_ADVERTISED")
+        self.assertTrue(self.controller.snapshot().action_gate_open)
+
+    def test_repeated_freeze_controls_coalesce_without_reopening_gate(self):
+        first = self.bridge.handle_control(GuardianServiceControl.POWER_SUSPEND)
+        second = self.bridge.handle_control(GuardianServiceControl.SESSION_LOCK)
+        self.assertTrue(first.worker_woken)
+        self.assertTrue(second.worker_woken)
+        result = self.bridge.process_pending()
+        self.assertTrue(result.freeze_result.applied)
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
+        freeze_events = [
+            event for event in self.controller._repository.events
+            if event.event_type.value == "FREEZE_ACTIVATED"
+        ]
+        self.assertEqual(len(freeze_events), 1)
+
+    def test_invalid_control_is_rejected_without_waking_worker(self):
+        result = self.bridge.handle_control("STOP")
+        self.assertIs(result.disposition, ServiceControlDisposition.INVALID_CONTROL)
+        self.assertFalse(result.worker_woken)
+        self.assertTrue(self.controller.snapshot().action_gate_open)
+
+    def test_preshutdown_does_not_set_emergency_latch(self):
+        result = self.bridge.handle_control(GuardianServiceControl.PRESHUTDOWN)
+        self.assertIs(result.disposition, ServiceControlDisposition.NOT_ACCEPTED)
+        self.assertTrue(self.controller.snapshot().action_gate_open)
+
+    def test_wait_for_work_is_only_a_worker_side_wait(self):
+        self.assertFalse(self.bridge.wait_for_work(timeout=0))
+        self.bridge.handle_control(GuardianServiceControl.SESSION_LOCK)
+        self.assertTrue(self.bridge.wait_for_work(timeout=0))
+        self.bridge.process_pending()
+        self.assertFalse(self.bridge.wait_for_work(timeout=0))
+
+
+if __name__ == "__main__":
+    unittest.main()
