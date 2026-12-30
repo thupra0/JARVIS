@@ -895,6 +895,10 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "RESUME_REQUIRES_FROZEN", self._snapshot_locked()
                 )
+            if self._emergency_freeze_latch.is_set():
+                return ControllerOperationResult(
+                    False, "EMERGENCY_FREEZE_PENDING", self._snapshot_locked()
+                )
             if not self._storage_healthy or self._record is None:
                 return ControllerOperationResult(
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
