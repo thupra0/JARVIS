@@ -1,3 +1,48 @@
+## 2026-12-31 — Guardian autonomous hardening and CI red-team cycle
+
+Scope: owner explicitly delegated autonomous technical decisions and implementation while offline. Work stayed on `work`; no Core feature work was started because Guardian remains blocked on production security gates.
+
+### Red-team findings and fixes
+- Found delimiter-collision risk in the in-memory reconciliation reference's string-concatenated action key. Changed it to a SHA-256 of a canonical JSON tuple with a domain separator.
+- Found that the reference journal did not serialize snapshot/append operations. Added an RLock around snapshot, start-record and append paths.
+- Added regression tests for delimiter collisions, concurrent reconciliation (only one disposition may append), and concurrent starts (strict monotonic sequence).
+- Commits: `ae867d5` (fix), `e603d49` (tests).
+- Scope caveat: this remains an in-memory reference. It is not production durable storage and is not wired into GuardianController or authenticated SQLite. Existing audit events lack action runtime ID and canonical action digest; production schema/MAC/anchor migration remains a blocker.
+
+### Lifecycle decisions and service-control bridge
+- Under the owner's 2026-12-31 autonomy delegation, selected design defaults: Manual service start; bounded restart after unexpected failures at 5/30/120 seconds, then stop after three attempts per 24-hour reset window; normal DISENGAGED exit does not restart; FREEZE on suspend/hibernate, lock/logoff/disconnect and reassert on resume/unlock/logon. No SCM configuration or machine state was changed.
+- Recorded the defaults in `DECISIONS.md` §14 and updated `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md`; queue update in `NEXT_ACTIONS.md`.
+- Added `guardian/service_host_prototype.py`: a non-installing callback/worker bridge. The callback signals only the emergency latch and wakes a worker; worker invokes durable FREEZE. STOP/SHUTDOWN do not become DISENGAGE. Session unlock/logon reassert FREEZE. PRESHUTDOWN is not accepted.
+- Added `tests/test_guardian_service_host_prototype.py`, including a regression that holds the controller state lock and proves the STOP callback returns without waiting for it.
+- Added `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`. This is not a native SCM dispatcher or complete service host; no service registration, DACL, elevation, service account, installer, Task Scheduler task or native callback was used.
+- Commits: `2274198` (decisions), `4693720` (lifecycle design), `fed75a0` (queue), `12300b1` (bridge), `d1a09a0` (tests), `d814d63` (unlock/logon freeze), `3560460` (tests), `611f9db` (prototype doc), `9c81fdd` (queue), `412bd96` (callback lock regression).
+
+### Repository hygiene
+- Corrected the stale branch migration snippet in `AGENTS.md`: it previously suggested `git pull --rebase`, conflicting with the no-history-rewrite rule. It now uses fetch + guarded branch rename + `git merge --ff-only`; failures require stopping for inspection. Commit `2c5c85b`.
+- Updated `NEXT_ACTIONS.md` with red-team fixes and CI evidence (commit `e1bbf28`).
+- Updated `PROJECT_STATUS.md` with current Guardian-only status, bridge limitations and current hosted evidence (commit `4650b94`).
+- `chatgpt-work` is absent from GitHub branch search and commit-ref lookup, but the exact owner-clone `git ls-remote --heads origin chatgpt-work` verification has not been run. Issue #14 remains open; no branch was deleted.
+
+### Hosted verification
+- Safety-core run `52829341388` (1419): 12/12 Windows jobs passed, 909 full-suite tests per job.
+- Safety-core run `52829898772` (1420): 12/12 Windows jobs passed, 909 full-suite tests per job.
+- Safety-core run `52830044216` (1423): 12/12 Windows jobs passed, 919 full-suite tests per job, including the first 10 service-bridge tests.
+- Safety-core run `52830545434` (1424): 12/12 Windows jobs passed, 920 full-suite tests per job. Inspected all 12 job summaries: no failed or cancelled steps. The new state-lock callback regression passed. Compileall, focused Guardian/IPC/Executor tests, Job Object harnesses, AppContainer probes and native named-pipe probe build/run steps all passed.
+- Full-history secret scans `52830044231`, `52830545495`, and `52830625740` passed. The last scan includes the `AGENTS.md` migration correction. Earlier scans on the reconciliation commits also passed.
+- Intermediate safety-core runs `52829966406` (1421) and `52830024359` (1422) were cancelled before usable job results; later full matrices 1423 and 1424 passed.
+- These are hosted CI results only. No local Windows 11 tests were run, and no new owner-approved native test stage was performed.
+
+### Remaining blockers
+- Durable action reconciliation with runtime/action-digest binding in the authenticated audit chain; legacy migration and external-anchor semantics.
+- Trusted human display and protected credential input; separate human-control endpoint/helper.
+- Executor interactive-session launcher and race-free containment handoff.
+- Production key custody, key rotation/recovery and non-rollbackable anti-rollback anchor.
+- Native SCM dispatcher, service identity/DACLs, service-stop interruption reconciliation and production process-supervisor wiring.
+- Owner-approved native acceptance stages and an appointed independent human security reviewer / zero-unauthorized-side-effect matrix.
+- Guardian remains NOT PRODUCTION-READY; protected actions remain disabled. `main` unchanged. No service install, elevation, DACL change, or paid tool/API.
+
+---
+
 ## 2026-12-31 — Guardian-only completion continuation (ChatGPT + Claude)
 
 - Scope: followed the owner's instruction to continue Guardian completion only. Read `AGENTS.md`, `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and the top of `NEXT_ACTIONS.md` on `work`. No Core feature development was resumed.
