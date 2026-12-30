@@ -1,0 +1,183 @@
+"""Non-installing SCM control bridge prototype for Guardian.
+
+This module models the callback/worker boundary only. It does not register a
+Windows service, call native SCM APIs, configure recovery actions, or perform
+service installation. SCM callbacks only set Guardian's emergency latch and
+wake the service worker; durable FREEZE and peer notification run on the
+worker thread.
+"""
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+from enum import Enum
+
+from guardian.controller import ControllerOperationResult, GuardianController
+
+
+class GuardianServiceControl(Enum):
+    STOP = "STOP"
+    SHUTDOWN = "SHUTDOWN"
+    INTERROGATE = "INTERROGATE"
+    PRESHUTDOWN = "PRESHUTDOWN"
+    POWER_SUSPEND = "POWER_SUSPEND"
+    POWER_RESUME = "POWER_RESUME"
+    SESSION_LOCK = "SESSION_LOCK"
+    SESSION_LOGOFF = "SESSION_LOGOFF"
+    SESSION_DISCONNECT = "SESSION_DISCONNECT"
+    SESSION_UNLOCK = "SESSION_UNLOCK"
+    SESSION_LOGON = "SESSION_LOGON"
+
+
+class ServiceControlDisposition(Enum):
+    ACCEPTED = "ACCEPTED"
+    NOT_ACCEPTED = "NOT_ACCEPTED"
+    INVALID_CONTROL = "INVALID_CONTROL"
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceControlResult:
+    disposition: ServiceControlDisposition
+    reason_code: str
+    worker_woken: bool
+    stop_requested: bool
+    shutdown_requested: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceWorkerResult:
+    freeze_result: ControllerOperationResult | None
+    stop_requested: bool
+    shutdown_requested: bool
+
+
+class GuardianServiceControlBridge:
+    """Translate a narrow set of SCM/power/session events into emergency FREEZE.
+
+    The bridge is deliberately not a service host. A future native callback
+    may call handle_control(), then the service's coordinator thread waits for
+    work and calls process_pending(). No callback may perform persistence,
+    IPC, process termination, joins, or human authentication.
+    """
+
+    _FREEZE_CONTROLS = frozenset({
+        GuardianServiceControl.STOP,
+        GuardianServiceControl.SHUTDOWN,
+        GuardianServiceControl.POWER_SUSPEND,
+        GuardianServiceControl.POWER_RESUME,
+        GuardianServiceControl.SESSION_LOCK,
+        GuardianServiceControl.SESSION_LOGOFF,
+        GuardianServiceControl.SESSION_DISCONNECT,
+    })
+
+    def __init__(self, *, controller: GuardianController) -> None:
+        if type(controller) is not GuardianController:
+            raise TypeError("controller must be an exact GuardianController")
+        self._controller = controller
+        self._lock = threading.Lock()
+        self._wake = threading.Event()
+        self._freeze_pending = False
+        self._stop_requested = False
+        self._shutdown_requested = False
+
+    def handle_control(self, control: GuardianServiceControl) -> ServiceControlResult:
+        """Fast callback path: signal only, set flags, wake worker, return."""
+        if type(control) is not GuardianServiceControl:
+            return ServiceControlResult(
+                ServiceControlDisposition.INVALID_CONTROL,
+                "INVALID_SERVICE_CONTROL",
+                False,
+                self.stop_requested,
+                self.shutdown_requested,
+            )
+
+        if control is GuardianServiceControl.PRESHUTDOWN:
+            return ServiceControlResult(
+                ServiceControlDisposition.NOT_ACCEPTED,
+                "PRESHUTDOWN_NOT_ADVERTISED",
+                False,
+                self.stop_requested,
+                self.shutdown_requested,
+            )
+
+        if control is GuardianServiceControl.INTERROGATE:
+            return ServiceControlResult(
+                ServiceControlDisposition.ACCEPTED,
+                "STATUS_ONLY",
+                False,
+                self.stop_requested,
+                self.shutdown_requested,
+            )
+
+        if control in (GuardianServiceControl.SESSION_UNLOCK, GuardianServiceControl.SESSION_LOGON):
+            return ServiceControlResult(
+                ServiceControlDisposition.ACCEPTED,
+                "NO_AUTOMATIC_RESUME",
+                False,
+                self.stop_requested,
+                self.shutdown_requested,
+            )
+
+        if control not in self._FREEZE_CONTROLS:
+            return ServiceControlResult(
+                ServiceControlDisposition.NOT_ACCEPTED,
+                "CONTROL_NOT_SUPPORTED",
+                False,
+                self.stop_requested,
+                self.shutdown_requested,
+            )
+
+        # This is the only Guardian call permitted on the callback path. It
+        # closes the observable action gate without state lock, disk or IPC.
+        self._controller.signal_emergency_freeze()
+        with self._lock:
+            self._freeze_pending = True
+            if control is GuardianServiceControl.STOP:
+                self._stop_requested = True
+            elif control is GuardianServiceControl.SHUTDOWN:
+                self._shutdown_requested = True
+            self._wake.set()
+            stop_requested = self._stop_requested
+            shutdown_requested = self._shutdown_requested
+
+        return ServiceControlResult(
+            ServiceControlDisposition.ACCEPTED,
+            "EMERGENCY_FREEZE_SIGNALED",
+            True,
+            stop_requested,
+            shutdown_requested,
+        )
+
+    @property
+    def stop_requested(self) -> bool:
+        with self._lock:
+            return self._stop_requested
+
+    @property
+    def shutdown_requested(self) -> bool:
+        with self._lock:
+            return self._shutdown_requested
+
+    def wait_for_work(self, timeout: float | None = None) -> bool:
+        """Wait on the service worker thread, never from an SCM callback."""
+        if timeout is not None and (
+            type(timeout) not in (int, float) or timeout < 0
+        ):
+            raise ValueError("timeout must be a non-negative number or None")
+        return self._wake.wait(timeout)
+
+    def process_pending(self) -> ServiceWorkerResult:
+        """Run normal durable FREEZE on the coordinator/worker thread."""
+        with self._lock:
+            freeze_pending = self._freeze_pending
+            stop_requested = self._stop_requested
+            shutdown_requested = self._shutdown_requested
+            self._freeze_pending = False
+            self._wake.clear()
+
+        freeze_result = self._controller.freeze() if freeze_pending else None
+        return ServiceWorkerResult(
+            freeze_result=freeze_result,
+            stop_requested=stop_requested,
+            shutdown_requested=shutdown_requested,
+        )
