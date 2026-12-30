@@ -3,7 +3,7 @@ name: JARVIS safety-core tests
 on:
   push:
     branches:
-      - chatgpt-work
+      - work
     paths:
       - "guardian/**"
       - "core/**"
@@ -18,7 +18,7 @@ on:
   pull_request:
     branches:
       - main
-      - chatgpt-work
+      - work
   workflow_dispatch:
 
 permissions:

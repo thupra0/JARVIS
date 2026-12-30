@@ -4,7 +4,7 @@
 
 **Status: SUSPENDED UNTIL FURTHER NOTICE.** No active implementation or development is authorized. The previous assistant-created resumption wording was incorrect. Routine documentation/repository housekeeping only.
 
-- Active working branch: chatgpt-work.
+- Active working branch: work (renamed from chatgpt-work on 2026-12-31).
 - Preserve chatgpt-resume-2026-12-30; do not delete it. Its documentation-only changes are being consolidated into chatgpt-work.
 - Budget: ₹0. No billing, paid APIs, subscriptions, hosting or hardware purchases.
 - Guardian remains NOT PRODUCTION-READY; default action/operation registries stay empty and protected actions remain disabled.
@@ -20,7 +20,7 @@
 Phase: Executor reference hardening, canonical action binding, bounded frame parsing and admission control implemented; production worker/IPC/adapters remain gated  
 Budget: ₹0  
 Main branch: main  
-Active development branch for ChatGPT: `chatgpt-work`  
+Active development branch for ChatGPT: `work`  
 Latest Executor/Guardian red-team matrix run [48559492069](https://github.com/thupra0/JARVIS/actions/runs/48559492069) passed 339 tests in each of nine hosted Windows jobs (3,051 executions total) across Python 3.11, 3.12 and 3.13, repeated three times. Hosted CI does not verify the owner's Windows 11 environment, real authentication, authenticated IPC/OS role identity, durable authenticated storage, Windows process supervision or desktop integration. The owner previously reported local passes for the standalone supervisor adapter and failure-path harnesses; rerun both on the current branch after pulling.
 
 ## Collaboration Rules

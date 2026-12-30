@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-30  
 **Status:** PROJECT REMAINS SUSPENDED; DOCUMENTATION HOUSEKEEPING ONLY  
-**Active working branch:** `chatgpt-work`  
+**Active working branch:** `work` (renamed from `chatgpt-work` on 2026-12-31)  
 **Preserved checkpoint branch:** `chatgpt-resume-2026-12-30`  
 **Base commit:** `3ceb63e943e8bff2914afe46b917e67323ec13288fd9f25af3b92fa09b28294c`  
 **Production status:** NOT PRODUCTION-READY  

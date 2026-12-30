@@ -1,7 +1,7 @@
 # JARVIS — Requirements-to-Evidence Traceability
 
 Last reviewed: 2026-12-20
-Branch: `chatgpt-work`
+Branch: `work` (renamed from `chatgpt-work` on 2026-12-31)
 Scope: current tracked source tree on chatgpt-work, including the serialized in-process Guardian controller core and hosted policy/controller CI.
 
 This matrix prevents a design statement, a unit test, or a successful CI run from being mistaken for proof of a complete running Guardian. Status terms:

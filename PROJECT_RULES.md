@@ -3,6 +3,10 @@
 ## Project Goal
 Build a sophisticated, voice-first Windows desktop AI assistant called JARVIS.
 
+## Working Branch
+- The working branch is `work`. It was called `chatgpt-work` until 2026-12-31.
+- Do not push to `chatgpt-work`. Where older records name it, read `work`. See `AGENTS.md`.
+
 ## Budget
 - Total budget: ₹0.
 - No paid APIs, subscriptions, hosting, or software.

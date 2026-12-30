@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $Repository = "thupra0/JARVIS"
-$ChatGptBranch = "chatgpt-work"
+$ChatGptBranch = "work"
 $ChatGptCommit = "27e015b0624664badffa0177005280c54ad8d96e3b0e36898aae4c334fe6df19"
 $ClaudeBranch = "claude-work"
 $ClaudeCommit = "482874f9c61972f0fc76303fa09b6f5419cdc8c0c7f3fe2576d9c51d35316e47"
