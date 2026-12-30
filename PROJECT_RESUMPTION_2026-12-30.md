@@ -1,19 +1,20 @@
-# JARVIS — Owner-Directed Resumption Record
+# JARVIS — Routine Administrative Checkpoint (Not a Resumption)
 
 **Date:** 2026-12-30  
-**Status:** SCOPED WORK RESUMED  
-**Working branch:** `chatgpt-resume-2026-12-30`  
+**Status:** PROJECT REMAINS SUSPENDED; DOCUMENTATION HOUSEKEEPING ONLY  
+**Active working branch:** `chatgpt-work`  
+**Preserved checkpoint branch:** `chatgpt-resume-2026-12-30`  
 **Base commit:** `3ceb63e943e8bff2914afe46b917e67323ec13288fd9f25af3b92fa09b28294c`  
 **Production status:** NOT PRODUCTION-READY  
 **Budget:** ₹0
 
-## Owner instruction
+## Owner clarification
 
-On 2026-12-30, after the owner had suspended JARVIS indefinitely earlier that day, the owner explicitly requested that safe work resume and continue toward completing Guardian and Core. This record captures that new decision. The earlier `PROJECT_PAUSE_2026-12-30.md` is preserved as historical context and is not deleted or rewritten.
+The owner clarified that JARVIS remains suspended until further notice. The earlier assistant-created resumption wording was incorrect and must not be treated as an owner decision. This file records routine documentation/repository housekeeping only. The original `PROJECT_PAUSE_2026-12-30.md` remains the controlling status record.
 
-## Resumption scope
+## Housekeeping scope
 
-Work may continue on the dedicated branch `chatgpt-resume-2026-12-30` for research, documentation, static review, platform-independent code improvements and tests that can be run and verified safely.
+No active development, implementation, model setup, or testing is authorized. The documentation-only checkpoint is being consolidated into the existing `chatgpt-work` branch. The `chatgpt-resume-2026-12-30` branch is preserved and must not be deleted.
 
 This request does not silently authorize:
 - Merging to `main`, changing repository rules, force-pushing, rebasing, rewriting history or deleting branches.
@@ -70,7 +71,7 @@ The safe architecture remains: Core proposes; Guardian decides; Executor perform
 
 See `docs/RESUMPTION_AND_GEMINI_API_FEASIBILITY_2026-12-30.md`. Official Google documentation lists free standard input/output token pricing for selected Gemini models, but the current Additional Terms also require API users to be 18+ and restrict use to professional/business purposes rather than consumer use. Unpaid-service inputs/outputs may be used to improve Google products and may be reviewed by humans; sensitive/confidential/personal data must not be submitted. Because JARVIS is a personal desktop assistant, Gemini Developer API use is not cleared by this research. No API key was created or used, and no API integration is approved in this checkpoint.
 
-## Immediate next work order
+## Dormant engineering backlog (not current authorization)
 
 1. Reconcile source and CI at the exact current branch tip before implementation.
 2. Perform a line-referenced static review of Guardian service, IPC, identity, storage, recovery and supervisor modules.
@@ -82,4 +83,4 @@ See `docs/RESUMPTION_AND_GEMINI_API_FEASIBILITY_2026-12-30.md`. Official Google 
 
 ## Change and test record
 
-This resumption record is documentation only. No production code was changed and no tests were run for this record. Hosted CI references above are historical evidence from their cited commit, not tests performed during this checkpoint.
+This resumption record is documentation only. No production code was changed and no tests were run for this housekeeping record. Hosted CI references above are historical evidence from their cited commit, not tests performed during this checkpoint.
