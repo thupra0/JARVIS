@@ -76,7 +76,7 @@ class ReconciliationChallenge:
           "outcome": self.outcome.value, "reason_code": self.reason_code,
           "journal_revision": self.journal_revision}
         raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("ascii")
-        return hashlib.sha256(b"JARVIS-ACTION-RECONCILIATION-v1\\0" + raw).hexdigest()
+        return hashlib.sha256(b"JARVIS-ACTION-RECONCILIATION-v1\0" + raw).hexdigest()
 
 @dataclass(frozen=True, slots=True)
 class HumanAuthorizationResult:
@@ -157,6 +157,8 @@ class ReferenceActionReconciliationJournal:
         snap = self.snapshot()
         if any(a.key == action.key for a in snap.pending_actions):
             raise ValueError("action already pending")
+        if any(prior.action.key == action.key for prior in snap.events):
+            raise ValueError("action key has already appeared in immutable history")
         return self.append(expected_revision=snap.revision, event=JournalEvent(
             snap.revision + 1, JournalEventType.ACTION_STARTED, action, None, "ACTION_START_DURABLY_RECORDED"))
     def append(self, *, expected_revision, event):
@@ -201,7 +203,11 @@ class GuardianActionReconciler:
             if action is None:
                 return ReconciliationResult(ReconciliationResultCode.NOT_PENDING, action_key, snap.revision)
             challenge = ReconciliationChallenge(action, outcome, reason_code, snap.revision)
-            auth = self._authorizer.authorize(challenge)
+            try:
+                auth = self._authorizer.authorize(challenge)
+            except Exception:
+                # A verifier failure is not a journal conflict.
+                return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key, snap.revision)
             if type(auth) is not HumanAuthorizationResult:
                 return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key, snap.revision)
             current = self._journal.snapshot()
@@ -219,9 +225,16 @@ class GuardianActionReconciler:
             revision = self._journal.append(expected_revision=snap.revision, event=event)
             return ReconciliationResult(ReconciliationResultCode.RECONCILED, action_key, revision)
         except RuntimeError:
-            latest = self._journal.snapshot()
-            return ReconciliationResult(ReconciliationResultCode.STALE_SNAPSHOT, action_key, latest.revision)
+            return self._failure(ReconciliationResultCode.STALE_SNAPSHOT, action_key)
         except Exception:
+            return self._failure(ReconciliationResultCode.UNAVAILABLE, action_key)
+
+    def _failure(self, code, action_key):
+        """Report a failure even when the journal itself cannot be read."""
+        try:
             latest = self._journal.snapshot()
-            return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key,
-                latest.revision if type(latest) is JournalSnapshot else 0)
+        except Exception:
+            latest = None
+        if type(latest) is not JournalSnapshot:
+            return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key, 0)
+        return ReconciliationResult(code, action_key, latest.revision)

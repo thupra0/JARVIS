@@ -80,6 +80,17 @@ class ReconciliationTests(unittest.TestCase):
         self.run_reconcile()
         with self.assertRaises(ValueError):
             self.journal.record_started(self.action)
+    def test_authorizer_failure_is_unavailable_not_stale(self):
+        def fail():
+            raise RuntimeError("verifier offline")
+        self.auth.mutate = fail
+        self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.UNAVAILABLE)
+        self.assertEqual(self.journal.snapshot().pending_actions, (self.action,))
+    def test_unreadable_journal_returns_unavailable(self):
+        def fail():
+            raise OSError("storage unavailable")
+        self.journal.snapshot = fail
+        self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.UNAVAILABLE)
 
 if __name__ == "__main__":
     unittest.main()
