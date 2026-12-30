@@ -68,7 +68,7 @@ Resume uses a two-phase peer handoff over the authenticated duplex channel: Guar
 - Executor starts with its local action gate closed. FREEZE is monotonic by runtime ID and epoch, RESUME must name the exact prior frozen epoch, reused control request IDs with changed content are rejected, and DISENGAGED cannot return to RUNNING.
 - The Guardian's one-use action capability and `ACTION_STARTED` boundary remain authoritative. The Executor local gate is additional defense; it does not replace Guardian authorization.
 - FREEZE prevents new/queued Executor handler entry, but does not claim to terminate an already-entered handler. Guardian tracks in-flight work and must not resume until terminal completion or explicit recovery. No forced cancellation or rollback is implied.
-- Known gap (noted 2026-12-31): loss of the Guardian connection closes the channel but does not signal in-flight Executor handlers, so a running handler's next checkpoint still passes. New dispatches are denied. See `NEXT_ACTIONS.md`.
+- Loss of the Guardian connection now signals cooperative cancellation to in-flight Executor handlers (commit `6e29841`). It does not preempt non-cooperative code, and native acceptance remains open.
 - The current protocol and CI tests use fake/in-memory channel callbacks for end-to-end composition. They do not prove real SCM service startup, Session 0 ↔ interactive-session transport, installed-service DACLs, logon-SID endpoint scoping, key provisioning/rotation/revocation, sustained flood resistance, endpoint-squatting resistance or emergency responsiveness under load.
 ### Crash behaviour and persistence
 
