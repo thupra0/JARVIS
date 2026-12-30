@@ -166,8 +166,12 @@ class ReferenceActionReconciliationJournal:
             raise RuntimeError("journal revision conflict")
         pending = {a.key: a for a in self.snapshot().pending_actions}
         if event.event_type is JournalEventType.ACTION_STARTED:
-            if event.action.key in pending:
-                raise RuntimeError("duplicate pending action")
+            if any(
+                prior.event_type is JournalEventType.ACTION_STARTED
+                and prior.action.key == event.action.key
+                for prior in self._events
+            ):
+                raise RuntimeError("action key has already appeared in immutable history")
         elif pending.get(event.action.key) != event.action:
             raise RuntimeError("action is no longer pending")
         self._events.append(event)
