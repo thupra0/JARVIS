@@ -102,6 +102,8 @@ class GuardianBoundExecutor:
         self._control_epoch: int | None = None
         self._control_seen: dict[str, tuple[tuple[object, ...], bool, str]] = {}
         self._current: _DispatchExchange | None = None
+        self._connection_watch_stop = threading.Event()
+        self._connection_watch_thread: threading.Thread | None = None
         guarded_handlers = {
             operation_id: self._guard_handler(handler)
             for operation_id, handler in handlers.items()
@@ -115,6 +117,7 @@ class GuardianBoundExecutor:
             burst_capacity=burst_capacity,
         )
         self._client.set_control_handler(self._handle_guardian_control)
+        self._start_connection_watch_if_connected()
 
     @property
     def connected(self) -> bool:
@@ -122,11 +125,59 @@ class GuardianBoundExecutor:
 
     def connect(self) -> None:
         self._client.connect()
+        self._start_connection_watch_if_connected()
 
     def close(self) -> None:
+        self._connection_watch_stop.set()
         with self._control_lock:
             self._cancel_active_dispatches_locked()
         self._client.close()
+        watcher = self._connection_watch_thread
+        if watcher is not None and watcher is not threading.current_thread():
+            watcher.join(timeout=1.0)
+
+    def _start_connection_watch_if_connected(self) -> None:
+        if not self._client.connected:
+            return
+        with self._control_lock:
+            if self._connection_watch_stop.is_set():
+                return
+            watcher = self._connection_watch_thread
+            if watcher is not None and watcher.is_alive():
+                return
+            watcher = threading.Thread(
+                target=self._watch_guardian_connection,
+                name="JARVIS-Executor-Guardian-ConnectionWatch",
+                daemon=True,
+            )
+            self._connection_watch_thread = watcher
+            try:
+                watcher.start()
+            except Exception as exc:
+                self._connection_watch_thread = None
+                self._connection_watch_stop.set()
+                self._cancel_active_dispatches_locked()
+                self._client.close()
+                raise RuntimeError("GUARDIAN_CONNECTION_WATCH_START_FAILED") from exc
+
+    def _watch_guardian_connection(self) -> None:
+        while not self._connection_watch_stop.is_set():
+            try:
+                if self._client.wait_closed(timeout=0.1):
+                    if not self._connection_watch_stop.is_set():
+                        with self._control_lock:
+                            if self._control_state != "DISENGAGED":
+                                self._control_state = "FROZEN"
+                            self._cancel_active_dispatches_locked()
+                    return
+            except Exception:
+                if not self._connection_watch_stop.is_set():
+                    with self._control_lock:
+                        if self._control_state != "DISENGAGED":
+                            self._control_state = "FROZEN"
+                        self._cancel_active_dispatches_locked()
+                    self._client.close()
+                return
 
     def dispatch(
         self,
@@ -135,6 +186,7 @@ class GuardianBoundExecutor:
         cancel_event: threading.Event | None = None,
     ) -> DispatchResult:
         """Run one request; the local handler is unreachable before ACTION_STARTED."""
+        self._start_connection_watch_if_connected()
         with self._lock:
             if not self._client.connected:
                 return self._denied_result(proposal, "GUARDIAN_NOT_CONNECTED")
