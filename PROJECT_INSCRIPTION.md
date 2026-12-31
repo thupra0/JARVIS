@@ -2,14 +2,20 @@
 
 A personal prayer included in the JARVIS project documentation. This is a static, non-functional text and does not affect the application, its startup behavior, or any system operations.
 
-**वक्रतुण्ड महाकाय सूर्यकोटि समप्रभ।**
+**Vakratunda Mahakaya, Suryakoti Samaprabha |**
 
-**निर्विघ्नं कुरु मे देव सर्वकार्येषु सर्वदा॥**
+**Nirvighnam Kuru Me Deva, Sarva Karyeshu Sarvada ||**
 
-**maṅgalaṃ bhagavān viṣṇuḥ maṅgalaṃ garuḍadhvajaḥ .**
+*O Lord with the curved trunk and mighty body, shining like ten million suns, please keep all my work free of obstacles, always.*
 
-**maṅgalaṃ puṇḍarīkākṣo maṅgalāya tano hariḥ ..**
+**Mangalam Bhagavan Vishnuh, Mangalam Garudadhvajah |**
 
-**sarasvati namastubhyaṃ varade kāmarūpiṇi |**
+**Mangalam Pundarikaksho, Mangalaya Tano Harih ||**
 
-**vidyārambhaṃ kariṣyāmi siddhir bhavatu me sadā ||**
+*Auspicious is Lord Vishnu, auspicious is the one whose flag bears Garuda, auspicious is the lotus-eyed one; Hari is the home of all that is auspicious.*
+
+**Saraswati Namastubhyam, Varade Kamarupini |**
+
+**Vidyarambham Karishyami, Siddhir Bhavatu Me Sada ||**
+
+*O Saraswati, I bow to you, giver of boons, who takes any form at will. I am about to begin my studies; may I always succeed.*
