@@ -1176,3 +1176,9 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - The first hosted run `52955859214` failed in all 12 matrix jobs because the test proxy intercepted `connection.commit()`, while the repository actually issues SQL `connection.execute("COMMIT")`. The expected injected exception was therefore not raised; this was a test-harness defect, not a production-code assertion failure.
 - Corrected the proxy to intercept the explicit SQL COMMIT statement in test commit `92af72c`. Fresh safety-core run `52956133593` and full-history scan `52956133564` are queued. No passing result is claimed yet.
 - Only `tests/test_guardian_authenticated_sqlite.py` was changed for this task; no production repository code changed. No local tests were run.
+
+### CI correction 2 — Windows SQLite handle cleanup
+
+- The next run `52956133593` reached the injected SQL COMMIT failure as intended, but the test then failed during Windows temporary-directory cleanup: the inspection connection was used in a SQLite context manager, which does not close the connection.
+- Changed the test to close the inspection connection explicitly in `finally`, commit `2bfcf26`.
+- Fresh safety-core and full-history scan runs for `2bfcf26` are pending. No passing result is claimed for the crash-window regression until those runs complete.
