@@ -494,10 +494,21 @@ class ExecutorGuardianClient:
                     },
                     {"ACTION_COMPLETED", "ACTION_DENIED"},
                 )
-                return self._parse_completion_response(
+                parsed = self._parse_completion_response(
                     response, request_id=grant.request_id,
                     operation_id=grant.operation_id, expected_type="ACTION_COMPLETED",
                 )
+                # The acknowledgement must be for the receipt actually sent,
+                # as STARTED must match the grant's epoch and runtime.
+                if type(parsed) is ExecutorGuardianCompletion and (
+                    parsed.status != status
+                    or parsed.output_bytes != len(output)
+                    or parsed.output_sha256 != digest
+                ):
+                    raise ExecutorGuardianClientError(
+                        "GUARDIAN_COMPLETION_BINDING_MISMATCH"
+                    )
+                return parsed
             except Exception as exc:
                 self._close_after_transport_failure()
                 if isinstance(exc, ExecutorGuardianClientError):
