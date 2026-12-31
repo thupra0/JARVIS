@@ -137,3 +137,10 @@ The key and monotonic-anchor interfaces are protocols. The test providers are in
 ## Schema version 3 (2026-12-31)
 
 `guardian_audit` gained nullable `runtime_id` and `canonical_action_digest` columns, set together on action starts only. Versions 1 and 2 are migrated in place without back-filling. See `GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`.
+
+
+## TPM/CNG key custody and anti-rollback feasibility proposal — 2026-12-31
+
+A separate engineering proposal now evaluates a TPM-backed CNG key for wrapping the Guardian integrity key and a TPM 2.0 NV counter as a possible monotonic anchor. It also specifies a prepare/anchor/finalize crash-recovery protocol for the current anchor-before-SQLite-COMMIT availability trade-off.
+
+See [GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md](GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md). This is a feasibility design only: no production provider is selected or implemented. TBS access, application NV-index provisioning/authorization, actual device TPM capabilities, key DACLs, NV endurance and owner-approved Windows 11 acceptance remain open. `OWNER_REVIEW.md` §H records the approval gates. Production actions remain disabled until a trustworthy anchor is established.
