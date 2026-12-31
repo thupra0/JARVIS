@@ -61,6 +61,7 @@ def _validate_database(path: Path) -> None:
     if not path.is_file():
         raise ValueError("Guardian database does not exist")
     connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
     try:
         result = connection.execute("PRAGMA integrity_check").fetchall()
         if result != [("ok",)]:
