@@ -1043,3 +1043,9 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Fixed the model so repeated worker polling cannot reset the STOP_PENDING checkpoint.
 - Hosted safety-core run for final code/test snapshot `6be1c912c4bb04dc64d9dd206cfa220dd61af0944eb038db1c5efaaae77c4a42` is pending as run [52911567770]. Full-history scan [52911567698] is queued. Earlier run [52911495840] is still in progress on the immediately preceding test snapshot; it is not evidence for the final commit.
 - No native SCM APIs, service registration, installation, elevation, DACL changes, owner-laptop tests, protected actions, ERP access or merge to `main` were performed.
+
+
+### Fake SCM model CI correction
+- Hosted run [52911495840](https://github.com/thupra0/JARVIS/actions/runs/52911495840) failed in the full unit suite on the new test `test_startup_progress_advances_checkpoint_only_while_pending`. The test incorrectly expected a second progress report to raise while the service was still `START_PENDING`; the model correctly allowed it.
+- Corrected the test to verify checkpoints advance from 2 to 3 while pending, then verify progress is rejected after `RUNNING`. No production behavior was changed.
+- Corrected snapshot: `f43acda4263a9f626a55714c054190750a7836a2338157c1dd70f443bf1d3dfd`. Hosted safety-core run [52911713450](https://github.com/thupra0/JARVIS/actions/runs/52911713450) is pending; full-history scan [52911713487](https://github.com/thupra0/JARVIS/actions/runs/52911713487) is queued.
