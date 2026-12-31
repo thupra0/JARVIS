@@ -488,3 +488,15 @@ Follow-up: the failed-launch cleanup gap WJA-03 was subsequently fixed by retain
 ## Core and Executor reference review — 2026-12-10
 
 See `docs/CORE_EXECUTOR_STATIC_REVIEW_2026-12-10.md`. The Core task-graph validator and empty-by-default Executor metadata registry are structural reference code only. Hosted Windows run 48526524651 passed 202 tests on Python 3.11, 3.12 and 3.13. The registry has no dispatcher or side effects. Non-read-only operation specs require human approval and cannot use automatic idempotent retry. Residual blockers include operation-specific target canonicalization, Guardian independent policy enforcement, authenticated IPC/role identity, production storage integrity, Windows process integration, cancellation semantics and independent review. The default Guardian assembly remains disabled.
+
+
+## 2026-12-31 — Current repository/security-status reconciliation
+
+The original review above is a historical internal review of an earlier `chatgpt-work` snapshot, not a current full-source or independent audit. For the current remote tree, see `docs/REPOSITORY_AUDIT_2026-12-31.md`, `docs/REQUIREMENTS_TRACEABILITY.md` and `docs/GUARDIAN_READINESS_MATRIX.md`.
+
+- Current reviewed snapshot: `work` at `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`.
+- Hosted safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765) passed 12/12 Windows jobs with 940 full-suite tests per job; full-history secret scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722) passed.
+- Targeted source inspection covered Guardian action reconciliation, authenticated SQLite, named-pipe service/control, Executor Guardian runtime/dispatcher, Core conversation and the fake SCM lifecycle model. This was not a complete line-by-line review of all 101 Python files.
+- Current critical boundaries remain: production SCM/service identity and DACLs, protected key/anti-rollback providers, trusted human-control path, real Session 0-to-interactive-session acceptance, complete process containment, durable action reconciliation, independent human review and owner Windows 11 acceptance.
+- Main is protected by an active ruleset but has zero required approving reviews and no required status checks; `work` is unprotected. Do not claim production release governance is complete.
+- No production service, protected action, real desktop/ERP operation, local Windows 11 test, elevation or machine security setting was changed.

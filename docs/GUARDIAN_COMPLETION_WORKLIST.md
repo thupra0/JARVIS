@@ -1,3 +1,13 @@
+## 2026-12-31 — Current verification baseline (supersedes older baselines below)
+
+- Audited branch/commit: `work` at `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`.
+- Safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765) passed 12/12 Windows jobs, Python 3.11–3.14 × 3, **940 full-suite tests per job**.
+- Full-history secret scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722) passed.
+- The latest fake SCM model requires current durable closed-state evidence and fake cleanup confirmation before reporting STOPPED. It is not a native SCM host.
+- Guardian remains **NOT PRODUCTION-READY**. Protected actions remain disabled.
+
+---
+
 # JARVIS GUARDIAN — Completion Worklist
 
 **Engineering checklist • Scope, remaining work, and completion order**

@@ -1,3 +1,19 @@
+## 2026-12-31 — Repository audit and latest verified checkpoint
+
+**Current audited source/test HEAD:** `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f` on `work`.
+
+- Latest hosted safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765) passed **12/12 Windows jobs** (Python 3.11–3.14 × 3), with **940 full-suite tests per job**. Compileall, focused Guardian/IPC/Executor tests, Windows Job Object harnesses, AppContainer probes and native AppContainer pipe peer probe steps passed.
+- Latest full-history secret scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722) passed on the same commit.
+- Latest code change fixes fake SCM STOPPED reporting: STOPPED now requires a durable closed Guardian state and verified fake cleanup; regressions cover storage failure, stale prior FREEZE after RESUME, and STOP while already DISENGAGED.
+- GitHub API returns 404 for remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30`; the owner-clone `git ls-remote` check for #14 has not been run. Keep issue #14 open pending that exact verification.
+- Main remains unchanged at `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`. Main has an active ruleset, but it requires zero approvals and no status checks; `work` is unprotected.
+- Recursive tree: 177 entries (166 blobs); no duplicate blob hashes, obvious scratch files, generated binaries, caches or tracked log artifacts found. No deletion was justified.
+- Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. No local Windows 11 tests, service installation, elevation, DACL changes, independent review, or main merge occurred.
+
+Full findings: [Repository audit and hygiene report](docs/REPOSITORY_AUDIT_2026-12-31.md).
+
+---
+
 ## 2026-12-31 — Owner-authorized Guardian completion (current status)
 
 **Status: ACTIVE — GUARDIAN COMPLETION ONLY.** The owner authorized autonomous technical work within the existing JARVIS security boundaries. General Core/Executor feature development remains paused until Guardian's remaining production gates are resolved; narrowly necessary Executor peer-boundary work is allowed.

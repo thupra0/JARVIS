@@ -101,3 +101,13 @@ Hosted run [48964900906](https://github.com/thupra0/JARVIS/actions/runs/48964900
 
 - Service now verifies the authoritative state, epoch and runtime ID again after initial peer synchronization; stale or changed state aborts session setup.
 - Regression added for a freeze coordinator reporting success without a corresponding FROZEN state. Hosted Windows run [50614930437](https://github.com/thupra0/JARVIS/actions/runs/50614930437) passed 12/12 jobs, 889 full-suite tests per job; full-history scan [50614930428](https://github.com/thupra0/JARVIS/actions/runs/50614930428) passed.
+
+
+## 2026-12-31 — Latest source and hosted evidence reconciliation
+
+- Audited source/test HEAD: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f` on `work`.
+- Safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765): **12/12 jobs passed**, Python 3.11–3.14 × 3, **940 full-suite tests per job**. Compileall, focused IPC/Guardian/Executor tests, Windows Job Object harnesses, AppContainer identity/process-object probes and native AppContainer pipe peer probe steps passed.
+- Full-history secret scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722) passed.
+- The fake SCM lifecycle/status model and its regression tests now exist. It requires a current durable closed Guardian state and a fake cleanup-success input before SCM STOPPED. It does not call native SCM APIs, install a service, or prove real process cleanup.
+- The latest model review fixed a false STOPPED report after persistence failure, prevented a prior FREEZE from satisfying a later STOP, and covered STOP while already DISENGAGED.
+- **Still NOT PRODUCTION-READY:** no native SCM host/service installation; no production key custody/anti-rollback; no production human-control endpoint or trusted credential UI; no complete durable action reconciliation; no installed Session 0 ↔ interactive-session acceptance; no supervisor integration/creator-death proof; no independent human review or owner Windows 11 acceptance.

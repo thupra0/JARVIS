@@ -4,9 +4,10 @@
 
 **Status: ACTIVE — GUARDIAN COMPLETION ONLY** under the owner's instruction dated 2026-12-31. General Core/Executor feature development remains paused; only narrowly necessary Executor peer-boundary work required for Guardian security is in scope. Historical suspension notes elsewhere in this file are retained as history and are superseded by this status and the top of `NEXT_ACTIONS.md`.
 
-- Active working branch: `work` (renamed from `chatgpt-work` on 2026-12-31). Do not write to the retired `chatgpt-work` branch; it is pending deletion verification.
-- `chatgpt-resume-2026-12-30` was deleted on 2026-12-31.
+- Active working branch: `work` (renamed from `chatgpt-work` on 2026-12-31). GitHub API returns 404 for both retired refs `chatgpt-work` and `chatgpt-resume-2026-12-30`; do not recreate or write to them. Keep issue #14 open until the owner's local `git ls-remote` verification is complete.
 - Budget: ₹0. No billing, paid APIs, subscriptions, hosting or hardware purchases.
+- Latest hosted safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765): 12/12 jobs passed, 940 full-suite tests per job; full-history scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722) passed.
+- Main has an active ruleset but currently requires zero approvals and no status checks; `work` is unprotected. See the 2026-12-31 repository audit.
 - Guardian remains NOT PRODUCTION-READY; default action/operation registries stay empty and protected actions remain disabled.
 - The owner explicitly authorized Gemini AI Studio API use, subject to Google's current eligibility and terms. No API key or request has been created/sent.
 - The Guardian-only completion queue is active; unrelated Core/Executor feature work remains paused.

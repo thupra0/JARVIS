@@ -1,3 +1,17 @@
+## Latest repository verification — 2026-12-31
+
+- Current `work` HEAD: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`.
+- Safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765): **12/12 jobs passed**, Python 3.11–3.14 × 3, **940 full-suite tests per job**.
+- Full-history secret scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722): passed.
+- GitHub API confirms old remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30` return 404. Keep issue #14 open until the owner-clone `git ls-remote` check is completed.
+- The SCM fake lifecycle model is implemented and tested; it is not a native SCM host.
+- Repository hygiene audit: 177 tree entries, 166 blobs, no duplicate blob hashes or confirmed disposable tracked files. No deletion was justified.
+- Main remains unchanged. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+See [docs/REPOSITORY_AUDIT_2026-12-31.md](docs/REPOSITORY_AUDIT_2026-12-31.md) for the full audit.
+
+---
+
 # JARVIS — Next Actions
 
 Last updated: 2026-12-31
@@ -32,8 +46,8 @@ Older sections below are kept as historical record. Where they disagree with thi
 - [ ] Integrate reconciliation with the authenticated Guardian audit chain and controller startup/recovery. The start record now carries the action identity; still needed: typed reconciliation events, durable atomic append, and controller in-memory refresh before production use.
   - Claimed: Claude — typed reconciliation audit events (2026-12-31).
 - [x] Select delegated lifecycle defaults in `DECISIONS.md` §14 and `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md`: Manual start; bounded restart after unexpected failures (5/30/120 seconds, then stop after three attempts per 24-hour reset window); normal DISENGAGED exit does not restart; FREEZE on suspend/hibernate, lock/logoff/disconnect and reassert on resume; unlock/logon never auto-resumes. Design only; no SCM settings or machine state changed.
-- [ ] Complete the non-installing SCM service-host prototype. The callback/worker bridge is implemented in `guardian/service_host_prototype.py` (`12300b1`, `d814d63`) with tests (`d1a09a0`, `3560460`, `412bd96`) and `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md` (`611f9db`). Hosted safety-core runs `52830044216` and `52830545434` passed 12/12 jobs, including 919/920 full-suite tests per job. It is not a native SCM dispatcher or complete host. Next safe step: review durable reconciliation and trusted human-control blockers, then add a fake SCM status/ServiceMain adapter only. No service registration, installation, elevation, or DACL changes are authorized.
-- [x] Add portable fake SCM lifecycle/status model in `guardian/service_status_model.py` with deterministic tests. It models handler-before-status ordering, pending checkpoints, accepted-control states, callback/worker separation, persisted-FREEZE gating, failed-startup cleanup gating and the distinction between SCM STOPPED and Guardian DISENGAGED. It uses no native SCM API and its cleanup flag is test-only, not production evidence. Initial run `52911495840` exposed an incorrect test expectation (the test expected startup progress to fail while still START_PENDING); corrected in `f43acda`. Run `52911713450` on the first corrected test snapshot remains in progress; it will be superseded by the latest code/test snapshot `907afca` after the startup-cleanup guard. Latest safety-core run `52911843077` is pending.
+- [ ] Complete the non-installing SCM service-host prototype. The callback/worker bridge is implemented in `guardian/service_host_prototype.py` (`12300b1`, `d814d63`) with tests (`d1a09a0`, `3560460`, `412bd96`) and `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md` (`611f9db`). Hosted safety-core runs `52830044216` and `52830545434` passed 12/12 jobs, including 919/920 full-suite tests per job. It is not a native SCM dispatcher or complete host. The fake SCM status/ServiceMain model is now implemented and hosted-tested. Next safe work is durable reconciliation integration and the trusted human-control design/implementation boundary. No service registration, installation, elevation, or DACL changes are authorized.
+- [x] Add portable fake SCM lifecycle/status model in `guardian/service_status_model.py` with deterministic tests. It models handler-before-status ordering, pending checkpoints, accepted-control states, callback/worker separation, persisted-FREEZE gating, failed-startup cleanup gating and the distinction between SCM STOPPED and Guardian DISENGAGED. It uses no native SCM API and its cleanup flag is test-only, not production evidence. Initial run `52911495840` exposed an incorrect test expectation (the test expected startup progress to fail while still START_PENDING); corrected in `f43acda`. Those earlier runs were superseded by commit `10f9789c` and safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765), which passed 12/12 jobs with 940 full-suite tests per job.
 - [ ] Specify production key custody, key rotation/recovery, and a genuinely non-rollbackable anti-rollback anchor.
 - [ ] Design and owner-approve real Session 0 Guardian ↔ interactive Executor acceptance; separately approve each native Windows test stage.
 - [ ] Wire process supervision into the production Guardian only after service identity, containment, handle ownership and recovery designs are reviewed.

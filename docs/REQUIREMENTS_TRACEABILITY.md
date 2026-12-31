@@ -1,8 +1,8 @@
 # JARVIS — Requirements-to-Evidence Traceability
 
-Last reviewed: 2026-12-20
+Last reviewed: 2026-12-31
 Branch: `work` (renamed from `chatgpt-work` on 2026-12-31)
-Scope: current tracked source tree on chatgpt-work, including the serialized in-process Guardian controller core and hosted policy/controller CI.
+Scope: current tracked source tree on work at 10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f, including the duplex Guardian/Executor prototype, action reconciliation reference, authenticated SQLite schema-v3 action identity, fake SCM lifecycle model, and latest hosted Windows CI.
 
 This matrix prevents a design statement, a unit test, or a successful CI run from being mistaken for proof of a complete running Guardian. Status terms:
 
@@ -181,8 +181,8 @@ This section supersedes the older governance status notes above where they confl
 | GOV-04 | Requirements map to implementation, tests and evidence | This traceability document plus `docs/GUARDIAN_READINESS_MATRIX.md` and `docs/GUARDIAN_PRODUCTION_GAP_REVIEW_2026-12-19.md`. This addendum refreshes the governance/release-control rows; detailed implementation rows still require ongoing source-level reconciliation. | Maintained; not a claim that every row is production-proven. |
 | GOV-05 | Work occurs on an approved feature/review branch; history is preserved | Changes in this checkpoint are committed only to `chatgpt-work`; no merge, rebase or force-push. | Confirmed for this checkpoint. |
 | GOV-06 | Owner approval precedes any merge to `main` | `PROJECT_RULES.md`, `DECISIONS.md` §6 and repository README contribution policy. No merge was performed. | Policy confirmed; no merge requested or performed. |
-| GOV-07 | Branch protection and required review/CI policies are active before production | GitHub branch API reported `protected: false` for `main` and `chatgpt-work`; all listed branches were unprotected. Repository rulesets endpoint returned an empty list. The branch-protection endpoint returned HTTP 403 (integration lacks administration access). | **OPEN / BLOCKED.** Owner must configure and verify rules in GitHub Settings. Do not claim protection is enabled. |
-| GOV-08 | Full-history secret scan is completed and findings resolved | Added `.github/workflows/secret-scan.yml`, using pinned checkout and Gitleaks action revisions, full-history checkout, read-only repository permission, no PR comments and no report artifact upload. | **PENDING FIRST SUCCESSFUL RUN.** A workflow definition is not scan evidence. Record the run and investigate every finding before release. |
+| GOV-07 | Main protection and required review/CI policies are active before production | GitHub branch API: main protected; active ruleset `JARVIS-main-protection` blocks deletion/non-fast-forward and requires PRs. However, it currently requires **0 approving reviews**, has no required reviewers and no required status checks. `work` is unprotected. | **PARTIAL / OPEN.** Main has a protection ruleset, but required human review and CI gates are not enforced. Owner must decide and configure appropriate approvals/checks; do not treat current settings as production release protection. |
+| GOV-08 | Full-history secret scan is completed and findings resolved | Full-history scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722) passed on `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`. | **LATEST RUN PASSED.** Continue scanning pushes/PRs; investigate findings and revoke/rotate any confirmed live credential. |
 | GOV-09 | No secrets/private or school/ERP data in source or ordinary logs | `.gitignore` excludes environment files and logs; project rules and architecture prohibit secrets and school/ERP data in prompts, source, project files and ordinary logs. Gitleaks will scan Git history for detectable secret patterns. A scanner cannot prove absence of all personal/private data or inspect unprovided local runtime logs. | **PARTIAL.** Requires clean full-history scan plus manual review of any data/log sources used for release. |
 | GOV-10 | Exact release commit and dependency versions are recorded | CI workflows pin GitHub Actions by immutable commit SHA; `PROJECT_RULES.md` now requires release-candidate commit and dependency/tool version records. No production release candidate currently exists. | Policy in place; release record is not yet applicable. |
 | GOV-11 | Rollback plan and verified release-configuration backup exist | No production installer, production service configuration or release candidate currently exists. | **NOT YET APPLICABLE / OPEN BEFORE DEPLOYMENT.** Must be completed and restore-tested before production installation. |
@@ -290,3 +290,13 @@ The authenticated multiplexer and both Windows IPC endpoints use a one-hour abso
 - `CancellationMode.SAFE_POINT` is now consumed by `InProcessDispatcher`; trusted handlers must call `ExecutionContext.safe_point()` using a declared ID, at least once, and within the declared interval. Invalid/missing/suppressed violations are rejected; late intervals produce timeout.
 - Hosted Windows run [50595551588](https://github.com/thupra0/JARVIS/actions/runs/50595551588) passed 12/12 jobs, Python 3.11–3.14 × 3, **832 full-suite tests per job**, including the five new safe-point runtime tests and compileall.
 - This is cooperative instrumentation, not hard preemption. It cannot interrupt a blocked or malicious handler and does not prove rollback or zero side effects. The default registry remains empty; no real operation is enabled.
+
+## 2026-12-31 — Current branch, SCM model and CI reconciliation
+
+- Audited branch/commit: `work` at `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`.
+- Hosted safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765) passed **12/12 Windows jobs**, Python 3.11–3.14 × 3, with **940 full-suite tests per job**. Compileall, focused Guardian/IPC/Executor tests, Job Object harnesses and AppContainer probes passed.
+- Full-history secret scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722) passed on the same commit.
+- The fake SCM lifecycle model now requires the controller's current closed-state durability check plus a fake cleanup-success input before reporting SCM STOPPED. This is a test model, not native SCM or trusted process-cleanup evidence.
+- New schema-v3 action-start identity (runtime ID and canonical action digest) is authenticated by the audit MAC; legacy v1/v2 rows remain preserved. The in-memory reconciliation journal is still not integrated into authenticated SQLite/controller recovery.
+- Current production gaps remain: native installed SCM service, production identity/key provisioning, protected human-control channel, Session 0 ↔ interactive-session acceptance, complete process containment, durable terminal reconciliation, anti-rollback provider, independent human review and owner Windows 11 acceptance.
+- Main has an active protection ruleset but currently requires zero approvals and no status checks; `work` is unprotected. See `docs/REPOSITORY_AUDIT_2026-12-31.md`.
