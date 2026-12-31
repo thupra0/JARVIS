@@ -1,6 +1,6 @@
 # Non-installing Guardian service-control bridge prototype
 
-Status: portable Python callback/worker bridge prototype only. This is not a Windows SCM service host and is not installable.
+Status: portable Python callback/worker model plus an isolated native Windows SCM service-shell prototype. Neither is the production Guardian host; no service is installed and no production Guardian composition exists.
 
 ## Purpose
 
@@ -85,3 +85,29 @@ The prototype now includes `GuardianServiceWorkerRetryPolicy` and the read-only 
 - Do not advance SCM checkpoints just because a retry timer elapsed. Report progress only when a real lifecycle/persistence stage advances.
 
 This is a deterministic scheduling policy model, not a native worker, timer service or production retry guarantee.
+
+## Native Windows SCM shell prototype — 2026-12-31
+
+Source: \`tools/windows_service_host/guardian_scm_host.c\`.
+
+This is a deliberately isolated native service-shell probe. It exercises the Windows SCM entry-point and callback ABI without wiring the production Guardian controller into the service process.
+
+Implemented boundary:
+- \`wmain\` calls \`StartServiceCtrlDispatcherW\`; \`ServiceMain\` registers \`RegisterServiceCtrlHandlerExW\` before the first \`START_PENDING\` report.
+- The native \`HandlerEx\` uses interlocked latch updates, \`SetEvent\`, and \`SetServiceStatus\`. It does not call Python, take application locks, allocate memory, perform persistence or IPC, wait for a worker, or perform cleanup.
+- Accepted STOP/SHUTDOWN set the one-way stop and FREEZE latches, wake the worker, and report \`SERVICE_STOP_PENDING\` before returning.
+- Power suspend/resume and session lock/logoff/disconnect/unlock/logon signal FREEZE. Unlock/logon never authorize RESUME. PRESHUTDOWN is not advertised or accepted.
+- The worker observes the native event on its own thread. A finalization latch suppresses late callback status writes before the service shell reports its own \`SERVICE_STOPPED\` state.
+- The \`JARVIS_SCM_HOST_SELF_TEST\` build exercises callback latches, event delivery, worker handoff, STOP/SHUTDOWN status ordering, read-only INTERROGATE, rejected PRESHUTDOWN, and a simulated status-report failure.
+
+**Critical limitation:** this shell's worker only records that a native signal arrived. It does not call \`GuardianController.freeze()\`, persist Guardian state, notify Executor, supervise processes, reconcile actions, or provide terminal cleanup evidence. Its \`SERVICE_STOPPED\` means only that this isolated probe worker exited; it is not Guardian DISENGAGED and is not production shutdown evidence.
+
+The safety-core workflow now compiles both the SCM shell and its self-test with the hosted Windows MSVC toolchain, then runs the self-test executable. The result must be checked against the exact commit before it is reported as passing. This hosted build/test does not exercise a live SCM registration.
+
+Still excluded:
+- installing/registering the service, changing service configuration or DACLs, creating a service account, elevation, maintenance principal, installer or recovery actions;
+- production Guardian composition, persistence/key/anti-rollback providers, authenticated IPC, human-control channel, Executor session launcher, Job Object supervision or action registry;
+- native service installation, Session 0 ↔ interactive-session acceptance, owner-machine testing, or independent security review.
+
+The shell is a compile/testable ABI prototype only. Do not install it or wire it into a release composition root. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
