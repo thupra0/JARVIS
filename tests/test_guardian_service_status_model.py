@@ -72,11 +72,56 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertIs(still_pending.state, ScmServiceState.STOP_PENDING)
         self.assertEqual(still_pending.checkpoint, pending.checkpoint + 1)
 
+        # Cleanup alone is insufficient while Guardian's current closed state
+        # is not durably recorded.
+        closure_pending = self.model.complete_failed_startup_cleanup(
+            cleanup_verified=True
+        )
+        self.assertIs(closure_pending.state, ScmServiceState.STOP_PENDING)
+        self.assertEqual(closure_pending.checkpoint, still_pending.checkpoint + 1)
+
+        self.controller.freeze()
         stopped = self.model.complete_failed_startup_cleanup(
             cleanup_verified=True
         )
         self.assertIs(stopped.state, ScmServiceState.STOPPED)
         self.assertEqual(stopped.win32_exit_code, 123)
+
+    def test_failed_startup_with_verified_cleanup_still_requires_durable_closure(self):
+        self.model.service_main_enter()
+        pending = self.model.complete_startup(
+            success=False, error_code=123, cleanup_verified=True
+        )
+        self.assertIs(pending.state, ScmServiceState.STOP_PENDING)
+        self.assertEqual(pending.checkpoint, 1)
+        self.assertEqual(pending.controls_accepted, frozenset())
+
+        self.controller.freeze()
+        stopped = self.model.complete_failed_startup_cleanup(
+            cleanup_verified=True
+        )
+        self.assertIs(stopped.state, ScmServiceState.STOPPED)
+        self.assertEqual(stopped.win32_exit_code, 123)
+
+    def test_failed_startup_closure_check_exception_fails_closed(self):
+        self.model.service_main_enter()
+        original_check = self.bridge.closed_state_is_durable
+
+        def fail_check():
+            raise OSError("simulated Guardian durability check failure")
+
+        self.bridge.closed_state_is_durable = fail_check
+        pending = self.model.complete_startup(
+            success=False, error_code=123, cleanup_verified=True
+        )
+        self.assertIs(pending.state, ScmServiceState.STOP_PENDING)
+
+        self.bridge.closed_state_is_durable = original_check
+        self.controller.freeze()
+        stopped = self.model.complete_failed_startup_cleanup(
+            cleanup_verified=True
+        )
+        self.assertIs(stopped.state, ScmServiceState.STOPPED)
 
     def test_failed_startup_cannot_use_generic_stop_completion(self):
         self.model.service_main_enter()
