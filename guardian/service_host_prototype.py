@@ -80,12 +80,13 @@ class GuardianServiceWorkerRetryPolicy:
 
 
 class GuardianServiceControlBridge:
-    """Translate a narrow set of SCM/power/session events into emergency FREEZE.
+    """Python-only model of SCM/power/session callback intent.
 
-    The bridge is deliberately not a service host. A future native callback
-    may call handle_control(), then the service's coordinator thread waits for
-    work and calls process_pending(). No callback may perform persistence,
-    IPC, process termination, joins, or human authentication.
+    This bridge uses Python locks and threading.Event and is not guaranteed
+    non-blocking. Do not call handle_control() directly from a native
+    HandlerEx callback. A native handler must use lock-free/atomic signaling,
+    report STOP_PENDING through SetServiceStatus for accepted stop controls,
+    and return; the coordinator worker performs durable FREEZE and cleanup.
     """
 
     _FREEZE_CONTROLS = frozenset({
@@ -111,7 +112,7 @@ class GuardianServiceControlBridge:
         self._shutdown_requested = False
 
     def handle_control(self, control: GuardianServiceControl) -> ServiceControlResult:
-        """Fast callback path: signal only, set flags, wake worker, return."""
+        """Python callback simulation; not a native HandlerEx-safe implementation."""
         if type(control) is not GuardianServiceControl:
             return ServiceControlResult(
                 ServiceControlDisposition.INVALID_CONTROL,

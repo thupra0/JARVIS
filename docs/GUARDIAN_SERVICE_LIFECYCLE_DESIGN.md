@@ -96,8 +96,8 @@ The SCM callback must be short and non-blocking. It must not perform SQLite work
 
 On receipt:
 
-1. In the control callback, call `GuardianController.signal_emergency_freeze()`. It increments the emergency generation and sets the action-gate latch under the dedicated short-lived emergency-signal lock; it does not acquire the controller state lock, persist state, notify peers, or perform IPC. `freeze()` must not be called there: it takes the controller state lock and writes to storage. The service shutdown coordinator must subsequently invoke the normal `freeze()` path on its worker thread to persist FROZEN and notify peers. This primitive is implemented and unit-tested, but is not yet wired to an SCM callback.
-2. For an accepted STOP, report `SERVICE_STOP_PENDING` through `SetServiceStatus` before returning from the handler. Keep this status call short; do not perform persistence, peer notification, process cleanup or joins in the callback. Microsoft requires a service to report a state change caused by a control request, and specifically describes reporting STOP_PENDING before the handler returns.
+1. The native HandlerEx must close the action-admission gate using a lock-free atomic signal (for example, an interlocked latch) and wake the coordinator with a nonblocking event signal. It must not call the Python `GuardianController.signal_emergency_freeze()` method directly: that reference method uses a Python lock, as does the bridge bookkeeping, and is not proven safe for a native callback. The exact native atomic-to-admission-gate integration remains unimplemented. `freeze()` must not be called in the handler: it takes the controller state lock and writes to storage. The service shutdown coordinator must invoke the normal `freeze()` path on its worker thread to persist FROZEN and notify peers.
+2. For an accepted STOP or SHUTDOWN, report `SERVICE_STOP_PENDING` through `SetServiceStatus` before returning from the handler. Keep this status call short; do not perform persistence, peer notification, process cleanup or joins in the callback. Microsoft requires a service to report a state change caused by a control request, and specifically describes reporting STOP_PENDING before the handler returns.
 3. Set a dedicated service-stop signal and return promptly from the control callback.
 4. The shutdown coordinator, on its own thread, invokes Guardian's FREEZE path before waiting for any peer. It must not call the normal DISENGAGE transition, forge the typed phrase, or fabricate a Windows Hello assertion. The exact interaction between a service stop and the existing FREEZE notification coordinator must be tested.
 5. Revoke unused grants and stop new/queued Executor work. Already-STARTED work remains in-flight/outcome-unknown until trusted operation-specific evidence resolves it (see "Reconciliation of unresolved actions"). The Executor must also signal cancellation to in-flight dispatches when it loses the Guardian connection; the reference runtime does this cooperatively since `6e29841`, and native acceptance remains open.
@@ -114,7 +114,7 @@ Return the current SCM status without changing Guardian state.
 
 ### SERVICE_CONTROL_SHUTDOWN
 
-If accepted, set the emergency signal, persist FROZEN, revoke grants and exit. Do not run the 15-second cooperative drain here: Microsoft documents about 20 seconds by default for service cleanup at shutdown, which the 15-second drain plus 5-second evidence window would use in full. Do not assume there is time to prove worker termination or external resource release. Startup after interruption remains FROZEN/recovery-only.
+If accepted, the short handler sets the emergency signal and reports `SERVICE_STOP_PENDING` before returning. The worker persists FROZEN, revokes grants and coordinates exit. Do not run the 15-second cooperative drain here: Microsoft documents about 20 seconds by default for service cleanup at shutdown, which the 15-second drain plus 5-second evidence window would use in full. Do not assume there is time to prove worker termination or external resource release. Startup after interruption remains FROZEN/recovery-only.
 
 ### SERVICE_CONTROL_PRESHUTDOWN
 
@@ -126,7 +126,7 @@ Do not map SCM PAUSE/CONTINUE to Guardian FREEZE/RESUME. Guardian FREEZE/RESUME 
 
 ### Power and session events
 
-Accept `SERVICE_ACCEPT_POWEREVENT` and `SERVICE_ACCEPT_SESSIONCHANGE`. Signal FREEZE on suspend/hibernate, session lock, logoff or session disconnect; reassert FREEZE on resume. Unlock, logon or reconnect never automatically resumes automation. The handler only sets the emergency signal and wakes the coordinator; persistence and peer notification run on the worker thread. These are selected design defaults, not tested native event subscriptions.
+Accept `SERVICE_ACCEPT_POWEREVENT` and `SERVICE_ACCEPT_SESSIONCHANGE`. Signal FREEZE on suspend/hibernate, session lock, logoff or session disconnect; reassert FREEZE on resume. Unlock, logon or reconnect never automatically resumes automation. The native handler only sets a lock-free emergency signal and wakes the coordinator; it does not acquire Python/application locks. Persistence and peer notification run on the worker thread. The current Python prototype uses locks and is not a native HandlerEx implementation. These are selected design defaults, not tested native event subscriptions.
 
 With Fast Startup, which Windows enables by default, shutting down logs off users but saves Session 0 to disk. A later power-on may therefore restore the same Guardian process instead of starting a new one, so "FROZEN after restart" cannot rest on process start alone. A new Executor session already forces FREEZE, but the design must not rely only on that.
 

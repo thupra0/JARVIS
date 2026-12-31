@@ -17,15 +17,17 @@ The bridge is deliberately limited to:
 
 | Event | Callback action | Worker action |
 |---|---|---|
-| STOP | signal FREEZE; record stop request; wake | persist/notify FROZEN; later host owns cleanup and final SCM status |
-| SHUTDOWN | signal FREEZE; record shutdown request; wake | persist/notify FROZEN; no long PRESHUTDOWN drain |
+| STOP | signal FREEZE; record stop request; wake; report STOP_PENDING before handler returns | persist/notify FROZEN; later host owns cleanup and final SCM status |
+| SHUTDOWN | signal FREEZE; record shutdown request; wake; report STOP_PENDING before handler returns | persist/notify FROZEN; no long PRESHUTDOWN drain |
 | POWER_SUSPEND / POWER_RESUME | signal FREEZE; wake | persist/notify FROZEN |
 | SESSION_LOCK / LOGOFF / DISCONNECT | signal FREEZE; wake | persist/notify FROZEN |
 | SESSION_UNLOCK / LOGON | reassert FREEZE; wake | persist/notify FROZEN; never auto-resume |
 | INTERROGATE | read-only accepted result | none |
 | PRESHUTDOWN | not accepted | none |
 
-The callback calls only signal_emergency_freeze(), takes the bridge's short in-process lock to set flags, and sets a threading.Event. It does not call freeze(), write SQLite, wait for IPC, terminate processes, join threads, or authenticate a human.
+The Python model calls signal_emergency_freeze(), takes the bridge's in-process lock to set flags, and sets a threading.Event. For accepted STOP/SHUTDOWN, the fake lifecycle layer reports STOP_PENDING before the modeled handler returns. It does not call freeze(), write SQLite, wait for IPC, terminate processes, join threads, or authenticate a human.
+
+**Native callback limitation:** this Python path uses locks (including the controller's emergency-signal lock) and is not guaranteed non-blocking. Microsoft instructs HandlerEx callbacks to avoid potentially blocking operations such as taking locks. Do not call this Python `handle_control()` directly from a native HandlerEx callback. A native adapter must use lock-free/atomic signaling (for example, an interlocked latch plus a wake event), report STOP_PENDING with `SetServiceStatus` after accepted STOP/SHUTDOWN, and return promptly. The worker performs durable FREEZE and cleanup. The Python tests do not establish native callback responsiveness or lock-free behavior.
 
 process_pending() must be called by the service coordinator/worker thread. It invokes freeze() and returns the captured STOP/SHUTDOWN intent. It does not claim that peer notification, process cleanup, worker termination, or action reconciliation succeeded. A future host must not report SERVICE_STOPPED until its separately reviewed cleanup/evidence contract is satisfied.
 
