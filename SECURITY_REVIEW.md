@@ -500,3 +500,29 @@ The original review above is a historical internal review of an earlier `chatgpt
 - Current critical boundaries remain: production SCM/service identity and DACLs, protected key/anti-rollback providers, trusted human-control path, real Session 0-to-interactive-session acceptance, complete process containment, durable action reconciliation, independent human review and owner Windows 11 acceptance.
 - Main is protected by an active ruleset but has zero required approving reviews and no required status checks; `work` is unprotected. Do not claim production release governance is complete.
 - No production service, protected action, real desktop/ERP operation, local Windows 11 test, elevation or machine security setting was changed.
+
+## 2026-12-31 — ChatGPT static review: Guardian storage, capabilities, controller and Windows supervisor
+
+**Review type:** internal source-level review of the current `work` branch. This is not an independent external review, a live Windows runtime test, or a same-user attacker acceptance test.
+
+**Files reviewed:** `guardian/sqlite_repository.py`, `guardian/authenticated_sqlite.py`, `guardian/sqlite_backup.py`, `guardian/capabilities.py`, `guardian/controller.py`, `guardian/action_reconciliation.py`, `guardian/windows_job.py`, `guardian/windows_identity.py`, and their focused tests.
+
+### Findings and changes
+
+1. **Executable SQLite schema objects could mutate trusted rows during Guardian writes.** A user-added trigger on `guardian_state` or `guardian_audit` could run during a repository commit. In the authenticated adapter, the subsequent HMAC calculation could authenticate the trigger-modified rows. Added a shared schema-object allowlist, rejecting triggers/views/virtual tables/unexpected objects and type/owner mismatches. Revalidation occurs on reads and under `BEGIN IMMEDIATE` before state/audit writes; the authenticated subclass revalidates under its own write lock. Backup and restore validation now use the same allowlist. Regression tests cover state mutation, audit-start deletion, and trigger-bearing backups/restores.
+2. **Opening an unrelated SQLite database could change its journal mode before identity validation.** Moved the journal-mode change after database identity/schema checks and verify that SQLite actually returns DELETE mode. A WAL database containing an unrelated view is rejected without changing its WAL mode.
+3. **The base repository could open an authenticated database and commit without HMAC/anchor updates.** The base adapter now rejects databases containing `guardian_integrity`; only `AuthenticatedSQLiteGuardianRepository` declares support for that schema. Added a regression test.
+4. **Capability clock failures were not handled consistently.** An unguarded clock read could escape from `issue`/`active_count`, and non-finite readings could create capabilities that never expire. Added finite, non-negative clock validation; clock failure denies issuance and clears outstanding grants. Added exception and NaN regression tests.
+
+### Controller and Windows adapter review
+
+No additional source-level authorization bypass was established in the inspected controller, action-reconciliation contract, Job Object supervisor or AppContainer identity verifier. Existing limitations remain material: interrupted-action reconciliation is not integrated into the controller/durable store; the Job Object creator-death/assignment race still needs its separate proof; native SCM shell is not composed with Guardian; Session 0 IPC, installed service identity/DACL and owner Windows 11 acceptance remain open. The generic same-token supervisor path is not a same-user isolation boundary.
+
+### Verification
+
+- Hosted safety-core run [53015916592](https://github.com/thupra0/JARVIS/actions/runs/53015916592): **12/12 Windows jobs passed** on code commit `7c484408`.
+- The inspected Python 3.11 job passed **981 tests** and **37 native SCM callback self-test assertions**. The backup creation/restore trigger-rejection tests passed.
+- Full-history secret scan [53015916532](https://github.com/thupra0/JARVIS/actions/runs/53015916532) passed on the same code commit.
+
+**Non-claims:** This work does not establish production-grade file ACLs, reparse-point protection, production key custody, an independently protected monotonic anchor, anti-rollback resistance, live SCM behavior, complete process containment, or production readiness. Guardian remains **NOT PRODUCTION-READY** for desktop automation or real ERP access.
+
