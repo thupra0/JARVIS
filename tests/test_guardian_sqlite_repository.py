@@ -468,6 +468,127 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             SQLiteGuardianRepository(other_path)
 
+    def test_unrelated_view_is_rejected_without_changing_wal_mode(self):
+        other_path = Path(self.temp_dir.name) / "other-view.sqlite"
+        connection = sqlite3.connect(other_path)
+        try:
+            mode = connection.execute("PRAGMA journal_mode = WAL").fetchone()[0]
+            self.assertEqual(mode.lower(), "wal")
+            connection.execute("CREATE VIEW unrelated_view AS SELECT 1 AS value")
+            connection.commit()
+        finally:
+            connection.close()
+
+        with self.assertRaisesRegex(ValueError, "unrelated SQLite database"):
+            SQLiteGuardianRepository(other_path)
+
+        connection = sqlite3.connect(other_path)
+        try:
+            mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
+            view = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'unrelated_view'"
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(mode.lower(), "wal")
+        self.assertIsNotNone(view)
+
+    def test_user_defined_state_trigger_is_rejected_before_commit(self):
+        current = self.initialize()
+        connection = sqlite3.connect(self.database_path)
+        try:
+            connection.execute(
+                """
+                CREATE TRIGGER alter_guardian_state AFTER UPDATE ON guardian_state
+                BEGIN
+                    UPDATE guardian_state SET state = 'RUNNING' WHERE singleton = 1;
+                END
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        next_record = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=current.epoch,
+            revision=current.revision + 1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.ACTION_QUEUED,
+            epoch=current.epoch,
+            state=current.state,
+            request_id="trigger-state-test",
+            operation_id="files.read",
+        )
+        with self.assertRaisesRegex(ValueError, "unexpected schema object"):
+            self.repository.commit(
+                expected_revision=current.revision,
+                new_state=next_record,
+                event=event,
+            )
+
+        connection = sqlite3.connect(self.database_path)
+        try:
+            row = connection.execute(
+                "SELECT state, revision FROM guardian_state WHERE singleton = 1"
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(row, ("FROZEN", 0))
+
+    def test_audit_trigger_cannot_erase_an_action_start_during_commit(self):
+        current = self.initialize()
+        connection = sqlite3.connect(self.database_path)
+        try:
+            connection.execute(
+                """
+                CREATE TRIGGER erase_action_start AFTER INSERT ON guardian_audit
+                WHEN NEW.event_type = 'ACTION_START_REQUESTED'
+                BEGIN
+                    DELETE FROM guardian_audit WHERE sequence = NEW.sequence;
+                END
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        next_record = PersistedGuardianState(
+            state=current.state,
+            epoch=current.epoch,
+            revision=current.revision + 1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.ACTION_START_REQUESTED,
+            epoch=current.epoch,
+            state=current.state,
+            request_id="trigger-audit-test",
+            operation_id="files.read",
+            action_epoch=current.epoch,
+        )
+        with self.assertRaisesRegex(ValueError, "unexpected schema object"):
+            self.repository.commit(
+                expected_revision=current.revision,
+                new_state=next_record,
+                event=event,
+            )
+
+        connection = sqlite3.connect(self.database_path)
+        try:
+            row = connection.execute(
+                "SELECT revision FROM guardian_state WHERE singleton = 1"
+            ).fetchone()
+            starts = connection.execute(
+                "SELECT COUNT(*) FROM guardian_audit WHERE event_type = 'ACTION_START_REQUESTED'"
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(row[0], 0)
+        self.assertEqual(starts, 0)
+
     def test_corrupt_database_is_rejected(self):
         corrupt_path = Path(self.temp_dir.name) / "corrupt.sqlite"
         corrupt_path.write_bytes(b"not a sqlite database")
