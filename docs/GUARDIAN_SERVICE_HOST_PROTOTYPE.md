@@ -88,19 +88,19 @@ This is a deterministic scheduling policy model, not a native worker, timer serv
 
 ## Native Windows SCM shell prototype — 2026-12-31
 
-Source: \`tools/windows_service_host/guardian_scm_host.c\`.
+Source: `tools/windows_service_host/guardian_scm_host.c`.
 
 This is a deliberately isolated native service-shell probe. It exercises the Windows SCM entry-point and callback ABI without wiring the production Guardian controller into the service process.
 
 Implemented boundary:
-- \`wmain\` calls \`StartServiceCtrlDispatcherW\`; \`ServiceMain\` registers \`RegisterServiceCtrlHandlerExW\` before the first \`START_PENDING\` report.
-- The native \`HandlerEx\` uses interlocked latch updates, \`SetEvent\`, and \`SetServiceStatus\`. It does not call Python, take application locks, allocate memory, perform persistence or IPC, wait for a worker, or perform cleanup.
-- Accepted STOP/SHUTDOWN set the one-way stop and FREEZE latches, wake the worker, and report \`SERVICE_STOP_PENDING\` before returning.
+- `wmain` calls `StartServiceCtrlDispatcherW`; `ServiceMain` registers `RegisterServiceCtrlHandlerExW` before the first `START_PENDING` report.
+- The native `HandlerEx` uses interlocked latch updates, `SetEvent`, and `SetServiceStatus`. It does not call Python, take application locks, allocate memory, perform persistence or IPC, wait for a worker, or perform cleanup. Accepted STOP/SHUTDOWN returns `NO_ERROR` as required by the HandlerEx contract; signal/status failures are retained for the final service exit status and do not clear the one-way latches. INTERROGATE also returns `NO_ERROR` while recording a failed status refresh.
+- Accepted STOP/SHUTDOWN set the one-way stop and FREEZE latches, wake the worker, and report `SERVICE_STOP_PENDING` before returning.
 - Power suspend/resume and session lock/logoff/disconnect/unlock/logon signal FREEZE. Unlock/logon never authorize RESUME. PRESHUTDOWN is not advertised or accepted.
-- The worker observes the native event on its own thread. A finalization latch suppresses late callback status writes before the service shell reports its own \`SERVICE_STOPPED\` state.
-- The \`JARVIS_SCM_HOST_SELF_TEST\` build exercises callback latches, event delivery, worker handoff, STOP/SHUTDOWN status ordering, read-only INTERROGATE, rejected PRESHUTDOWN, and a simulated status-report failure.
+- The worker observes the native event on its own thread. A finalization latch suppresses late callback status writes before the service shell reports its own `SERVICE_STOPPED` state. If the worker-thread wait fails, the shell remains `SERVICE_STOP_PENDING` and retains its handles rather than claiming that the worker exited.
+- The `JARVIS_SCM_HOST_SELF_TEST` build exercises callback latches, event delivery, worker handoff, STOP/SHUTDOWN status ordering, read-only INTERROGATE, rejected PRESHUTDOWN, and a simulated status-report failure.
 
-**Critical limitation:** this shell's worker only records that a native signal arrived. It does not call \`GuardianController.freeze()\`, persist Guardian state, notify Executor, supervise processes, reconcile actions, or provide terminal cleanup evidence. Its \`SERVICE_STOPPED\` means only that this isolated probe worker exited; it is not Guardian DISENGAGED and is not production shutdown evidence.
+**Critical limitation:** this shell's worker only records that a native signal arrived. It does not call `GuardianController.freeze()`, persist Guardian state, notify Executor, supervise processes, reconcile actions, or provide terminal cleanup evidence. Its `SERVICE_STOPPED` means only that this isolated probe worker exited; it is not Guardian DISENGAGED and is not production shutdown evidence.
 
 The safety-core workflow now compiles both the SCM shell and its self-test with the hosted Windows MSVC toolchain, then runs the self-test executable. The result must be checked against the exact commit before it is reported as passing. This hosted build/test does not exercise a live SCM registration.
 
