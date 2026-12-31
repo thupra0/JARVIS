@@ -2,7 +2,7 @@
 
 - Completed a documented Windows TPM/CNG design proposal: `docs/GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md`.
 - Candidate direction: TPM-backed Microsoft Platform Crypto Provider key to wrap the Guardian HMAC key, plus a TPM 2.0 NV counter for monotonic revision anchoring. This is not a selected or verified production provider.
-- The current authenticated SQLite adapter advances the external anchor before SQLite COMMIT; the proposal defines a prepare/anchor/finalize recovery protocol to reduce crash-induced permanent unavailability without permitting rollback.
+- The current authenticated SQLite adapter advances the external anchor before SQLite COMMIT; the proposal defines an anchor-first pending/finalize protocol. A crash after anchor advancement but before the authenticated pending record is durable remains fail-closed and unavailable. This ordering preserves irreversible DISENGAGING semantics; the anchor is never rolled back.
 - Microsoft documents standard-user TBS access on Windows 8+ and discards TPM owner authorization by default from Windows 10 1607+. TPM index authorization, provisioning authority, exact Windows 11 behavior and NV endurance therefore remain unverified.
 - `OWNER_REVIEW.md` §H records explicit owner gates for read-only device inventory, a disposable NV-index experiment, and production provisioning. None has been run or approved.
 - No TPM writes, key creation, provisioning, owner-auth changes, TBS policy changes, elevation, service installation or owner-machine tests occurred.
