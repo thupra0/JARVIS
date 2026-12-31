@@ -1016,3 +1016,14 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Checked a database written by the previous code still verifies under the new code.
 - Linux, Python 3.13: `python3 -m unittest discover -s tests` ran 893, 8 Windows-only errors, 9 skipped.
 - Reconciliation is still not wired into GuardianController. Nothing was installed or enabled.
+
+
+## 2026-12-31 — ChatGPT review of Claude's Guardian action-start identity change
+
+- **Reviewed snapshot:** `work` at `1b142f6cd36c6bfa7a7833304b4a0d3eb454807cb088fc1b8a83936fa38f15df`.
+- **Review report:** `docs/GUARDIAN_ACTION_START_IDENTITY_REVIEW_2026-12-31.md`.
+- Inspected the schema-v3 diff and the contracts, controller, SQLite repository, authenticated repository, migration/tamper tests, and reconciliation/storage designs.
+- No confirmed defect found in the narrow schema-v3 change. Legacy v2 authenticated MAC preservation, new identity persistence, and tamper/removal rejection have focused tests.
+- Important limit: this records the runtime and digest presented at the start boundary; it does not prove a side effect began. Typed durable reconciliation events, atomic authenticated append/CAS, full-identity startup reconstruction, and trusted human-control/evidence remain open.
+- Hosted safety-core run [52911094056](https://github.com/thupra0/JARVIS/actions/runs/52911094056) passed 12/12 Windows/Python jobs. The inspected job log reports 925 full-suite tests, compileall, Job Object harnesses and hosted AppContainer probes passed. Full-history Gitleaks run [52911094102](https://github.com/thupra0/JARVIS/actions/runs/52911094102) passed.
+- Hosted CI only; no owner-laptop tests, service installation, elevation, DACL changes, protected actions, ERP access, or merge to `main`.
