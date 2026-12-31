@@ -111,3 +111,9 @@ Still excluded:
 
 The shell is a compile/testable ABI prototype only. Do not install it or wire it into a release composition root. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
+## Microsoft API contract references
+
+- [LPHANDLER_FUNCTION_EX](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/nc-winsvc-lphandler_function_ex): the callback is intended to return promptly, should avoid blocking operations such as locks, and returns NO_ERROR for handled STOP/SHUTDOWN and INTERROGATE requests.
+- [SetServiceStatus](https://learn.microsoft.com/en-us/windows/desktop/api/Winsvc/nf-winsvc-setservicestatus): register the control handler before the first status report; report SERVICE_STOPPED once, after cleanup, and do not perform further work after that report.
+- [Service Control Handler Function](https://learn.microsoft.com/en-us/windows/win32/services/service-control-handler-function): accepted STOP transitions to STOP_PENDING or STOPPED, and the callback should return promptly.
+
