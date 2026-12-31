@@ -60,7 +60,7 @@ A separate portable model now exists in `guardian/service_status_model.py`, with
 - The callback delegates only to the signal-only bridge. The worker persists FREEZE and then reports `STOP_PENDING`; callbacks do not report status or perform cleanup.
 - Preserve stop checkpoints across repeated worker polls.
 - Do not report SCM `STOPPED` unless the worker reports that FREEZE persistence succeeded and the fake cleanup input is true. Failed/incomplete cleanup remains `STOP_PENDING`.
-- A failed startup also remains `STOP_PENDING` until a separate fake cleanup result is verified; a failed initializer cannot jump directly to `STOPPED` while partial resources may remain.
+- A failed startup also remains `STOP_PENDING` until `complete_failed_startup_cleanup()` verifies cleanup. Generic `complete_stop()` rejects this state, even if Guardian is durably closed and the fake cleanup flag is true, so it cannot erase the original nonzero startup failure code. A failed initializer cannot bypass its dedicated cleanup path while partial resources may remain.
 - SCM `STOPPED` does not mean Guardian `DISENGAGED`; the model leaves Guardian FROZEN.
 
 The cleanup flag is deliberately a fake test input, not a production evidence provider. This model does not call native SCM APIs, validate callback ABI, install/register a service, change DACLs, create processes, or establish that real workers/descendants have terminated. It is not a production host and must not be wired into a release composition root.
