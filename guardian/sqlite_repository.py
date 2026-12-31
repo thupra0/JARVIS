@@ -26,6 +26,13 @@ from guardian.state import GuardianState
 _SCHEMA_VERSION = 3  # SQLite file schema
 _RECORD_SCHEMA_VERSION = 1  # PersistedGuardianState/AuditEvent row schema
 _APPLICATION_ID = 0x4A415256  # ASCII-like "JARV", identifying this SQLite file.
+_ALLOWED_SCHEMA_OBJECTS = {
+    "guardian_state": ("table", "guardian_state"),
+    "guardian_audit": ("table", "guardian_audit"),
+    "ix_guardian_audit_epoch": ("index", "guardian_audit"),
+    # Present only in AuthenticatedSQLiteGuardianRepository.
+    "guardian_integrity": ("table", "guardian_integrity"),
+}
 
 
 class SQLiteGuardianRepository(GuardianRepository):
@@ -80,29 +87,50 @@ class SQLiteGuardianRepository(GuardianRepository):
             connection.close()
             raise
 
+    @staticmethod
+    def _assert_safe_schema(connection: sqlite3.Connection) -> None:
+        """Reject executable or unknown schema objects before trusted writes.
+
+        SQLite triggers can mutate Guardian state/audit rows during a commit.
+        The authenticated adapter must not HMAC-sign attacker-triggered
+        mutations as if they were the controller's intended update.
+        """
+        rows = connection.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master "
+            "WHERE name NOT LIKE 'sqlite_%'"
+        ).fetchall()
+        for row in rows:
+            expected = _ALLOWED_SCHEMA_OBJECTS.get(row["name"])
+            if expected is None:
+                raise ValueError("Guardian SQLite repository contains an unexpected schema object")
+            if row["type"] != expected[0] or row["tbl_name"] != expected[1]:
+                raise ValueError("Guardian SQLite repository schema object type/owner mismatch")
+            sql = row["sql"] or ""
+            if row["type"] == "table" and sql.lstrip().upper().startswith("CREATE VIRTUAL TABLE"):
+                raise ValueError("Guardian SQLite repository does not permit virtual tables")
+
     def _create_schema(self) -> None:
         connection = self._connect()
         try:
-            connection.execute("PRAGMA journal_mode = DELETE")
             application_id = connection.execute("PRAGMA application_id").fetchone()[0]
             user_version = connection.execute("PRAGMA user_version").fetchone()[0]
-            existing_tables = {
-                row[0]
+            existing_schema_objects = {
+                row["name"]: row["type"]
                 for row in connection.execute(
-                    "SELECT name FROM sqlite_master WHERE type = 'table' "
-                    "AND name NOT LIKE 'sqlite_%'"
+                    "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
                 ).fetchall()
             }
             if application_id not in (0, _APPLICATION_ID):
                 raise ValueError("database belongs to another application")
             if user_version not in (0, 1, 2, _SCHEMA_VERSION):
                 raise ValueError("unsupported Guardian repository schema version")
-            if application_id == 0 and (user_version != 0 or existing_tables):
+            if application_id == 0 and (user_version != 0 or existing_schema_objects):
                 raise ValueError("refusing to adopt a non-empty unrelated SQLite database")
             if application_id == _APPLICATION_ID:
                 required_tables = {"guardian_state", "guardian_audit"}
-                if user_version not in (1, 2, _SCHEMA_VERSION) or not required_tables.issubset(existing_tables):
+                if user_version not in (1, 2, _SCHEMA_VERSION) or not required_tables.issubset(existing_schema_objects):
                     raise ValueError("Guardian SQLite repository schema is incomplete or corrupt")
+                self._assert_safe_schema(connection)
                 audit_columns = {
                     row[1] for row in connection.execute(
                         "PRAGMA table_info(guardian_audit)"
@@ -116,8 +144,16 @@ class SQLiteGuardianRepository(GuardianRepository):
                 if not required_columns.issubset(audit_columns):
                     raise ValueError("Guardian SQLite audit schema is incomplete or corrupt")
 
+            journal_mode = connection.execute(
+                "PRAGMA journal_mode = DELETE"
+            ).fetchone()[0]
+            if type(journal_mode) is not str or journal_mode.lower() != "delete":
+                raise RuntimeError("Guardian SQLite repository could not select rollback-journal mode")
+
             connection.execute("BEGIN IMMEDIATE")
             try:
+                # Re-check under the write lock to close the validation-to-write race.
+                self._assert_safe_schema(connection)
                 if application_id == _APPLICATION_ID and user_version == 1:
                     # Existing v1 rows retain NULL action_epoch and therefore
                     # fall back to their event epoch. Any ambiguous old
@@ -177,6 +213,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                 )
                 connection.execute(f"PRAGMA application_id = {_APPLICATION_ID}")
                 connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+                self._assert_safe_schema(connection)
                 connection.execute("COMMIT")
             except Exception:
                 connection.execute("ROLLBACK")
@@ -216,6 +253,7 @@ class SQLiteGuardianRepository(GuardianRepository):
         )
 
     def _quick_check(self, connection: sqlite3.Connection) -> None:
+        self._assert_safe_schema(connection)
         rows = connection.execute("PRAGMA quick_check").fetchall()
         if len(rows) != 1 or rows[0][0] != "ok":
             raise ValueError("Guardian SQLite repository integrity check failed")
@@ -304,6 +342,7 @@ class SQLiteGuardianRepository(GuardianRepository):
         try:
             connection.execute("BEGIN IMMEDIATE")
             try:
+                self._assert_safe_schema(connection)
                 if connection.execute(
                     "SELECT 1 FROM guardian_state WHERE singleton = 1"
                 ).fetchone():
@@ -359,6 +398,7 @@ class SQLiteGuardianRepository(GuardianRepository):
         try:
             connection.execute("BEGIN IMMEDIATE")
             try:
+                self._assert_safe_schema(connection)
                 row = connection.execute(
                     """
                     SELECT schema_version, state, epoch, revision, runtime_id
