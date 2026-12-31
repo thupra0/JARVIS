@@ -76,6 +76,46 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
             restore_verified_backup(self.backup, self.database)
         self.assertEqual(self.repository.load_state(), self.initial)
 
+    def test_backup_creation_rejects_executable_schema_objects(self):
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute(
+                """
+                CREATE TRIGGER alter_state_on_backup AFTER UPDATE ON guardian_state
+                BEGIN
+                    UPDATE guardian_state SET state = 'RUNNING' WHERE singleton = 1;
+                END
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with self.assertRaisesRegex(ValueError, "unexpected schema object"):
+            create_verified_backup(self.database, self.backup)
+        self.assertFalse(self.backup.exists())
+
+    def test_backup_restore_rejects_executable_schema_objects(self):
+        create_verified_backup(self.database, self.backup)
+        connection = sqlite3.connect(self.backup)
+        try:
+            connection.execute(
+                """
+                CREATE TRIGGER erase_audit_after_insert AFTER INSERT ON guardian_audit
+                BEGIN
+                    DELETE FROM guardian_audit WHERE sequence = NEW.sequence;
+                END
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        before = self.repository.load_state()
+        with self.assertRaisesRegex(ValueError, "unexpected schema object"):
+            restore_verified_backup(self.backup, self.database)
+        self.assertEqual(self.repository.load_state(), before)
+
     def test_backup_path_rejects_reparse_point_parent(self):
         real_lstat = Path.lstat
 
