@@ -419,7 +419,14 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "authenticated metadata exists without Guardian state"):
             repository.initialize_frozen(runtime_id="must-not-adopt-anchor")
-        self.assertIsNone(SQLiteGuardianRepository(empty_database).load_state())
+        inspection = sqlite3.connect(empty_database)
+        try:
+            state_row = inspection.execute(
+                "SELECT 1 FROM guardian_state WHERE singleton = 1"
+            ).fetchone()
+        finally:
+            inspection.close()
+        self.assertIsNone(state_row)
         self.assertEqual(orphan_anchor.checkpoint.counter, 0)
 
 
