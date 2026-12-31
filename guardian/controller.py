@@ -119,8 +119,10 @@ class GuardianController:
         if type(max_queued_actions) is not int or not 0 <= max_queued_actions <= 4096:
             raise ValueError("max_queued_actions must be between 0 and 4096")
 
-        # Lock-free emergency latch: FREEZE closes the observable gate before waiting for state serialization.
+        # Fast Python reference latches. The Event/Lock implementation is not
+        # a native lock-free HandlerEx primitive; native integration is separate.
         self._emergency_freeze_latch = threading.Event()
+        self._service_stop_latch = threading.Event()
         self._emergency_signal_lock = threading.Lock()
         self._freeze_generation = 0
         self._lock = threading.RLock()
@@ -243,7 +245,11 @@ class GuardianController:
     @property
     def action_gate_open(self) -> bool:
         # Never wait behind repository I/O to report an emergency gate closure.
-        if self._emergency_freeze_latch.is_set() or self._state is not GuardianState.RUNNING:
+        if (
+            self._emergency_freeze_latch.is_set()
+            or self._service_stop_latch.is_set()
+            or self._state is not GuardianState.RUNNING
+        ):
             return False
         with self._lock:
             # FREEZE sets the latch before waiting for this lock. Recheck it
@@ -729,17 +735,35 @@ class GuardianController:
             return self._freeze_notification_ready
 
     def signal_emergency_freeze(self) -> None:
-        """Set only the emergency action-gate latch.
+        """Set the Python reference emergency action-gate latch.
 
-        This bounded signal primitive is suitable for an OS/service-control
-        callback: it does not acquire the controller state lock, persist state,
-        notify peers, or perform IPC. The caller must schedule freeze() on a
-        coordinator thread to persist FROZEN and notify peers. This signal
-        alone is not a durable Guardian state transition.
+        This avoids the controller state lock and performs no persistence,
+        peer notification or IPC. It still takes a Python lock and uses
+        threading.Event, so it is not proven non-blocking and must not be
+        called directly from native HandlerEx. A coordinator worker must call
+        freeze() to persist FROZEN and notify peers.
         """
         with self._emergency_signal_lock:
             self._freeze_generation += 1
             self._emergency_freeze_latch.set()
+
+    def signal_service_stop(self) -> None:
+        """Irreversibly latch this controller instance as stopping.
+
+        SCM STOP/SHUTDOWN uses this one-way process-lifetime latch so a later
+        authenticated RESUME cannot reopen the action gate before this service
+        process exits. It also signals emergency FREEZE; durable state and peer
+        notification remain worker-thread work. This Python method is not a
+        native callback-safe primitive.
+        """
+        with self._emergency_signal_lock:
+            self._freeze_generation += 1
+            self._service_stop_latch.set()
+            self._emergency_freeze_latch.set()
+
+    @property
+    def service_stop_requested(self) -> bool:
+        return self._service_stop_latch.is_set()
 
     def closed_state_is_durable(self) -> bool:
         """Report whether storage holds the current, non-RUNNING state.
@@ -910,7 +934,12 @@ class GuardianController:
         """
         with self._emergency_signal_lock:
             resume_freeze_generation = self._freeze_generation
+            service_stop_requested = self._service_stop_latch.is_set()
         with self._lock:
+            if service_stop_requested:
+                return ControllerOperationResult(
+                    False, "SERVICE_STOP_PENDING", self._snapshot_locked()
+                )
             if self._state is not GuardianState.FROZEN:
                 return ControllerOperationResult(
                     False, "RESUME_REQUIRES_FROZEN", self._snapshot_locked()
@@ -1000,6 +1029,10 @@ class GuardianController:
                 )
 
             with self._emergency_signal_lock:
+                if self._service_stop_latch.is_set():
+                    return ControllerOperationResult(
+                        False, "SERVICE_STOP_PENDING", self._snapshot_locked()
+                    )
                 if self._freeze_generation != resume_freeze_generation:
                     return ControllerOperationResult(
                         False, "EMERGENCY_FREEZE_SUPERSEDED_RESUME",
@@ -1025,6 +1058,10 @@ class GuardianController:
 
         notified = self._notify_resume_coordinator(resume_challenge)
         with self._lock:
+            if self._service_stop_latch.is_set():
+                return ControllerOperationResult(
+                    False, "SERVICE_STOP_PENDING", self._snapshot_locked()
+                )
             return ControllerOperationResult(
                 notified.applied, notified.reason_code, self._snapshot_locked()
             )
@@ -1746,6 +1783,7 @@ class GuardianController:
             and not self._startup_recovery_required
             and not self._interrupted_shutdown
             and not self._emergency_freeze_latch.is_set()
+            and not self._service_stop_latch.is_set()
         )
 
     def _snapshot_locked(self) -> GuardianSnapshot:

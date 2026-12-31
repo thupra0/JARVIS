@@ -156,9 +156,12 @@ class GuardianServiceControlBridge:
                 self.shutdown_requested,
             )
 
-        # This is the only Guardian call permitted on the callback path. It
-        # closes the observable action gate without state lock, disk or IPC.
-        self._controller.signal_emergency_freeze()
+        # Python-only callback simulation. STOP/SHUTDOWN set a one-way
+        # process-lifetime stop latch; other events request ordinary FREEZE.
+        if control in (GuardianServiceControl.STOP, GuardianServiceControl.SHUTDOWN):
+            self._controller.signal_service_stop()
+        else:
+            self._controller.signal_emergency_freeze()
         with self._lock:
             self._freeze_pending = True
             if control is GuardianServiceControl.STOP:

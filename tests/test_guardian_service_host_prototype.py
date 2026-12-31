@@ -291,5 +291,66 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         self.assertFalse(self.bridge.freeze_pending)
 
 
+    def test_scm_stop_blocks_resume_after_worker_freeze(self):
+        self.bridge.handle_control(GuardianServiceControl.STOP)
+        self.bridge.process_pending()
+        self.assertTrue(self.controller.service_stop_requested)
+
+        result = self.controller.resume()
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "SERVICE_STOP_PENDING")
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
+    def test_scm_shutdown_blocks_resume_after_worker_freeze(self):
+        self.bridge.handle_control(GuardianServiceControl.SHUTDOWN)
+        self.bridge.process_pending()
+        self.assertTrue(self.controller.service_stop_requested)
+
+        result = self.controller.resume()
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "SERVICE_STOP_PENDING")
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
+        self.assertFalse(self.controller.action_gate_open)
+
+    def test_scm_stop_during_resume_authentication_supersedes_resume(self):
+        self.controller.freeze()
+        auth_started = threading.Event()
+        release_auth = threading.Event()
+        original_verify = self.controller._authorization.verify_resume
+
+        def blocked_verify(challenge, recovery_required=False):
+            auth_started.set()
+            release_auth.wait(2)
+            return original_verify(
+                challenge, recovery_required=recovery_required
+            )
+
+        self.controller._authorization.verify_resume = blocked_verify
+        results = []
+        worker = threading.Thread(target=lambda: results.append(self.controller.resume()))
+        worker.start()
+        self.assertTrue(auth_started.wait(2))
+
+        self.bridge.handle_control(GuardianServiceControl.STOP)
+        release_auth.set()
+        worker.join(2)
+        self.controller._authorization.verify_resume = original_verify
+
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertFalse(results[0].applied)
+        self.assertEqual(results[0].reason_code, "SERVICE_STOP_PENDING")
+        self.assertTrue(self.controller.service_stop_requested)
+        self.assertFalse(self.controller.action_gate_open)
+
+    def test_power_freeze_does_not_set_service_stop_latch(self):
+        self.bridge.handle_control(GuardianServiceControl.POWER_SUSPEND)
+        self.bridge.process_pending()
+        self.assertFalse(self.controller.service_stop_requested)
+        resumed = self.controller.resume()
+        self.assertTrue(resumed.applied)
+
+
 if __name__ == "__main__":
     unittest.main()
