@@ -8,6 +8,7 @@ from guardian.runtime import InMemoryActionRuntimeRegistry
 from guardian.service_host_prototype import (
     GuardianServiceControl,
     GuardianServiceControlBridge,
+    GuardianServiceWorkerRetryPolicy,
     ServiceControlDisposition,
 )
 from guardian.state import GuardianState
@@ -179,6 +180,19 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         self.bridge.process_pending()
         self.assertFalse(self.bridge.wait_for_work(timeout=0))
 
+    def test_worker_retry_policy_uses_capped_exponential_backoff_and_resets(self):
+        policy = GuardianServiceWorkerRetryPolicy()
+
+        self.assertEqual(
+            [policy.record_failure() for _ in range(8)],
+            [1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0, 30.0],
+        )
+        self.assertEqual(policy.consecutive_failures, 8)
+
+        policy.record_durable_success()
+        self.assertEqual(policy.consecutive_failures, 0)
+        self.assertEqual(policy.record_failure(), 1.0)
+
     def test_worker_exception_keeps_freeze_pending_for_bounded_retry(self):
         original_freeze = self.controller.freeze
 
@@ -191,6 +205,7 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "simulated worker failure"):
             self.bridge.process_pending()
+        self.assertTrue(self.bridge.freeze_pending)
         self.assertFalse(self.bridge.wait_for_work(timeout=0))
 
         # A scheduled retry can consume the retained request after recovery.
@@ -198,6 +213,7 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         retry = self.bridge.process_pending()
         self.assertTrue(retry.freeze_result.applied)
         self.assertTrue(self.controller.closed_state_is_durable())
+        self.assertFalse(self.bridge.freeze_pending)
 
     def test_failed_freeze_persistence_keeps_worker_request_pending(self):
         original_commit = self.controller._repository.commit
@@ -212,6 +228,7 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         worker = self.bridge.process_pending()
         self.assertTrue(worker.freeze_result.applied)
         self.assertFalse(self.controller.closed_state_is_durable())
+        self.assertTrue(self.bridge.freeze_pending)
         self.assertFalse(self.bridge.wait_for_work(timeout=0))
 
         # The pending flag survives without leaving the event permanently set,
