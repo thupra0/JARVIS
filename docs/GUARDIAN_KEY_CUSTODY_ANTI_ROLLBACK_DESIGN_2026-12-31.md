@@ -114,7 +114,7 @@ Crash/recovery matrix:
 | Committed N, authenticated pending N+1 | N+1 | Verify pending MAC/digest and finalize N+1 |
 | Committed N, no pending | N+1 | Anchor advanced but pending record is missing/rolled back; fail closed |
 | Committed N+1, no pending | N+1 | Normal verification |
-| Committed N+1, pending N+1 remains | N+1 | Verify that finalized state matches pending, then remove stale pending; otherwise fail closed |
+| Committed N+1, pending N+1 remains | N+1 | Inconsistent with the atomic finalize transaction; fail closed and require review |
 | Pending N+1 while anchor remains N | N | Impossible under this ordering; fail closed rather than discarding it |
 | Database ahead of anchor, anchor behind, anchor greater than expected, missing or unreadable | Any | Fail closed; no reset or automatic reinitialization |
 
