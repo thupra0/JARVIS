@@ -133,7 +133,7 @@ This is a design proposal. It needs crash injection at every boundary, real powe
 - Store a key-version identifier in every authenticated metadata envelope.
 - Create the new TPM wrapping key and new random HMAC key without deleting the old key.
 - Verify the existing database and audit chain with the old key and current anchor before migration.
-- Re-authenticate the complete state/audit history under the new key in a controlled migration, using the same prepare/anchor/finalize protocol. Do not silently reset the anchor or truncate history.
+- Re-authenticate the complete state/audit history under the new key in a controlled migration, using the same anchor-first pending/finalize protocol. Do not silently reset the anchor or truncate history.
 - Create and verify a current authenticated backup. Verify restore against the same anchor.
 - Revoke/delete the old TPM key only after the new key, migrated database and required backups are independently verified.
 - A missing old key, invalid MAC, failed migration or lost anchor stops the process; no automatic replacement key.
@@ -155,7 +155,7 @@ A new TPM cannot prove that a local SQLite file is the latest state from the old
 3. Obtain separate owner approval for a disposable TPM NV-index feasibility experiment. Verify index provisioning authority, `NV_Increment` access from the proposed Guardian service identity, per-index authorization, no-orderly semantics, response parsing, readback and same-user denial. Do not use the production Guardian index.
 4. Independently review the key DACL, service process isolation, TBS abuse/DoS model, NV wear and crash protocol.
 5. Implement the key provider and anchor only if all required capabilities are verified. No software fallback.
-6. Implement prepare/anchor/finalize and crash-injection tests; then run the separately approved Windows 11 acceptance and restore drill.
+6. Implement anchor-first pending/finalize and crash-injection tests; then run the separately approved Windows 11 acceptance and restore drill.
 7. Keep protected actions disabled until independent human security review and owner acceptance.
 
 ## 8. Unresolved gates
@@ -165,7 +165,7 @@ A new TPM cannot prove that a local SQLite file is the latest state from the old
 - Exact TBS command availability and behavior for the proposed service identity; same-user command flooding and TPM denial-of-service behavior.
 - CNG Platform Crypto Provider algorithm, silent-operation and security-descriptor support on the target TPM; verified key DACL and process-memory boundary.
 - Key rotation/recovery and the fate of old backups after TPM loss.
-- Crash consistency and restore proof for every prepare/anchor/finalize boundary.
+- Crash consistency and restore proof for every anchor-first pending/finalize boundary.
 - Independent human security reviewer appointment and owner Windows 11 acceptance.
 
 No TPM command, key creation, provisioning, owner-auth change, TBS policy change, DACL change, service installation or owner-machine test was performed during this design work.
