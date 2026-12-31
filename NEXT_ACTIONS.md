@@ -1,8 +1,8 @@
 ## Latest repository verification — 2026-12-31
 
-- Latest code/test snapshot: `2bfcf268c3a22a12dd7a68aec09dbbf1145fbc427ceeff0e27f385567cdeb229`; includes SCM lifecycle hardening and the authenticated SQLite anchor/COMMIT crash-window regression.
-- Safety-core run [52956282990](https://github.com/thupra0/JARVIS/actions/runs/52956282990): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3. The inspected Python 3.13 job ran **948 full-suite tests**; compileall, Windows Job Object tests and AppContainer probes passed.
-- Full-history secret scan [52956282953](https://github.com/thupra0/JARVIS/actions/runs/52956282953): passed on the code/test snapshot.
+- Latest code/test snapshot: `4ab3121f212abcdcf4bc20e299e07aea284587db4e8fdcbbc63add12c9b77f87`; includes SCM lifecycle hardening and both authenticated SQLite anchor failure-mode regressions.
+- Safety-core run [52956757283](https://github.com/thupra0/JARVIS/actions/runs/52956757283): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3. The inspected Python 3.14 job ran **949 full-suite tests**; compileall, Windows Job Object tests and AppContainer probes passed.
+- Full-history secret scan [52956757256](https://github.com/thupra0/JARVIS/actions/runs/52956757256): passed on the code/test snapshot.
 - GitHub API confirms old remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30` return 404. Keep issue #14 open until the owner-clone `git ls-remote` check is completed.
 - The SCM fake lifecycle model is implemented and hosted-tested; it is not a native SCM host.
 - Repository hygiene audit: 177 tree entries, 166 blobs, no duplicate blob hashes or confirmed disposable tracked files. No deletion was justified.
@@ -56,8 +56,8 @@ Older sections below are kept as historical record. Where they disagree with thi
   - Completed: `docs/GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md`. Candidate only; no provider selected or implemented. `OWNER_REVIEW.md` §H records the separate read-only inventory, disposable NV-index experiment and production-provisioning approval gates.
 - [x] Add a crash-window regression for external anchor advancement followed by SQLite COMMIT failure; prove the database rolls back and the anchor mismatch fails closed.
   - Completed in `tests/test_guardian_authenticated_sqlite.py`, commit `2bfcf26`. Safety-core run [52956282990](https://github.com/thupra0/JARVIS/actions/runs/52956282990) passed 12/12 Windows jobs; inspected Python 3.13 job ran 948 full-suite tests. Full-history scan [52956282953](https://github.com/thupra0/JARVIS/actions/runs/52956282953) passed. This proves the current fail-closed behavior; it does not implement a production TPM provider.
-- [ ] Add a regression for an anchor provider that increments successfully but loses its response; ensure the repository fails closed rather than retrying blindly.
-  - Claimed: ChatGPT — ambiguous monotonic-anchor response regression (2026-12-31).
+- [x] Add a regression for an anchor provider that increments successfully but loses its response; ensure the repository fails closed rather than retrying blindly.
+  - Completed in `tests/test_guardian_authenticated_sqlite.py`, commit `4ab3121`. Safety-core run [52956757283](https://github.com/thupra0/JARVIS/actions/runs/52956757283) passed 12/12 Windows jobs; inspected Python 3.14 job ran 949 full-suite tests. Full-history scan [52956757256](https://github.com/thupra0/JARVIS/actions/runs/52956757256) passed. This verifies fail-closed behavior with the in-memory test anchor only.
 - [ ] Design and owner-approve real Session 0 Guardian ↔ interactive Executor acceptance; separately approve each native Windows test stage.
 - [ ] Wire process supervision into the production Guardian only after service identity, containment, handle ownership and recovery designs are reviewed.
 - [ ] Appoint an independent human security reviewer and complete the zero-unauthorized-side-effect acceptance matrix.
