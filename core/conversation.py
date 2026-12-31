@@ -35,6 +35,14 @@ class ProviderResponseRejected(RuntimeError):
     """The provider returned output outside the plain-text response contract."""
 
 
+def _is_encodable(text: str) -> bool:
+    try:
+        text.encode("utf-8", "strict")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 @dataclass(frozen=True, slots=True)
 class ConversationMessage:
     """One immutable user or assistant text message.
@@ -148,6 +156,8 @@ class ConversationEngine:
             raise ConversationInputRejected("user_text must not be blank")
         if len(user_text) > self._max_user_chars:
             raise ConversationInputRejected("user_text exceeds the configured limit")
+        if not _is_encodable(user_text):
+            raise ConversationInputRejected("user_text is not valid Unicode text")
 
         user_message = ConversationMessage("user", user_text)
         with self._turn_lock:
@@ -225,6 +235,12 @@ class ConversationEngine:
         if len(response) > self._max_response_chars:
             raise ProviderResponseRejected(
                 "provider response exceeds the configured limit"
+            )
+        if not _is_encodable(response):
+            # A lone surrogate (valid in a JSON escape) cannot be UTF-8 encoded.
+            # Committing it would break every later provider call.
+            raise ProviderResponseRejected(
+                "provider response is not valid Unicode text"
             )
 
     @staticmethod
