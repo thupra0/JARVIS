@@ -58,8 +58,10 @@ class CommitFailingConnection:
     def __init__(self, connection):
         self._connection = connection
 
-    def commit(self):
-        raise sqlite3.OperationalError("simulated SQLite COMMIT failure")
+    def execute(self, sql, *args, **kwargs):
+        if type(sql) is str and sql.strip().upper() == "COMMIT":
+            raise sqlite3.OperationalError("simulated SQLite COMMIT failure")
+        return self._connection.execute(sql, *args, **kwargs)
 
     def __getattr__(self, name):
         return getattr(self._connection, name)
