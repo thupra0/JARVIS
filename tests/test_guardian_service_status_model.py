@@ -53,10 +53,30 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
     def test_startup_failure_stops_without_accepting_controls(self):
         self.controller.freeze()
         self.model.service_main_enter()
-        status = self.model.complete_startup(success=False, error_code=123)
+        status = self.model.complete_startup(success=False, error_code=123, cleanup_verified=True)
         self.assertIs(status.state, ScmServiceState.STOPPED)
         self.assertEqual(status.win32_exit_code, 123)
         self.assertEqual(status.controls_accepted, frozenset())
+
+    def test_failed_startup_stays_stop_pending_until_cleanup_is_verified(self):
+        self.model.service_main_enter()
+        pending = self.model.complete_startup(
+            success=False, error_code=123, cleanup_verified=False
+        )
+        self.assertIs(pending.state, ScmServiceState.STOP_PENDING)
+        self.assertEqual(pending.controls_accepted, frozenset())
+
+        still_pending = self.model.complete_failed_startup_cleanup(
+            cleanup_verified=False
+        )
+        self.assertIs(still_pending.state, ScmServiceState.STOP_PENDING)
+        self.assertEqual(still_pending.checkpoint, pending.checkpoint + 1)
+
+        stopped = self.model.complete_failed_startup_cleanup(
+            cleanup_verified=True
+        )
+        self.assertIs(stopped.state, ScmServiceState.STOPPED)
+        self.assertEqual(stopped.win32_exit_code, 123)
 
     def test_controls_are_not_accepted_during_start_pending(self):
         self.model.service_main_enter()
