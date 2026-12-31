@@ -2,7 +2,7 @@
 
 - Static review found that `GuardianServiceControlBridge.process_pending()` consumed the pending FREEZE request before calling the controller. If the durable state commit failed, the controller stayed fail-closed but the bridge cleared its only retry signal.
 - The bridge now retains the pending request when FREEZE raises or the resulting closed state is not durable. It does not leave the wake event set after failure, avoiding a tight loop; a future worker must schedule bounded retries. Regressions: `test_failed_freeze_persistence_keeps_worker_request_pending` and `test_worker_exception_keeps_freeze_pending_for_bounded_retry` (the latter added in `07b5faf`; fresh CI pending).
-- Commits: `19f85c3` (fix), `398fe4d` (test), `38b066c` (prototype documentation). Continuity updates are recorded in the session log.
+- Commits: `19f85c3` (initial fix), `398fe4d` (initial regression), `4e2f4df` (no-spin correction), `a83f5be` (updated persistence regression), `07b5faf` (worker-exception regression), `38b066c` and `177465d` (prototype documentation). Continuity updates are recorded in the session log.
 - Final no-spin source/test safety-core run [52937292750](https://github.com/thupra0/JARVIS/actions/runs/52937292750) passed 12/12 Windows jobs (Python 3.11–3.14 × 3); an inspected job log confirms the new regression and 942 full-suite tests. Full-history secret scan [52937383374](https://github.com/thupra0/JARVIS/actions/runs/52937383374) passed on the final `work` tip. Hosted evidence only. No local/native SCM test, service installation, elevation, DACL change, protected action or main merge occurred.
 - Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
