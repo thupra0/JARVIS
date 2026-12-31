@@ -1182,3 +1182,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - The next run `52956133593` reached the injected SQL COMMIT failure as intended, but the test then failed during Windows temporary-directory cleanup: the inspection connection was used in a SQLite context manager, which does not close the connection.
 - Changed the test to close the inspection connection explicitly in `finally`, commit `2bfcf26`.
 - Fresh safety-core and full-history scan runs for `2bfcf26` are pending. No passing result is claimed for the crash-window regression until those runs complete.
+
+### Final hosted verification — authenticated SQLite anchor/COMMIT crash window
+
+- Safety-core run [52956282990](https://github.com/thupra0/JARVIS/actions/runs/52956282990) passed **12/12 Windows jobs** across Python 3.11–3.14 × 3. The inspected Python 3.13 job ran **948 full-suite tests** and passed, including `test_anchor_advance_then_sqlite_commit_failure_fails_closed`.
+- The same inspected job passed compileall, Windows Job Object supervisor/failure-path tests, AppContainer identity and same-user process-access probes, and the integrated native AppContainer pipe/Job Object launch probe.
+- Full-history scan [52956282953](https://github.com/thupra0/JARVIS/actions/runs/52956282953) passed on the code/test commit `2bfcf26`.
+- The regression demonstrates the current adapter's fail-closed behavior when the external anchor advances but SQLite COMMIT rolls back. It does not implement the future anchor-first pending/finalize design; that remains a proposal awaiting hardware feasibility and owner-approved testing.
