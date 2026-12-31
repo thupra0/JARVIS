@@ -3,7 +3,10 @@ from __future__ import annotations
 import unittest
 
 from guardian.controller import ControllerOperationResult
-from guardian.service_host_prototype import GuardianServiceControl
+from guardian.service_host_prototype import (
+    GuardianServiceControl,
+    ServiceControlDisposition,
+)
 from guardian.state import GuardianState
 from guardian.service_status_model import (
     GuardianScmLifecycleModel,
