@@ -451,8 +451,10 @@ This section supersedes stale checklist statements above where later commits hav
 - [x] Add a consolidated Guardian readiness matrix and reconcile README/status claims.
 
 ### Safe work that can continue without the owner's laptop
-- [ ] Continue static security review of current controller, SQLite repository, capability ledger and Windows adapter; record concrete findings without claiming runtime proof.
-  - Claimed: ChatGPT — static review of `guardian/sqlite_repository.py`, `guardian/authenticated_sqlite.py`, and `guardian/capabilities.py` (2026-12-31). Scope: source-level threat review plus deterministic regression fixes only where contracts are explicit; no storage migration, key provisioning, ACL changes or production wiring.
+- [x] Continue static security review of current controller, SQLite repository, capability ledger and Windows adapter; record concrete findings without claiming runtime proof.
+  - Completed source-level review of `guardian/sqlite_repository.py`, `guardian/authenticated_sqlite.py`, `guardian/sqlite_backup.py`, `guardian/capabilities.py`, `guardian/controller.py`, `guardian/action_reconciliation.py`, `guardian/windows_job.py` and `guardian/windows_identity.py`. Findings/fixes and limitations are recorded in `SECURITY_REVIEW.md` and `SESSION_LOG.md`.
+  - Verification: safety-core run [53015916592](https://github.com/thupra0/JARVIS/actions/runs/53015916592) passed 12/12 Windows jobs on code commit `7c484408`; inspected Python 3.11 run passed 981 tests and 37 native SCM callback self-test assertions. Full-history scan [53015916532](https://github.com/thupra0/JARVIS/actions/runs/53015916532) passed on the same code commit.
+  - This is not an independent review or live same-user attacker acceptance. Production ACLs, key custody/anti-rollback, action-reconciliation integration, Job Object creator-death proof, Session 0 IPC and owner Windows 11 acceptance remain open.
 - [ ] Add deterministic, platform-independent tests only where the contract is fully specified.
 - [ ] Reconcile all continuity docs and requirement evidence against the current source tree.
 - [ ] Prepare an independent red-team review bundle for the current commit, clearly separating source review from runtime testing.
