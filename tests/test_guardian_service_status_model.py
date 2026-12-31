@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import unittest
+
+from guardian.service_host_prototype import GuardianServiceControl
+from guardian.service_status_model import (
+    GuardianScmLifecycleModel,
+    ScmServiceState,
+)
+from tests.test_guardian_service_host_prototype import make_running_controller
+
+
+class GuardianScmLifecycleModelTests(unittest.TestCase):
+    def setUp(self):
+        self.controller = make_running_controller()
+        from guardian.service_host_prototype import GuardianServiceControlBridge
+        self.bridge = GuardianServiceControlBridge(controller=self.controller)
+        self.model = GuardianScmLifecycleModel(bridge=self.bridge)
+
+    def start_running(self):
+        first = self.model.service_main_enter()
+        self.assertIs(first.state, ScmServiceState.START_PENDING)
+        self.assertEqual(first.controls_accepted, frozenset())
+        running = self.model.complete_startup(success=True)
+        self.assertIs(running.state, ScmServiceState.RUNNING)
+        return running
+
+    def test_service_main_registers_handler_before_first_status_report(self):
+        self.assertIsNone(self.model.handler_registered_at_first_report)
+        status = self.model.service_main_enter()
+        self.assertTrue(self.model.handler_registered)
+        self.assertTrue(self.model.handler_registered_at_first_report)
+        self.assertIs(status.state, ScmServiceState.START_PENDING)
+        self.assertEqual(status.checkpoint, 1)
+        self.assertEqual(status.controls_accepted, frozenset())
+
+    def test_startup_progress_advances_checkpoint_only_while_pending(self):
+        self.model.service_main_enter()
+        progress = self.model.report_startup_progress()
+        self.assertEqual(progress.checkpoint, 2)
+        with self.assertRaisesRegex(RuntimeError, "START_PENDING"):
+            self.model.report_startup_progress()
+        self.model.complete_startup(success=True)
+        with self.assertRaisesRegex(RuntimeError, "START_PENDING"):
+            self.model.report_startup_progress()
+
+    def test_startup_failure_stops_without_accepting_controls(self):
+        self.model.service_main_enter()
+        status = self.model.complete_startup(success=False, error_code=123)
+        self.assertIs(status.state, ScmServiceState.STOPPED)
+        self.assertEqual(status.win32_exit_code, 123)
+        self.assertEqual(status.controls_accepted, frozenset())
+        self.assertFalse(self.controller.snapshot().action_gate_open)
+
+    def test_controls_are_not_accepted_during_start_pending(self):
+        self.model.service_main_enter()
+        result = self.model.handle_control(GuardianServiceControl.STOP)
+        self.assertEqual(result.reason_code, "SERVICE_NOT_RUNNING")
+        self.assertFalse(result.worker_woken)
+
+    def test_stop_callback_closes_gate_but_worker_reports_stop_pending(self):
+        self.start_running()
+        before = self.model.status
+        callback = self.model.handle_control(GuardianServiceControl.STOP)
+        self.assertTrue(callback.stop_requested)
+        self.assertIs(self.model.status, before)
+        self.assertFalse(self.controller.snapshot().action_gate_open)
+
+        worker = self.model.process_worker_controls()
+        self.assertIsNotNone(worker.freeze_result)
+        self.assertTrue(worker.freeze_result.applied)
+        self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
+        self.assertIs(self.controller.snapshot().state, self.controller.snapshot().state.FROZEN)
+
+    def test_repeated_worker_poll_does_not_reset_stop_checkpoint(self):
+        self.start_running()
+        self.model.handle_control(GuardianServiceControl.STOP)
+        self.model.process_worker_controls()
+        first = self.model.status
+        self.model.report_stop_progress()
+        advanced = self.model.status
+        self.assertEqual(advanced.checkpoint, first.checkpoint + 1)
+        self.model.process_worker_controls()
+        self.assertIs(self.model.status, advanced)
+
+    def test_stop_cannot_report_stopped_without_persisted_freeze(self):
+        self.start_running()
+        self.model.handle_control(GuardianServiceControl.STOP)
+        # Deliberately skip the worker's durable FREEZE processing.
+        status = self.model.complete_stop(cleanup_verified=True)
+        self.assertIs(status.state, ScmServiceState.STOP_PENDING)
+        self.assertNotEqual(status.win32_exit_code, 0)
+
+    def test_stop_cannot_report_stopped_without_cleanup_evidence(self):
+        self.start_running()
+        self.model.handle_control(GuardianServiceControl.STOP)
+        self.model.process_worker_controls()
+        status = self.model.complete_stop(cleanup_verified=False)
+        self.assertIs(status.state, ScmServiceState.STOP_PENDING)
+        self.assertNotEqual(status.win32_exit_code, 0)
+
+    def test_verified_fake_cleanup_reports_scm_stopped_not_guardian_disengaged(self):
+        self.start_running()
+        self.model.handle_control(GuardianServiceControl.STOP)
+        self.model.process_worker_controls()
+        status = self.model.complete_stop(cleanup_verified=True)
+        self.assertIs(status.state, ScmServiceState.STOPPED)
+        self.assertIs(self.controller.snapshot().state, self.controller.snapshot().state.FROZEN)
+        self.assertFalse(self.controller.snapshot().action_gate_open)
+
+    def test_shutdown_control_uses_same_freeze_then_stop_path(self):
+        self.start_running()
+        callback = self.model.handle_control(GuardianServiceControl.SHUTDOWN)
+        self.assertTrue(callback.shutdown_requested)
+        worker = self.model.process_worker_controls()
+        self.assertTrue(worker.freeze_result.applied)
+        self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
+
+    def test_invalid_lifecycle_calls_fail_closed(self):
+        with self.assertRaises(RuntimeError):
+            self.model.complete_startup(success=True)
+        self.model.service_main_enter()
+        with self.assertRaises(ValueError):
+            self.model.complete_startup(success=False, error_code=0)
+        with self.assertRaises(RuntimeError):
+            self.model.complete_stop(cleanup_verified=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
