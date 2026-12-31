@@ -338,9 +338,10 @@ static void WINAPI GuardianServiceMain(DWORD argc, LPWSTR *argv) {
          * A failed wait does not prove worker termination. Keep the service
          * in STOP_PENDING and retain its handles; never report STOPPED.
          */
+        InterlockedExchange(&g_status_error, (LONG)error);
         (void)ReportStatus(
             SERVICE_STOP_PENDING,
-            error,
+            NO_ERROR,
             0,
             1,
             JARVIS_WAIT_HINT_MS
