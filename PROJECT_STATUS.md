@@ -1,3 +1,14 @@
+## 2026-12-31 — SCM worker retry-policy model verification
+
+- Added the deterministic `GuardianServiceWorkerRetryPolicy` with capped delays of 1, 2, 4, 8, 16 and 30 seconds; later failures remain capped at 30 seconds. The failure count resets only when the future worker explicitly records durable success.
+- The bridge exposes `freeze_pending` so a future worker can retry retained FREEZE work after either a new signal or a bounded timeout. The bridge deliberately does not own a retry loop, timer or SCM status reporting.
+- Code/test commit: `7ff6412c6978febe3bad89a5af04a628831df84c8e90fe7e9ecf6241078c10bf`.
+- Hosted safety-core run [52958243484](https://github.com/thupra0/JARVIS/actions/runs/52958243484) passed **12/12 Windows jobs** across Python 3.11–3.14 × 3. The inspected Python 3.13 job ran **950 full-suite tests** and passed; compileall, Job Object tests and AppContainer probes passed.
+- Full-history scan [52958243470](https://github.com/thupra0/JARVIS/actions/runs/52958243470) passed on the code/test commit. The current `work` tip is `b9ba7d0ef678c35b84d3a012c71592a8d36059a699ac606fdc3dd9509e41fd96`; compare confirms the two later commits changed only `NEXT_ACTIONS.md` and `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`. Latest-tip scan [52958339374](https://github.com/thupra0/JARVIS/actions/runs/52958339374) passed.
+- This remains a deterministic scheduling policy model. No native SCM worker loop, dispatcher, service registration, service DACL, machine configuration, elevation or owner-machine acceptance was performed. Guardian remains **NOT PRODUCTION-READY** and protected actions remain disabled.
+
+---
+
 ## 2026-12-31 — Latest authenticated anchor failure-mode verification
 
 - Added `test_anchor_response_loss_after_increment_fails_closed_without_retry` to cover an anchor provider that increments successfully but loses its response. Together with `test_anchor_advance_then_sqlite_commit_failure_fails_closed`, the tests verify both the ambiguous-anchor and SQLite-COMMIT crash windows.

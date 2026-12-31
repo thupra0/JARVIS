@@ -1198,3 +1198,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - The new test confirms that when the test anchor increments but loses its response, the repository does not blindly retry; SQLite rolls back and integrity verification rejects the mismatch. No production TPM provider or retry/readback implementation was added.
 
 - Follow-up documentation checkpoint: full-history scan [52957678177](https://github.com/thupra0/JARVIS/actions/runs/52957678177) passed on the latest `work` tip after the final anchor-response regression and continuity updates.
+
+
+## 2026-12-31 — SCM worker retry-policy implementation and hosted verification
+
+- Completed the already-claimed SCM worker retry-policy model. `GuardianServiceWorkerRetryPolicy` returns 1/2/4/8/16/30-second delays and remains capped at 30 seconds; its failure counter resets only through the explicit durable-success method. `GuardianServiceControlBridge.freeze_pending` exposes retained work for a future worker to re-check after a timeout or new event.
+- Static review of `guardian/service_host_prototype.py`, `tests/test_guardian_service_host_prototype.py` and `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md` confirmed the intended limitation is documented: this is a deterministic policy model, not an integrated retry loop. The future worker must re-check pending work after timeout or signal and must not report SCM progress merely because a timer elapsed.
+- Code/test commit: `7ff6412c6978febe3bad89a5af04a628831df84c8e90fe7e9ecf6241078c10bf`.
+- Safety-core run [52958243484](https://github.com/thupra0/JARVIS/actions/runs/52958243484) completed **12/12 Windows jobs successfully** (Python 3.11–3.14 × 3). The inspected Python 3.13 job passed the full suite (**950 tests**), compileall, Windows Job Object supervisor/failure-path tests, AppContainer identity/process-access probes and the native AppContainer pipe/Job Object launch probe.
+- Full-history scan [52958243470](https://github.com/thupra0/JARVIS/actions/runs/52958243470) passed on the code/test commit. The current `work` tip is `b9ba7d0ef678c35b84d3a012c71592a8d36059a699ac606fdc3dd9509e41fd96`; the two commits after the code/test commit are documentation-only. Latest-tip full-history scan [52958339374](https://github.com/thupra0/JARVIS/actions/runs/52958339374) passed.
+- No local tests were run in this review turn. No native SCM worker/service, service registration, DACL change, elevation, TPM provisioning, protected action, main merge or owner-machine acceptance occurred. Guardian remains **NOT PRODUCTION-READY**.
