@@ -36,6 +36,8 @@ _ALLOWED_SCHEMA_OBJECTS = {
 
 
 class SQLiteGuardianRepository(GuardianRepository):
+    _supports_authenticated_schema = False
+
     """Transactional local SQLite repository candidate.
 
     Construction creates only the schema, never an active state. A missing
@@ -87,8 +89,7 @@ class SQLiteGuardianRepository(GuardianRepository):
             connection.close()
             raise
 
-    @staticmethod
-    def _assert_safe_schema(connection: sqlite3.Connection) -> None:
+    def _assert_safe_schema(self, connection: sqlite3.Connection) -> None:
         """Reject executable or unknown schema objects before trusted writes.
 
         SQLite triggers can mutate Guardian state/audit rows during a commit.
@@ -99,7 +100,9 @@ class SQLiteGuardianRepository(GuardianRepository):
             "SELECT type, name, tbl_name, sql FROM sqlite_master "
             "WHERE name NOT LIKE 'sqlite_%'"
         ).fetchall()
+        object_names = set()
         for row in rows:
+            object_names.add(row["name"])
             expected = _ALLOWED_SCHEMA_OBJECTS.get(row["name"])
             if expected is None:
                 raise ValueError("Guardian SQLite repository contains an unexpected schema object")
@@ -108,6 +111,13 @@ class SQLiteGuardianRepository(GuardianRepository):
             sql = row["sql"] or ""
             if row["type"] == "table" and "VIRTUAL TABLE" in sql.upper():
                 raise ValueError("Guardian SQLite repository does not permit virtual tables")
+        if (
+            "guardian_integrity" in object_names
+            and not self._supports_authenticated_schema
+        ):
+            raise ValueError(
+                "authenticated Guardian database requires the authenticated repository adapter"
+            )
 
     def _create_schema(self) -> None:
         connection = self._connect()
