@@ -152,5 +152,40 @@ class DispatcherAdmissionTests(unittest.TestCase):
         self.assertEqual(d.dispatch(self.proposal()).status, DispatchStatus.SUCCEEDED)
 
 
+
+class TokenBucketConcurrencyTests(unittest.TestCase):
+    def test_concurrent_callers_are_not_refused_while_tokens_remain(self):
+        now = [0.0]
+        first_read = threading.Event()
+        second_done = threading.Event()
+
+        def clock():
+            if threading.current_thread().name == "first":
+                reading = now[0]
+                first_read.set()
+                second_done.wait(0.5)
+                return reading
+            return now[0]
+
+        bucket = TokenBucket(rate_per_second=1, burst_capacity=10, clock=clock)
+        results = {}
+
+        def acquire(name):
+            results[name] = bucket.try_acquire()
+            if name == "second":
+                second_done.set()
+
+        first = threading.Thread(target=acquire, args=("first",), name="first")
+        first.start()
+        self.assertTrue(first_read.wait(1))
+        now[0] = 1.0
+        second = threading.Thread(target=acquire, args=("second",), name="second")
+        second.start()
+        first.join(2)
+        second.join(2)
+
+        self.assertEqual(results, {"first": True, "second": True})
+
+
 if __name__ == "__main__":
     unittest.main()
