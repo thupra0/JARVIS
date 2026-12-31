@@ -1,3 +1,13 @@
+## 2026-12-31 — SCM lifecycle failed-startup durability and successful callback race
+
+- Failed-startup completion now requires both the test cleanup flag and a durable Guardian closed state. A non-durable/RUNNING state or an exception from the durability check leaves SCM `STOP_PENDING`, preserving the original nonzero startup error.
+- The fake SCM lifecycle model now re-checks STOP/SHUTDOWN flags after every successful worker call, covering a callback that arrives after `process_pending()` snapshots its flags.
+- Regressions: `test_failed_startup_stays_stop_pending_until_cleanup_is_verified`, `test_failed_startup_with_verified_cleanup_still_requires_durable_closure`, `test_failed_startup_closure_check_exception_fails_closed`, and `test_stop_callback_racing_successful_worker_is_reported_stop_pending`.
+- Commits: source `d39ec22`, `926c04d`; tests `b2c4619`, `b080af6`; docs `c19cc50`, `23aeea8`.
+- Hosted CI pending: safety-core `52953190947` and `52953339245`; secret scan `52953339239` was cancelled and needs a fresh run. No local or native SCM tests are claimed.
+
+---
+
 ## 2026-12-31 — SCM status ordering under worker failure
 
 - `GuardianScmLifecycleModel` previously reported `STOP_PENDING` only after worker processing returned. A worker exception after accepted STOP/SHUTDOWN could leave the model reporting `RUNNING` while the emergency gate was closed.
