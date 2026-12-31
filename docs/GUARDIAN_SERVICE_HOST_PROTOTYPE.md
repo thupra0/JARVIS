@@ -49,3 +49,17 @@ This prototype does not implement:
 The selected Manual start, bounded 5/30/120-second unexpected-failure restarts, normal DISENGAGED no-restart behaviour and FREEZE-on-power/session defaults are design decisions only (DECISIONS.md §14). They are not applied to Windows.
 
 Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled.
+
+## Fake SCM lifecycle/status model
+
+A separate portable model now exists in `guardian/service_status_model.py`, with deterministic tests in `tests/test_guardian_service_status_model.py`. It models only the ordering and status invariants needed before a native `ServiceMain` adapter is considered:
+
+- Register the modeled control handler before the first `START_PENDING` report.
+- Keep accepted controls empty during startup; advance checkpoints only while pending.
+- Advertise STOP, SHUTDOWN, power and session controls only after the modeled service reaches SCM `RUNNING`. This does not imply Guardian's internal state is RUNNING or action-ready.
+- The callback delegates only to the signal-only bridge. The worker persists FREEZE and then reports `STOP_PENDING`; callbacks do not report status or perform cleanup.
+- Preserve stop checkpoints across repeated worker polls.
+- Do not report SCM `STOPPED` unless the worker reports that FREEZE persistence succeeded and the fake cleanup input is true. Failed/incomplete cleanup remains `STOP_PENDING`.
+- SCM `STOPPED` does not mean Guardian `DISENGAGED`; the model leaves Guardian FROZEN.
+
+The cleanup flag is deliberately a fake test input, not a production evidence provider. This model does not call native SCM APIs, validate callback ABI, install/register a service, change DACLs, create processes, or establish that real workers/descendants have terminated. It is not a production host and must not be wired into a release composition root.
