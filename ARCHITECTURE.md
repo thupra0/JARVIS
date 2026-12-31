@@ -1,5 +1,7 @@
 # JARVIS — System Architecture
 
+> Early overview. The current architecture is in [`ARCHITECTURE.md` on `work`](https://github.com/thupra0/JARVIS/blob/work/ARCHITECTURE.md).
+
 ## 1. Overview
 
 JARVIS is a lightweight, voice-first Windows desktop AI assistant.
