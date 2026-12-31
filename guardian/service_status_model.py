@@ -192,7 +192,10 @@ class GuardianScmLifecycleModel:
         self._freeze_persisted = bool(
             result.freeze_result is not None and result.freeze_result.applied
         ) or self._freeze_persisted
-        if result.stop_requested or result.shutdown_requested:
+        if (
+            (result.stop_requested or result.shutdown_requested)
+            and self._status.state is ScmServiceState.RUNNING
+        ):
             status = ScmServiceStatus(
                 state=ScmServiceState.STOP_PENDING,
                 checkpoint=1,
