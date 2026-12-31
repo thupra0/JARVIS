@@ -270,6 +270,10 @@ class GuardianScmLifecycleModel:
         """
         if self._status.state is not ScmServiceState.STOP_PENDING:
             raise RuntimeError("stop can complete only from STOP_PENDING")
+        if self._startup_failure_exit_code is not None:
+            raise RuntimeError(
+                "failed-startup cleanup must use complete_failed_startup_cleanup"
+            )
         if type(cleanup_verified) is not bool:
             raise TypeError("cleanup_verified must be an exact bool")
         if type(error_code) is not int or error_code < 0:
