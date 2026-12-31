@@ -143,5 +143,16 @@ class WindowsPathPolicyTests(unittest.TestCase):
             )
 
 
+
+class ZeroNumberedDeviceNameTests(unittest.TestCase):
+    def test_com0_and_lpt0_are_reserved_like_the_other_ports(self):
+        for name in ("COM0", "com0.exe", "LPT0", "LPT0.txt"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    validate_windows_path_syntax(
+                        "C:\\JARVIS\\" + name, purpose="executable"
+                    )
+
+
 if __name__ == "__main__":
     unittest.main()
