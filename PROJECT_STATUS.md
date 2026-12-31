@@ -1,3 +1,15 @@
+## 2026-12-31 — SCM failed-startup cleanup bypass fixed
+
+- Static review found a lifecycle-model bypass: generic `complete_stop()` could report SCM STOPPED with exit code 0 while failed-startup cleanup was still pending, if Guardian's closed state was durable and the fake cleanup flag was true.
+- `guardian/service_status_model.py` now rejects generic stop completion while the original startup failure code is pending. Only `complete_failed_startup_cleanup()` can finish that path and it preserves the nonzero startup exit code.
+- Added regression `test_failed_startup_cannot_use_generic_stop_completion`, including proof that the rejected call leaves the service STOP_PENDING and the dedicated cleanup path preserves exit code 123.
+- Updated `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md` and `SESSION_LOG.md`.
+- Commits: source `df7d19f`; test `8a81c2e`; docs `caa3664`, `76ead82` (plus NEXT_ACTIONS/PROJECT_STATUS updates).
+- Hosted CI has not yet been checked for this change. No test pass is claimed. No local/native SCM test, service installation, elevation, DACL change, protected action or main merge occurred.
+- Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+---
+
 ## 2026-12-31 — Repository audit and latest verified checkpoint
 
 **Current audited source/test HEAD:** `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f` on `work`.
