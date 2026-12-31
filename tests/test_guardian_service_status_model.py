@@ -120,6 +120,30 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
         self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
 
+    def test_worker_exception_does_not_leave_accepted_stop_reported_running(self):
+        self.start_running()
+        original_freeze = self.controller.freeze
+
+        def fail_freeze():
+            raise RuntimeError("simulated SCM worker failure")
+
+        self.controller.freeze = fail_freeze
+        self.model.handle_control(GuardianServiceControl.STOP)
+        with self.assertRaisesRegex(RuntimeError, "simulated SCM worker failure"):
+            self.model.process_worker_controls()
+
+        self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
+        self.assertEqual(self.model.status.checkpoint, 1)
+        self.assertFalse(self.controller.snapshot().action_gate_open)
+
+        # A later bounded worker retry can finish persistence without
+        # reverting the SCM status to RUNNING.
+        self.controller.freeze = original_freeze
+        worker = self.model.process_worker_controls()
+        self.assertIsNotNone(worker.freeze_result)
+        self.assertTrue(self.controller.closed_state_is_durable())
+        self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
+
     def test_repeated_worker_poll_does_not_reset_stop_checkpoint(self):
         self.start_running()
         self.model.handle_control(GuardianServiceControl.STOP)
