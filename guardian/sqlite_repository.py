@@ -35,6 +35,26 @@ _ALLOWED_SCHEMA_OBJECTS = {
 }
 
 
+def _validate_schema_objects(connection: sqlite3.Connection) -> set[str]:
+    """Validate the complete non-internal schema-object allowlist."""
+    rows = connection.execute(
+        "SELECT type, name, tbl_name, sql FROM sqlite_master "
+        "WHERE name NOT LIKE 'sqlite_%'"
+    ).fetchall()
+    object_names = set()
+    for row in rows:
+        object_names.add(row["name"])
+        expected = _ALLOWED_SCHEMA_OBJECTS.get(row["name"])
+        if expected is None:
+            raise ValueError("Guardian SQLite repository contains an unexpected schema object")
+        if row["type"] != expected[0] or row["tbl_name"] != expected[1]:
+            raise ValueError("Guardian SQLite repository schema object type/owner mismatch")
+        sql = row["sql"] or ""
+        if row["type"] == "table" and "VIRTUAL TABLE" in sql.upper():
+            raise ValueError("Guardian SQLite repository does not permit virtual tables")
+    return object_names
+
+
 class SQLiteGuardianRepository(GuardianRepository):
     _supports_authenticated_schema = False
 
@@ -90,27 +110,8 @@ class SQLiteGuardianRepository(GuardianRepository):
             raise
 
     def _assert_safe_schema(self, connection: sqlite3.Connection) -> None:
-        """Reject executable or unknown schema objects before trusted writes.
-
-        SQLite triggers can mutate Guardian state/audit rows during a commit.
-        The authenticated adapter must not HMAC-sign attacker-triggered
-        mutations as if they were the controller's intended update.
-        """
-        rows = connection.execute(
-            "SELECT type, name, tbl_name, sql FROM sqlite_master "
-            "WHERE name NOT LIKE 'sqlite_%'"
-        ).fetchall()
-        object_names = set()
-        for row in rows:
-            object_names.add(row["name"])
-            expected = _ALLOWED_SCHEMA_OBJECTS.get(row["name"])
-            if expected is None:
-                raise ValueError("Guardian SQLite repository contains an unexpected schema object")
-            if row["type"] != expected[0] or row["tbl_name"] != expected[1]:
-                raise ValueError("Guardian SQLite repository schema object type/owner mismatch")
-            sql = row["sql"] or ""
-            if row["type"] == "table" and "VIRTUAL TABLE" in sql.upper():
-                raise ValueError("Guardian SQLite repository does not permit virtual tables")
+        """Reject executable/unknown objects and adapter downgrades before writes."""
+        object_names = _validate_schema_objects(connection)
         if (
             "guardian_integrity" in object_names
             and not self._supports_authenticated_schema
