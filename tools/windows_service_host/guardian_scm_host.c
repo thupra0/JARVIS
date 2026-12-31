@@ -18,7 +18,7 @@
 #define JARVIS_SERVICE_NAME L"JARVISGuardianHostPrototype"
 #define JARVIS_WAIT_HINT_MS 30000UL
 
-static SERVICE_STATUS_HANDLE g_status_handle = NULL;
+static PVOID volatile g_status_handle = NULL;
 static HANDLE g_worker_event = NULL;
 static HANDLE g_worker_thread = NULL;
 
@@ -67,15 +67,27 @@ static BOOL ReportStatus(
     }
     return TRUE;
 #else
-    if (g_status_handle == NULL) {
+    SERVICE_STATUS_HANDLE status_handle =
+        (SERVICE_STATUS_HANDLE)InterlockedCompareExchangePointer(
+            &g_status_handle,
+            NULL,
+            NULL
+        );
+    if (status_handle == NULL) {
         SetLastError(ERROR_INVALID_HANDLE);
         return FALSE;
     }
-    return SetServiceStatus(g_status_handle, &status);
+    return SetServiceStatus(status_handle, &status);
 #endif
 }
 
 static BOOL ReportCurrentStatus(void) {
+#ifndef JARVIS_SCM_HOST_SELF_TEST
+    /* INTERROGATE can race the tiny registration-to-handle-publication window. */
+    if (InterlockedCompareExchangePointer(&g_status_handle, NULL, NULL) == NULL) {
+        return TRUE;
+    }
+#endif
     LONG state = InterlockedCompareExchange(&g_current_state, 0, 0);
     LONG checkpoint = InterlockedCompareExchange(&g_checkpoint, 0, 0);
     LONG wait_hint = InterlockedCompareExchange(&g_wait_hint_ms, 0, 0);
@@ -282,7 +294,7 @@ static void WINAPI GuardianServiceMain(DWORD argc, LPWSTR *argv) {
     if (status_handle == NULL) {
         return;
     }
-    g_status_handle = status_handle;
+    InterlockedExchangePointer(&g_status_handle, (PVOID)status_handle);
 
     if (!ReportStatus(
             SERVICE_START_PENDING,
