@@ -294,7 +294,7 @@ class GuardianScmLifecycleModel:
     def complete_stop(
         self, *, cleanup_verified: bool, error_code: int = 0
     ) -> ScmServiceStatus:
-        """Report STOPPED only with a durable closed state and verified cleanup.
+        """Report STOPPED only after durable closure, no pending FREEZE work and verified cleanup.
 
         cleanup_verified is an explicit fake test input, not a trusted evidence
         object and not a production authorization mechanism.
@@ -309,7 +309,11 @@ class GuardianScmLifecycleModel:
             raise TypeError("cleanup_verified must be an exact bool")
         if type(error_code) is not int or error_code < 0:
             raise ValueError("error_code must be a non-negative integer")
-        if not self._bridge.closed_state_is_durable() or not cleanup_verified:
+        if (
+            not self._bridge.closed_state_is_durable()
+            or self._bridge.freeze_pending
+            or not cleanup_verified
+        ):
             if error_code == 0:
                 error_code = 1
             status = ScmServiceStatus(

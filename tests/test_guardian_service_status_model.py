@@ -278,6 +278,36 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertIs(self.controller.snapshot().state, GuardianState.DISENGAGED)
         self.assertIs(self._stop().state, ScmServiceState.STOPPED)
 
+    def test_stop_cannot_report_stopped_while_peer_freeze_notification_pending(self):
+        self.start_running()
+        attempts = []
+        original_notify = self.controller._freeze_coordinator.notify_frozen
+
+        def pending_then_delivered(snapshot):
+            attempts.append(snapshot)
+            if len(attempts) == 1:
+                return FreezeNotificationDecision.PENDING
+            return FreezeNotificationDecision.DELIVERED
+
+        self.controller._freeze_coordinator.notify_frozen = pending_then_delivered
+        self.model.handle_control(GuardianServiceControl.STOP)
+        first = self.model.process_worker_controls()
+        self.assertEqual(first.freeze_result.reason_code, "FROZEN_COORDINATOR_PENDING")
+        self.assertTrue(self.controller.closed_state_is_durable())
+        self.assertTrue(self.bridge.freeze_pending)
+
+        pending = self.model.complete_stop(cleanup_verified=True)
+        self.assertIs(pending.state, ScmServiceState.STOP_PENDING)
+        self.assertNotEqual(pending.win32_exit_code, 0)
+
+        retry = self.model.process_worker_controls()
+        self.assertEqual(retry.freeze_result.reason_code, "FROZEN_NOTIFICATION_DELIVERED")
+        self.assertFalse(self.bridge.freeze_pending)
+        stopped = self.model.complete_stop(cleanup_verified=True)
+        self.assertIs(stopped.state, ScmServiceState.STOPPED)
+        self.assertEqual(len(attempts), 2)
+        self.controller._freeze_coordinator.notify_frozen = original_notify
+
     def test_stop_cannot_report_stopped_without_cleanup_evidence(self):
         self.start_running()
         self.model.handle_control(GuardianServiceControl.STOP)

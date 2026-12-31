@@ -62,7 +62,7 @@ A separate portable model now exists in `guardian/service_status_model.py`, with
 - Advertise STOP, SHUTDOWN, power and session controls only after the modeled service reaches SCM `RUNNING`. This does not imply Guardian's internal state is RUNNING or action-ready.
 - The short service-handler path delegates to the signal-only bridge and reports `STOP_PENDING` for accepted STOP/SHUTDOWN before returning. The worker persists FREEZE and performs later cleanup; the callback does not perform persistence, peer notification or cleanup.
 - Preserve stop checkpoints across repeated worker polls.
-- Do not report SCM `STOPPED` unless the worker reports that FREEZE persistence succeeded and the fake cleanup input is true. Failed/incomplete cleanup remains `STOP_PENDING`.
+- Do not report SCM `STOPPED` unless the Guardian closed state is durable, the bridge has no pending FREEZE/peer-notification work, and the fake cleanup input is true. Failed persistence, pending/unavailable peer notification or incomplete cleanup remains `STOP_PENDING`.
 - A failed startup remains `STOP_PENDING` until both cleanup and Guardian's current closed state are verified. Both the immediate `complete_startup(..., cleanup_verified=True)` path and later `complete_failed_startup_cleanup()` require `closed_state_is_durable()`; exceptions or a non-durable/RUNNING Guardian keep the service pending. Generic `complete_stop()` rejects this state, preserving the original nonzero startup failure code. The durability check is still only a model-level query, not native SCM or process-cleanup evidence.
 - SCM `STOPPED` does not mean Guardian `DISENGAGED`; the model leaves Guardian FROZEN.
 
