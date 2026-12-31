@@ -51,6 +51,34 @@ class ServiceWorkerResult:
     shutdown_requested: bool
 
 
+class GuardianServiceWorkerRetryPolicy:
+    """Capped exponential delay for a future SCM worker loop.
+
+    This policy never sleeps, sets events, or retries work itself. The worker
+    should pass the returned delay to bridge.wait_for_work(timeout=...), then
+    re-check freeze_pending after either a wake or timeout. Reset only after
+    the requested closed state is durably persisted.
+    """
+
+    _DELAYS_SECONDS = (1.0, 2.0, 4.0, 8.0, 16.0, 30.0)
+
+    def __init__(self) -> None:
+        self._consecutive_failures = 0
+
+    @property
+    def consecutive_failures(self) -> int:
+        return self._consecutive_failures
+
+    def record_failure(self) -> float:
+        index = min(self._consecutive_failures, len(self._DELAYS_SECONDS) - 1)
+        delay = self._DELAYS_SECONDS[index]
+        self._consecutive_failures += 1
+        return delay
+
+    def record_durable_success(self) -> None:
+        self._consecutive_failures = 0
+
+
 class GuardianServiceControlBridge:
     """Translate a narrow set of SCM/power/session events into emergency FREEZE.
 
@@ -150,6 +178,12 @@ class GuardianServiceControlBridge:
     def shutdown_requested(self) -> bool:
         with self._lock:
             return self._shutdown_requested
+
+    @property
+    def freeze_pending(self) -> bool:
+        """Whether the worker still owes a durable FREEZE attempt."""
+        with self._lock:
+            return self._freeze_pending
 
     def wait_for_work(self, timeout: float | None = None) -> bool:
         """Wait on the service worker thread, never from an SCM callback."""
