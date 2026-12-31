@@ -233,6 +233,85 @@ class ActionCapabilityLedgerTests(unittest.TestCase):
                 clock=self.clock,
             )
 
+    def test_issue_fails_closed_when_clock_raises_after_initial_check(self):
+        class FailsOnSecondRead:
+            def __init__(inner_self):
+                inner_self.calls = 0
+
+            def __call__(inner_self):
+                inner_self.calls += 1
+                if inner_self.calls == 2:
+                    raise RuntimeError("monotonic clock unavailable")
+                return 100.0
+
+        clock = FailsOnSecondRead()
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=self.provider,
+            authorization_policy=self.policy,
+            action_registry=self.registry,
+            clock=clock,
+        )
+        result = ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
+        self.assertEqual(clock.calls, 2)
+        self.assertEqual(ledger.active_count, 0)
+
+    def test_non_finite_clock_cannot_issue_non_expiring_capability(self):
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=self.provider,
+            authorization_policy=self.policy,
+            action_registry=self.registry,
+            clock=lambda: float("nan"),
+        )
+        result = ledger.issue(executor=self.executor, request=self.request)
+        self.assertEqual(result.decision, CapabilityIssueDecision.DENIED)
+        self.assertEqual(ledger.active_count, 0)
+
+    def test_clock_failure_during_consume_revokes_outstanding_capabilities(self):
+        class ToggleClock:
+            def __init__(inner_self):
+                inner_self.now = 100.0
+                inner_self.fail = False
+
+            def __call__(inner_self):
+                if inner_self.fail:
+                    raise RuntimeError("monotonic clock unavailable")
+                return inner_self.now
+
+        clock = ToggleClock()
+        ledger = ActionCapabilityLedger(
+            snapshot_provider=self.provider,
+            authorization_policy=self.policy,
+            action_registry=self.registry,
+            clock=clock,
+        )
+        first = ledger.issue(executor=self.executor, request=self.request)
+        second_request = make_action_request("clock-failure-second")
+        second = ledger.issue(executor=self.executor, request=second_request)
+        self.assertEqual(first.decision, CapabilityIssueDecision.ISSUED)
+        self.assertEqual(second.decision, CapabilityIssueDecision.ISSUED)
+
+        clock.fail = True
+        rejected = ledger.consume(
+            executor=self.executor,
+            opaque_token=first.opaque_token,
+            request=self.request,
+        )
+        self.assertEqual(
+            rejected.decision, CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
+        )
+        clock.fail = False
+        replay = ledger.consume(
+            executor=self.executor,
+            opaque_token=second.opaque_token,
+            request=second_request,
+        )
+        self.assertEqual(
+            replay.decision, CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
+        )
+        self.assertEqual(ledger.active_count, 0)
+        self.assertEqual(self.registry.in_flight_action_ids(), frozenset())
+
     def test_exact_action_grant_is_consumed_once(self):
         token = self.issue()
         result = self.ledger.consume(
