@@ -32,6 +32,7 @@ static volatile LONG g_stop_requested = 0;
 static volatile LONG g_shutdown_requested = 0;
 static volatile LONG g_freeze_signal_observed = 0;
 static volatile LONG g_status_error = NO_ERROR;
+static volatile LONG g_signal_error = NO_ERROR;
 
 #ifdef JARVIS_SCM_HOST_SELF_TEST
 static volatile LONG g_force_status_failure = 0;
@@ -122,11 +123,15 @@ static DWORD SignalStopWorker(BOOL is_shutdown) {
     }
 
     signal_error = SignalFreezeWorker();
+    if (signal_error != NO_ERROR) {
+        InterlockedExchange(&g_signal_error, (LONG)signal_error);
+    }
 
     /*
      * Windows requires an accepted STOP/SHUTDOWN to report STOP_PENDING
-     * before HandlerEx returns. No persistence, IPC, waits, joins, or cleanup
-     * occur here.
+     * before HandlerEx returns, and the handler contract requires NO_ERROR
+     * for an accepted STOP/SHUTDOWN. Internal failures are retained for the
+     * worker/final exit status; they never reopen the stop/FREEZE latches.
      */
     if (!ReportStatus(
             SERVICE_STOP_PENDING,
@@ -137,12 +142,9 @@ static DWORD SignalStopWorker(BOOL is_shutdown) {
         )) {
         DWORD status_error = GetLastError();
         InterlockedExchange(&g_status_error, (LONG)status_error);
-        if (signal_error == NO_ERROR) {
-            signal_error = status_error;
-        }
     }
 
-    return signal_error;
+    return NO_ERROR;
 }
 
 static DWORD WINAPI GuardianServiceHandlerEx(
@@ -215,9 +217,11 @@ static DWORD WINAPI GuardianServiceHandlerEx(
 
     case SERVICE_CONTROL_INTERROGATE:
         if (!ReportCurrentStatus()) {
-            result = GetLastError();
-            InterlockedExchange(&g_status_error, (LONG)result);
+            DWORD status_error = GetLastError();
+            InterlockedExchange(&g_status_error, (LONG)status_error);
         }
+        /* INTERROGATE is always acknowledged, even if status refresh fails. */
+        result = NO_ERROR;
         break;
 
     default:
@@ -330,6 +334,20 @@ static void WINAPI GuardianServiceMain(DWORD argc, LPWSTR *argv) {
         if (error == NO_ERROR) {
             error = ERROR_GEN_FAILURE;
         }
+        /*
+         * A failed wait does not prove worker termination. Keep the service
+         * in STOP_PENDING and retain its handles; never report STOPPED.
+         */
+        (void)ReportStatus(
+            SERVICE_STOP_PENDING,
+            error,
+            0,
+            2,
+            JARVIS_WAIT_HINT_MS
+        );
+        for (;;) {
+            Sleep(30000);
+        }
     } else if (!GetExitCodeThread(g_worker_thread, &worker_exit_code)) {
         error = GetLastError();
     } else if (worker_exit_code != NO_ERROR && error == NO_ERROR) {
@@ -346,6 +364,10 @@ static void WINAPI GuardianServiceMain(DWORD argc, LPWSTR *argv) {
         Sleep(1);
     }
 
+    if (InterlockedCompareExchange(&g_signal_error, 0, 0) != NO_ERROR &&
+        error == NO_ERROR) {
+        error = (DWORD)InterlockedCompareExchange(&g_signal_error, 0, 0);
+    }
     if (InterlockedCompareExchange(&g_status_error, 0, 0) != NO_ERROR &&
         error == NO_ERROR) {
         error = (DWORD)InterlockedCompareExchange(&g_status_error, 0, 0);
@@ -394,6 +416,8 @@ static void ResetSelfTestState(DWORD state) {
     InterlockedExchange(&g_shutdown_requested, 0);
     InterlockedExchange(&g_freeze_signal_observed, 0);
     InterlockedExchange(&g_status_error, NO_ERROR);
+    InterlockedExchange(&g_signal_error, NO_ERROR);
+    InterlockedExchange(&g_finalizing, 0);
     InterlockedExchange(&g_force_status_failure, 0);
 }
 
@@ -543,8 +567,12 @@ int wmain(void) {
     InterlockedExchange(&g_force_status_failure, 1);
     result = GuardianServiceHandlerEx(SERVICE_CONTROL_STOP, 0, NULL, NULL);
     failures += CheckSelfTest(
-        result == ERROR_ACCESS_DENIED,
-        "STOP surfaces status-report failure"
+        result == NO_ERROR,
+        "accepted STOP returns NO_ERROR when status reporting fails"
+    );
+    failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_status_error, 0, 0) == ERROR_ACCESS_DENIED,
+        "STOP retains status-report failure for final service exit status"
     );
     failures += CheckSelfTest(
         InterlockedCompareExchange(&g_stop_requested, 0, 0) == 1 &&
@@ -554,6 +582,23 @@ int wmain(void) {
     failures += CheckSelfTest(
         WaitForSingleObject(g_worker_event, 0) == WAIT_OBJECT_0,
         "worker is still signalled when status reporting fails"
+    );
+
+    ResetSelfTestState(SERVICE_RUNNING);
+    if (g_worker_event != NULL) {
+        CloseHandle(g_worker_event);
+        g_worker_event = NULL;
+    }
+    result = GuardianServiceHandlerEx(SERVICE_CONTROL_STOP, 0, NULL, NULL);
+    failures += CheckSelfTest(result == NO_ERROR, "STOP callback returns NO_ERROR without a worker event");
+    failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_stop_requested, 0, 0) == 1 &&
+            InterlockedCompareExchange(&g_freeze_requested, 0, 0) == 1,
+        "missing worker event does not reopen stop/FREEZE latches"
+    );
+    failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_signal_error, 0, 0) == ERROR_INVALID_HANDLE,
+        "missing worker event is retained as a signal failure"
     );
 
     if (g_worker_event != NULL) {
