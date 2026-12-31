@@ -13,7 +13,11 @@ import stat
 import tempfile
 from pathlib import Path
 
-from guardian.sqlite_repository import _APPLICATION_ID, _SCHEMA_VERSION
+from guardian.sqlite_repository import (
+    _APPLICATION_ID,
+    _SCHEMA_VERSION,
+    _validate_schema_objects,
+)
 
 
 _REQUIRED_TABLES = frozenset({"guardian_state", "guardian_audit"})
@@ -73,6 +77,7 @@ def _validate_database(path: Path) -> None:
         )
         if not _REQUIRED_TABLES.issubset(tables):
             raise ValueError("Guardian database is missing required tables")
+        _validate_schema_objects(connection)
     finally:
         connection.close()
 
