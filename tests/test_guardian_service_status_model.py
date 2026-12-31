@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from guardian.controller import ControllerOperationResult
+from guardian.contracts import FreezeNotificationDecision
 from guardian.service_host_prototype import (
     GuardianServiceControl,
     ServiceControlDisposition,
