@@ -1049,3 +1049,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Hosted run [52911495840](https://github.com/thupra0/JARVIS/actions/runs/52911495840) failed in the full unit suite on the new test `test_startup_progress_advances_checkpoint_only_while_pending`. The test incorrectly expected a second progress report to raise while the service was still `START_PENDING`; the model correctly allowed it.
 - Corrected the test to verify checkpoints advance from 2 to 3 while pending, then verify progress is rejected after `RUNNING`. No production behavior was changed.
 - Corrected snapshot: `f43acda4263a9f626a55714c054190750a7836a2338157c1dd70f443bf1d3dfd`. Hosted safety-core run [52911713450](https://github.com/thupra0/JARVIS/actions/runs/52911713450) is pending; full-history scan [52911713487](https://github.com/thupra0/JARVIS/actions/runs/52911713487) is queued.
+
+
+### SCM fake-model follow-up — failed-startup cleanup
+- Static review found the fake model allowed a failed startup to report SCM `STOPPED` without any cleanup result, which contradicted the service lifecycle design's requirement to report stopped only after cleanup.
+- Updated `GuardianScmLifecycleModel.complete_startup()` so failed startup requires an explicit fake cleanup result. If cleanup is unverified, the model stays `STOP_PENDING`; `complete_failed_startup_cleanup()` advances checkpoints and reports `STOPPED` only after a later verified result.
+- Added `test_failed_startup_stays_stop_pending_until_cleanup_is_verified`.
+- Latest code/test snapshot: `907afca52a9ea29acc4b4fdeb033e4200542dd0569af933ace0a59bc33774f3a`; hosted safety-core run [52911843077](https://github.com/thupra0/JARVIS/actions/runs/52911843077) is pending. The prior run [52911713450](https://github.com/thupra0/JARVIS/actions/runs/52911713450) tests the immediately preceding model version.
