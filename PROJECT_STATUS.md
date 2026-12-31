@@ -3,7 +3,7 @@
 - Added `test_anchor_response_loss_after_increment_fails_closed_without_retry` to cover an anchor provider that increments successfully but loses its response. Together with `test_anchor_advance_then_sqlite_commit_failure_fails_closed`, the tests verify both the ambiguous-anchor and SQLite-COMMIT crash windows.
 - Test commit: `4ab3121`.
 - Safety-core run [52956757283](https://github.com/thupra0/JARVIS/actions/runs/52956757283) passed **12/12 Windows jobs** across Python 3.11–3.14 × 3. The inspected Python 3.14 job ran **949 full-suite tests** and passed; compileall, Job Object tests and AppContainer probes passed.
-- Full-history scan [52956757256](https://github.com/thupra0/JARVIS/actions/runs/52956757256) passed on the code/test commit.
+- Full-history scan [52957072150](https://github.com/thupra0/JARVIS/actions/runs/52957072150) passed on the subsequent documentation-updated `work` tip (including the storage-design and continuity updates).
 - These tests verify the existing reference adapter's fail-closed behavior only. They do not implement a production TPM provider or the proposed anchor-first pending/finalize protocol.
 
 ---
