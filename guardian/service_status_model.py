@@ -251,8 +251,10 @@ class GuardianScmLifecycleModel:
             self._report_stop_pending_if_requested()
             raise
 
-        if result.stop_requested or result.shutdown_requested:
-            self._report_stop_pending_if_requested()
+        # Re-read the bridge flags even when processing succeeded: a
+        # STOP/SHUTDOWN callback can arrive after process_pending() snapshots
+        # its flags but before it returns.
+        self._report_stop_pending_if_requested()
         return result
 
     def _report_stop_pending_if_requested(self) -> None:
