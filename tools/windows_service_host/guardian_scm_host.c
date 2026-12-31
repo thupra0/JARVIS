@@ -342,7 +342,7 @@ static void WINAPI GuardianServiceMain(DWORD argc, LPWSTR *argv) {
             SERVICE_STOP_PENDING,
             error,
             0,
-            2,
+            1,
             JARVIS_WAIT_HINT_MS
         );
         for (;;) {
@@ -502,6 +502,11 @@ int wmain(void) {
         "SHUTDOWN sets shutdown latch"
     );
     failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_stop_requested, 0, 0) == 1 &&
+            InterlockedCompareExchange(&g_freeze_requested, 0, 0) == 1,
+        "SHUTDOWN sets one-way stop and FREEZE latches"
+    );
+    failures += CheckSelfTest(
         InterlockedCompareExchange(&g_current_state, 0, 0) == SERVICE_STOP_PENDING,
         "SHUTDOWN reports STOP_PENDING"
     );
@@ -599,6 +604,15 @@ int wmain(void) {
     failures += CheckSelfTest(
         InterlockedCompareExchange(&g_signal_error, 0, 0) == ERROR_INVALID_HANDLE,
         "missing worker event is retained as a signal failure"
+    );
+
+    ResetSelfTestState(SERVICE_RUNNING);
+    InterlockedExchange(&g_finalizing, 1);
+    result = GuardianServiceHandlerEx(SERVICE_CONTROL_INTERROGATE, 0, NULL, NULL);
+    failures += CheckSelfTest(
+        result == NO_ERROR &&
+            InterlockedCompareExchange(&g_current_state, 0, 0) == SERVICE_RUNNING,
+        "late callback cannot overwrite status after finalization begins"
     );
 
     if (g_worker_event != NULL) {
