@@ -269,5 +269,39 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
         self.assertEqual(len(self.repository.read_audit_events()), 2)
 
 
+
+class SQLiteStaleSidecarTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.database = self.root / "guardian.sqlite"
+        self.backup = self.root / "backup.sqlite"
+        SQLiteGuardianRepository(self.database).initialize_frozen(
+            runtime_id="sidecar-test-runtime"
+        )
+        create_verified_backup(self.database, self.backup)
+
+    def test_restore_refuses_a_destination_with_leftover_sidecar_files(self):
+        original = self.database.read_bytes()
+        for suffix in ("-journal", "-wal", "-shm"):
+            sidecar = Path(f"{self.database}{suffix}")
+            sidecar.write_bytes(b"leftover")
+            with self.subTest(suffix=suffix):
+                with self.assertRaises(ValueError):
+                    restore_verified_backup(self.backup, self.database)
+                self.assertEqual(self.database.read_bytes(), original)
+                self.assertEqual(sidecar.read_bytes(), b"leftover")
+            sidecar.unlink()
+        restore_verified_backup(self.backup, self.database)
+
+    def test_backup_refuses_a_destination_with_a_leftover_journal(self):
+        target = self.root / "second.sqlite"
+        Path(f"{target}-journal").write_bytes(b"leftover")
+        with self.assertRaises(ValueError):
+            create_verified_backup(self.database, target)
+        self.assertFalse(target.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -77,6 +77,21 @@ def _validate_database(path: Path) -> None:
         connection.close()
 
 
+def _refuse_stale_sidecars(destination: Path) -> None:
+    """Fail closed if SQLite would replay another database's journal.
+
+    A journal or WAL left beside the destination by a crash is applied by SQLite
+    to whatever file takes that name next, which corrupts the replacement. The
+    files are recovery evidence, so they are reported and never deleted here.
+    """
+    for suffix in ("-journal", "-wal", "-shm"):
+        if os.path.lexists(f"{destination}{suffix}"):
+            raise ValueError(
+                f"destination has a leftover SQLite {suffix} file; move the "
+                "database and that file aside together before retrying"
+            )
+
+
 def _copy_atomically(source: Path, destination: Path) -> Path:
     if source.resolve() == destination.resolve():
         raise ValueError("source and destination must be different files")
@@ -100,6 +115,7 @@ def _copy_atomically(source: Path, destination: Path) -> Path:
             target_connection.close()
             source_connection.close()
         _validate_database(temporary)
+        _refuse_stale_sidecars(destination)
         os.replace(temporary, destination)
         return destination
     finally:
