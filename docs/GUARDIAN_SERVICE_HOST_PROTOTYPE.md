@@ -102,7 +102,7 @@ Implemented boundary:
 
 **Critical limitation:** this shell's worker only records that a native signal arrived. It does not call `GuardianController.freeze()`, persist Guardian state, notify Executor, supervise processes, reconcile actions, or provide terminal cleanup evidence. Its `SERVICE_STOPPED` means only that this isolated probe worker exited; it is not Guardian DISENGAGED and is not production shutdown evidence.
 
-The safety-core workflow now compiles both the SCM shell and its self-test with the hosted Windows MSVC toolchain, then runs the self-test executable. The result must be checked against the exact commit before it is reported as passing. This hosted build/test does not exercise a live SCM registration.
+The safety-core workflow compiles both the SCM shell and its self-test with the hosted Windows MSVC toolchain, then runs the self-test executable. Safety-core run [53013965898](https://github.com/thupra0/JARVIS/actions/runs/53013965898) passed 12/12 Windows jobs on code commit `fd51a597`; both native builds passed in every job. The inspected Python 3.11 job reported 37 native callback self-test assertions passed and 971 full-suite tests passed. Full-history scan [53014084463](https://github.com/thupra0/JARVIS/actions/runs/53014084463) passed on the then-current documentation tip. This hosted build/test does not exercise a live SCM registration.
 
 Still excluded:
 - installing/registering the service, changing service configuration or DACLs, creating a service account, elevation, maintenance principal, installer or recovery actions;
