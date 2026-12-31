@@ -89,6 +89,13 @@ class GuardianServiceControlBridge:
     and return; the coordinator worker performs durable FREEZE and cleanup.
     """
 
+    _FREEZE_COMPLETE_REASON_CODES = frozenset({
+        "ALREADY_DISENGAGED",
+        "SHUTDOWN_ALREADY_IN_PROGRESS",
+        "ALREADY_FROZEN",
+        "FROZEN_NOTIFICATION_DELIVERED",
+    })
+
     _FREEZE_CONTROLS = frozenset({
         GuardianServiceControl.STOP,
         GuardianServiceControl.SHUTDOWN,
@@ -182,7 +189,7 @@ class GuardianServiceControlBridge:
 
     @property
     def freeze_pending(self) -> bool:
-        """Whether the worker still owes a durable FREEZE attempt."""
+        """Whether the worker still owes durable FREEZE or peer-notification work."""
         with self._lock:
             return self._freeze_pending
 
@@ -211,17 +218,24 @@ class GuardianServiceControlBridge:
         if freeze_pending:
             try:
                 freeze_result = self._controller.freeze()
+                closed_state_is_durable = (
+                    self._controller.closed_state_is_durable() is True
+                )
             except Exception:
-                # Do not lose an emergency request if the worker path fails.
-                # Keep it signalled so the coordinator can retry or fail closed.
+                # Do not lose an emergency request if either persistence or
+                # its verification path fails. Keep it pending for bounded retry.
                 with self._lock:
                     self._freeze_pending = True
                 raise
 
-            # freeze() can close the in-memory gate while persistence fails.
-            # Keep the request pending until the closed state is durable; the
-            # SCM host must never mistake an attempted freeze for completion.
-            if not self._controller.closed_state_is_durable():
+            # Local FROZEN persistence and peer gate notification are separate
+            # conditions. freeze() may return applied=True while the coordinator
+            # is PENDING/UNAVAILABLE. Its reason code is an explicit completion
+            # contract; unknown or unsuccessful outcomes remain pending.
+            notification_completed = (
+                freeze_result.reason_code in self._FREEZE_COMPLETE_REASON_CODES
+            )
+            if not closed_state_is_durable or not notification_completed:
                 with self._lock:
                     self._freeze_pending = True
 

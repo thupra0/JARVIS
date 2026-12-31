@@ -4,6 +4,7 @@ import unittest
 import threading
 
 from guardian.controller import GuardianController
+from guardian.contracts import FreezeNotificationDecision
 from guardian.runtime import InMemoryActionRuntimeRegistry
 from guardian.service_host_prototype import (
     GuardianServiceControl,
@@ -241,6 +242,53 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         # Restore the adapter method for fixture cleanup; the controller itself
         # remains storage-unhealthy and must continue to fail closed.
         self.controller._repository.commit = original_commit
+
+
+    def test_peer_freeze_notification_pending_keeps_request_for_retry(self):
+        attempts = []
+        original_notify = self.controller._freeze_coordinator.notify_frozen
+
+        def pending_then_delivered(snapshot):
+            attempts.append(snapshot)
+            if len(attempts) == 1:
+                return FreezeNotificationDecision.PENDING
+            return FreezeNotificationDecision.DELIVERED
+
+        self.controller._freeze_coordinator.notify_frozen = pending_then_delivered
+        self.bridge.handle_control(GuardianServiceControl.STOP)
+
+        first = self.bridge.process_pending()
+        self.assertTrue(first.freeze_result.applied)
+        self.assertEqual(first.freeze_result.reason_code, "FROZEN_COORDINATOR_PENDING")
+        self.assertTrue(self.controller.closed_state_is_durable())
+        self.assertTrue(self.bridge.freeze_pending)
+        self.assertFalse(self.bridge.wait_for_work(timeout=0))
+
+        retry = self.bridge.process_pending()
+        self.assertEqual(retry.freeze_result.reason_code, "FROZEN_NOTIFICATION_DELIVERED")
+        self.assertTrue(self.controller.closed_state_is_durable())
+        self.assertFalse(self.bridge.freeze_pending)
+        self.assertEqual(len(attempts), 2)
+        self.controller._freeze_coordinator.notify_frozen = original_notify
+
+    def test_durable_state_check_exception_keeps_freeze_request_pending(self):
+        original_check = self.controller.closed_state_is_durable
+
+        def fail_check():
+            raise OSError("simulated durable-state verification failure")
+
+        self.controller.closed_state_is_durable = fail_check
+        self.bridge.handle_control(GuardianServiceControl.STOP)
+        with self.assertRaisesRegex(OSError, "durable-state verification failure"):
+            self.bridge.process_pending()
+        self.assertTrue(self.bridge.freeze_pending)
+        self.assertFalse(self.bridge.wait_for_work(timeout=0))
+
+        self.controller.closed_state_is_durable = original_check
+        retry = self.bridge.process_pending()
+        self.assertEqual(retry.freeze_result.reason_code, "ALREADY_FROZEN")
+        self.assertTrue(self.controller.closed_state_is_durable())
+        self.assertFalse(self.bridge.freeze_pending)
 
 
 if __name__ == "__main__":
