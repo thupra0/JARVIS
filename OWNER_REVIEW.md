@@ -324,3 +324,26 @@ The full rationale, constraints, implementation status and ordered worklist are 
 - Creation of a real browser profile, login or ERP access.
 
 These are real-world identity, external permission, machine access, or privileged-operation gates; the general design delegation does not silently authorize them.
+
+
+## H. TPM-backed key custody and anti-rollback acceptance gates
+
+**Engineering proposal (2026-12-31):** `docs/GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md` recommends a TPM-backed CNG key for wrapping the Guardian integrity key and a TPM 2.0 NV counter as a possible monotonic anchor. This is a feasibility direction only. No provider, TPM index, key or provisioning workflow is approved or implemented.
+
+### H1. Read-only target-device capability inventory
+
+**Status: NOT APPROVED / NOT RUN.** Requires explicit owner approval before any owner-laptop commands. Scope must be read-only and limited to identifying TPM presence/model/firmware and Windows TPM provisioning state, CNG Platform Crypto Provider availability/properties, and TBS/command-profile capability. No key creation, TPM index definition, TPM writes, owner-auth retrieval/change, TPM clear, registry policy changes, service installation, elevation or DACL changes.
+
+### H2. Disposable TPM NV-counter feasibility experiment
+
+**Status: NOT APPROVED / NOT RUN.** Requires separate explicit owner approval after the read-only inventory and a reviewed recovery plan. Any experiment must use one disposable, non-production NV index only; verify authorization, read/increment/readback, no-orderly semantics, response-loss handling, service-identity access and same-user denial. Do not use or create a production Guardian index. Do not clear the TPM, change owner/platform authorization, retain TPM owner authorization, modify TBS policy, or alter machine-wide TPM settings. Stop if the supported provisioning authority is unavailable.
+
+### H3. Production key/anchor provisioning
+
+**Status: NOT APPROVED.** Creating the service-scoped TPM key, setting key DACLs, creating the production NV index, provisioning its authorization, installing the Guardian service or changing protected storage ACLs each require their own explicit approval and acceptance plan. A missing TPM/provider/anchor must not trigger software fallback or automatic key/anchor regeneration.
+
+### H4. Loss and recovery
+
+TPM clear, replacement, firmware identity change, missing key or missing/mismatched counter means the prior trust domain cannot be silently restored. Preserve the old database/backups as evidence, keep Guardian unavailable/action-disabled, and require a separately reviewed owner-authenticated recovery or new trust-domain ceremony. The DISENGAGED master recovery password is not a storage-key or anti-rollback recovery key.
+
+**No approval is inferred** from the 2026-12-31 autonomous engineering delegation. The owner retains final authority over native machine tests and production provisioning.
