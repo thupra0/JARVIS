@@ -1151,3 +1151,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Added the missing import in `tests/test_guardian_service_status_model.py`, commit `ec8f9eb`.
 - Fresh full-history scan `52953665241` completed successfully on the import-fixed code/test commit. Safety-core run `52953665224` remains in progress (one matrix job running; the remaining jobs queued). The preceding scan `52953530489` also passed on the pre-import-fix tree.
 - No passing result is claimed for the latest code/test snapshot until `52953665224` completes.
+
+### Final hosted verification — SCM lifecycle hardening
+
+- Safety-core run [52953665224](https://github.com/thupra0/JARVIS/actions/runs/52953665224) completed with **12/12 Windows jobs successful** across Python 3.11–3.14 × 3. The inspected Python 3.13 job ran **947 full-suite tests** and passed; the same job also passed compileall, Windows Job Object supervisor tests, AppContainer identity/process-access probes, and the native AppContainer pipe/Job Object launch probe.
+- The run includes the failed-startup durability checks, successful-worker STOP callback-race regression, and the corrected import in `ec8f9eb`.
+- Full-history Gitleaks scan [52954146902](https://github.com/thupra0/JARVIS/actions/runs/52954146902) completed successfully on the subsequent documentation-updated `work` tip.
+- The earlier `52953339245` failure remains recorded as a test-import mistake; it was corrected and the fresh full matrix passed. No owner-laptop or native SCM service acceptance is inferred.
