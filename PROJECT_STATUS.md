@@ -1,3 +1,13 @@
+## 2026-12-31 — SCM bridge lost-request fix
+
+- Static review found that `GuardianServiceControlBridge.process_pending()` consumed the pending FREEZE request before calling the controller. If the durable state commit failed, the controller stayed fail-closed but the bridge cleared its only retry signal.
+- The bridge now restores the pending request and wakes the worker when FREEZE raises or the resulting closed state is not durable. Regression: `test_failed_freeze_persistence_keeps_worker_request_pending`.
+- Commits: `19f85c3` (fix), `398fe4d` (test), `38b066c` (prototype documentation). Continuity updates are recorded in the session log.
+- Hosted CI is pending verification. No local/native SCM test, service installation, elevation, DACL change, protected action or main merge occurred.
+- Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+---
+
 ## 2026-12-31 — SCM failed-startup cleanup bypass fixed
 
 - Static review found a lifecycle-model bypass: generic `complete_stop()` could report SCM STOPPED with exit code 0 while failed-startup cleanup was still pending, if Guardian's closed state was durable and the fake cleanup flag was true.
