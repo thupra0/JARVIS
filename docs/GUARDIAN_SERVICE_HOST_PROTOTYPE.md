@@ -34,7 +34,7 @@ process_pending() must be called by the service coordinator/worker thread. It in
 - Module: guardian/service_host_prototype.py
 - Tests: tests/test_guardian_service_host_prototype.py
 - The tests construct the in-process GuardianController with in-memory test adapters and exercise the callback/worker boundary.
-- `process_pending()` retains a pending FREEZE request when the worker raises or when the resulting closed Guardian state is not durable. It does not leave the wake event permanently set after failure, avoiding a tight retry loop while storage is unhealthy. A future worker must schedule retries with bounded backoff (including periodic retry after a failed attempt); the retained request is not evidence that storage recovered or that SCM shutdown may complete.
+- `process_pending()` retains a pending FREEZE request when the worker raises or when the resulting closed Guardian state is not durable. It does not leave the wake event permanently set after failure, avoiding a tight retry loop while storage is unhealthy. The portable bridge exposes `freeze_pending`; `GuardianServiceWorkerRetryPolicy` provides capped delays of 1, 2, 4, 8, 16 and 30 seconds (30 seconds thereafter). A future worker should pass the delay to `wait_for_work(timeout=...)`, re-check pending work after either a new event or timeout, and reset the policy only after the closed state is durably persisted. New control events wake the wait early. The model does not sleep or retry work itself; the delay is not evidence that storage recovered or that SCM shutdown may complete.
 - No native SCM API, ctypes binding, service registration, service DACL, service account, installer, Task Scheduler task, elevation or machine configuration is used.
 
 ## Explicit non-goals and blockers
@@ -70,3 +70,16 @@ The cleanup flag is deliberately a fake test input, not a production evidence pr
 ### SCM status ordering under worker failure
 
 The fake lifecycle model reports `STOP_PENDING` as soon as an accepted STOP/SHUTDOWN is observed by the service worker, before it enters persistence or peer notification. It re-checks the bridge's retained stop/shutdown flags both when worker processing raises and after it returns successfully, covering a callback that arrives after the worker snapshots its flags. This prevents an accepted stop from remaining falsely reported as `RUNNING` on either path. It remains a deterministic model only; a native SCM host must report status through the actual SCM API and implement its own bounded retry/escalation policy.
+
+
+### Portable worker retry policy model
+
+The prototype now includes `GuardianServiceWorkerRetryPolicy` and the read-only `freeze_pending` property:
+
+- Consecutive failures yield 1s, 2s, 4s, 8s, 16s, then a capped 30s delay.
+- Retries continue with a capped interval; the policy does not stop trying after a fixed count. A permanently unhealthy Guardian remains closed and must remain `STOP_PENDING`.
+- The worker loop is not implemented here. A future worker should call `wait_for_work(timeout=delay)`; a new control signal interrupts the wait, while timeout triggers a check of `freeze_pending`.
+- Reset the failure count only after `closed_state_is_durable()` succeeds. Do not reset merely because `process_pending()` returned or because a timer elapsed.
+- Do not advance SCM checkpoints just because a retry timer elapsed. Report progress only when a real lifecycle/persistence stage advances.
+
+This is a deterministic scheduling policy model, not a native worker, timer service or production retry guarantee.
