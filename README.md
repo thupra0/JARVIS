@@ -7,7 +7,7 @@ A security-first, voice-first Windows desktop AI automation platform built as a 
 **Development is ACTIVE — GUARDIAN COMPLETION ONLY.** General Core/Executor feature work remains paused. Only narrowly necessary Executor peer-boundary work needed for Guardian security is in scope.
 
 - Active branch: `work`.
-- Latest verified source/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`; current documentation tip: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`.
+- Latest verified source/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`; current documentation tip: `a37e97f8a4df52e4f1fa2e88a46b8c36720a4cf1657ead589c536cb4d17d47db`.
 - Default branch: `main`, unchanged at `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`.
 - Budget: **₹0**. No paid APIs, subscriptions, hosting, or purchases.
 - Guardian: **NOT PRODUCTION-READY**. Protected actions remain disabled.
@@ -28,7 +28,7 @@ The three components have useful reference implementations and tests, but are no
 - [Safety-core workflow 53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182): **12/12 Windows jobs passed**, Python 3.11–3.14 with three repetitions each. The inspected Python 3.13 job passed **982 full-suite tests**, including the named-pipe aggregate admission regression.
 - [Full-history secret scan 53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246): passed on source/test commit `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`.
 - The safety workflow also ran compileall, focused Guardian/IPC/Executor tests, Windows Job Object harnesses, AppContainer identity/process-access probes, native SCM callback self-tests, and the integrated AppContainer launch probe.
-- These are hosted Windows results, not owner-laptop Windows 11 acceptance or proof of production security. The current `work` tip `15f856c` adds documentation only; the code/test snapshot above is the one CI validated.
+- These are hosted Windows results, not owner-laptop Windows 11 acceptance or proof of production security. The current `work` tip `a37e97f` adds documentation only; the code/test snapshot above is the one CI validated.
 
 ## Run tests locally
 
