@@ -154,13 +154,17 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertEqual(result.reason_code, "SERVICE_NOT_RUNNING")
         self.assertFalse(result.worker_woken)
 
-    def test_stop_callback_closes_gate_but_worker_reports_stop_pending(self):
+    def test_stop_callback_reports_stop_pending_before_worker_cleanup(self):
         self.start_running()
-        before = self.model.status
         callback = self.model.handle_control(GuardianServiceControl.STOP)
         self.assertTrue(callback.stop_requested)
-        self.assertIs(self.model.status, before)
+        self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
+        self.assertEqual(self.model.status.checkpoint, 1)
+        self.assertEqual(self.model.status.controls_accepted, frozenset())
         self.assertFalse(self.controller.snapshot().action_gate_open)
+        # The callback closes the local action gate and reports the SCM state,
+        # but durable Guardian FREEZE remains worker-thread work.
+        self.assertIs(self.controller.snapshot().state, GuardianState.RUNNING)
 
         worker = self.model.process_worker_controls()
         self.assertIsNotNone(worker.freeze_result)
@@ -295,6 +299,8 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.start_running()
         callback = self.model.handle_control(GuardianServiceControl.SHUTDOWN)
         self.assertTrue(callback.shutdown_requested)
+        self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
+        self.assertFalse(self.controller.snapshot().action_gate_open)
         worker = self.model.process_worker_controls()
         self.assertTrue(worker.freeze_result.applied)
         self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)

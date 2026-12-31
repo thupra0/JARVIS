@@ -58,7 +58,7 @@ A separate portable model now exists in `guardian/service_status_model.py`, with
 - Register the modeled control handler before the first `START_PENDING` report.
 - Keep accepted controls empty during startup; advance checkpoints only while pending.
 - Advertise STOP, SHUTDOWN, power and session controls only after the modeled service reaches SCM `RUNNING`. This does not imply Guardian's internal state is RUNNING or action-ready.
-- The callback delegates only to the signal-only bridge. The worker persists FREEZE and then reports `STOP_PENDING`; callbacks do not report status or perform cleanup.
+- The short service-handler path delegates to the signal-only bridge and reports `STOP_PENDING` for accepted STOP/SHUTDOWN before returning. The worker persists FREEZE and performs later cleanup; the callback does not perform persistence, peer notification or cleanup.
 - Preserve stop checkpoints across repeated worker polls.
 - Do not report SCM `STOPPED` unless the worker reports that FREEZE persistence succeeded and the fake cleanup input is true. Failed/incomplete cleanup remains `STOP_PENDING`.
 - A failed startup remains `STOP_PENDING` until both cleanup and Guardian's current closed state are verified. Both the immediate `complete_startup(..., cleanup_verified=True)` path and later `complete_failed_startup_cleanup()` require `closed_state_is_durable()`; exceptions or a non-durable/RUNNING Guardian keep the service pending. Generic `complete_stop()` rejects this state, preserving the original nonzero startup failure code. The durability check is still only a model-level query, not native SCM or process-cleanup evidence.
@@ -69,7 +69,7 @@ The cleanup flag is deliberately a fake test input, not a production evidence pr
 
 ### SCM status ordering under worker failure
 
-The fake lifecycle model reports `STOP_PENDING` as soon as an accepted STOP/SHUTDOWN is observed by the service worker, before it enters persistence or peer notification. It re-checks the bridge's retained stop/shutdown flags both when worker processing raises and after it returns successfully, covering a callback that arrives after the worker snapshots its flags. This prevents an accepted stop from remaining falsely reported as `RUNNING` on either path. It remains a deterministic model only; a native SCM host must report status through the actual SCM API and implement its own bounded retry/escalation policy.
+The fake lifecycle model reports `STOP_PENDING` in the accepted STOP/SHUTDOWN handler path before that handler returns, matching the Windows SCM status contract. Durable FREEZE, peer notification and cleanup remain worker-thread work. The worker also re-checks retained stop/shutdown flags on success and exception paths to cover a callback racing with its initial snapshot. The model represents status reporting only; a native HandlerEx implementation must call `SetServiceStatus` and implement its own bounded retry/escalation policy.
 
 
 ### Portable worker retry policy model

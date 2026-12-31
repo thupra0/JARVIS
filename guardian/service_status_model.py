@@ -222,7 +222,7 @@ class GuardianScmLifecycleModel:
     def handle_control(
         self, control: GuardianServiceControl
     ) -> ServiceControlResult:
-        """Model the short SCM callback; it never reports status or does cleanup."""
+        """Model HandlerEx: report STOP_PENDING for accepted stop controls, never cleanup."""
         if not self._handler_registered or self._status.state is not ScmServiceState.RUNNING:
             return ServiceControlResult(
                 ServiceControlDisposition.NOT_ACCEPTED,
@@ -231,7 +231,13 @@ class GuardianScmLifecycleModel:
                 self._bridge.stop_requested,
                 self._bridge.shutdown_requested,
             )
-        return self._bridge.handle_control(control)
+        result = self._bridge.handle_control(control)
+        # Windows requires the handler to report a state change caused by
+        # STOP/SHUTDOWN before returning. Keep durable FREEZE and cleanup on
+        # the worker thread; this model's _report() represents SetServiceStatus.
+        if result.disposition is ServiceControlDisposition.ACCEPTED:
+            self._report_stop_pending_if_requested()
+        return result
 
     def process_worker_controls(self) -> ServiceWorkerResult:
         """Run bridge persistence/notification on the worker, not callback thread."""
