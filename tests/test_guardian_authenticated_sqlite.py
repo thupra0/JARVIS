@@ -355,6 +355,14 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "integrity metadata is missing"):
             authenticated.load_state()
 
+    def test_plain_repository_refuses_authenticated_database(self):
+        current = self.initialize()
+        with self.assertRaisesRegex(
+            ValueError, "authenticated Guardian database requires the authenticated repository adapter"
+        ):
+            SQLiteGuardianRepository(self.database)
+        self.assertEqual(self.repository.verify_integrity(), current)
+
     def test_anchor_cannot_be_reinitialized_for_existing_database(self):
         self.initialize()
         second_anchor = InMemoryMonotonicAnchor()
