@@ -1,9 +1,9 @@
 ## 2026-12-31 — SCM bridge lost-request fix
 
 - Static review found that `GuardianServiceControlBridge.process_pending()` consumed the pending FREEZE request before calling the controller. If the durable state commit failed, the controller stayed fail-closed but the bridge cleared its only retry signal.
-- The bridge now restores the pending request and wakes the worker when FREEZE raises or the resulting closed state is not durable. Regression: `test_failed_freeze_persistence_keeps_worker_request_pending`.
+- The bridge now retains the pending request when FREEZE raises or the resulting closed state is not durable. It does not leave the wake event set after failure, avoiding a tight loop; a future worker must schedule bounded retries. Regression: `test_failed_freeze_persistence_keeps_worker_request_pending`.
 - Commits: `19f85c3` (fix), `398fe4d` (test), `38b066c` (prototype documentation). Continuity updates are recorded in the session log.
-- Hosted CI is pending verification. No local/native SCM test, service installation, elevation, DACL change, protected action or main merge occurred.
+- Hosted CI for the initial retry implementation is still running; the subsequent no-spin correction requires a fresh completed run. No local/native SCM test, service installation, elevation, DACL change, protected action or main merge occurred.
 - Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
 ---
