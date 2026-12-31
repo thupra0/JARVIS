@@ -1276,3 +1276,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Static review of `guardian/controller.py`, `guardian/action_reconciliation.py`, `guardian/windows_job.py` and `guardian/windows_identity.py` found no additional source-level authorization bypass in the inspected paths. Existing action-reconciliation integration, Job Object creator-death race, Session 0 IPC, installed service identity/DACL and owner Windows 11 acceptance remain unresolved.
 - No production service was installed, no ACL/key/anchor configuration changed, and no protected operation was enabled. This review is not an independent external review or live same-user attacker acceptance test.
 
+## 2026-12-31 — Guardian named-pipe admission limiter review and narrow fix
+
+- Claimed the static review of the Windows named-pipe service/client accept loop, cancellation, connection identity and flood controls in `NEXT_ACTIONS.md`.
+- Reviewed `guardian/windows_ipc_service.py`, `guardian/windows_ipc.py`, `guardian/windows_identity.py`, `tests/test_guardian_windows_ipc_service.py`, `docs/GUARDIAN_IPC_THREAT_MODEL.md` and `docs/GUARDIAN_IPC_AVAILABILITY_NATIVE_TEST_PLAN_2026-12-20.md` on `work` before the fix.
+- Found that `_PeerProcessAttemptLimiter.allow()` did not charge the aggregate window when a process exceeded its per-process budget. Repeated rejected attempts from that process could bypass the intended aggregate cap. Moved aggregate charging ahead of the per-process rejection and added `test_per_process_rejections_also_consume_aggregate_attempt_budget`.
+- Added `docs/GUARDIAN_NAMED_PIPE_STATIC_REVIEW_2026-12-31.md` with scope, finding, fix and residual acceptance gates.
+- Hosted CI is pending; no local tests were run. No native Windows flood/squat test, service installation, elevation, DACL change, production key provisioning, protected action, ERP access or main merge occurred. Guardian remains NOT PRODUCTION-READY.

@@ -123,11 +123,15 @@ class _PeerProcessAttemptLimiter:
                 self._attempts[key] = attempts
             while attempts and attempts[0] <= cutoff:
                 attempts.popleft()
+            # Charge every identified untrusted connection attempt to the
+            # aggregate window, including attempts already over their
+            # per-process budget. Otherwise one process can retry forever
+            # without ever consuming the global budget.
+            self._global_attempts.append(now)
             if len(attempts) >= self._max_attempts:
                 self._attempts.move_to_end(key)
                 return False
             attempts.append(now)
-            self._global_attempts.append(now)
             self._attempts.move_to_end(key)
             while len(self._attempts) > self._max_entries:
                 self._attempts.popitem(last=False)

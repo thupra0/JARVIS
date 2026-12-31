@@ -29,6 +29,12 @@ Older sections below are kept as historical record. Where they disagree with thi
 - `chatgpt-resume-2026-12-30` was not present on `origin` when checked on 2026-12-31. The last hosted CI run listed for it was on `6ef4894`, which was the tip of `chatgpt-work`, so no commits appear to be lost. The preservation instruction below is retained for the record.
 
 ## Active Guardian completion queue — 2026-12-31
+
+- [x] Static review and narrow availability fix for the Windows named-pipe service/client admission path.
+  - Reviewed the service loop, handshake, OS identity preflight, tests and threat/availability plans at the pre-fix `work` tip.
+  - Fixed aggregate limiter accounting so per-process-rejected identified attempts also consume global budget; added regression coverage for repeat attempts and PID churn. Report: `docs/GUARDIAN_NAMED_PIPE_STATIC_REVIEW_2026-12-31.md`.
+  - Hosted verification pending. This does not constitute native flood testing or production acceptance.
+
 - [x] Implement a non-installing native Windows SCM service-host prototype: real StartServiceCtrlDispatcherW/ServiceMain/HandlerEx/SetServiceStatus boundary, native atomic/event-only callback signalling, and worker-side status lifecycle. Keep it separate from production Guardian composition; no service installation, elevation, DACL changes, production key provisioning, or protected operations.
   - Claimed: ChatGPT — native SCM service-host prototype (2026-12-31). Scope is compile/testable prototype code and documentation only; native runtime acceptance remains separately gated.
   - Completed in `tools/windows_service_host/guardian_scm_host.c`; the hosted Windows safety-core run [53013965898](https://github.com/thupra0/JARVIS/actions/runs/53013965898) passed 12/12 jobs on code commit `fd51a597`. Both MSVC builds passed, and the inspected Python 3.11 job passed 37 native callback self-test assertions plus the 971-test full suite. The exact current branch tip's full-history scan [53014084463](https://github.com/thupra0/JARVIS/actions/runs/53014084463) passed.

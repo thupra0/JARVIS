@@ -218,6 +218,25 @@ class GuardianWindowsIpcServiceTests(unittest.TestCase):
         now[0] = 110.1
         self.assertTrue(limiter.allow(123, 456, 1))
 
+    def test_per_process_rejections_also_consume_aggregate_attempt_budget(self):
+        now = [1.0]
+        limiter = _PeerProcessAttemptLimiter(
+            max_attempts=1,
+            max_global_attempts=3,
+            window_seconds=60,
+            max_entries=4,
+            clock=lambda: now[0],
+        )
+        self.assertTrue(limiter.allow(123, 456, 1))
+        # A per-process-rejected attempt must still consume aggregate capacity.
+        self.assertFalse(limiter.allow(123, 456, 1))
+        self.assertFalse(limiter.allow(123, 456, 1))
+        # PID churn cannot reset the aggregate budget.
+        self.assertFalse(limiter.allow(124, 789, 1))
+        self.assertEqual(len(limiter._global_attempts), 3)
+        now[0] = 61.1
+        self.assertTrue(limiter.allow(124, 789, 1))
+
     def test_peer_process_attempt_limiter_counts_unopenable_process_sentinel(self):
         limiter = _PeerProcessAttemptLimiter(
             max_attempts=1,
