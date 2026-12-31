@@ -1,3 +1,13 @@
+## 2026-12-31 — Native SCM shell prototype (not production Guardian)
+
+- Added `tools/windows_service_host/guardian_scm_host.c`: an isolated native SCM shell using `StartServiceCtrlDispatcherW`, `ServiceMain`, `RegisterServiceCtrlHandlerExW`, `HandlerEx` and `SetServiceStatus`.
+- The native callback signals interlocked FREEZE/STOP latches and a worker event; durable work is not performed in the callback. STOP/SHUTDOWN report STOP_PENDING. Power/session events signal FREEZE, and unlock/logon never resume.
+- Added a native self-test build for callback latches, worker event delivery, STOP/SHUTDOWN status ordering, INTERROGATE, rejected PRESHUTDOWN and status-report failure. The Windows safety-core workflow compiles the service shell and self-test with MSVC and runs the self-test; verification is pending for the exact current commit.
+- **Not integrated:** the worker only observes the signal. It does not persist Guardian FROZEN, notify Executor, run process supervision, reconcile actions or prove cleanup. The probe's SERVICE_STOPPED is not Guardian DISENGAGED.
+- No service installation/registration, DACL changes, elevation, production identity/key provisioning, or protected operation occurred. Native runtime acceptance and owner Windows 11 testing remain separate gates. Guardian remains **NOT PRODUCTION-READY**.
+
+---
+
 ## 2026-12-31 — CI workflow path and credential audit
 
 - Reviewed all three tracked GitHub Actions workflows and the complete repository tree.
