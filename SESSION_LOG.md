@@ -1119,3 +1119,5 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 
 
 - Final no-spin source/test checkpoint: safety-core run [52937292750](https://github.com/thupra0/JARVIS/actions/runs/52937292750) completed successfully with **12/12 Windows jobs passed** (Python 3.11–3.14 × 3). An inspected Python 3.13 job log confirms `test_failed_freeze_persistence_keeps_worker_request_pending ... ok` and `Ran 942 tests`; compileall and the workflow's Windows harness/probe steps passed in the successful matrix. Full-history secret scan [52937383374](https://github.com/thupra0/JARVIS/actions/runs/52937383374) passed on the final documentation-updated `work` tip. These are hosted CI results, not owner-laptop/native SCM acceptance.
+
+- Follow-up regression added: `test_worker_exception_keeps_freeze_pending_for_bounded_retry` forces the worker call to raise, verifies the pending request survives without leaving the wake event set, then restores the worker and verifies the scheduled retry completes durably. New test commit `07b5faf`; fresh hosted safety-core verification is pending.
