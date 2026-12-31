@@ -181,7 +181,6 @@ class GuardianServiceControlBridge:
                 # Keep it signalled so the coordinator can retry or fail closed.
                 with self._lock:
                     self._freeze_pending = True
-                    self._wake.set()
                 raise
 
             # freeze() can close the in-memory gate while persistence fails.
@@ -190,7 +189,6 @@ class GuardianServiceControlBridge:
             if not self._controller.closed_state_is_durable():
                 with self._lock:
                     self._freeze_pending = True
-                    self._wake.set()
 
         return ServiceWorkerResult(
             freeze_result=freeze_result,
