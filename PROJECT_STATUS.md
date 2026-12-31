@@ -1,8 +1,8 @@
 ## 2026-12-31 — Authenticated SQLite anchor crash-window regression
 
 - Added `test_anchor_advance_then_sqlite_commit_failure_fails_closed` to verify that an anchor increment followed by SQLite rollback is detected as an anti-rollback mismatch.
-- First run `52955859214` failed because the test proxy intercepted `.commit()`, while the repository uses `connection.execute("COMMIT")`. Corrected in test commit `92af72c`.
-- Fresh safety-core run `52956133593` and full-history scan `52956133564` are queued. The earlier SCM safety matrix `52953665224` remains green, but it predates this new test-only change. No current pass is claimed for the latest test snapshot.
+- Run `52955859214` exposed the proxy needing to intercept SQL `COMMIT` via `connection.execute`; corrected in `92af72c`. Run `52956133593` then exposed a Windows SQLite inspection connection left open during temporary-directory cleanup; corrected with an explicit `finally` close in `2bfcf26`.
+- Fresh safety-core and full-history scan runs for `2bfcf26` are pending. The earlier SCM safety matrix `52953665224` remains green, but it predates this new test-only change. No current pass is claimed for the latest test snapshot.
 
 ---
 
