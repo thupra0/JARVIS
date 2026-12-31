@@ -548,6 +548,7 @@ Verified against GitHub branch `chatgpt-work`; code/test baseline at the start o
 - [ ] Complete local Windows 11 adversarial validation for service identity, process/service DACLs, AppContainer cross-role denial, Session 0 pipe binding and restart/failure paths.
 - [ ] Complete full reachable-history secret/privacy scanning across branches and tags; current-tree pattern scans are not enough.
 - [ ] Review CI workflow path filters, action pins and repository permissions against the latest branch.
+  - Claimed: ChatGPT — CI workflow path-filter/action-pin audit (2026-12-31).
 - [ ] Prepare selective branch integration only when explicitly requested. Preserve Git history and all contributor branches; do not merge to `main`.
 
 ### Explicit readiness verdict
