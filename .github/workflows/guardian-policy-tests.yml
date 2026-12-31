@@ -135,5 +135,29 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) { throw "Native peer probe compilation failed." }
           Add-Content -Path $env:GITHUB_ENV -Value "JARVIS_APPCONTAINER_PIPE_PROBE=$output"
 
+      - name: Build and self-test native SCM service-host boundary
+        shell: pwsh
+        run: |
+          $vswhere = "\${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "vswhere.exe was not found." }
+          $installPath = & $vswhere -latest -products "*" -requires "Microsoft.VisualStudio.Component.VC.Tools.x86.x64" -property installationPath
+          if (-not $installPath) { throw "MSVC x64 C tools were not found." }
+          $vcvars = Join-Path $installPath "VC\Auxiliary\Build\vcvars64.bat"
+          $source = Join-Path $PWD "tools\windows_service_host\guardian_scm_host.c"
+          $hostExe = Join-Path $env:RUNNER_TEMP "jarvis_guardian_scm_host.exe"
+          $selfTestExe = Join-Path $env:RUNNER_TEMP "jarvis_guardian_scm_host_selftest.exe"
+          if (-not (Test-Path $vcvars)) { throw "vcvars64.bat was not found." }
+
+          $hostCommand = 'call "' + $vcvars + '" >nul && cl.exe /nologo /W4 /WX /TC /DUNICODE /D_UNICODE "' + $source + '" /Fe:"' + $hostExe + '" /link advapi32.lib'
+          cmd.exe /d /s /c $hostCommand
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $hostExe)) { throw "Native SCM host compilation failed." }
+
+          $testCommand = 'call "' + $vcvars + '" >nul && cl.exe /nologo /W4 /WX /TC /DUNICODE /D_UNICODE /DJARVIS_SCM_HOST_SELF_TEST "' + $source + '" /Fe:"' + $selfTestExe + '" /link advapi32.lib'
+          cmd.exe /d /s /c $testCommand
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $selfTestExe)) { throw "Native SCM callback self-test compilation failed." }
+
+          & $selfTestExe
+          if ($LASTEXITCODE -ne 0) { throw "Native SCM callback self-tests failed." }
+
       - name: Run AppContainer creation-time Job Object and DACL launch probe
         run: python -m tools.windows_identity_harness.guardian_appcontainer_launch_probe
