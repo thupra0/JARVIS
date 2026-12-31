@@ -179,6 +179,26 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         self.bridge.process_pending()
         self.assertFalse(self.bridge.wait_for_work(timeout=0))
 
+    def test_worker_exception_keeps_freeze_pending_for_bounded_retry(self):
+        original_freeze = self.controller.freeze
+
+        def fail_freeze():
+            raise RuntimeError("simulated worker failure")
+
+        self.controller.freeze = fail_freeze
+        callback = self.bridge.handle_control(GuardianServiceControl.STOP)
+        self.assertTrue(callback.worker_woken)
+
+        with self.assertRaisesRegex(RuntimeError, "simulated worker failure"):
+            self.bridge.process_pending()
+        self.assertFalse(self.bridge.wait_for_work(timeout=0))
+
+        # A scheduled retry can consume the retained request after recovery.
+        self.controller.freeze = original_freeze
+        retry = self.bridge.process_pending()
+        self.assertTrue(retry.freeze_result.applied)
+        self.assertTrue(self.controller.closed_state_is_durable())
+
     def test_failed_freeze_persistence_keeps_worker_request_pending(self):
         original_commit = self.controller._repository.commit
 
