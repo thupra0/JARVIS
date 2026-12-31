@@ -136,6 +136,35 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "state authentication failed"):
             self.repository.load_state()
 
+    def test_authenticated_commit_refuses_triggered_state_mutation_before_anchor_advance(self):
+        current = self.initialize()
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute(
+                """
+                CREATE TRIGGER alter_authenticated_state AFTER UPDATE ON guardian_state
+                BEGIN
+                    UPDATE guardian_state SET state = 'RUNNING' WHERE singleton = 1;
+                END
+                """
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with self.assertRaisesRegex(ValueError, "unexpected schema object"):
+            self.commit_audit_only(current)
+
+        self.assertEqual(self.anchor.checkpoint.counter, current.revision)
+        connection = sqlite3.connect(self.database)
+        try:
+            row = connection.execute(
+                "SELECT state, revision FROM guardian_state WHERE singleton = 1"
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(row, ("FROZEN", current.revision))
+
     def test_audit_tampering_is_rejected(self):
         self.initialize()
         connection = sqlite3.connect(self.database)
