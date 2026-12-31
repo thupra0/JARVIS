@@ -271,5 +271,29 @@ class CoreConversationTests(unittest.TestCase):
         )
 
 
+
+class CoreConversationUnicodeTests(unittest.TestCase):
+    def test_unencodable_response_is_rejected_and_not_committed(self):
+        provider = FakeProvider(["bad \ud800", "good"])
+        engine = ConversationEngine(provider)
+
+        with self.assertRaises(ProviderResponseRejected):
+            engine.respond("first")
+        self.assertEqual(engine.messages, ())
+
+        self.assertEqual(engine.respond("second"), "good")
+        for message in engine.messages:
+            message.content.encode("utf-8", "strict")
+
+    def test_unencodable_user_text_never_reaches_the_provider(self):
+        provider = FakeProvider()
+        engine = ConversationEngine(provider)
+
+        with self.assertRaises(ConversationInputRejected):
+            engine.respond("bad \udfff")
+        self.assertEqual(provider.calls, [])
+        self.assertEqual(engine.messages, ())
+
+
 if __name__ == "__main__":
     unittest.main()
