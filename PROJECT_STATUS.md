@@ -2,7 +2,7 @@
 
 - Safety-core run `52953339245` failed because the new test omitted the `ServiceControlDisposition` import; the inspected Python 3.13 full suite ran 947 tests with exactly one `NameError`. The failed-startup regressions passed in that run.
 - Added the missing test import in commit `ec8f9eb`.
-- Fresh safety-core run `52953665224` pending; full-history scan `52953665241` queued. No latest-snapshot pass claimed.
+- Full-history scan `52953665241` passed on the import-fixed code/test commit. Safety-core run `52953665224` remains in progress (one matrix job running, remaining jobs queued); no full safety-core pass is claimed yet.
 
 ---
 
