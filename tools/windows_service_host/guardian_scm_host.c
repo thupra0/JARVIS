@@ -26,6 +26,7 @@ static volatile LONG g_current_state = SERVICE_STOPPED;
 static volatile LONG g_checkpoint = 0;
 static volatile LONG g_wait_hint_ms = 0;
 static volatile LONG g_active_handlers = 0;
+static volatile LONG g_finalizing = 0;
 static volatile LONG g_freeze_requested = 0;
 static volatile LONG g_stop_requested = 0;
 static volatile LONG g_shutdown_requested = 0;
@@ -156,6 +157,11 @@ static DWORD WINAPI GuardianServiceHandlerEx(
     (void)event_data;
     (void)context;
     InterlockedIncrement(&g_active_handlers);
+    if (InterlockedCompareExchange(&g_finalizing, 0, 0) != 0) {
+        /* ServiceMain has begun final status reporting; never publish stale status. */
+        InterlockedDecrement(&g_active_handlers);
+        return NO_ERROR;
+    }
 
     state = InterlockedCompareExchange(&g_current_state, 0, 0);
 
@@ -335,6 +341,7 @@ static void WINAPI GuardianServiceMain(DWORD argc, LPWSTR *argv) {
      * releasing the event/status resources. No new operational controls are
      * accepted after STOP_PENDING.
      */
+    InterlockedExchange(&g_finalizing, 1);
     while (InterlockedCompareExchange(&g_active_handlers, 0, 0) != 0) {
         Sleep(1);
     }
@@ -381,6 +388,7 @@ static void ResetSelfTestState(DWORD state) {
     InterlockedExchange(&g_checkpoint, 0);
     InterlockedExchange(&g_wait_hint_ms, 0);
     InterlockedExchange(&g_active_handlers, 0);
+    InterlockedExchange(&g_finalizing, 0);
     InterlockedExchange(&g_freeze_requested, 0);
     InterlockedExchange(&g_stop_requested, 0);
     InterlockedExchange(&g_shutdown_requested, 0);
