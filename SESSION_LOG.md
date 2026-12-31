@@ -1225,3 +1225,15 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Commits: `404d4e5` (SCM status ordering), `02c305d` (native callback boundary docs/docstring), `575dc15` (peer notification retry), `0d2ec93` (STOPPED gating), `2108d82` (test import correction).
 - Hosted CI: safety-core run [52961819538](https://github.com/thupra0/JARVIS/actions/runs/52961819538) passed **12/12 Windows jobs**; inspected Python 3.13 job ran **953 tests**. Full-history scan [52961819495](https://github.com/thupra0/JARVIS/actions/runs/52961819495) passed.
 - No local tests were run. No native service, callback ABI, service registration, DACL, elevation, owner-machine acceptance or protected action was enabled. Guardian remains **NOT PRODUCTION-READY**.
+
+
+## 2026-12-31 — Guardian service-stop RESUME lockout
+
+- Static review found that after SCM STOP/SHUTDOWN had durably frozen Guardian, the same controller instance could still accept a separately authenticated RESUME while SCM remained STOP_PENDING. The bridge's stop flag was not visible to `GuardianController.resume()`.
+- Added one-way process-lifetime `_service_stop_latch` and `signal_service_stop()`. STOP/SHUTDOWN now set this latch plus the emergency FREEZE latch and increment the freeze generation. The action gate checks the service-stop latch in both its fast path and locked predicate. RESUME checks it at entry and at the commit boundary and reports `SERVICE_STOP_PENDING`; the final result also refuses success if the latch became set during peer notification.
+- The bridge uses the new latch only for STOP/SHUTDOWN. Power/session FREEZE continues to use the ordinary emergency latch and remains resumable after human authorization.
+- Added tests for STOP lockout, SHUTDOWN lockout, STOP racing with in-flight human authentication, and ordinary power FREEZE remaining resumable.
+- Updated `DECISIONS.md` §14 and SCM lifecycle/prototype docs to record the process-lifetime behavior and its native integration limitation.
+- Commit: `23e8b23f81ae78a4b8798653541ab34596f46d6530c828f802f5df0e26f8c6bc`.
+- Hosted safety-core run [52962425684](https://github.com/thupra0/JARVIS/actions/runs/52962425684) passed **12/12 Windows jobs**; inspected Python 3.13 job ran **957 tests** and passed compileall, Job Object and AppContainer probes. Full-history scan [52962425609](https://github.com/thupra0/JARVIS/actions/runs/52962425609) passed.
+- No local tests were run. No native service, HandlerEx ABI, lock-free native signal, service registration, DACL change, elevation, protected action or owner-machine acceptance occurred. Guardian remains **NOT PRODUCTION-READY**.

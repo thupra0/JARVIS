@@ -1,3 +1,14 @@
+## 2026-12-31 — SCM STOP/SHUTDOWN RESUME lockout
+
+- Added a one-way, process-lifetime `GuardianController._service_stop_latch`. Accepted SCM STOP/SHUTDOWN now calls `signal_service_stop()`, which sets both the service-stop latch and emergency FREEZE latch and increments the freeze generation.
+- `action_gate_open` and `_action_gate_open_locked` remain false for the rest of that controller instance. `resume()` rejects if service stop is already set, rechecks at its commit boundary, and reports `SERVICE_STOP_PENDING` if stop arrives during resume processing. The latch is never reset in-process.
+- The bridge applies this only to STOP/SHUTDOWN. Power/session FREEZE remains resumable after a separately authorized human RESUME.
+- Regressions: `test_scm_stop_blocks_resume_after_worker_freeze`, `test_scm_shutdown_blocks_resume_after_worker_freeze`, `test_scm_stop_during_resume_authentication_supersedes_resume`, and `test_power_freeze_does_not_set_service_stop_latch`.
+- Code/test commit: `23e8b23f81ae78a4b8798653541ab34596f46d6530c828f802f5df0e26f8c6bc`. Safety-core run [52962425684](https://github.com/thupra0/JARVIS/actions/runs/52962425684) passed **12/12 Windows jobs** (Python 3.11–3.14 × 3); the inspected Python 3.13 job passed **957 full-suite tests**, compileall, Job Object tests and AppContainer probes. Full-history scan [52962425609](https://github.com/thupra0/JARVIS/actions/runs/52962425609) passed.
+- This is a Python reference latch, not a native lock-free HandlerEx implementation. Native atomic integration, service registration, DACLs, process/peer cleanup evidence and owner-machine acceptance remain open. Guardian remains **NOT PRODUCTION-READY**.
+
+---
+
 ## 2026-12-31 — SCM callback ordering and peer FREEZE retry hardening
 
 - Corrected the fake SCM lifecycle model to report STOP_PENDING in the accepted STOP/SHUTDOWN handler path before returning. Durable FREEZE, peer notification and cleanup remain worker-thread work. This matches Microsoft's service-control-handler status contract.
