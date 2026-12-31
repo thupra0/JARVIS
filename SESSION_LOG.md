@@ -1144,3 +1144,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Source commits: `d39ec22` (failed-startup durability), `926c04d` (successful-worker callback re-check). Test commits: `b2c4619`, `b080af6`. Documentation/claim commits: `c19cc50`, `57fa4e1`, `23aeea8`.
 - Hosted safety-core run `52953190947` was still in progress when checked; it covers the failed-startup change. Latest combined code/test run `52953339245` was pending/queued. Secret scan `52953339239` was cancelled; a fresh scan is required. No passing CI is claimed for these new changes.
 - No local tests were run because this session has no verified local repository checkout. No native SCM API, service registration/installation, elevation, DACL changes, protected actions, ERP access, main merge, or history rewrite occurred. This is still a fake SCM lifecycle model only.
+
+### CI correction — SCM callback-race regression import
+
+- The combined safety-core run `52953339245` failed in all matrix jobs because the newly added regression referenced `ServiceControlDisposition` without importing it. The failure was a test `NameError`, not a production-code assertion failure; the four failed-startup regressions passed before that error. The inspected Python 3.13 job ran 947 tests and reported one error.
+- Added the missing import in `tests/test_guardian_service_status_model.py`, commit `ec8f9eb`.
+- Fresh safety-core run `52953665224` is pending; fresh full-history scan `52953665241` is queued. The preceding full-history scan `52953530489` completed successfully on the pre-import-fix tree, but does not replace the scan triggered by the latest commit.
+- No passing result is claimed for the latest code/test snapshot until `52953665224` completes.
