@@ -1,7 +1,7 @@
 ## 2026-12-31 — Native SCM shell prototype reconciliation
 
 - Added `tools/windows_service_host/guardian_scm_host.c`, an isolated native SCM shell with `StartServiceCtrlDispatcherW`, `ServiceMain`, `RegisterServiceCtrlHandlerExW`, `HandlerEx`, and `SetServiceStatus` calls.
-- The callback uses native interlocked latches and a worker event; no Python callback or Python lock is involved. A compile/self-test step was added to the hosted Windows safety-core workflow.
+- The callback uses native interlocked latches and a worker event; no Python callback or Python lock is involved. Accepted STOP/SHUTDOWN returns NO_ERROR and reports STOP_PENDING; worker-wait failure remains STOP_PENDING rather than reporting STOPPED. A compile/self-test step was added to the hosted Windows safety-core workflow.
 - This is not the Guardian production host: it has no Guardian composition, persistence, authenticated IPC, process supervision, action registry or independent shutdown evidence. Its STOPPED status proves only that the probe's no-op worker exited.
 - No service was installed or registered with the local SCM; no DACL, service account, machine configuration, elevation or protected operation was changed.
 - Live SCM registration, service identity/DACL acceptance, Session 0 IPC, owner Windows 11 acceptance and independent review remain open. Guardian remains NOT PRODUCTION-READY.
