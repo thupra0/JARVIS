@@ -92,6 +92,9 @@ class AuthenticatedSQLiteGuardianRepository(SQLiteGuardianRepository):
         try:
             connection.execute("BEGIN IMMEDIATE")
             try:
+                # The subclass opens a second connection after the base schema
+                # transaction; re-check under this write lock before mutation.
+                self._assert_safe_schema(connection)
                 connection.execute(
                     """
                     CREATE TABLE IF NOT EXISTS guardian_integrity (
@@ -104,6 +107,7 @@ class AuthenticatedSQLiteGuardianRepository(SQLiteGuardianRepository):
                     )
                     """
                 )
+                self._assert_safe_schema(connection)
                 connection.execute("COMMIT")
             except Exception:
                 connection.execute("ROLLBACK")
