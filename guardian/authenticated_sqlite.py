@@ -157,7 +157,8 @@ class AuthenticatedSQLiteGuardianRepository(SQLiteGuardianRepository):
         audit_rows = connection.execute(
             """
             SELECT sequence, schema_version, event_type, epoch, state,
-                   request_id, operation_id, reason_code, action_epoch, created_utc
+                   request_id, operation_id, reason_code, action_epoch, created_utc,
+                   runtime_id, canonical_action_digest
             FROM guardian_audit ORDER BY sequence ASC
             """
         )
@@ -176,6 +177,11 @@ class AuthenticatedSQLiteGuardianRepository(SQLiteGuardianRepository):
                 "action_epoch": row["action_epoch"],
                 "created_utc": row["created_utc"],
             }
+            # Included only when present, so rows written before these columns
+            # existed keep their MAC. Adding or removing a value changes it.
+            for column in ("runtime_id", "canonical_action_digest"):
+                if row[column] is not None:
+                    event_payload[column] = row[column]
             previous = hmac.new(
                 key,
                 b"JARVIS-GUARDIAN-AUDIT-v1\0"

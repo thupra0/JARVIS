@@ -23,7 +23,7 @@ from guardian.contracts import (
 from guardian.state import GuardianState
 
 
-_SCHEMA_VERSION = 2  # SQLite file schema
+_SCHEMA_VERSION = 3  # SQLite file schema
 _RECORD_SCHEMA_VERSION = 1  # PersistedGuardianState/AuditEvent row schema
 _APPLICATION_ID = 0x4A415256  # ASCII-like "JARV", identifying this SQLite file.
 
@@ -95,20 +95,25 @@ class SQLiteGuardianRepository(GuardianRepository):
             }
             if application_id not in (0, _APPLICATION_ID):
                 raise ValueError("database belongs to another application")
-            if user_version not in (0, 1, _SCHEMA_VERSION):
+            if user_version not in (0, 1, 2, _SCHEMA_VERSION):
                 raise ValueError("unsupported Guardian repository schema version")
             if application_id == 0 and (user_version != 0 or existing_tables):
                 raise ValueError("refusing to adopt a non-empty unrelated SQLite database")
             if application_id == _APPLICATION_ID:
                 required_tables = {"guardian_state", "guardian_audit"}
-                if user_version not in (1, _SCHEMA_VERSION) or not required_tables.issubset(existing_tables):
+                if user_version not in (1, 2, _SCHEMA_VERSION) or not required_tables.issubset(existing_tables):
                     raise ValueError("Guardian SQLite repository schema is incomplete or corrupt")
                 audit_columns = {
                     row[1] for row in connection.execute(
                         "PRAGMA table_info(guardian_audit)"
                     ).fetchall()
                 }
-                if user_version == _SCHEMA_VERSION and "action_epoch" not in audit_columns:
+                required_columns = set()
+                if user_version >= 2:
+                    required_columns.add("action_epoch")
+                if user_version == _SCHEMA_VERSION:
+                    required_columns.update(("runtime_id", "canonical_action_digest"))
+                if not required_columns.issubset(audit_columns):
                     raise ValueError("Guardian SQLite audit schema is incomplete or corrupt")
 
             connection.execute("BEGIN IMMEDIATE")
@@ -120,6 +125,14 @@ class SQLiteGuardianRepository(GuardianRepository):
                     connection.execute(
                         "ALTER TABLE guardian_audit ADD COLUMN action_epoch "
                         "INTEGER CHECK (action_epoch IS NULL OR action_epoch >= 0)"
+                    )
+                if application_id == _APPLICATION_ID and user_version in (1, 2):
+                    # Older rows keep NULL identity; they are never back-filled.
+                    connection.execute(
+                        "ALTER TABLE guardian_audit ADD COLUMN runtime_id TEXT"
+                    )
+                    connection.execute(
+                        "ALTER TABLE guardian_audit ADD COLUMN canonical_action_digest TEXT"
                     )
                 connection.execute(
                     """
@@ -152,7 +165,9 @@ class SQLiteGuardianRepository(GuardianRepository):
                         action_epoch INTEGER CHECK (
                             action_epoch IS NULL OR action_epoch >= 0
                         ),
-                        created_utc TEXT NOT NULL
+                        created_utc TEXT NOT NULL,
+                        runtime_id TEXT,
+                        canonical_action_digest TEXT
                     )
                     """
                 )
@@ -181,8 +196,9 @@ class SQLiteGuardianRepository(GuardianRepository):
             """
             INSERT INTO guardian_audit (
                 schema_version, event_type, epoch, state,
-                request_id, operation_id, reason_code, action_epoch, created_utc
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                request_id, operation_id, reason_code, action_epoch, created_utc,
+                runtime_id, canonical_action_digest
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 _RECORD_SCHEMA_VERSION,
@@ -194,6 +210,8 @@ class SQLiteGuardianRepository(GuardianRepository):
                 event.reason_code,
                 event.action_epoch,
                 SQLiteGuardianRepository._utc_now(),
+                event.runtime_id,
+                event.canonical_action_digest,
             ),
         )
 
@@ -427,7 +445,7 @@ class SQLiteGuardianRepository(GuardianRepository):
             rows = connection.execute(
                 """
                 SELECT event_type, epoch, state, request_id, operation_id,
-                       reason_code, action_epoch
+                       reason_code, action_epoch, runtime_id, canonical_action_digest
                 FROM guardian_audit
                 ORDER BY sequence DESC
                 LIMIT ?
@@ -445,6 +463,8 @@ class SQLiteGuardianRepository(GuardianRepository):
                         operation_id=row["operation_id"],
                         reason_code=row["reason_code"],
                         action_epoch=row["action_epoch"],
+                        runtime_id=row["runtime_id"],
+                        canonical_action_digest=row["canonical_action_digest"],
                     )
                 )
             return tuple(events)

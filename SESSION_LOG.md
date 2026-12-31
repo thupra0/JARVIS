@@ -1009,3 +1009,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Verified `main` remains at `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`. No merge to `main`.
 - The Windows safety-core matrix passed 12/12 on pre-merge `work` head `862466b3`; full-history secret scan also passed. CI for the new merge commit is pending at time of this log.
 - Remaining housekeeping: rename the owner's local branch to `work`, set it to track `origin/work`, then delete the now-redundant remote `chatgpt-work` ref. Do not delete the remote ref before the local branch is safely renamed and tracking is verified.
+
+## 2026-12-31 — Claude: action identity on start records
+
+- SQLite schema 2 -> 3: `ACTION_START_REQUESTED` now records runtime ID and canonical action digest; both are in the authenticated audit MAC when present.
+- Checked a database written by the previous code still verifies under the new code.
+- Linux, Python 3.13: `python3 -m unittest discover -s tests` ran 893, 8 Windows-only errors, 9 skipped.
+- Reconciliation is still not wired into GuardianController. Nothing was installed or enabled.

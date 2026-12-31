@@ -764,6 +764,15 @@ class GuardianCapabilityIntegrationTests(unittest.TestCase):
         )
         self.assertTrue(started.applied)
 
+        start = next(
+            event for event in self.repository.events
+            if event.event_type is AuditEventType.ACTION_START_REQUESTED
+        )
+        self.assertEqual(start.runtime_id, consumed.runtime_id)
+        self.assertEqual(
+            start.canonical_action_digest, self.request.canonical_action_digest
+        )
+
         frozen = self.controller.freeze()
         self.assertTrue(frozen.applied)
         abort = self.controller.abort_unstarted_action(

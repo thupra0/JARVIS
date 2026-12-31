@@ -486,12 +486,18 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "STALE_ACTION_EPOCH", snapshot
                 )
+            if self._runtime_id is None:
+                return ControllerOperationResult(
+                    False, "RUNTIME_ID_UNAVAILABLE", snapshot
+                )
             if not self._append_event_locked(
                 event_type=AuditEventType.ACTION_START_REQUESTED,
                 request_id=request.request_id,
                 operation_id=request.operation_id,
                 reason_code="EXECUTOR_REQUESTED_ACTION_START",
                 action_epoch=state_epoch,
+                runtime_id=self._runtime_id,
+                canonical_action_digest=request.canonical_action_digest,
             ):
                 return ControllerOperationResult(
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
@@ -1748,6 +1754,8 @@ class GuardianController:
         operation_id: str | None = None,
         reason_code: str | None = None,
         action_epoch: int | None = None,
+        runtime_id: str | None = None,
+        canonical_action_digest: str | None = None,
     ) -> bool:
         return self._commit_record(
             next_state=self._state,
@@ -1757,6 +1765,8 @@ class GuardianController:
             operation_id=operation_id,
             reason_code=reason_code,
             action_epoch=action_epoch,
+            runtime_id=runtime_id,
+            canonical_action_digest=canonical_action_digest,
         )
 
     def _commit_record(
@@ -1771,6 +1781,8 @@ class GuardianController:
         action_epoch: int | None = None,
         fail_closed_state: GuardianState | None = None,
         next_runtime_id: str | None = None,
+        runtime_id: str | None = None,
+        canonical_action_digest: str | None = None,
     ) -> bool:
         if self._record is None or not self._storage_healthy:
             if fail_closed_state is not None:
@@ -1799,6 +1811,8 @@ class GuardianController:
                 operation_id=operation_id,
                 reason_code=reason_code,
                 action_epoch=action_epoch,
+                runtime_id=runtime_id,
+                canonical_action_digest=canonical_action_digest,
             )
         except Exception:
             # Exhausted epoch/revision counters must fail closed without leaving

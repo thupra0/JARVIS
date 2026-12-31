@@ -381,6 +381,8 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             "reason_code": "TEST",
             "action_epoch": None,
             "created_utc": "2026-12-20T00:00:00Z",
+            "runtime_id": None,
+            "canonical_action_digest": None,
         }
 
         class Cursor:
@@ -411,6 +413,85 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertEqual(len(state_mac), 64)
         self.assertEqual(len(audit_mac), 64)
         self.assertEqual(len(checkpoint), 64)
+
+    def commit_action_start(self, current):
+        updated = PersistedGuardianState(
+            state=current.state,
+            epoch=current.epoch,
+            revision=current.revision + 1,
+            runtime_id=current.runtime_id,
+        )
+        event = AuditEvent(
+            event_type=AuditEventType.ACTION_START_REQUESTED,
+            epoch=current.epoch,
+            state=current.state,
+            request_id="started-1",
+            operation_id="files.read",
+            reason_code="TEST_START",
+            action_epoch=current.epoch,
+            runtime_id=current.runtime_id,
+            canonical_action_digest="a" * 64,
+        )
+        return self.repository.commit(
+            expected_revision=current.revision, new_state=updated, event=event
+        )
+
+    def reopen(self):
+        return AuthenticatedSQLiteGuardianRepository(
+            self.database,
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
+        )
+
+    def test_action_identity_survives_reopen(self):
+        self.commit_action_start(self.initialize())
+        start = self.reopen().read_audit_events()[-1]
+        self.assertEqual(start.runtime_id, "authenticated-runtime")
+        self.assertEqual(start.canonical_action_digest, "a" * 64)
+
+    def test_altering_or_removing_action_identity_fails_authentication(self):
+        self.commit_action_start(self.initialize())
+        for column, value in (
+            ("canonical_action_digest", "b" * 64),
+            ("runtime_id", "another-runtime"),
+            ("canonical_action_digest", None),
+            ("runtime_id", None),
+        ):
+            copy = self.root / "tampered.sqlite"
+            shutil.copyfile(self.database, copy)
+            connection = sqlite3.connect(copy)
+            try:
+                connection.execute(
+                    f"UPDATE guardian_audit SET {column} = ? "
+                    "WHERE request_id = 'started-1'",
+                    (value,),
+                )
+                connection.commit()
+            finally:
+                connection.close()
+            tampered = AuthenticatedSQLiteGuardianRepository(
+                copy,
+                key_provider=self.key_provider,
+                monotonic_anchor=self.anchor,
+            )
+            with self.subTest(column=column, value=value):
+                with self.assertRaisesRegex(ValueError, "audit-chain"):
+                    tampered.verify_integrity()
+
+    def test_schema_v2_migration_preserves_existing_authentication(self):
+        self.commit_audit_only(self.initialize())
+        connection = sqlite3.connect(self.database)
+        try:
+            for column in ("runtime_id", "canonical_action_digest"):
+                connection.execute(f"ALTER TABLE guardian_audit DROP COLUMN {column}")
+            connection.execute("PRAGMA user_version = 2")
+            connection.commit()
+        finally:
+            connection.close()
+
+        migrated = self.reopen()
+        self.assertEqual(migrated.verify_integrity().revision, 1)
+        self.assertIsNone(migrated.read_audit_events()[-1].runtime_id)
 
 
 if __name__ == "__main__":

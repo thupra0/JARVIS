@@ -238,5 +238,34 @@ class GuardianContractValidationTests(unittest.TestCase):
                     )
 
 
+class AuditActionIdentityContractTests(unittest.TestCase):
+    def event(self, **overrides):
+        values = dict(
+            event_type=AuditEventType.ACTION_START_REQUESTED,
+            epoch=1,
+            state=GuardianState.RUNNING,
+            runtime_id="runtime-1",
+            canonical_action_digest="a" * 64,
+        )
+        values.update(overrides)
+        return AuditEvent(**values)
+
+    def test_accepts_complete_identity_on_action_start(self):
+        self.assertEqual(self.event().runtime_id, "runtime-1")
+
+    def test_rejects_partial_malformed_or_misplaced_identity(self):
+        for overrides in (
+            {"runtime_id": None},
+            {"canonical_action_digest": None},
+            {"runtime_id": "has space"},
+            {"canonical_action_digest": "A" * 64},
+            {"canonical_action_digest": "a" * 63},
+            {"event_type": AuditEventType.ACTION_COMPLETED},
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(ValueError):
+                    self.event(**overrides)
+
+
 if __name__ == "__main__":
     unittest.main()

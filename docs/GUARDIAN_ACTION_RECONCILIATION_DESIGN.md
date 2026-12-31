@@ -18,7 +18,9 @@ A durable ACTION_START_REQUESTED record without a terminal record is ambiguous a
 ## Proposed durable audit shape
 Persist runtime ID, action epoch, request ID, operation ID and canonical action digest in each start record. Append a challenge-authorization record with a non-secret authorization reference, then append a disposition record with the same action identity, outcome, reason code and authorization reference. Commit to the same authenticated Guardian audit chain using revision compare-and-swap.
 
-The current Guardian audit schema does not persist runtime ID or canonical action digest on ACTION_START_REQUESTED. Current SQLite pending-action correlation uses action epoch and request ID only. That is insufficient to reconstruct the exact action for high-assurance production reconciliation. Audit schema and authenticated-integrity migration are therefore integration gates.
+Update 2026-12-31: SQLite schema version 3 records runtime ID and canonical action digest on each ACTION_START_REQUESTED, and the authenticated repository covers both in the audit MAC chain. Migration from versions 1 and 2 adds empty columns and never back-fills them; rows without identity keep their original MAC and remain unresolved. Backup/restore helpers accept only the current schema version, so a version 2 backup is refused. The digest is the one presented in the start request, which the registry may still reject.
+
+Still open: pending-action correlation uses action epoch and request ID only, and there are no typed reconciliation events or an atomic repository operation for them.
 
 ## Sequence
 1. Guardian reads a verified journal snapshot and selects one pending start.
@@ -32,6 +34,6 @@ The current Guardian audit schema does not persist runtime ID or canonical actio
 ## Reference implementation limits
 guardian/action_reconciliation.py provides a protocol-driven policy state machine and in-memory append-only test journal. It demonstrates exact challenge binding, explicit unknown outcomes, denial, stale-revision rejection, duplicate rejection and preservation of the original start event. It is not durable and is not connected to GuardianController, GuardianRepository or SQLiteGuardianRepository.
 
-Before production use: extend the real start audit record with runtime ID and canonical digest; add typed events to the authenticated audit chain; add a transactionally atomic repository operation and startup pending-action reconstruction; update the controller's in-memory unresolved set only after durable append; verify workers/descendants and operation-specific evidence before recovery; test SQLite/authenticated-SQLite migrations and anchor/MAC compatibility; obtain owner-approved Windows acceptance and independent security review.
+Before production use: add typed events to the authenticated audit chain; add a transactionally atomic repository operation and startup pending-action reconstruction; update the controller's in-memory unresolved set only after durable append; verify workers/descendants and operation-specific evidence before recovery; test SQLite/authenticated-SQLite migrations and anchor/MAC compatibility; obtain owner-approved Windows acceptance and independent security review.
 
 No action is retried. No existing history is removed. No protected action is enabled.

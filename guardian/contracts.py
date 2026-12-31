@@ -129,6 +129,10 @@ class AuditEvent:
     # Original action epoch survives a later FREEZE/DISENGAGE epoch change.
     # The event's own epoch always remains the committed Guardian state epoch.
     action_epoch: int | None = None
+    # Identity of the exact action at its start boundary, kept so that a later
+    # human reconciliation can name it. Both are None on rows that predate it.
+    runtime_id: str | None = None
+    canonical_action_digest: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.event_type) is not AuditEventType:
@@ -157,6 +161,20 @@ class AuditEvent:
             or not 0 <= self.action_epoch <= _MAX_EPOCH
         ):
             raise ValueError("action_epoch must be None or a non-negative signed 64-bit integer")
+        if (self.runtime_id is None) != (self.canonical_action_digest is None):
+            raise ValueError("runtime_id and canonical_action_digest must be recorded together")
+        if self.runtime_id is not None:
+            if self.event_type is not AuditEventType.ACTION_START_REQUESTED:
+                raise ValueError("action identity belongs only to an action start")
+            if type(self.runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
+                raise ValueError("runtime_id must be a safe identifier of 1 to 128 characters")
+            digest = self.canonical_action_digest
+            if (
+                type(digest) is not str
+                or len(digest) != 64
+                or any(character not in "0123456789abcdef" for character in digest)
+            ):
+                raise ValueError("canonical_action_digest must be a lowercase SHA-256 hex digest")
         if self.action_epoch is not None and self.event_type not in (
             AuditEventType.ACTION_START_REQUESTED,
             AuditEventType.ACTION_ABORT_REQUESTED,

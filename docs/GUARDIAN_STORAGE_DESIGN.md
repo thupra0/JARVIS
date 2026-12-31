@@ -133,3 +133,7 @@ The audit chain is recomputed in sequence on verification. Audit rows are stream
 ### Production non-claims
 
 The key and monotonic-anchor interfaces are protocols. The test providers are in-memory and do not survive restart or resist a same-user attacker. No Windows service-scoped DPAPI/TPM-backed key provider, protected monotonic anchor, key rotation/revocation, ACL-hardening, restore drill, crash-recovery workflow or owner Windows 11 acceptance exists. HMAC provides integrity, not confidentiality. This extension remains a reference implementation, not a production security boundary.
+
+## Schema version 3 (2026-12-31)
+
+`guardian_audit` gained nullable `runtime_id` and `canonical_action_digest` columns, set together on action starts only. Versions 1 and 2 are migrated in place without back-filling. See `GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`.
