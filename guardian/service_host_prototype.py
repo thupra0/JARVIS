@@ -172,7 +172,26 @@ class GuardianServiceControlBridge:
             self._freeze_pending = False
             self._wake.clear()
 
-        freeze_result = self._controller.freeze() if freeze_pending else None
+        freeze_result = None
+        if freeze_pending:
+            try:
+                freeze_result = self._controller.freeze()
+            except Exception:
+                # Do not lose an emergency request if the worker path fails.
+                # Keep it signalled so the coordinator can retry or fail closed.
+                with self._lock:
+                    self._freeze_pending = True
+                    self._wake.set()
+                raise
+
+            # freeze() can close the in-memory gate while persistence fails.
+            # Keep the request pending until the closed state is durable; the
+            # SCM host must never mistake an attempted freeze for completion.
+            if not self._controller.closed_state_is_durable():
+                with self._lock:
+                    self._freeze_pending = True
+                    self._wake.set()
+
         return ServiceWorkerResult(
             freeze_result=freeze_result,
             stop_requested=stop_requested,
