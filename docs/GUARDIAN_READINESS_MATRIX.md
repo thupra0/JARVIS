@@ -1,3 +1,13 @@
+## 2026-12-31 — Native SCM shell prototype reconciliation
+
+- Added `tools/windows_service_host/guardian_scm_host.c`, an isolated native SCM shell with `StartServiceCtrlDispatcherW`, `ServiceMain`, `RegisterServiceCtrlHandlerExW`, `HandlerEx`, and `SetServiceStatus` calls.
+- The callback uses native interlocked latches and a worker event; no Python callback or Python lock is involved. A compile/self-test step was added to the hosted Windows safety-core workflow.
+- This is not the Guardian production host: it has no Guardian composition, persistence, authenticated IPC, process supervision, action registry or independent shutdown evidence. Its STOPPED status proves only that the probe's no-op worker exited.
+- No service was installed or registered with the local SCM; no DACL, service account, machine configuration, elevation or protected operation was changed.
+- Live SCM registration, service identity/DACL acceptance, Session 0 IPC, owner Windows 11 acceptance and independent review remain open. Guardian remains NOT PRODUCTION-READY.
+
+---
+
 ## 2026-12-12 — Current implementation snapshot: AppContainer, authenticated IPC and split Guardian/Executor action lifecycle
 
 - Latest branch head: `chatgpt-work` commit `c40a91ef183301edd5709bc06b0bc87a5b67006489e174e1f51d05111299b0bc`. The implementation baseline is `82932c445cc4b3c81a0dcfd1de431b38efb13f05dba0d0e69c952b3926f89dd`; later changes include a static-boundary test adjustment.
