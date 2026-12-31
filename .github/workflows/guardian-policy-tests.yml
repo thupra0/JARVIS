@@ -138,7 +138,7 @@ jobs:
       - name: Build and self-test native SCM service-host boundary
         shell: pwsh
         run: |
-          $vswhere = "\${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           if (-not (Test-Path $vswhere)) { throw "vswhere.exe was not found." }
           $installPath = & $vswhere -latest -products "*" -requires "Microsoft.VisualStudio.Component.VC.Tools.x86.x64" -property installationPath
           if (-not $installPath) { throw "MSVC x64 C tools were not found." }
