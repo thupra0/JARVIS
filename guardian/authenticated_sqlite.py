@@ -61,6 +61,8 @@ class GuardianMonotonicAnchor(Protocol):
 
 
 class AuthenticatedSQLiteGuardianRepository(SQLiteGuardianRepository):
+    _supports_authenticated_schema = True
+
     """SQLite repository with keyed state/audit integrity and external anchoring.
 
     The anchor is advanced inside the SQLite transaction before COMMIT. If the
