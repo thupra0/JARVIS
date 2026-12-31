@@ -192,7 +192,14 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         worker = self.bridge.process_pending()
         self.assertTrue(worker.freeze_result.applied)
         self.assertFalse(self.controller.closed_state_is_durable())
-        self.assertTrue(self.bridge.wait_for_work(timeout=0))
+        self.assertFalse(self.bridge.wait_for_work(timeout=0))
+
+        # The pending flag survives without leaving the event permanently set,
+        # which would make a naive worker loop spin while storage is unhealthy.
+        retry = self.bridge.process_pending()
+        self.assertIsNotNone(retry.freeze_result)
+        self.assertFalse(self.controller.closed_state_is_durable())
+        self.assertFalse(self.bridge.wait_for_work(timeout=0))
 
         # Restore the adapter method for fixture cleanup; the controller itself
         # remains storage-unhealthy and must continue to fail closed.
