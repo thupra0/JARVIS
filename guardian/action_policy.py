@@ -252,7 +252,7 @@ class GuardianActionPolicy:
                     if (
                         type(value) is not str
                         or not rule.min_length <= len(value) <= rule.max_length
-                        or any(unicodedata.category(ch) in {"Cc", "Cf", "Cs"} for ch in value)
+                        or any(unicodedata.category(ch) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for ch in value)
                     ):
                         return AuthorizationDecision.DENIED
                     encoded = value.encode("utf-8", "strict")

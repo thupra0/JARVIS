@@ -35,7 +35,7 @@ def validate_windows_path_syntax(value: str | os.PathLike[str], *, purpose: str)
         raise ValueError("path must be a string or path-like value") from None
     if type(raw) is not str or not raw:
         raise ValueError("path must be a non-empty text path")
-    if any(unicodedata.category(character) in {"Cc", "Cf", "Cs"} for character in raw):
+    if any(unicodedata.category(character) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for character in raw):
         raise ValueError("path contains a control, format, or surrogate character")
     if raw.startswith(("\\\\", "//")):
         raise ValueError("UNC and device-namespace paths are not permitted")

@@ -146,7 +146,7 @@ def validate_task_graph(
             or not node.purpose.strip()
             or len(node.purpose) > 256
             or any(
-                unicodedata.category(char) in {"Cc", "Cf", "Cs"}
+                unicodedata.category(char) in {"Cc", "Cf", "Cs", "Zl", "Zp"}
                 for char in node.purpose
             )
         ):
