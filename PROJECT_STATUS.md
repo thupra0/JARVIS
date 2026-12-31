@@ -1,3 +1,11 @@
+## 2026-12-31 — SCM status ordering under worker failure
+
+- `GuardianScmLifecycleModel` previously reported `STOP_PENDING` only after worker processing returned. A worker exception after accepted STOP/SHUTDOWN could leave the model reporting `RUNNING` while the emergency gate was closed.
+- It now reports `STOP_PENDING` before worker cleanup and re-checks pending bridge flags on exceptions to cover a callback race. Regression: `test_worker_exception_does_not_leave_accepted_stop_reported_running`.
+- Commits: `3eeaa1d` (fix), `c7e28c9` (test). Hosted CI pending. This is fake lifecycle-model evidence only, not native SCM acceptance.
+
+---
+
 ## 2026-12-31 — SCM bridge lost-request fix
 
 - Static review found that `GuardianServiceControlBridge.process_pending()` consumed the pending FREEZE request before calling the controller. If the durable state commit failed, the controller stayed fail-closed but the bridge cleared its only retry signal.
