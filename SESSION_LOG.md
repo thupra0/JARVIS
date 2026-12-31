@@ -1092,3 +1092,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - PR #16 merged into `main` (`3d22ae5`), documentation only: added `AGENTS.md` and `CLAUDE.md`, copied `PROJECT_RULES.md` unchanged from `work`, pointed README and TASK_BOARD at `work`, and noted in ARCHITECTURE that the current version is on `work`.
 - Earlier entries saying `main` is unchanged at `af15d02` are now historical.
 - `git ls-remote --heads origin chatgpt-work` from Claude's clone returned nothing. The owner-clone check is still not run, so issue #14 stays open.
+
+## 2026-12-31 — ChatGPT: failed-startup SCM exit-code bypass fix
+
+- Static review found that `GuardianScmLifecycleModel.complete_stop()` could bypass a pending failed-startup cleanup. If Guardian had a durable closed state and the caller supplied the fake cleanup flag, the generic path could report SCM STOPPED with exit code 0, discarding the original startup failure code.
+- Fixed `guardian/service_status_model.py`: while `_startup_failure_exit_code` is pending, `complete_stop()` now raises and requires the dedicated `complete_failed_startup_cleanup()` path.
+- Added `test_failed_startup_cannot_use_generic_stop_completion`: it makes Guardian's closed state durable, proves generic completion is rejected without changing STOP_PENDING, then verifies the dedicated cleanup path reports STOPPED with the original nonzero exit code.
+- Updated `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md` to record the invariant.
+- Files modified: `guardian/service_status_model.py`, `tests/test_guardian_service_status_model.py`, `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`, `NEXT_ACTIONS.md`, `SESSION_LOG.md`, `PROJECT_STATUS.md`.
+- Source commit: `df7d19f`; regression-test commit: `8a81c2e`; documentation commits: see current `work` history. Hosted CI has not yet been verified; no test pass is claimed here.
+- No local test, native SCM test, service installation, elevation, DACL change, protected action, merge to `main`, or history rewrite was performed. Guardian remains NOT PRODUCTION-READY.
