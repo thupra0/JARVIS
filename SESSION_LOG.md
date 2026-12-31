@@ -1134,3 +1134,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Files changed: `guardian/service_status_model.py`, `tests/test_guardian_service_status_model.py`, `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md`, `SESSION_LOG.md`.
 - Commits: `3eeaa1d` (model fix), `c7e28c9` (regression); documentation/continuity updates follow. Hosted CI pending. No local tests, native SCM tests, service installation, elevation, DACL change, protected action, or main merge occurred.
 - Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+## 2026-12-31 — SCM lifecycle failed-startup durability and callback-race hardening
+
+- Static review found both failed-startup completion paths could report SCM `STOPPED` based only on the fake cleanup flag, without verifying that Guardian's current closed state was durably persisted. Added a fail-closed durability check to the immediate failed-startup path and the later cleanup path; durability-check exceptions are treated as not durable.
+- Added regressions proving a still-RUNNING Guardian remains `STOP_PENDING`, both paths wait for durable closure, and a failed durability query cannot report `STOPPED`.
+- A second static review found `process_worker_controls()` only re-checked STOP/SHUTDOWN flags after successful processing when the returned snapshot already contained them. A callback arriving after the bridge snapshots flags but before a successful return could leave SCM status at `RUNNING`. The model now unconditionally re-checks retained bridge flags after successful processing; a deterministic callback-race regression covers this window.
+- Files changed: `guardian/service_status_model.py`, `tests/test_guardian_service_status_model.py`, `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`, `NEXT_ACTIONS.md`, `SESSION_LOG.md`, `PROJECT_STATUS.md`.
+- Source commits: `d39ec22` (failed-startup durability), `926c04d` (successful-worker callback re-check). Test commits: `b2c4619`, `b080af6`. Documentation/claim commits: `c19cc50`, `57fa4e1`, `23aeea8`.
+- Hosted safety-core run `52953190947` was still in progress when checked; it covers the failed-startup change. Latest combined code/test run `52953339245` was pending/queued. Secret scan `52953339239` was cancelled; a fresh scan is required. No passing CI is claimed for these new changes.
+- No local tests were run because this session has no verified local repository checkout. No native SCM API, service registration/installation, elevation, DACL changes, protected actions, ERP access, main merge, or history rewrite occurred. This is still a fake SCM lifecycle model only.
