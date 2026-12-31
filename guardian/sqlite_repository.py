@@ -106,7 +106,7 @@ class SQLiteGuardianRepository(GuardianRepository):
             if row["type"] != expected[0] or row["tbl_name"] != expected[1]:
                 raise ValueError("Guardian SQLite repository schema object type/owner mismatch")
             sql = row["sql"] or ""
-            if row["type"] == "table" and sql.lstrip().upper().startswith("CREATE VIRTUAL TABLE"):
+            if row["type"] == "table" and "VIRTUAL TABLE" in sql.upper():
                 raise ValueError("Guardian SQLite repository does not permit virtual tables")
 
     def _create_schema(self) -> None:
