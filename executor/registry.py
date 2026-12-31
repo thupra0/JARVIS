@@ -160,7 +160,7 @@ class OperationSpec:
             type(self.description) is not str
             or not self.description.strip()
             or len(self.description) > 256
-            or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in self.description)
+            or any(unicodedata.category(char) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for char in self.description)
         ):
             raise ValueError("description must be bounded plain text")
         try:
@@ -304,7 +304,7 @@ class OperationRegistry:
                 if (
                     type(value) is not str
                     or not rule.min_length <= len(value) <= rule.max_length
-                    or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in value)
+                    or any(unicodedata.category(char) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for char in value)
                 ):
                     raise OperationRejected("STRING_PARAMETER_INVALID")
                 try:

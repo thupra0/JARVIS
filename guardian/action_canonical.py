@@ -94,7 +94,7 @@ def guardian_action_canonical_bytes(
         name_bytes = name.encode("ascii")
         if type(value) is str:
             if len(value) > 65_536 or any(
-                unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in value
+                unicodedata.category(char) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for char in value
             ):
                 raise GuardianCanonicalizationRejected("INVALID_STRING_PARAMETER")
             try:
