@@ -7,7 +7,7 @@ A security-first, voice-first Windows desktop AI automation platform built as a 
 **Development is ACTIVE — GUARDIAN COMPLETION ONLY.** General Core/Executor feature work remains paused. Only narrowly necessary Executor peer-boundary work needed for Guardian security is in scope.
 
 - Active branch: `work`.
-- Current audited HEAD: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`.
+- Latest verified source/test snapshot: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f` (documentation-only audit updates follow on `work`).
 - Default branch: `main`, unchanged at `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`.
 - Budget: **₹0**. No paid APIs, subscriptions, hosting, or purchases.
 - Guardian: **NOT PRODUCTION-READY**. Protected actions remain disabled.

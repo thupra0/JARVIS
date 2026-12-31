@@ -1,6 +1,6 @@
 ## Latest repository verification — 2026-12-31
 
-- Current `work` HEAD: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`.
+- Latest verified source/test snapshot: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`.
 - Safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765): **12/12 jobs passed**, Python 3.11–3.14 × 3, **940 full-suite tests per job**.
 - Full-history secret scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722): passed.
 - GitHub API confirms old remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30` return 404. Keep issue #14 open until the owner-clone `git ls-remote` check is completed.

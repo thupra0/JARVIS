@@ -54,7 +54,7 @@ Logs and historical documents were preserved.
 
 ### Remote branches
 
-The GitHub branches endpoint returned **18 branches**. `main` and `work` are the two principal refs; the remaining refs are contributor, review, Core, Executor CI, or historical branches.
+The GitHub branches endpoint returned **19 branches**. `main` and `work` are the two principal refs; the remaining refs are contributor, review, Core, Executor CI, or historical branches.
 
 | Branch | Current classification |
 |---|---|
@@ -86,7 +86,7 @@ Ten open PRs were visible: #5–#13 and #16. Most are drafts retargeted to `work
 
 ### Main/work divergence
 
-The compare endpoint reports `work` and `main` as **diverged**: `work` is 2,283 commits ahead and 11 behind the main merge base. Do not merge the full working branch into `main` as a cleanup operation. Owner approval and a deliberate integration/release plan remain mandatory.
+The compare endpoint reports `work` and `main` as **diverged**: `work` is 2,284 commits ahead and 11 behind the main merge base. Do not merge the full working branch into `main` as a cleanup operation. Owner approval and a deliberate integration/release plan remain mandatory.
 
 ## 4. Branch protection finding
 
