@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import secrets
 import threading
 import time
@@ -131,9 +132,14 @@ class ActionCapabilityLedger:
             with self._lock:
                 self._active.clear()
                 return 0
+        now = self._read_clock()
+        if now is None:
+            with self._lock:
+                self._active.clear()
+                return 0
         with self._lock:
             self._sync_epoch_locked(snapshot)
-            self._purge_expired_locked(self._clock())
+            self._purge_expired_locked(now)
             return len(self._active)
 
     def issue(
@@ -166,9 +172,9 @@ class ActionCapabilityLedger:
 
         with self._lock:
             self._sync_epoch_locked(snapshot)
-            try:
-                session_now = self._clock()
-            except Exception:
+            session_now = self._read_clock()
+            if session_now is None:
+                self._active.clear()
                 return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
             if (
                 executor.expires_at_monotonic is not None
@@ -182,7 +188,7 @@ class ActionCapabilityLedger:
                 or action.runtime_id != (snapshot.runtime_id or "")
             ):
                 return CapabilityIssueResult(CapabilityIssueDecision.STALE_STATE)
-            self._purge_expired_locked(self._clock())
+            self._purge_expired_locked(session_now)
             if request.request_id in self._seen_request_ids:
                 return CapabilityIssueResult(CapabilityIssueDecision.DUPLICATE_REQUEST)
             if len(self._active) >= self._max_active:
@@ -208,11 +214,19 @@ class ActionCapabilityLedger:
 
         try:
             token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-            now = self._clock()
         except Exception:
+            return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
+        now = self._read_clock()
+        if now is None:
+            with self._lock:
+                self._active.clear()
             return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
 
         capability_expires_at = now + self._ttl
+        if not math.isfinite(capability_expires_at):
+            with self._lock:
+                self._active.clear()
+            return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
         if executor.expires_at_monotonic is not None:
             capability_expires_at = min(
                 capability_expires_at, executor.expires_at_monotonic
@@ -234,9 +248,9 @@ class ActionCapabilityLedger:
             # final freshness check and insertion.
             with self._lock:
                 self._sync_epoch_locked(current)
-                try:
-                    session_now = self._clock()
-                except Exception:
+                session_now = self._read_clock()
+                if session_now is None:
+                    self._active.clear()
                     return CapabilityIssueResult(CapabilityIssueDecision.DENIED)
                 if (
                     executor.expires_at_monotonic is not None
@@ -247,7 +261,7 @@ class ActionCapabilityLedger:
                     return CapabilityIssueResult(
                         CapabilityIssueDecision.ACTION_GATE_CLOSED
                     )
-                self._purge_expired_locked(self._clock())
+                self._purge_expired_locked(session_now)
                 if request.request_id in self._seen_request_ids:
                     return CapabilityIssueResult(
                         CapabilityIssueDecision.DUPLICATE_REQUEST
@@ -327,9 +341,9 @@ class ActionCapabilityLedger:
             # registry must remain a short, in-memory Guardian-owned operation.
             with self._lock:
                 self._sync_epoch_locked(current)
-                try:
-                    session_now = self._clock()
-                except Exception:
+                session_now = self._read_clock()
+                if session_now is None:
+                    self._active.clear()
                     return CapabilityConsumeResult(
                         CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
                     )
@@ -351,9 +365,9 @@ class ActionCapabilityLedger:
                         CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
                     )
 
-                try:
-                    now = self._clock()
-                except Exception:
+                now = self._read_clock()
+                if now is None:
+                    self._active.clear()
                     return CapabilityConsumeResult(
                         CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
                     )
@@ -392,9 +406,9 @@ class ActionCapabilityLedger:
 
                 # Re-check immediately before the in-flight reservation.
                 # The controller checks again at RESERVED -> STARTED.
-                try:
-                    session_now = self._clock()
-                except Exception:
+                session_now = self._read_clock()
+                if session_now is None:
+                    self._active.clear()
                     return CapabilityConsumeResult(
                         CapabilityConsumeDecision.UNKNOWN_OR_REPLAYED
                     )
@@ -508,6 +522,22 @@ class ActionCapabilityLedger:
             self._seen_request_ids.clear()
             self._seen_token_hashes.clear()
             self._runtime_id, self._epoch = identity
+
+    def _read_clock(self) -> float | None:
+        """Return a finite, non-negative monotonic timestamp or fail closed."""
+        try:
+            raw_now = self._clock()
+        except Exception:
+            return None
+        if type(raw_now) not in (int, float):
+            return None
+        try:
+            now = float(raw_now)
+        except (OverflowError, ValueError):
+            return None
+        if not math.isfinite(now) or now < 0:
+            return None
+        return now
 
     def _purge_expired_locked(self, now: float) -> None:
         expired = [
