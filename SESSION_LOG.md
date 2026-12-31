@@ -1208,3 +1208,20 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Safety-core run [52958243484](https://github.com/thupra0/JARVIS/actions/runs/52958243484) completed **12/12 Windows jobs successfully** (Python 3.11–3.14 × 3). The inspected Python 3.13 job passed the full suite (**950 tests**), compileall, Windows Job Object supervisor/failure-path tests, AppContainer identity/process-access probes and the native AppContainer pipe/Job Object launch probe.
 - Full-history scan [52958243470](https://github.com/thupra0/JARVIS/actions/runs/52958243470) passed on the code/test commit. The current `work` tip is `b9ba7d0ef678c35b84d3a012c71592a8d36059a699ac606fdc3dd9509e41fd96`; the two commits after the code/test commit are documentation-only. Latest-tip full-history scan [52958339374](https://github.com/thupra0/JARVIS/actions/runs/52958339374) passed.
 - No local tests were run in this review turn. No native SCM worker/service, service registration, DACL change, elevation, TPM provisioning, protected action, main merge or owner-machine acceptance occurred. Guardian remains **NOT PRODUCTION-READY**.
+
+
+## 2026-12-31 — SCM callback ordering and peer FREEZE retry fixes
+
+- Microsoft Learn review found that a service must report state changes caused by control requests, and a STOP handler should report SERVICE_STOP_PENDING and return while lengthy cleanup runs elsewhere. The fake lifecycle model had delayed STOP_PENDING until worker processing. Updated `GuardianScmLifecycleModel.handle_control()` to report STOP_PENDING before returning after accepted STOP/SHUTDOWN; added immediate STOP and SHUTDOWN regression assertions.
+- Updated the lifecycle design to require native HandlerEx to report STOP_PENDING with SetServiceStatus before returning. Documented that the current Python bridge uses locks and is not a native callback-safe implementation; native code must use lock-free/atomic signaling and avoid blocking locks.
+- Found that `GuardianController.freeze()` can return `applied=True` while the peer FREEZE coordinator reports PENDING or UNAVAILABLE. The bridge previously checked only local durable closure and could clear its pending request without the Executor acknowledging FREEZE. Changed the bridge to require both durable closed state and an explicit successful/terminal reason code. Unknown outcomes, notification pending/unavailable and durability-verification exceptions keep the request pending without leaving the wake event set.
+- Tightened fake SCM STOPPED reporting: `complete_stop()` now also requires `bridge.freeze_pending == False`. Added regression `test_stop_cannot_report_stopped_while_peer_freeze_notification_pending`.
+- Tests added/updated:
+  - `test_stop_callback_reports_stop_pending_before_worker_cleanup`
+  - SHUTDOWN immediate STOP_PENDING assertion
+  - `test_peer_freeze_notification_pending_keeps_request_for_retry`
+  - `test_durable_state_check_exception_keeps_freeze_request_pending`
+  - `test_stop_cannot_report_stopped_while_peer_freeze_notification_pending`
+- Commits: `404d4e5` (SCM status ordering), `02c305d` (native callback boundary docs/docstring), `575dc15` (peer notification retry), `0d2ec93` (STOPPED gating), `2108d82` (test import correction).
+- Hosted CI: safety-core run [52961819538](https://github.com/thupra0/JARVIS/actions/runs/52961819538) passed **12/12 Windows jobs**; inspected Python 3.13 job ran **953 tests**. Full-history scan [52961819495](https://github.com/thupra0/JARVIS/actions/runs/52961819495) passed.
+- No local tests were run. No native service, callback ABI, service registration, DACL, elevation, owner-machine acceptance or protected action was enabled. Guardian remains **NOT PRODUCTION-READY**.

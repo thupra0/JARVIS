@@ -1,3 +1,15 @@
+## 2026-12-31 — SCM callback ordering and peer FREEZE retry hardening
+
+- Corrected the fake SCM lifecycle model to report STOP_PENDING in the accepted STOP/SHUTDOWN handler path before returning. Durable FREEZE, peer notification and cleanup remain worker-thread work. This matches Microsoft's service-control-handler status contract.
+- Documented the native boundary: Microsoft requires SetServiceStatus after a service state change and expects HandlerEx to return promptly; native callbacks must avoid blocking operations such as locks. The Python bridge uses Python locks and is not safe to call directly from native HandlerEx. Native lock-free/atomic signaling and real SetServiceStatus integration remain unimplemented.
+- Fixed the bridge's completion condition. Local closed-state durability is not proof that the Executor peer acknowledged FREEZE. PENDING/UNAVAILABLE/unknown notification results and exceptions during durable-state verification now retain `freeze_pending` for bounded retry. The retry policy resets only after durable closure and no pending bridge work.
+- The fake SCM lifecycle model now refuses STOPPED while `freeze_pending` remains true, even if local FROZEN persistence succeeded and the fake cleanup input is true.
+- Code/test snapshot: `2108d8209a458e808dd12214e5ab3463bc0c43631d4e886e4acbae4147c5fe8f`. Safety-core run [52961819538](https://github.com/thupra0/JARVIS/actions/runs/52961819538) passed **12/12 Windows jobs** (Python 3.11–3.14 × 3); the inspected Python 3.13 job passed **953 full-suite tests**, compileall, Job Object tests and AppContainer probes. Full-history scan [52961819495](https://github.com/thupra0/JARVIS/actions/runs/52961819495) passed.
+- The first lifecycle test run exposed a missing enum import in the test itself; this was corrected in `2108d82` and the subsequent full matrix passed. No production code failure remained from that test run.
+- No native SCM service, HandlerEx callback, lock-free native signal, service registration, DACL change, elevation, protected action or owner-machine acceptance was performed. Guardian remains **NOT PRODUCTION-READY**.
+
+---
+
 ## 2026-12-31 — SCM worker retry-policy model verification
 
 - Added the deterministic `GuardianServiceWorkerRetryPolicy` with capped delays of 1, 2, 4, 8, 16 and 30 seconds; later failures remain capped at 30 seconds. The failure count resets only when the future worker explicitly records durable success.
