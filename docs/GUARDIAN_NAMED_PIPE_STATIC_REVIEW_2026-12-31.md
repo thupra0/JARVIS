@@ -34,6 +34,7 @@ No additional source-level authentication bypass was established in this bounded
 
 ## Verification status
 
-- Regression test added; hosted Windows safety-core CI result must be observed before calling it passing.
+- Regression test `test_per_process_rejections_also_consume_aggregate_attempt_budget` passed in hosted Windows safety-core run [53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182): **12/12 jobs passed** across Python 3.11–3.14 × 3. The inspected Python 3.13 job passed **982 full-suite tests**, including the new regression, compileall, Windows Job Object tests, AppContainer probes, native SCM callback self-tests and the integrated AppContainer launch probe.
+- Full-history secret scan [53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246) passed on the same code commit `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`.
 - Local tests were not run because this environment has GitHub source access but no attached working repository checkout or Windows runtime.
 - Production gates remain unchanged: Guardian is **NOT PRODUCTION-READY**, default operation registries stay empty, protected actions remain disabled, and real ERP access remains prohibited.

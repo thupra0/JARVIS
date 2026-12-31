@@ -1,3 +1,15 @@
+## 2026-12-31 — Guardian named-pipe aggregate admission limiter hardening
+
+- Static review found that per-process-rejected same-user pipe attempts did not consume the aggregate pre-authentication budget, allowing one process instance to generate repeated rejected handshakes without exhausting the global limiter.
+- Updated `guardian/windows_ipc_service.py` so each identified untrusted attempt consumes aggregate capacity before the per-process decision. Added `test_per_process_rejections_also_consume_aggregate_attempt_budget`.
+- Static review report: `docs/GUARDIAN_NAMED_PIPE_STATIC_REVIEW_2026-12-31.md`.
+- Code/test/documentation commit: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`.
+- Hosted Windows safety-core run [53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182) passed **12/12 jobs** (Python 3.11–3.14 × 3). The inspected Python 3.13 job passed **982 full-suite tests**, including the new regression, compileall, Job Object tests, AppContainer probes, native SCM callback self-tests and integrated AppContainer launch probe.
+- Full-history secret scan [53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246) passed on the same code commit.
+- This is hosted CI and static review only. No owner-machine native flood test, service installation, elevation, DACL change, production key provisioning or protected action was performed. Guardian remains **NOT PRODUCTION-READY**.
+
+---
+
 ## 2026-12-31 — Guardian storage schema and capability clock hardening
 
 - Added a shared SQLite schema-object allowlist. Repository open/migration, reads, write transactions, authenticated metadata creation and backup/restore validation reject triggers, views, virtual tables, unexpected objects and object type/owner mismatches. Revalidation occurs under `BEGIN IMMEDIATE` before trusted writes so triggers cannot alter state/audit rows and have those changes HMAC-signed.

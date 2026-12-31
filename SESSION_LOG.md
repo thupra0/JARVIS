@@ -1283,3 +1283,9 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Found that `_PeerProcessAttemptLimiter.allow()` did not charge the aggregate window when a process exceeded its per-process budget. Repeated rejected attempts from that process could bypass the intended aggregate cap. Moved aggregate charging ahead of the per-process rejection and added `test_per_process_rejections_also_consume_aggregate_attempt_budget`.
 - Added `docs/GUARDIAN_NAMED_PIPE_STATIC_REVIEW_2026-12-31.md` with scope, finding, fix and residual acceptance gates.
 - Hosted CI is pending; no local tests were run. No native Windows flood/squat test, service installation, elevation, DACL change, production key provisioning, protected action, ERP access or main merge occurred. Guardian remains NOT PRODUCTION-READY.
+
+### Hosted verification — named-pipe aggregate admission limiter fix
+
+- Safety-core run [53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182) completed **12/12 Windows jobs successfully** across Python 3.11–3.14 × 3. The inspected Python 3.13 run passed **982 full-suite tests**, including `test_per_process_rejections_also_consume_aggregate_attempt_budget`; compileall, Windows Job Object tests, AppContainer identity/process-access probes, native SCM callback self-tests and the integrated AppContainer launch probe passed.
+- Full-history secret scan [53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246) passed on code/test commit `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`.
+- Hosted CI only. No local test run, owner Windows 11 acceptance, native same-user flood/squat test, service installation, elevation, DACL/key provisioning, protected action or main merge occurred.
