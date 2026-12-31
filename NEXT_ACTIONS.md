@@ -56,7 +56,7 @@ Older sections below are kept as historical record. Where they disagree with thi
   - Completed: `docs/GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md`. Candidate only; no provider selected or implemented. `OWNER_REVIEW.md` §H records the separate read-only inventory, disposable NV-index experiment and production-provisioning approval gates.
 - [ ] Add a crash-window regression for external anchor advancement followed by SQLite COMMIT failure; prove the database rolls back and the anchor mismatch fails closed.
   - Claimed: ChatGPT — authenticated anchor/SQLite crash-window regression (2026-12-31).
-  - Regression is in `tests/test_guardian_authenticated_sqlite.py`, commit `92af72c`. First run `52955859214` exposed a test proxy mistake (repository executes SQL `COMMIT` via `execute`); corrected. Fresh safety-core run `52956133593` and full-history scan `52956133564` are queued.
+  - Regression is in `tests/test_guardian_authenticated_sqlite.py`. Run `52955859214` exposed the proxy needing to intercept SQL `COMMIT`; run `52956133593` then exposed a Windows SQLite handle left open by the test. Both test-only issues corrected in `2bfcf26` (explicit `finally` close). Fresh safety-core/secret-scan runs for `2bfcf26` are pending.
 - [ ] Design and owner-approve real Session 0 Guardian ↔ interactive Executor acceptance; separately approve each native Windows test stage.
 - [ ] Wire process supervision into the production Guardian only after service identity, containment, handle ownership and recovery designs are reviewed.
 - [ ] Appoint an independent human security reviewer and complete the zero-unauthorized-side-effect acceptance matrix.
