@@ -28,6 +28,7 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         return running
 
     def test_service_main_registers_handler_before_first_status_report(self):
+        self.controller.freeze()
         self.assertIsNone(self.model.handler_registered_at_first_report)
         status = self.model.service_main_enter()
         self.assertTrue(self.model.handler_registered)
@@ -35,6 +36,9 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertIs(status.state, ScmServiceState.START_PENDING)
         self.assertEqual(status.checkpoint, 1)
         self.assertEqual(status.controls_accepted, frozenset())
+        running = self.model.complete_startup(success=True)
+        self.assertIs(running.state, ScmServiceState.RUNNING)
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
 
     def test_startup_progress_advances_checkpoint_only_while_pending(self):
         self.model.service_main_enter()
@@ -47,6 +51,7 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
             self.model.report_startup_progress()
 
     def test_startup_failure_stops_without_accepting_controls(self):
+        self.controller.freeze()
         self.model.service_main_enter()
         status = self.model.complete_startup(success=False, error_code=123)
         self.assertIs(status.state, ScmServiceState.STOPPED)
