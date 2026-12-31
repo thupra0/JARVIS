@@ -34,6 +34,7 @@ process_pending() must be called by the service coordinator/worker thread. It in
 - Module: guardian/service_host_prototype.py
 - Tests: tests/test_guardian_service_host_prototype.py
 - The tests construct the in-process GuardianController with in-memory test adapters and exercise the callback/worker boundary.
+- `process_pending()` retains and re-signals a pending FREEZE request when the worker raises or when the resulting closed Guardian state is not durable. This prevents a failed persistence attempt from silently consuming the only worker request. The controller remains fail-closed; this retry signal is not a claim that storage recovered or that SCM shutdown may complete.
 - No native SCM API, ctypes binding, service registration, service DACL, service account, installer, Task Scheduler task, elevation or machine configuration is used.
 
 ## Explicit non-goals and blockers
