@@ -2,7 +2,7 @@
 
 - Latest code/test snapshot: `4ab3121f212abcdcf4bc20e299e07aea284587db4e8fdcbbc63add12c9b77f87`; includes SCM lifecycle hardening and both authenticated SQLite anchor failure-mode regressions.
 - Safety-core run [52956757283](https://github.com/thupra0/JARVIS/actions/runs/52956757283): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3. The inspected Python 3.14 job ran **949 full-suite tests**; compileall, Windows Job Object tests and AppContainer probes passed.
-- Full-history secret scan [52957072150](https://github.com/thupra0/JARVIS/actions/runs/52957072150): passed on the subsequent documentation-updated `work` tip (including the latest storage-design and continuity updates).
+- Full-history secret scan [52957348099](https://github.com/thupra0/JARVIS/actions/runs/52957348099): passed on the latest `work` tip after the final anchor-response regression and continuity updates.
 - GitHub API confirms old remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30` return 404. Keep issue #14 open until the owner-clone `git ls-remote` check is completed.
 - The SCM fake lifecycle model is implemented and hosted-tested; it is not a native SCM host.
 - Repository hygiene audit: 177 tree entries, 166 blobs, no duplicate blob hashes or confirmed disposable tracked files. No deletion was justified.
