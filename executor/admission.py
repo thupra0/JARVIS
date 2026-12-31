@@ -54,19 +54,22 @@ class TokenBucket:
 
     def try_acquire(self) -> bool:
         """Consume one token, or fail closed when empty/clock is unhealthy."""
-        try:
-            now = self._clock()
-        except Exception:
-            return False
-        if (
-            type(now) not in (int, float)
-            or isinstance(now, bool)
-            or now < 0
-            or now > 1_000_000_000_000_000
-            or not math.isfinite(now)
-        ):
-            return False
+        # The clock is read under the lock. Reading it outside lets a thread with
+        # an older timestamp run after a newer one and be refused as if the
+        # clock had moved backwards, even with tokens available.
         with self._lock:
+            try:
+                now = self._clock()
+            except Exception:
+                return False
+            if (
+                type(now) not in (int, float)
+                or isinstance(now, bool)
+                or now < 0
+                or now > 1_000_000_000_000_000
+                or not math.isfinite(now)
+            ):
+                return False
             now = float(now)
             if now < self._last:
                 return False
