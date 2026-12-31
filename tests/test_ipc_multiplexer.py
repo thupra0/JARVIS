@@ -633,5 +633,28 @@ class AuthenticatedMessageMultiplexerTests(unittest.TestCase):
         self.assertTrue(left.closed)
         right.close()
 
+
+class RequestIdAlphabetTests(unittest.TestCase):
+    def test_non_ascii_id_is_rejected_without_closing_the_session(self):
+        endpoint = _Endpoint()
+        endpoint.peer = _Endpoint()
+        multiplexer = AuthenticatedMessageMultiplexer(
+            endpoint,
+            inbound_handler=lambda message: message,
+            response_types={"PING": "PONG"},
+        )
+        self.addCleanup(multiplexer.close)
+
+        for request_id in ("caf\u00e9", "id\u00b2", "\u4e2d"):
+            with self.subTest(request_id=request_id):
+                with self.assertRaises(MultiplexerRejected) as caught:
+                    multiplexer.request(
+                        _message("PING", request_id), expected_response_type="PONG"
+                    )
+                self.assertEqual(caught.exception.code, "REQUEST_ID_INVALID")
+        self.assertFalse(multiplexer.closed)
+        self.assertTrue(endpoint.peer.incoming.empty())
+
+
 if __name__ == "__main__":
     unittest.main()

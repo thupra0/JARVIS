@@ -7,11 +7,16 @@ from __future__ import annotations
 
 import math
 import queue
+import re
 import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
+
+
+# Same contract as the frame codec in ipc.protocol: ASCII identifiers only.
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
 
 class MultiplexerRejected(RuntimeError):
@@ -405,9 +410,7 @@ class AuthenticatedMessageMultiplexer:
         if type(value.get("message_type")) is not str or not value.get("message_type"):
             raise MultiplexerRejected("MESSAGE_TYPE_INVALID")
         request_id = value.get("request_id")
-        if type(request_id) is not str or not 1 <= len(request_id) <= 128 or any(
-            not (c.isalnum() or c in "._:-") for c in request_id
-        ):
+        if type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id):
             raise MultiplexerRejected("REQUEST_ID_INVALID")
         if not isinstance(value.get("body"), Mapping):
             raise MultiplexerRejected("BODY_NOT_OBJECT")
