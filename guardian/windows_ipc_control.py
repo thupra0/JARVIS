@@ -254,9 +254,11 @@ class GuardianIpcControlCoordinator:
             or snapshot.state not in (GuardianState.DISENGAGING, GuardianState.DISENGAGED)
         ):
             return ShutdownStartDecision.UNAVAILABLE
+        # Same bound as GuardianController.request_disengage. A tighter limit
+        # here would leave an accepted DISENGAGE unable to notify the peer.
         if (
             type(request_id) is not str
-            or not re.fullmatch(r"[A-Za-z0-9._:-]{1,96}", request_id)
+            or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", request_id)
         ):
             return ShutdownStartDecision.UNAVAILABLE
         with self._lock:
@@ -274,8 +276,10 @@ class GuardianIpcControlCoordinator:
             self._freeze_pending = None
             self._freeze_failure = None
             self._peer_ready = False
+        # The multiplexer never reuses a request ID on a session, so each
+        # delivery attempt needs its own, as FREEZE and RESUME already do.
         message = make_shutdown_message(
-            request_id=f"shutdown:{request_id}",
+            request_id=f"shutdown:{secrets.token_hex(16)}",
             runtime_id=snapshot.runtime_id,
             epoch=snapshot.epoch,
         )

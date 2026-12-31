@@ -1,3 +1,4 @@
+import queue
 import threading
 import time
 import unittest
@@ -16,6 +17,7 @@ from guardian.ipc_control import (
 )
 from guardian.state import GuardianState
 from guardian.windows_ipc_control import GuardianIpcControlCoordinator
+from ipc.multiplexer import AuthenticatedMessageMultiplexer
 
 
 class _FakeMultiplexer:
@@ -51,6 +53,60 @@ def _snapshot(state=GuardianState.FROZEN, epoch=4):
         interrupted_shutdown=False,
         queued_request_ids=(),
     )
+
+
+class ShutdownDeliveryTests(unittest.TestCase):
+    def test_longest_controller_request_id_is_delivered(self):
+        mux = _FakeMultiplexer()
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        self.assertIs(
+            coordinator.begin_graceful_shutdown(
+                _snapshot(GuardianState.DISENGAGING, 4), request_id="x" * 128
+            ),
+            ShutdownStartDecision.REQUESTED,
+        )
+
+    def test_retry_after_refusal_reaches_the_peer_on_the_same_session(self):
+        received = queue.Queue()
+        requests = []
+
+        class Peer:
+            def send_message(self, message, *, timeout_ms):
+                request = parse_guardian_control_message(message)
+                requests.append(request)
+                accepted = len(requests) > 1
+                received.put(make_guardian_control_ack(
+                    request,
+                    accepted=accepted,
+                    reason_code="ACKNOWLEDGED" if accepted else "PEER_BUSY",
+                ).to_wire())
+
+            def receive_message(self, *, timeout_ms):
+                message = received.get(timeout=timeout_ms / 1000)
+                if message is None:
+                    raise OSError("closed")
+                return message
+
+            def close(self):
+                received.put(None)
+
+        mux = AuthenticatedMessageMultiplexer(
+            Peer(),
+            inbound_handler=lambda message: message,
+            response_types={"CONTROL_SHUTDOWN": {"CONTROL_SHUTDOWN_ACK"}},
+        )
+        self.addCleanup(mux.close)
+        coordinator = GuardianIpcControlCoordinator()
+        coordinator.attach(mux)
+        snapshot = _snapshot(GuardianState.DISENGAGING, 4)
+
+        first = coordinator.begin_graceful_shutdown(snapshot, request_id="owner-1")
+        second = coordinator.begin_graceful_shutdown(snapshot, request_id="owner-1")
+
+        self.assertIs(first, ShutdownStartDecision.UNAVAILABLE)
+        self.assertIs(second, ShutdownStartDecision.REQUESTED)
+        self.assertEqual(len(requests), 2)
 
 
 class GuardianIpcControlCoordinatorTests(unittest.TestCase):
@@ -293,7 +349,7 @@ class GuardianIpcControlCoordinatorTests(unittest.TestCase):
         )
         request = mux.calls[0][0]
         self.assertIs(request.message_type, GuardianControlType.SHUTDOWN)
-        self.assertEqual(request.request_id, "shutdown:owner-confirmed-9")
+        self.assertRegex(request.request_id, r"^shutdown:[0-9a-f]{32}$")
         # The adapter reports REQUESTED, never process termination evidence.
         calls_before_resume = len(mux.calls)
         self.assertIs(
