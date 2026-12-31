@@ -90,6 +90,37 @@ def completed_response(request_id="req-001", output=b"hello"):
     })
 
 
+class CompletionBindingTests(unittest.TestCase):
+    def test_acknowledgement_for_a_different_receipt_is_rejected(self):
+        sent = b"hello"
+        for field, value in (
+            ("status", "HANDLER_FAILED"),
+            ("output_bytes", 999),
+            ("output_sha256", "0" * 64),
+        ):
+            response = completed_response(output=sent)
+            response["body"][field] = value
+            channel = make_channel([grant_response(), start_response(), response])
+            with patch(
+                "executor.windows_client.connect_executor_to_guardian",
+                return_value=channel,
+            ):
+                client = ExecutorGuardianClient(pipe_name=PIPE, expected_guardian=EXPECTED)
+                client.connect()
+            grant = client.authorize_read_only(
+                request_id="req-001", operation_id="files.read", schema_version=1,
+                timeout_ms=300, max_output_bytes=512, parameters={},
+            )
+            client.start_authorized(grant)
+            with self.subTest(field=field):
+                with self.assertRaises(ExecutorGuardianClientError) as caught:
+                    client.complete_action(grant, status="SUCCEEDED", output=sent)
+                self.assertEqual(
+                    caught.exception.code, "GUARDIAN_COMPLETION_BINDING_MISMATCH"
+                )
+                self.assertFalse(client.connected)
+
+
 def make_multiplexed_channel():
     channel = make_channel([])
     incoming = queue.Queue()
