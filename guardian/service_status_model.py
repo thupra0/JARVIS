@@ -78,6 +78,7 @@ class GuardianScmLifecycleModel:
         self._handler_registered = False
         self._service_main_started = False
         self._freeze_persisted = False
+        self._startup_failure_exit_code: int | None = None
         self._status = ScmServiceStatus(
             state=ScmServiceState.STOPPED,
             checkpoint=0,
@@ -137,7 +138,11 @@ class GuardianScmLifecycleModel:
         return status
 
     def complete_startup(
-        self, *, success: bool, error_code: int = 0
+        self,
+        *,
+        success: bool,
+        error_code: int = 0,
+        cleanup_verified: bool | None = None,
     ) -> ScmServiceStatus:
         if self._status.state is not ScmServiceState.START_PENDING:
             raise RuntimeError("startup can complete only from START_PENDING")
@@ -146,8 +151,8 @@ class GuardianScmLifecycleModel:
         if type(error_code) is not int or error_code < 0:
             raise ValueError("error_code must be a non-negative integer")
         if success:
-            if error_code != 0:
-                raise ValueError("successful startup cannot carry an error code")
+            if error_code != 0 or cleanup_verified is not None:
+                raise ValueError("successful startup cannot carry failure cleanup data")
             status = ScmServiceStatus(
                 state=ScmServiceState.RUNNING,
                 checkpoint=0,
@@ -155,14 +160,54 @@ class GuardianScmLifecycleModel:
                 controls_accepted=self._ACCEPTED_CONTROLS,
             )
         else:
-            if error_code == 0:
-                raise ValueError("failed startup requires a nonzero error code")
+            if error_code == 0 or type(cleanup_verified) is not bool:
+                raise ValueError(
+                    "failed startup requires a nonzero error code and exact cleanup result"
+                )
+            if cleanup_verified:
+                status = ScmServiceStatus(
+                    state=ScmServiceState.STOPPED,
+                    checkpoint=0,
+                    wait_hint_ms=0,
+                    controls_accepted=frozenset(),
+                    win32_exit_code=error_code,
+                )
+            else:
+                self._startup_failure_exit_code = error_code
+                status = ScmServiceStatus(
+                    state=ScmServiceState.STOP_PENDING,
+                    checkpoint=1,
+                    wait_hint_ms=self._STOP_WAIT_HINT_MS,
+                    controls_accepted=frozenset(),
+                )
+        self._report(status)
+        return status
+
+    def complete_failed_startup_cleanup(
+        self, *, cleanup_verified: bool
+    ) -> ScmServiceStatus:
+        if (
+            self._status.state is not ScmServiceState.STOP_PENDING
+            or self._startup_failure_exit_code is None
+        ):
+            raise RuntimeError("no failed-startup cleanup is pending")
+        if type(cleanup_verified) is not bool:
+            raise TypeError("cleanup_verified must be an exact bool")
+        if cleanup_verified:
             status = ScmServiceStatus(
                 state=ScmServiceState.STOPPED,
                 checkpoint=0,
                 wait_hint_ms=0,
                 controls_accepted=frozenset(),
-                win32_exit_code=error_code,
+                win32_exit_code=self._startup_failure_exit_code,
+            )
+            self._startup_failure_exit_code = None
+        else:
+            status = ScmServiceStatus(
+                state=ScmServiceState.STOP_PENDING,
+                checkpoint=self._status.checkpoint + 1,
+                wait_hint_ms=self._STOP_WAIT_HINT_MS,
+                controls_accepted=frozenset(),
             )
         self._report(status)
         return status
