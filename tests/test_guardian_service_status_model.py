@@ -78,6 +78,28 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertIs(stopped.state, ScmServiceState.STOPPED)
         self.assertEqual(stopped.win32_exit_code, 123)
 
+    def test_failed_startup_cannot_use_generic_stop_completion(self):
+        self.model.service_main_enter()
+        pending = self.model.complete_startup(
+            success=False, error_code=123, cleanup_verified=False
+        )
+        self.assertIs(pending.state, ScmServiceState.STOP_PENDING)
+
+        # Make the Guardian state durable/closed so generic completion would
+        # otherwise be able to report STOPPED.
+        self.controller.freeze()
+        with self.assertRaisesRegex(
+            RuntimeError, "complete_failed_startup_cleanup"
+        ):
+            self.model.complete_stop(cleanup_verified=True)
+
+        self.assertIs(self.model.status, pending)
+        stopped = self.model.complete_failed_startup_cleanup(
+            cleanup_verified=True
+        )
+        self.assertIs(stopped.state, ScmServiceState.STOPPED)
+        self.assertEqual(stopped.win32_exit_code, 123)
+
     def test_controls_are_not_accepted_during_start_pending(self):
         self.model.service_main_enter()
         result = self.model.handle_control(GuardianServiceControl.STOP)
