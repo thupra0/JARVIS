@@ -29,6 +29,7 @@ class InMemoryMonotonicAnchor:
     def __init__(self):
         self.checkpoint = None
         self.fail_advance = False
+        self.fail_after_advance = False
 
     def read(self):
         return self.checkpoint
@@ -49,6 +50,9 @@ class InMemoryMonotonicAnchor:
         ):
             return False
         self.checkpoint = AnchorCheckpoint(new_counter, digest)
+        if self.fail_after_advance:
+            self.fail_after_advance = False
+            raise RuntimeError("simulated anchor response lost after increment")
         return True
 
 
@@ -244,6 +248,21 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         )
         self.assertEqual(self.repository.verify_integrity(), recovered)
         self.assertEqual(self.anchor.checkpoint.counter, 2)
+
+    def test_anchor_response_loss_after_increment_fails_closed_without_retry(self):
+        record = self.initialize()
+        self.anchor.fail_after_advance = True
+
+        with self.assertRaisesRegex(
+            RuntimeError, "simulated anchor response lost after increment"
+        ):
+            self.commit_audit_only(record)
+
+        # The provider advanced, but its response was lost. SQLite rolls back;
+        # the repository must not blindly retry or accept the old database.
+        self.assertEqual(self.anchor.checkpoint.counter, record.revision + 1)
+        with self.assertRaisesRegex(ValueError, "anti-rollback anchor mismatch"):
+            self.repository.verify_integrity()
 
     def test_anchor_advance_then_sqlite_commit_failure_fails_closed(self):
         record = self.initialize()
