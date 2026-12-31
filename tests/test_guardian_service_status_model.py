@@ -44,8 +44,8 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.model.service_main_enter()
         progress = self.model.report_startup_progress()
         self.assertEqual(progress.checkpoint, 2)
-        with self.assertRaisesRegex(RuntimeError, "START_PENDING"):
-            self.model.report_startup_progress()
+        next_progress = self.model.report_startup_progress()
+        self.assertEqual(next_progress.checkpoint, 3)
         self.model.complete_startup(success=True)
         with self.assertRaisesRegex(RuntimeError, "START_PENDING"):
             self.model.report_startup_progress()
