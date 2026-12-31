@@ -1,8 +1,9 @@
 ## 2026-12-31 — Authenticated SQLite anchor crash-window regression
 
-- Added `test_anchor_advance_then_sqlite_commit_failure_fails_closed` to verify that an anchor increment followed by SQLite rollback is detected as an anti-rollback mismatch.
-- Run `52955859214` exposed the proxy needing to intercept SQL `COMMIT` via `connection.execute`; corrected in `92af72c`. Run `52956133593` then exposed a Windows SQLite inspection connection left open during temporary-directory cleanup; corrected with an explicit `finally` close in `2bfcf26`.
-- Fresh safety-core and full-history scan runs for `2bfcf26` are pending. The earlier SCM safety matrix `52953665224` remains green, but it predates this new test-only change. No current pass is claimed for the latest test snapshot.
+- Added `test_anchor_advance_then_sqlite_commit_failure_fails_closed` to prove that the external anchor advances before SQLite COMMIT, SQLite rolls back, and subsequent integrity verification rejects the anchor/database mismatch.
+- Test-harness corrections: intercept the repository's explicit SQL `COMMIT` statement and close the SQLite inspection connection in `finally`; final test commit `2bfcf26`.
+- Safety-core run [52956282990](https://github.com/thupra0/JARVIS/actions/runs/52956282990) passed **12/12 Windows jobs** (Python 3.11–3.14 × 3); the inspected Python 3.13 job ran **948 full-suite tests** and passed. Compileall, Job Object tests and AppContainer probes passed.
+- Full-history scan [52956282953](https://github.com/thupra0/JARVIS/actions/runs/52956282953) passed on the code/test commit. This verifies the current fail-closed crash behavior only; it does not implement the proposed TPM anchor provider or anchor-first pending/finalize protocol.
 
 ---
 
