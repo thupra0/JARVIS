@@ -1027,3 +1027,19 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Important limit: this records the runtime and digest presented at the start boundary; it does not prove a side effect began. Typed durable reconciliation events, atomic authenticated append/CAS, full-identity startup reconstruction, and trusted human-control/evidence remain open.
 - Hosted safety-core run [52911094056](https://github.com/thupra0/JARVIS/actions/runs/52911094056) passed 12/12 Windows/Python jobs. The inspected job log reports 925 full-suite tests, compileall, Job Object harnesses and hosted AppContainer probes passed. Full-history Gitleaks run [52911094102](https://github.com/thupra0/JARVIS/actions/runs/52911094102) passed.
 - Hosted CI only; no owner-laptop tests, service installation, elevation, DACL changes, protected actions, ERP access, or merge to `main`.
+
+
+## 2026-12-31 — Fake SCM lifecycle/status model and Claude schema-v3 review
+
+### Claude change reviewed
+- Reviewed Claude's action-start identity commit `1b142f6cd36c6bfa7a7833304b4a0d3eb454807cb088fc1b8a83936fa38f15df`.
+- Added `docs/GUARDIAN_ACTION_START_IDENTITY_REVIEW_2026-12-31.md`; no confirmed defect in the narrow schema-v3 change. Legacy authenticated-v2 migration, action identity persistence, and tamper/removal rejection are covered by focused tests.
+- Hosted safety-core run [52911094056](https://github.com/thupra0/JARVIS/actions/runs/52911094056) passed 12/12 jobs; inspected Python 3.11 job log reports 925 full-suite tests, compileall and hosted Windows probes passed. Full-history Gitleaks scan [52911094102](https://github.com/thupra0/JARVIS/actions/runs/52911094102) passed.
+
+### Fake SCM lifecycle/status model
+- Added `guardian/service_status_model.py`, a portable fake ServiceMain/SCM status state machine. It uses no ctypes/native SCM API and cannot install or register a service.
+- Added `tests/test_guardian_service_status_model.py` covering handler registration before first status report, startup checkpoints, disabled controls during START_PENDING, callback/worker separation, stop checkpoint stability, fail-closed STOPPED gating, and the distinction between SCM STOPPED and Guardian DISENGAGED.
+- Updated `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md` to describe the model and its test-only cleanup flag.
+- Fixed the model so repeated worker polling cannot reset the STOP_PENDING checkpoint.
+- Hosted safety-core run for final code/test snapshot `6be1c912c4bb04dc64d9dd206cfa220dd61af0944eb038db1c5efaaae77c4a42` is pending as run [52911567770]. Full-history scan [52911567698] is queued. Earlier run [52911495840] is still in progress on the immediately preceding test snapshot; it is not evidence for the final commit.
+- No native SCM APIs, service registration, installation, elevation, DACL changes, owner-laptop tests, protected actions, ERP access or merge to `main` were performed.
