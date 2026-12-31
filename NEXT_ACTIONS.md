@@ -56,6 +56,8 @@ Older sections below are kept as historical record. Where they disagree with thi
   - Completed: `docs/GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md`. Candidate only; no provider selected or implemented. `OWNER_REVIEW.md` §H records the separate read-only inventory, disposable NV-index experiment and production-provisioning approval gates.
 - [x] Add a crash-window regression for external anchor advancement followed by SQLite COMMIT failure; prove the database rolls back and the anchor mismatch fails closed.
   - Completed in `tests/test_guardian_authenticated_sqlite.py`, commit `2bfcf26`. Safety-core run [52956282990](https://github.com/thupra0/JARVIS/actions/runs/52956282990) passed 12/12 Windows jobs; inspected Python 3.13 job ran 948 full-suite tests. Full-history scan [52956282953](https://github.com/thupra0/JARVIS/actions/runs/52956282953) passed. This proves the current fail-closed behavior; it does not implement a production TPM provider.
+- [ ] Add a regression for an anchor provider that increments successfully but loses its response; ensure the repository fails closed rather than retrying blindly.
+  - Claimed: ChatGPT — ambiguous monotonic-anchor response regression (2026-12-31).
 - [ ] Design and owner-approve real Session 0 Guardian ↔ interactive Executor acceptance; separately approve each native Windows test stage.
 - [ ] Wire process supervision into the production Guardian only after service identity, containment, handle ownership and recovery designs are reviewed.
 - [ ] Appoint an independent human security reviewer and complete the zero-unauthorized-side-effect acceptance matrix.
