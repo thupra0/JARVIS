@@ -179,6 +179,25 @@ class GuardianServiceControlBridgeTests(unittest.TestCase):
         self.bridge.process_pending()
         self.assertFalse(self.bridge.wait_for_work(timeout=0))
 
+    def test_failed_freeze_persistence_keeps_worker_request_pending(self):
+        original_commit = self.controller._repository.commit
+
+        def fail_commit(**kwargs):
+            raise OSError("simulated persistence failure")
+
+        self.controller._repository.commit = fail_commit
+        callback = self.bridge.handle_control(GuardianServiceControl.STOP)
+        self.assertTrue(callback.worker_woken)
+
+        worker = self.bridge.process_pending()
+        self.assertTrue(worker.freeze_result.applied)
+        self.assertFalse(self.controller.closed_state_is_durable())
+        self.assertTrue(self.bridge.wait_for_work(timeout=0))
+
+        # Restore the adapter method for fixture cleanup; the controller itself
+        # remains storage-unhealthy and must continue to fail closed.
+        self.controller._repository.commit = original_commit
+
 
 if __name__ == "__main__":
     unittest.main()
