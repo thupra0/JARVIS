@@ -136,6 +136,13 @@ class GuardianScmLifecycleModel:
         self._report(status)
         return status
 
+    def _guardian_closed_state_is_durable(self) -> bool:
+        """Fail closed if Guardian cannot prove its current state is durable."""
+        try:
+            return self._bridge.closed_state_is_durable() is True
+        except Exception:
+            return False
+
     def complete_startup(
         self,
         *,
@@ -163,7 +170,8 @@ class GuardianScmLifecycleModel:
                 raise ValueError(
                     "failed startup requires a nonzero error code and exact cleanup result"
                 )
-            if cleanup_verified:
+            self._startup_failure_exit_code = error_code
+            if cleanup_verified and self._guardian_closed_state_is_durable():
                 status = ScmServiceStatus(
                     state=ScmServiceState.STOPPED,
                     checkpoint=0,
@@ -171,8 +179,8 @@ class GuardianScmLifecycleModel:
                     controls_accepted=frozenset(),
                     win32_exit_code=error_code,
                 )
+                self._startup_failure_exit_code = None
             else:
-                self._startup_failure_exit_code = error_code
                 status = ScmServiceStatus(
                     state=ScmServiceState.STOP_PENDING,
                     checkpoint=1,
@@ -192,7 +200,7 @@ class GuardianScmLifecycleModel:
             raise RuntimeError("no failed-startup cleanup is pending")
         if type(cleanup_verified) is not bool:
             raise TypeError("cleanup_verified must be an exact bool")
-        if cleanup_verified:
+        if cleanup_verified and self._guardian_closed_state_is_durable():
             status = ScmServiceStatus(
                 state=ScmServiceState.STOPPED,
                 checkpoint=0,
