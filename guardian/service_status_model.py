@@ -232,19 +232,34 @@ class GuardianScmLifecycleModel:
             ScmServiceState.STOP_PENDING,
         ):
             raise RuntimeError("service worker cannot process controls in this state")
-        result = self._bridge.process_pending()
-        if (
-            (result.stop_requested or result.shutdown_requested)
-            and self._status.state is ScmServiceState.RUNNING
-        ):
-            status = ScmServiceStatus(
-                state=ScmServiceState.STOP_PENDING,
-                checkpoint=1,
-                wait_hint_ms=self._STOP_WAIT_HINT_MS,
-                controls_accepted=frozenset(),
-            )
-            self._report(status)
+        # Reflect an already accepted STOP/SHUTDOWN before entering worker
+        # persistence or peer notification, either of which may fail.
+        self._report_stop_pending_if_requested()
+        try:
+            result = self._bridge.process_pending()
+        except Exception:
+            # A control may race with the pre-check. The bridge retains its
+            # pending flags on worker failure, so re-check before propagating.
+            self._report_stop_pending_if_requested()
+            raise
+
+        if result.stop_requested or result.shutdown_requested:
+            self._report_stop_pending_if_requested()
         return result
+
+    def _report_stop_pending_if_requested(self) -> None:
+        if (
+            self._status.state is ScmServiceState.RUNNING
+            and (self._bridge.stop_requested or self._bridge.shutdown_requested)
+        ):
+            self._report(
+                ScmServiceStatus(
+                    state=ScmServiceState.STOP_PENDING,
+                    checkpoint=1,
+                    wait_hint_ms=self._STOP_WAIT_HINT_MS,
+                    controls_accepted=frozenset(),
+                )
+            )
 
     def report_stop_progress(self, *, wait_hint_ms: int = 30_000) -> ScmServiceStatus:
         if self._status.state is not ScmServiceState.STOP_PENDING:
