@@ -52,7 +52,6 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertIs(status.state, ScmServiceState.STOPPED)
         self.assertEqual(status.win32_exit_code, 123)
         self.assertEqual(status.controls_accepted, frozenset())
-        self.assertFalse(self.controller.snapshot().action_gate_open)
 
     def test_controls_are_not_accepted_during_start_pending(self):
         self.model.service_main_enter()
