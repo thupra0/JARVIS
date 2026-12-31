@@ -52,6 +52,19 @@ class InMemoryMonotonicAnchor:
         return True
 
 
+class CommitFailingConnection:
+    """Proxy that simulates SQLite failing before the underlying COMMIT."""
+
+    def __init__(self, connection):
+        self._connection = connection
+
+    def commit(self):
+        raise sqlite3.OperationalError("simulated SQLite COMMIT failure")
+
+    def __getattr__(self, name):
+        return getattr(self._connection, name)
+
+
 class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -229,6 +242,35 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         )
         self.assertEqual(self.repository.verify_integrity(), recovered)
         self.assertEqual(self.anchor.checkpoint.counter, 2)
+
+    def test_anchor_advance_then_sqlite_commit_failure_fails_closed(self):
+        record = self.initialize()
+        original_connect = self.repository._connect
+        fail_next_commit = True
+
+        def connect_with_commit_failure():
+            nonlocal fail_next_commit
+            connection = original_connect()
+            if fail_next_commit:
+                fail_next_commit = False
+                return CommitFailingConnection(connection)
+            return connection
+
+        self.repository._connect = connect_with_commit_failure
+        with self.assertRaisesRegex(sqlite3.OperationalError, "simulated SQLite COMMIT failure"):
+            self.commit_audit_only(record)
+        self.repository._connect = original_connect
+
+        # The external anchor advanced before SQLite COMMIT, but the database
+        # transaction rolled back. Verification must reject the mismatch.
+        with sqlite3.connect(self.database) as connection:
+            stored_revision = connection.execute(
+                "SELECT revision FROM guardian_state WHERE singleton = 1"
+            ).fetchone()[0]
+        self.assertEqual(stored_revision, record.revision)
+        self.assertEqual(self.anchor.checkpoint.counter, record.revision + 1)
+        with self.assertRaisesRegex(ValueError, "anti-rollback anchor mismatch"):
+            self.repository.verify_integrity()
 
     def test_anchor_refusal_rolls_back_sqlite_transaction(self):
         record = self.initialize()
