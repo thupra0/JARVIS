@@ -8,7 +8,7 @@ A security-first, voice-first Windows desktop AI automation platform built as a 
 
 - Active branch: `work`.
 - Latest verified source/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`; current documentation tip: `a37e97f8a4df52e4f1fa2e88a46b8c36720a4cf1657ead589c536cb4d17d47db`.
-- Default branch: `main`, unchanged at `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`.
+- Default branch: `main`, unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`.
 - Budget: **₹0**. No paid APIs, subscriptions, hosting, or purchases.
 - Guardian: **NOT PRODUCTION-READY**. Protected actions remain disabled.
 - The remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30` return 404 through the GitHub API. Keep issue #14 open until the owner-clone `git ls-remote` check is complete.
