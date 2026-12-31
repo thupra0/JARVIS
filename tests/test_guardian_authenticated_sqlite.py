@@ -265,10 +265,13 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
 
         # The external anchor advanced before SQLite COMMIT, but the database
         # transaction rolled back. Verification must reject the mismatch.
-        with sqlite3.connect(self.database) as connection:
-            stored_revision = connection.execute(
+        inspection_connection = sqlite3.connect(self.database)
+        try:
+            stored_revision = inspection_connection.execute(
                 "SELECT revision FROM guardian_state WHERE singleton = 1"
             ).fetchone()[0]
+        finally:
+            inspection_connection.close()
         self.assertEqual(stored_revision, record.revision)
         self.assertEqual(self.anchor.checkpoint.counter, record.revision + 1)
         with self.assertRaisesRegex(ValueError, "anti-rollback anchor mismatch"):
