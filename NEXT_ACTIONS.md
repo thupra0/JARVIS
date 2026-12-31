@@ -2,7 +2,7 @@
 
 - Latest code/test snapshot: `23e8b23f81ae78a4b8798653541ab34596f46d6530c828f802f5df0e26f8c6bc`. It includes SCM callback STOP_PENDING ordering, peer FREEZE-notification retry retention, STOPPED gating while work remains pending, and a one-way process-lifetime service-stop latch that blocks RESUME after SCM STOP/SHUTDOWN.
 - Safety-core run [52962425684](https://github.com/thupra0/JARVIS/actions/runs/52962425684): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3. The inspected Python 3.13 job ran **957 full-suite tests**; compileall, Job Object tests and AppContainer probes passed.
-- Full-history secret scan [52962425609](https://github.com/thupra0/JARVIS/actions/runs/52962425609): passed on the code/test snapshot.
+- Full-history secret scan [52962425609](https://github.com/thupra0/JARVIS/actions/runs/52962425609): passed on the code/test snapshot. The workflow-audit commit also passed safety-core [52963100499](https://github.com/thupra0/JARVIS/actions/runs/52963100499), full-history scan [52963100620](https://github.com/thupra0/JARVIS/actions/runs/52963100620), and Gemini tooling validation [52963100693](https://github.com/thupra0/JARVIS/actions/runs/52963100693).
 - The earlier run [52961636679](https://github.com/thupra0/JARVIS/actions/runs/52961636679) exposed a missing import in a new regression test; corrected in `2108d82`, followed by the passing 12/12 matrix above.
 - GitHub API confirms old remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30` return 404. Keep issue #14 open until the owner-clone `git ls-remote` check is completed.
 - Repository hygiene audit: 177 tree entries, 166 blobs, no duplicate blob hashes or confirmed disposable tracked files. No deletion was justified.
@@ -547,8 +547,10 @@ Verified against GitHub branch `chatgpt-work`; code/test baseline at the start o
 - [ ] Owner runs the current documented test/smoke commands on the actual Windows 11 laptop after pulling the exact tested commit; record the exact commit, OS build, Python version and output.
 - [ ] Complete local Windows 11 adversarial validation for service identity, process/service DACLs, AppContainer cross-role denial, Session 0 pipe binding and restart/failure paths.
 - [ ] Complete full reachable-history secret/privacy scanning across branches and tags; current-tree pattern scans are not enough.
-- [ ] Review CI workflow path filters, action pins and repository permissions against the latest branch.
+- [x] Review CI workflow path filters, action pins and repository permissions against the latest branch.
   - Claimed: ChatGPT — CI workflow path-filter/action-pin audit (2026-12-31).
+  - Found that direct pushes changing `ipc/**` and most `tools/**` did not trigger safety-core CI; added both path families. Added `work` to Gemini tooling PR targets. Disabled checkout credential persistence in safety/Gemini workflows. Existing actions were already pinned to full commit SHAs; all workflows use read-only contents permissions. No branch protection or main settings changed.
+  - Safety-core run [52963100499](https://github.com/thupra0/JARVIS/actions/runs/52963100499) passed 12/12 Windows jobs. Full-history scan [52963100620](https://github.com/thupra0/JARVIS/actions/runs/52963100620) passed. Gemini tooling run [52963100693](https://github.com/thupra0/JARVIS/actions/runs/52963100693) passed PowerShell parsing and Windows PowerShell 5.1 smoke validation.
 - [ ] Prepare selective branch integration only when explicitly requested. Preserve Git history and all contributor branches; do not merge to `main`.
 
 ### Explicit readiness verdict

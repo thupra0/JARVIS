@@ -1237,3 +1237,15 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Commit: `23e8b23f81ae78a4b8798653541ab34596f46d6530c828f802f5df0e26f8c6bc`.
 - Hosted safety-core run [52962425684](https://github.com/thupra0/JARVIS/actions/runs/52962425684) passed **12/12 Windows jobs**; inspected Python 3.13 job ran **957 tests** and passed compileall, Job Object and AppContainer probes. Full-history scan [52962425609](https://github.com/thupra0/JARVIS/actions/runs/52962425609) passed.
 - No local tests were run. No native service, HandlerEx ABI, lock-free native signal, service registration, DACL change, elevation, protected action or owner-machine acceptance occurred. Guardian remains **NOT PRODUCTION-READY**.
+
+
+## 2026-12-31 — CI workflow path-filter and credential hardening
+
+- Audited all tracked workflows: `.github/workflows/guardian-policy-tests.yml`, `.github/workflows/secret-scan.yml`, and `.github/workflows/gemini-review-batch-tooling.yml`.
+- Found the safety-core push filter omitted `ipc/**` and most of `tools/**`; direct pushes limited to those paths could bypass the safety matrix. Added `ipc/**` and `tools/**`.
+- Found Gemini batch-tooling validation ran only for PRs targeting `main`, while the active development branch is `work`. Added `work` as a PR target.
+- Added `persist-credentials: false` to checkout steps in safety-core and Gemini tooling workflows. Secret scan already had it. Confirmed every GitHub Action reference is pinned to a full commit SHA and workflow permissions remain `contents: read`.
+- Repository tree contains no Python dependency manifest requiring an additional trigger path.
+- Commit: `c9e1144cfa3d67cca94841402689c1da9068d22e9165101496d08e2b80c84885`.
+- Hosted verification: safety-core [52963100499](https://github.com/thupra0/JARVIS/actions/runs/52963100499) passed 12/12 Windows jobs; full-history secret scan [52963100620](https://github.com/thupra0/JARVIS/actions/runs/52963100620) passed; Gemini tooling [52963100693](https://github.com/thupra0/JARVIS/actions/runs/52963100693) passed both PowerShell parser and Windows PowerShell 5.1 smoke test.
+- No main merge, branch-protection/ruleset change or workflow permission expansion occurred.

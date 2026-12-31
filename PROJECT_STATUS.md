@@ -1,3 +1,16 @@
+## 2026-12-31 — CI workflow path and credential audit
+
+- Reviewed all three tracked GitHub Actions workflows and the complete repository tree.
+- Fixed a safety-core push-trigger gap: `.github/workflows/guardian-policy-tests.yml` now watches `ipc/**` and all `tools/**`, in addition to Guardian/Core/Executor/protocol/tests and the workflow itself. Direct pushes touching IPC/tooling can no longer silently skip the safety matrix.
+- Fixed Gemini tooling PR coverage: `.github/workflows/gemini-review-batch-tooling.yml` now runs for PRs targeting both `main` and `work`.
+- Set `persist-credentials: false` on checkout in the safety-core and Gemini tooling workflows. The secret-scan workflow already used it. All three workflows retain `contents: read`; existing GitHub Actions are pinned to full commit SHAs.
+- No dependency manifests were found in the repository tree. No action pins, branch protection, rulesets or main settings were changed.
+- Workflow commit: `c9e1144cfa3d67cca94841402689c1da9068d22e9165101496d08e2b80c84885`.
+- Verification: safety-core [52963100499](https://github.com/thupra0/JARVIS/actions/runs/52963100499) passed **12/12 Windows jobs**; full-history scan [52963100620](https://github.com/thupra0/JARVIS/actions/runs/52963100620) passed; Gemini tooling [52963100693](https://github.com/thupra0/JARVIS/actions/runs/52963100693) passed PowerShell parsing and Windows PowerShell 5.1 smoke validation.
+- Main remains unchanged. Guardian remains **NOT PRODUCTION-READY**; protected actions remain disabled.
+
+---
+
 ## 2026-12-31 — SCM STOP/SHUTDOWN RESUME lockout
 
 - Added a one-way, process-lifetime `GuardianController._service_stop_latch`. Accepted SCM STOP/SHUTDOWN now calls `signal_service_stop()`, which sets both the service-stop latch and emergency FREEZE latch and increments the freeze generation.
