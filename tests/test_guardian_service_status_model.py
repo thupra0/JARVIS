@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import unittest
 
+from guardian.controller import ControllerOperationResult
 from guardian.service_host_prototype import GuardianServiceControl
+from guardian.state import GuardianState
 from guardian.service_status_model import (
     GuardianScmLifecycleModel,
     ScmServiceState,
@@ -70,7 +72,7 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertIsNotNone(worker.freeze_result)
         self.assertTrue(worker.freeze_result.applied)
         self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
-        self.assertIs(self.controller.snapshot().state, self.controller.snapshot().state.FROZEN)
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
 
     def test_repeated_worker_poll_does_not_reset_stop_checkpoint(self):
         self.start_running()
@@ -86,7 +88,12 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
     def test_stop_cannot_report_stopped_without_persisted_freeze(self):
         self.start_running()
         self.model.handle_control(GuardianServiceControl.STOP)
-        # Deliberately skip the worker's durable FREEZE processing.
+        snapshot = self.controller.snapshot()
+        self.controller.freeze = lambda: ControllerOperationResult(
+            False, "PERSISTENCE_UNAVAILABLE", snapshot
+        )
+        worker = self.model.process_worker_controls()
+        self.assertFalse(worker.freeze_result.applied)
         status = self.model.complete_stop(cleanup_verified=True)
         self.assertIs(status.state, ScmServiceState.STOP_PENDING)
         self.assertNotEqual(status.win32_exit_code, 0)
@@ -105,7 +112,7 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.model.process_worker_controls()
         status = self.model.complete_stop(cleanup_verified=True)
         self.assertIs(status.state, ScmServiceState.STOPPED)
-        self.assertIs(self.controller.snapshot().state, self.controller.snapshot().state.FROZEN)
+        self.assertIs(self.controller.snapshot().state, GuardianState.FROZEN)
         self.assertFalse(self.controller.snapshot().action_gate_open)
 
     def test_shutdown_control_uses_same_freeze_then_stop_path(self):
