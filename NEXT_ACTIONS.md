@@ -55,6 +55,7 @@ Older sections below are kept as historical record. Where they disagree with thi
 
 ## Open owner and repository gates
 
+- [ ] Owner: decide required approving reviews/reviewers and required CI checks for `main`; the active ruleset currently requires zero approvals and no status checks. Decide whether `work` should also be protected. No settings were changed.
 - [x] Review `chatgpt/guardian-scanner-exception-tests-2026-12-15` against current `work`; see `docs/SCANNER_EXCEPTION_BRANCH_REVIEW_2026-12-31.md`. It contains substantial unique authenticated-persistence/CNG/registry-anchor/WebAuthn/session-launch/scanner work. Recommendation: keep it read-only for reference; do not merge wholesale or delete. No hosted CI run was found for its tip.
 - [ ] Owner: confirm which `OWNER_REVIEW.md` §A6 stage, if any, covers the owner-reported Job Object harness runs; §A6 still says no stage is approved.
 

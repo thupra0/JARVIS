@@ -308,7 +308,7 @@ The owner explicitly delegated selection of the best technical design defaults t
 | G-16 | Push-to-talk first; separate immediate FREEZE control; local/offline speech preferred; wake-word/background listening deferred. | Voice implementation and false-activation/resource tests. |
 | G-17 | Local, minimal, task-scoped memory; persistent facts require explicit save; never store credentials or sensitive school records as memory. | Memory implementation and retention controls. |
 | G-18 | HUD and Guardian scan remain deferred until real Core/Executor components, integrity baselines and remediation policy exist. | No HUD work authorized. |
-| G-19 | PR-based release governance, required relevant CI, no force-push/deletion, full-history secret scan, traceability and rollback evidence. | Branch protection is not configured; no settings changed here. |
+| G-19 | PR-based release governance, required relevant CI, no force-push/deletion, full-history secret scan, traceability and rollback evidence. | GitHub API observation 2026-12-31: `main` is protected by active `JARVIS-main-protection` ruleset; it blocks deletion/non-fast-forward and requires PRs, but requires 0 approvals, no required reviewers and no status checks. `work` is unprotected. | **PARTIAL / OPEN.** Owner must decide required human approvals/reviewers and CI checks; decide whether to protect `work`. No settings changed. |
 
 The full rationale, constraints, implementation status and ordered worklist are in docs/JARVIS_COMPLETE_OWNER_DECISION_CATALOGUE_2026-12-20.md.
 
@@ -319,7 +319,7 @@ The full rationale, constraints, implementation status and ordered worklist are 
 - Each individual native Windows test-stage approval.
 - Owner-laptop Windows 11 acceptance.
 - Production service installation/elevation and protected-action enablement.
-- Repository branch-protection/ruleset configuration and any main integration.
+- Complete the main ruleset with owner-approved required human approvals/reviewers and required CI checks; decide whether `work` should be protected; any main integration.
 - Verification that the target machine supports a trustworthy anti-rollback anchor.
 - Creation of a real browser profile, login or ERP access.
 

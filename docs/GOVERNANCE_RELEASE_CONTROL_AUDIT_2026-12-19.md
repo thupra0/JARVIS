@@ -125,3 +125,16 @@ If a future confirmed live credential is found, revoke/rotate it immediately. Do
 Section 0 is **partially completed**. Documentation alignment, traceability, branch-work discipline, ₹0 policy and the first full-history secret scan were completed/verified. Branch protection is currently disabled and could not be configured through the available integration; semantic privacy/log review and release rollback evidence remain open.
 
 These governance changes do not make Guardian production-ready. The operational verdict remains **NOT PRODUCTION-READY**.
+
+
+## 2026-12-31 — Current GitHub ruleset observation (supersedes configuration status above)
+
+The 2026-12-19 findings above are retained as a historical snapshot. A fresh GitHub API read on 2026-12-31 now reports:
+
+- `main` is protected and has an active repository ruleset `JARVIS-main-protection`.
+- The ruleset blocks branch deletion and non-fast-forward updates and requires pull requests.
+- It currently requires **zero approving reviews**, has no required reviewers and has no required status checks.
+- `work` is unprotected.
+- No ruleset or branch-protection setting was changed during this audit.
+
+**Current verdict: PARTIAL / OPEN.** Main has basic PR protection but not mandatory human approval or CI enforcement. The owner must decide the approval count, reviewers and required checks; whether to protect `work` is also an owner decision. Do not treat the current configuration as production release protection.
