@@ -99,9 +99,15 @@ static BOOL ReportCurrentStatus(void) {
 }
 
 static DWORD SignalFreezeWorker(void) {
+    DWORD error;
+
     InterlockedExchange(&g_freeze_requested, 1);
-    if (g_worker_event == NULL || !SetEvent(g_worker_event)) {
-        return GetLastError() != NO_ERROR ? GetLastError() : ERROR_INVALID_HANDLE;
+    if (g_worker_event == NULL) {
+        return ERROR_INVALID_HANDLE;
+    }
+    if (!SetEvent(g_worker_event)) {
+        error = GetLastError();
+        return error != NO_ERROR ? error : ERROR_GEN_FAILURE;
     }
     return NO_ERROR;
 }
@@ -218,8 +224,6 @@ static DWORD WINAPI GuardianServiceHandlerEx(
     return result;
 }
 
-#ifndef JARVIS_SCM_HOST_SELF_TEST
-
 static DWORD WINAPI WorkerMain(LPVOID parameter) {
     DWORD wait_result;
     (void)parameter;
@@ -244,6 +248,8 @@ static DWORD WINAPI WorkerMain(LPVOID parameter) {
         }
     }
 }
+
+#ifndef JARVIS_SCM_HOST_SELF_TEST
 
 static void WINAPI GuardianServiceMain(DWORD argc, LPWSTR *argv) {
     DWORD error = NO_ERROR;
@@ -419,6 +425,53 @@ int wmain(void) {
     failures += CheckSelfTest(
         InterlockedCompareExchange(&g_current_state, 0, 0) == SERVICE_STOP_PENDING,
         "STOP reports STOP_PENDING"
+    );
+
+    ResetSelfTestState(SERVICE_RUNNING);
+    g_worker_thread = CreateThread(NULL, 0, WorkerMain, NULL, 0, NULL);
+    failures += CheckSelfTest(g_worker_thread != NULL, "native worker thread created");
+    if (g_worker_thread == NULL) {
+        CloseHandle(g_worker_event);
+        return 1;
+    }
+    result = GuardianServiceHandlerEx(
+        SERVICE_CONTROL_POWEREVENT,
+        PBT_APMSUSPEND,
+        NULL,
+        NULL
+    );
+    failures += CheckSelfTest(result == NO_ERROR, "worker receives power FREEZE signal");
+    {
+        DWORD attempts;
+        for (attempts = 0; attempts < 1000 &&
+             InterlockedCompareExchange(&g_freeze_signal_observed, 0, 0) == 0;
+             ++attempts) {
+            Sleep(1);
+        }
+    }
+    failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_freeze_signal_observed, 0, 0) == 1,
+        "worker observes FREEZE signal without callback-side work"
+    );
+    result = GuardianServiceHandlerEx(SERVICE_CONTROL_STOP, 0, NULL, NULL);
+    failures += CheckSelfTest(result == NO_ERROR, "worker receives STOP signal");
+    failures += CheckSelfTest(
+        WaitForSingleObject(g_worker_thread, 1000) == WAIT_OBJECT_0,
+        "worker exits after STOP signal"
+    );
+    CloseHandle(g_worker_thread);
+    g_worker_thread = NULL;
+
+    ResetSelfTestState(SERVICE_RUNNING);
+    result = GuardianServiceHandlerEx(SERVICE_CONTROL_SHUTDOWN, 0, NULL, NULL);
+    failures += CheckSelfTest(result == NO_ERROR, "SHUTDOWN callback returns success");
+    failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_shutdown_requested, 0, 0) == 1,
+        "SHUTDOWN sets shutdown latch"
+    );
+    failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_current_state, 0, 0) == SERVICE_STOP_PENDING,
+        "SHUTDOWN reports STOP_PENDING"
     );
 
     ResetSelfTestState(SERVICE_RUNNING);
