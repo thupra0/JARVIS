@@ -1107,9 +1107,12 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 ## 2026-12-31 — SCM bridge worker retry hardening
 
 - Static review of `guardian/service_host_prototype.py` found that `process_pending()` cleared the pending FREEZE flag and wake event before calling `GuardianController.freeze()`. If persistence failed, the controller correctly stayed fail-closed but marked storage unhealthy; the bridge then lost its only worker request and did not schedule another attempt.
-- Changed the bridge to restore the pending flag and wake event if the worker raises or if `closed_state_is_durable()` is false after FREEZE. The controller's fail-closed state is unchanged; this does not claim persistence recovery or permit SCM STOPPED.
+- Changed the bridge to restore the pending flag if the worker raises or if `closed_state_is_durable()` is false after FREEZE. A follow-up review removed immediate wake-event re-signalling to avoid a tight loop during persistent storage failure; the future worker must use bounded retry scheduling. The controller's fail-closed state is unchanged.
 - Added `test_failed_freeze_persistence_keeps_worker_request_pending` to verify a simulated repository commit failure leaves the Guardian non-durable and the worker request signalled.
 - Files changed: `guardian/service_host_prototype.py`, `tests/test_guardian_service_host_prototype.py`, `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md`, `SESSION_LOG.md`.
 - Commits: bridge fix `19f85c3`; regression `398fe4d`; prototype documentation `38b066c`; continuity updates follow.
 - Hosted CI has not yet been verified for this change. No local tests, native SCM tests, service installation, elevation, DACL change, protected action, or main merge occurred.
 - Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+
+- Follow-up correction: hosted run `52936764503` exercised the initial retry implementation and was still running when inspected. The subsequent no-spin correction is a new source/test commit and requires its own completed hosted CI evidence; do not treat the earlier run as verification of the final code.
