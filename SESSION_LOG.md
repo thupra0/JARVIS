@@ -1102,3 +1102,14 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Files modified: `guardian/service_status_model.py`, `tests/test_guardian_service_status_model.py`, `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`, `NEXT_ACTIONS.md`, `SESSION_LOG.md`, `PROJECT_STATUS.md`.
 - Source commit: `df7d19f`; regression-test commit: `8a81c2e`; documentation commits: `caa3664`, `76ead82`, `b68220b`, `27ca384`. Hosted safety-core run [52932148326](https://github.com/thupra0/JARVIS/actions/runs/52932148326) passed 12/12 Windows jobs (Python 3.11–3.14 × 3); the inspected job log reports 941 full-suite tests, and compileall plus the Windows harness/probe steps passed. Full-history secret scan [52932148410](https://github.com/thupra0/JARVIS/actions/runs/52932148410) passed. No owner-laptop test is claimed.
 - No local test, native SCM test, service installation, elevation, DACL change, protected action, merge to `main`, or history rewrite was performed. Guardian remains NOT PRODUCTION-READY.
+
+
+## 2026-12-31 — SCM bridge worker retry hardening
+
+- Static review of `guardian/service_host_prototype.py` found that `process_pending()` cleared the pending FREEZE flag and wake event before calling `GuardianController.freeze()`. If persistence failed, the controller correctly stayed fail-closed but marked storage unhealthy; the bridge then lost its only worker request and did not schedule another attempt.
+- Changed the bridge to restore the pending flag and wake event if the worker raises or if `closed_state_is_durable()` is false after FREEZE. The controller's fail-closed state is unchanged; this does not claim persistence recovery or permit SCM STOPPED.
+- Added `test_failed_freeze_persistence_keeps_worker_request_pending` to verify a simulated repository commit failure leaves the Guardian non-durable and the worker request signalled.
+- Files changed: `guardian/service_host_prototype.py`, `tests/test_guardian_service_host_prototype.py`, `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md`, `SESSION_LOG.md`.
+- Commits: bridge fix `19f85c3`; regression `398fe4d`; prototype documentation `38b066c`; continuity updates follow.
+- Hosted CI has not yet been verified for this change. No local tests, native SCM tests, service installation, elevation, DACL change, protected action, or main merge occurred.
+- Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
