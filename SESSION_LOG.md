@@ -1056,3 +1056,8 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Updated `GuardianScmLifecycleModel.complete_startup()` so failed startup requires an explicit fake cleanup result. If cleanup is unverified, the model stays `STOP_PENDING`; `complete_failed_startup_cleanup()` advances checkpoints and reports `STOPPED` only after a later verified result.
 - Added `test_failed_startup_stays_stop_pending_until_cleanup_is_verified`.
 - Latest code/test snapshot: `907afca52a9ea29acc4b4fdeb033e4200542dd0569af933ace0a59bc33774f3a`; hosted safety-core run [52911843077](https://github.com/thupra0/JARVIS/actions/runs/52911843077) is pending. The prior run [52911713450](https://github.com/thupra0/JARVIS/actions/runs/52911713450) tests the immediately preceding model version.
+
+
+### Final documentation-head secret scan
+- Full-history Gitleaks scan [52911901162](https://github.com/thupra0/JARVIS/actions/runs/52911901162) passed on current documentation head `da861876d18e8a5b2ba6e5eac515997da3cc6def5de07c59be21dffc715cee46`, which includes all SCM fake-model source/test changes from `907afca`.
+- Safety-core run [52911843077](https://github.com/thupra0/JARVIS/actions/runs/52911843077) remains in progress on code/test commit `907afca`; no pass is claimed yet.
