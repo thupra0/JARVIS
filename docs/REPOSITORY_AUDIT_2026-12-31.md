@@ -145,6 +145,7 @@ This is hosted Windows CI evidence. It is not a test on the owner's Windows 11 l
 - Run: [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722)
 - Commit: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`
 - Result: **passed**.
+- The post-audit documentation-head scan [52923668990](https://github.com/thupra0/JARVIS/actions/runs/52923668990) also passed on commit `920e05f266b0d672ab2743c23ce84bd83ca666645a66a0e2de4a7514cabbf9e7`.
 
 A passing scan is evidence for this workflow run and commit. It does not remove the need to investigate any future finding or rotate a confirmed live credential.
 
