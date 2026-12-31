@@ -65,3 +65,8 @@ A separate portable model now exists in `guardian/service_status_model.py`, with
 - SCM `STOPPED` does not mean Guardian `DISENGAGED`; the model leaves Guardian FROZEN.
 
 The cleanup flag is deliberately a fake test input, not a production evidence provider. This model does not call native SCM APIs, validate callback ABI, install/register a service, change DACLs, create processes, or establish that real workers/descendants have terminated. It is not a production host and must not be wired into a release composition root.
+
+
+### SCM status ordering under worker failure
+
+The fake lifecycle model reports `STOP_PENDING` as soon as an accepted STOP/SHUTDOWN is observed by the service worker, before it enters persistence or peer notification. If a control races with that pre-check and worker processing raises, the model re-checks the bridge's retained stop/shutdown flags before propagating the error. This prevents an accepted stop from remaining falsely reported as `RUNNING` after a worker exception. It remains a deterministic model only; a native SCM host must report status through the actual SCM API and implement its own bounded retry/escalation policy.
