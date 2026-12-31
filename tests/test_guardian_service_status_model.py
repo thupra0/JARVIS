@@ -189,6 +189,31 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertTrue(self.controller.closed_state_is_durable())
         self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
 
+    def test_stop_callback_racing_successful_worker_is_reported_stop_pending(self):
+        self.start_running()
+        original_process = self.bridge.process_pending
+
+        def process_then_accept_stop():
+            result = original_process()
+            callback = self.model.handle_control(GuardianServiceControl.STOP)
+            self.assertIs(callback.disposition, ServiceControlDisposition.ACCEPTED)
+            return result
+
+        self.bridge.process_pending = process_then_accept_stop
+        worker = self.model.process_worker_controls()
+
+        # The worker result predates the accepted STOP, but the post-worker
+        # bridge re-check must still move SCM status out of RUNNING.
+        self.assertFalse(worker.stop_requested)
+        self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
+        self.assertFalse(self.controller.snapshot().action_gate_open)
+
+        self.bridge.process_pending = original_process
+        retry = self.model.process_worker_controls()
+        self.assertTrue(retry.stop_requested)
+        self.assertIs(self.model.status.state, ScmServiceState.STOP_PENDING)
+        self.assertTrue(self.controller.closed_state_is_durable())
+
     def test_repeated_worker_poll_does_not_reset_stop_checkpoint(self):
         self.start_running()
         self.model.handle_control(GuardianServiceControl.STOP)
