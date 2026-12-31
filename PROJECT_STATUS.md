@@ -1,3 +1,11 @@
+## 2026-12-31 — Authenticated SQLite anchor crash-window regression
+
+- Added `test_anchor_advance_then_sqlite_commit_failure_fails_closed` to verify that an anchor increment followed by SQLite rollback is detected as an anti-rollback mismatch.
+- First run `52955859214` failed because the test proxy intercepted `.commit()`, while the repository uses `connection.execute("COMMIT")`. Corrected in test commit `92af72c`.
+- Fresh safety-core run `52956133593` and full-history scan `52956133564` are queued. The earlier SCM safety matrix `52953665224` remains green, but it predates this new test-only change. No current pass is claimed for the latest test snapshot.
+
+---
+
 ## 2026-12-31 — Guardian key custody / anti-rollback feasibility design
 
 - Completed a documented Windows TPM/CNG design proposal: `docs/GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md`.
