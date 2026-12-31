@@ -1124,3 +1124,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Follow-up regression added: `test_worker_exception_keeps_freeze_pending_for_bounded_retry` forces the worker call to raise, verifies the pending request survives without leaving the wake event set, then restores the worker and verifies the scheduled retry completes durably. New test commit `07b5faf`; fresh hosted safety-core verification is pending.
 
 - Final worker-exception regression checkpoint: safety-core run [52937879692](https://github.com/thupra0/JARVIS/actions/runs/52937879692) completed successfully, **12/12 Windows jobs passed** (Python 3.11–3.14 × 3). An inspected Python 3.13 job log confirms both SCM retry regressions passed and the full suite ran **943 tests**. Full-history secret scan [52938084644](https://github.com/thupra0/JARVIS/actions/runs/52938084644) passed on the final documentation-updated `work` tip. Hosted CI only; native/owner-machine acceptance remains open.
+
+
+## 2026-12-31 — SCM STOP_PENDING ordering under worker failure
+
+- Static review found `GuardianScmLifecycleModel.process_worker_controls()` reported `STOP_PENDING` only after `bridge.process_pending()` returned. If the worker raised after an accepted STOP/SHUTDOWN, the emergency gate was closed and the request retained, but the fake SCM model could continue reporting `RUNNING`.
+- Changed the model to report `STOP_PENDING` before worker persistence/notification when a stop/shutdown is already pending, and to re-check retained bridge flags if a control races with the pre-check and worker processing raises.
+- Added `test_worker_exception_does_not_leave_accepted_stop_reported_running`, which injects a worker exception, verifies STOP_PENDING and a closed gate, then restores the worker and verifies retry completes without status reverting.
+- Files changed: `guardian/service_status_model.py`, `tests/test_guardian_service_status_model.py`, `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md`, `SESSION_LOG.md`.
+- Commits: `3eeaa1d` (model fix), `c7e28c9` (regression); documentation/continuity updates follow. Hosted CI pending. No local tests, native SCM tests, service installation, elevation, DACL change, protected action, or main merge occurred.
+- Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
