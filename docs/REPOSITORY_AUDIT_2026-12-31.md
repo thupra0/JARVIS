@@ -84,6 +84,34 @@ The GitHub API returned **404** for the old `chatgpt-work` and `chatgpt-resume-2
 
 Ten open PRs were visible: #5–#13 and #16. Most are drafts retargeted to `work`; PR #13 targets `chatgpt/guardian-production-hardening`, and PR #16 targets `main`. PR #16 proposes contributor pointer files on `main`. No PR was merged, closed, or retargeted during this audit. Review their diffs and ancestry before any cleanup or closure.
 
+
+
+### Open-PR branch content comparison
+
+Tree comparisons were made against the audited `work` tree. These counts are paths present on a PR branch but absent from `work`, not counts of all changed files:
+
+| PR | Unique paths absent from work | Notable material |
+|---|---:|---|
+| #5 | 1 | Historical Guardian IPC engineering log; its IPC service/test files differ from current work and should not be merged as an old snapshot |
+| #6 | 1 | Earlier repository hygiene survey; superseded by this report but retained as historical evidence |
+| #7 | 1 | Claude architecture-review reconciliation |
+| #8 | 3 | Windows 11 acceptance plan, environment-report test and harness |
+| #9 | 9 | Session-0 launch design, rate-limit/session-policy modules and tests, standard-user probe runner |
+| #10 | 1 | Custom secret-scan PowerShell script |
+| #11 | 27 | Authenticated records/SQLite, CNG signer, HKLM monotonic anchor, WebAuthn challenge ledger, session launch and associated tests/harnesses |
+| #12 | 0 | Its Core conversation implementation, contract and tests are byte-for-byte identical to files already on work |
+| #13 | 27 | Stacked on #11; carries the same substantial persistence/CNG/registry/WebAuthn material plus scanner history-exception regression changes |
+| #16 | Compared against main | Pointer/branch guidance files and a runtime-phase test; targets main and remains owner-gated |
+
+**Do not prune #11/#13.** They contain substantial work not present in the current `work` tree. The existing `docs/SCANNER_EXCEPTION_BRANCH_REVIEW_2026-12-31.md` records a read-only review and correctly recommends against a wholesale merge because these are parallel/alternative persistence, identity and recovery paths.
+
+Verification limits for #11/#13:
+- PR #11's hosted run [49339805688](https://github.com/thupra0/JARVIS/actions/runs/49339805688) passed 17/17 jobs on code commit `74d2633585fd5e5be62468021372ab43aa484c91013abb902c59cb9a4acbf309`. The current PR #11 branch tip is later; its PR description says later commits are documentation-only.
+- The exact PR #13 head `c8ed45a81e5306cdf2fc8abccb484c350e5fda36533c91f25be7a7b3fd04c08d` has no matching completed run in the branch-run listing. An older branch run [49477720713](https://github.com/thupra0/JARVIS/actions/runs/49477720713) failed on ancestor commit `06975d3913a74d466c6b064c9515e25968d4afb65438f7598b045e82db5e9a44`; its failure reason was not available from the retrieved job listing.
+- PR #12's three Core conversation files are identical to the current work versions, but no PR was closed during this audit. Preserve branch/PR history until the owner decides.
+- No PR was merged or closed, and no branch was deleted.
+
+
 ### Main/work divergence
 
 The compare endpoint reports `work` and `main` as **diverged**: `work` is 2,284 commits ahead and 11 behind the main merge base. Do not merge the full working branch into `main` as a cleanup operation. Owner approval and a deliberate integration/release plan remain mandatory.
