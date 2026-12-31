@@ -13,7 +13,7 @@ The most plausible local design is:
 
 1. A Guardian service-scoped HMAC key protected at rest by a non-exportable key in the Windows **Microsoft Platform Crypto Provider** (TPM-backed CNG KSP).
 2. A TPM 2.0 **NV counter** as the monotonic anti-rollback anchor, accessed through TBS only if the target Windows build, TPM firmware, command policy, index provisioning and per-index authorization are verified.
-3. A crash-consistent prepare/anchor/finalize protocol so an interrupted commit can be recovered without decrementing or resetting the TPM counter.
+3. An anchor-first pending/finalize protocol so an interrupted commit can be recovered without decrementing or resetting the TPM counter.
 
 This is a candidate, not a verified production design. The target device's TPM model, firmware, NV capacity, command availability, application-index provisioning path and service-account access have not been established. Windows permits standard users to access TBS on supported versions, so TBS access control itself is not a same-user security boundary. The NV index's TPM authorization and Guardian service isolation must carry that boundary.
 
@@ -94,28 +94,37 @@ A future provider should expose a monotonic counter, not a mutable value:
 - The authenticated database MAC binds the state, audit head and checkpoint digest to the revision. The TPM counter protects that revision from rollback. A TPM counter does not need to store the digest itself if the database MAC is sound and the HMAC key remains service/TPM protected.
 - The current `GuardianMonotonicAnchor` protocol and `AnchorCheckpoint` type need redesign before a TPM counter provider is implemented.
 
-## 5. Crash-consistent prepare / anchor / finalize protocol
+## 5. Anchor-first pending / finalize protocol
 
-The current anchor-before-SQLite-COMMIT approach is fail-closed but can strand the installation after a crash. Recommended future protocol:
+The order matters for JARVIS's irreversible DISENGAGING state. A design that commits a pending SQLite row **before** advancing the TPM counter is not sufficient: an attacker could roll the database back to the old revision before the counter changes, erasing evidence of a pending DISENGAGE intent. Do not use a prepare-first protocol for this system.
 
-1. **Prepare:** under a single-writer lock, calculate revision N+1 and the complete candidate state/audit/checkpoint. Write an authenticated pending-commit record containing base revision N, candidate revision N+1, candidate state, audit additions, key version and checkpoint digest. Commit this pending record to SQLite using the existing FULL synchronous durability configuration.
-2. **Anchor:** read the TPM counter. It must equal N relative to the installation baseline. Increment exactly once. Read back and verify N+1. If the TBS response is ambiguous, read back before retrying.
-3. **Finalize:** in a second SQLite transaction, verify the authenticated pending record, apply the candidate state and audit rows, write the integrity metadata for N+1, remove the pending record, and commit.
-4. **Expose success:** only after finalization succeeds may the repository return success to the controller or permit the corresponding side effect.
+Recommended future protocol:
 
-Startup recovery must apply this exact matrix:
+1. **Validate and calculate:** under a single-writer lock, verify database revision N, the authenticated state/audit chain and TPM counter N. Calculate the complete candidate revision N+1 and checkpoint digest in memory. No side effect is admitted.
+2. **Advance the anchor first:** increment the TPM counter exactly once to N+1. Read it back. If the TBS response is ambiguous, read the counter before deciding whether the command succeeded; never blindly increment twice. If the counter remains N, no commit is accepted. If it is anything other than N or N+1, fail closed.
+3. **Persist the pending commit:** only after the anchor is confirmed at N+1, commit an authenticated pending record in a separate SQLite transaction. It contains base revision N, candidate revision N+1, full candidate state, audit additions, key version and checkpoint digest. Use the existing FULL synchronous durability configuration.
+4. **Finalize:** in a second SQLite transaction, verify the pending record, apply the candidate state and audit rows, write integrity metadata for N+1, remove the pending record, and commit.
+5. **Expose success:** only after finalization succeeds may the repository return success to the controller or permit the corresponding side effect.
+
+Crash/recovery matrix:
 
 | Database state | TPM counter | Recovery |
 |---|---:|---|
 | Committed N, no pending | N | Normal verification |
-| Authenticated pending N+1, committed N | N | Pending anchor was not advanced; abort pending only after verifying no side effect could have been admitted |
-| Authenticated pending N+1, committed N | N+1 | Anchor advanced; verify pending MAC and finalize N+1 |
-| Committed N, no matching pending | N+1 | Possible rollback/data loss; fail closed |
-| Any counter lower than database revision, greater than expected, missing or unreadable | Any | Fail closed; no reset or automatic reinitialization |
+| Committed N, authenticated pending N+1 | N+1 | Verify pending MAC/digest and finalize N+1 |
+| Committed N, no pending | N+1 | Anchor advanced but pending record is missing/rolled back; fail closed |
+| Committed N+1, no pending | N+1 | Normal verification |
+| Committed N+1, pending N+1 remains | N+1 | Verify that finalized state matches pending, then remove stale pending; otherwise fail closed |
+| Pending N+1 while anchor remains N | N | Impossible under this ordering; fail closed rather than discarding it |
+| Database ahead of anchor, anchor behind, anchor greater than expected, missing or unreadable | Any | Fail closed; no reset or automatic reinitialization |
 
-The action gateway must not dispatch a side effect until the repository commit has returned success. A pending ACTION_STARTED event is not a committed authorization. A pending FREEZE is conservative: restart still converts a prior RUNNING state to FROZEN. The recovery code must not infer that a pending event was completed.
+This ordering deliberately retains one irrecoverable availability window: a crash after the TPM increment but before the authenticated pending record is durably committed leaves the anchor ahead with no recovery payload. The system must remain unavailable/action-disabled and require the separately reviewed recovery procedure. It must never roll back the anchor or automatically resume from the older database.
 
-This protocol is a design proposal. It needs crash injection at every boundary, real power-loss testing, SQLite durability review, and TPM counter response-loss testing before implementation is accepted.
+The anchor increment is the durable commit boundary for an irreversible transition. In particular, DISENGAGING must not be reported as durably accepted until the anchor has advanced and its authenticated pending record is durable. If the anchor cannot be advanced, keep the gate closed and report failure/unavailability; do not silently treat the confirmation as committed. A pending DISENGAGING record at N+1 must be finalized on recovery, never aborted back to FROZEN.
+
+The action gateway must not dispatch a side effect until the repository commit has returned success. The anchor counter protects the revision; the HMAC key binds the state, audit head and checkpoint digest to that revision. The TPM counter does not need to store the digest itself if the database MAC is sound and the HMAC key remains service/TPM protected.
+
+This is a design proposal. It needs crash injection at every boundary, real power-loss testing, SQLite durability review, TPM counter response-loss testing, and proof that the controller does not expose a state transition before the durable commit boundary.
 
 ## 6. Rotation and recovery
 
