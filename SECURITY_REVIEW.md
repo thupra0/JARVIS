@@ -1,3 +1,9 @@
+## Latest review pointer — 2027-01-01
+
+The latest bounded Guardian adversarial review is [docs/GUARDIAN_INDEPENDENT_RED_TEAM_AUDIT_2027-01-01.md](docs/GUARDIAN_INDEPENDENT_RED_TEAM_AUDIT_2027-01-01.md). It reviewed the current `work` code/test snapshot `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` and recorded critical production integration/acceptance gaps. It is not an external human audit or owner-machine acceptance. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+---
+
 # JARVIS — Initial Internal Red-Team Review
 
 ## Review scope

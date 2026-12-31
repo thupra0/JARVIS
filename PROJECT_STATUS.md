@@ -1,3 +1,11 @@
+## 2027-01-01 — Guardian adversarial audit checkpoint
+
+- Bounded independent adversarial pass completed against the `work` branch. Exact code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`; current documentation tip before audit update: `ebd86e3cbe44f87aa410c5af9d5315964cb1b84c6769d08c5f61d4529ee04e06`.
+- Report: `docs/GUARDIAN_INDEPENDENT_RED_TEAM_AUDIT_2027-01-01.md`. This is a separate assistant-led adversarial review, not an external human audit or exhaustive all-lines review.
+- No new confirmed source-level authorization bypass was established in the bounded source paths. Critical production gaps remain: installed SCM service, Session 0 IPC, production key/anti-rollback, durable action reconciliation, process containment integration, trusted human authentication and owner Windows 11 acceptance.
+- Verified hosted evidence: safety-core [53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182) passed 12/12 Windows jobs; inspected Python 3.13 job passed 982 full-suite tests and compileall plus native/Windows harness probes. Full-history scan [53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246) passed on the same code/test commit.
+- No source/test code changes, local tests, service installation, elevation, machine configuration changes, native owner-machine tests, protected actions, ERP access, main merge, branch deletion or ruleset changes occurred. Guardian remains NOT PRODUCTION-READY.
+---
 ## 2026-12-31 — Guardian named-pipe aggregate admission limiter hardening
 
 - Static review found that per-process-rejected same-user pipe attempts did not consume the aggregate pre-authentication budget, allowing one process instance to generate repeated rejected handshakes without exhausting the global limiter.

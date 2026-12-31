@@ -30,10 +30,14 @@ Older sections below are kept as historical record. Where they disagree with thi
 
 ## Active Guardian completion queue — 2026-12-31
 
+- [x] Perform a bounded independent adversarial review of the current Guardian/IPC/Executor security-critical source paths and reconcile test/CI evidence. Report: `docs/GUARDIAN_INDEPENDENT_RED_TEAM_AUDIT_2027-01-01.md`.
+  - Reviewed source at code commit `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`; current documentation tip `ebd86e3cbe44f87aa410c5af9d5315964cb1b84c6769d08c5f61d4529ee04e06`.
+  - No new confirmed source-level authorization bypass was established in the bounded paths. Multiple critical production integration/acceptance blockers remain open; this is not an external human audit or exhaustive all-lines review.
+
 - [x] Static review and narrow availability fix for the Windows named-pipe service/client admission path.
   - Reviewed the service loop, handshake, OS identity preflight, tests and threat/availability plans at the pre-fix `work` tip.
   - Fixed aggregate limiter accounting so per-process-rejected identified attempts also consume global budget; added regression coverage for repeat attempts and PID churn. Report: `docs/GUARDIAN_NAMED_PIPE_STATIC_REVIEW_2026-12-31.md`.
-  - Hosted verification pending. This does not constitute native flood testing or production acceptance.
+  - Hosted verification passed: safety-core [53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182), **12/12 Windows jobs** (Python 3.11–3.14 × 3); inspected Python 3.13 job passed **982 full-suite tests**, compileall, Job Object tests, AppContainer probes, native SCM callback self-tests and integrated AppContainer launch probe. Full-history secret scan [53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246) passed on code commit `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`. This does not constitute native flood testing or production acceptance.
 
 - [x] Implement a non-installing native Windows SCM service-host prototype: real StartServiceCtrlDispatcherW/ServiceMain/HandlerEx/SetServiceStatus boundary, native atomic/event-only callback signalling, and worker-side status lifecycle. Keep it separate from production Guardian composition; no service installation, elevation, DACL changes, production key provisioning, or protected operations.
   - Claimed: ChatGPT — native SCM service-host prototype (2026-12-31). Scope is compile/testable prototype code and documentation only; native runtime acceptance remains separately gated.

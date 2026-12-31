@@ -7,7 +7,7 @@ A security-first, voice-first Windows desktop AI automation platform built as a 
 **Development is ACTIVE — GUARDIAN COMPLETION ONLY.** General Core/Executor feature work remains paused. Only narrowly necessary Executor peer-boundary work needed for Guardian security is in scope.
 
 - Active branch: `work`.
-- Latest verified source/test snapshot: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f` (documentation-only audit updates follow on `work`).
+- Latest verified source/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`; current documentation tip: `ebd86e3cbe44f87aa410c5af9d5315964cb1b84c6769d08c5f61d4529ee04e06`.
 - Default branch: `main`, unchanged at `af15d02fb07513db0b142920552693fc29e59a8a3f688ee21fd3e976fb6ed59b`.
 - Budget: **₹0**. No paid APIs, subscriptions, hosting, or purchases.
 - Guardian: **NOT PRODUCTION-READY**. Protected actions remain disabled.
@@ -25,10 +25,10 @@ The three components have useful reference implementations and tests, but are no
 
 ## Latest verification
 
-- [Safety-core workflow 52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765): **12/12 Windows jobs passed**, Python 3.11–3.14 with three repetitions each; **940 full-suite tests per job**.
-- [Full-history secret scan 52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722): passed.
-- The workflow also ran compileall, focused Guardian/IPC/Executor tests, Windows Job Object harnesses, AppContainer probes and a native AppContainer pipe peer probe.
-- These are hosted Windows results, not owner-laptop Windows 11 acceptance or proof of production security.
+- [Safety-core workflow 53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182): **12/12 Windows jobs passed**, Python 3.11–3.14 with three repetitions each. The inspected Python 3.13 job passed **982 full-suite tests**, including the named-pipe aggregate admission regression.
+- [Full-history secret scan 53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246): passed on source/test commit `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`.
+- The safety workflow also ran compileall, focused Guardian/IPC/Executor tests, Windows Job Object harnesses, AppContainer identity/process-access probes, native SCM callback self-tests, and the integrated AppContainer launch probe.
+- These are hosted Windows results, not owner-laptop Windows 11 acceptance or proof of production security. The current `work` tip `ebd86e3` adds documentation only; the code/test snapshot above is the one CI validated.
 
 ## Run tests locally
 
@@ -64,6 +64,7 @@ The standalone Windows harnesses under `tools/windows_job_harness/` and `tools/w
 - [Session log](SESSION_LOG.md)
 - [Security review](SECURITY_REVIEW.md)
 - [Repository audit and hygiene report — 2026-12-31](docs/REPOSITORY_AUDIT_2026-12-31.md)
+- [Guardian independent red-team audit — 2027-01-01](docs/GUARDIAN_INDEPENDENT_RED_TEAM_AUDIT_2027-01-01.md)
 - [Guardian completion worklist](docs/GUARDIAN_COMPLETION_WORKLIST.md)
 - [Guardian readiness matrix](docs/GUARDIAN_READINESS_MATRIX.md)
 - [Requirements-to-evidence traceability](docs/REQUIREMENTS_TRACEABILITY.md)
