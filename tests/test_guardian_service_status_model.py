@@ -122,6 +122,39 @@ class GuardianScmLifecycleModelTests(unittest.TestCase):
         self.assertIs(status.state, ScmServiceState.STOP_PENDING)
         self.assertNotEqual(status.win32_exit_code, 0)
 
+    def _fail_storage(self):
+        def fail(*args, **kwargs):
+            raise OSError("test storage failure")
+
+        self.controller._repository.commit = fail
+
+    def _stop(self):
+        self.model.handle_control(GuardianServiceControl.STOP)
+        self.model.process_worker_controls()
+        return self.model.complete_stop(cleanup_verified=True)
+
+    def test_real_persistence_failure_keeps_stop_pending(self):
+        self.start_running()
+        self._fail_storage()
+        status = self._stop()
+        self.assertIs(status.state, ScmServiceState.STOP_PENDING)
+        self.assertNotEqual(status.win32_exit_code, 0)
+
+    def test_earlier_persisted_freeze_does_not_satisfy_a_later_stop(self):
+        self.start_running()
+        self.model.handle_control(GuardianServiceControl.SESSION_LOCK)
+        self.model.process_worker_controls()
+        self.assertTrue(self.controller.resume().applied)
+        self._fail_storage()
+        self.assertIs(self._stop().state, ScmServiceState.STOP_PENDING)
+
+    def test_stop_while_already_disengaged_can_complete(self):
+        self.start_running()
+        self.controller.request_disengage(request_id="disengage-before-stop")
+        self.controller.verify_shutdown()
+        self.assertIs(self.controller.snapshot().state, GuardianState.DISENGAGED)
+        self.assertIs(self._stop().state, ScmServiceState.STOPPED)
+
     def test_stop_cannot_report_stopped_without_cleanup_evidence(self):
         self.start_running()
         self.model.handle_control(GuardianServiceControl.STOP)

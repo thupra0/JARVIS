@@ -159,6 +159,10 @@ class GuardianServiceControlBridge:
             raise ValueError("timeout must be a non-negative number or None")
         return self._wake.wait(timeout)
 
+    def closed_state_is_durable(self) -> bool:
+        """Worker-thread check used before a service may report STOPPED."""
+        return self._controller.closed_state_is_durable()
+
     def process_pending(self) -> ServiceWorkerResult:
         """Run normal durable FREEZE on the coordinator/worker thread."""
         with self._lock:

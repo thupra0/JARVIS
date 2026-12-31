@@ -77,7 +77,6 @@ class GuardianScmLifecycleModel:
         self._bridge = bridge
         self._handler_registered = False
         self._service_main_started = False
-        self._freeze_persisted = False
         self._startup_failure_exit_code: int | None = None
         self._status = ScmServiceStatus(
             state=ScmServiceState.STOPPED,
@@ -234,9 +233,6 @@ class GuardianScmLifecycleModel:
         ):
             raise RuntimeError("service worker cannot process controls in this state")
         result = self._bridge.process_pending()
-        self._freeze_persisted = bool(
-            result.freeze_result is not None and result.freeze_result.applied
-        ) or self._freeze_persisted
         if (
             (result.stop_requested or result.shutdown_requested)
             and self._status.state is ScmServiceState.RUNNING
@@ -267,7 +263,7 @@ class GuardianScmLifecycleModel:
     def complete_stop(
         self, *, cleanup_verified: bool, error_code: int = 0
     ) -> ScmServiceStatus:
-        """Report STOPPED only after worker-persisted FREEZE and verified cleanup.
+        """Report STOPPED only with a durable closed state and verified cleanup.
 
         cleanup_verified is an explicit fake test input, not a trusted evidence
         object and not a production authorization mechanism.
@@ -278,7 +274,7 @@ class GuardianScmLifecycleModel:
             raise TypeError("cleanup_verified must be an exact bool")
         if type(error_code) is not int or error_code < 0:
             raise ValueError("error_code must be a non-negative integer")
-        if not self._freeze_persisted or not cleanup_verified:
+        if not self._bridge.closed_state_is_durable() or not cleanup_verified:
             if error_code == 0:
                 error_code = 1
             status = ScmServiceStatus(

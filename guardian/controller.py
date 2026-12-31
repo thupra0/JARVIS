@@ -741,6 +741,20 @@ class GuardianController:
             self._freeze_generation += 1
             self._emergency_freeze_latch.set()
 
+    def closed_state_is_durable(self) -> bool:
+        """Report whether storage holds the current, non-RUNNING state.
+
+        freeze() closes the gate and returns applied=True even when the write
+        fails, so its result must not be read as proof of persistence.
+        """
+        with self._lock:
+            return (
+                self._storage_healthy
+                and self._record is not None
+                and self._state is not GuardianState.RUNNING
+                and self._record.state is self._state
+            )
+
     def freeze(self) -> ControllerOperationResult:
         """Close the local gate immediately, then notify other components.
 

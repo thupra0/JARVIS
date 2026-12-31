@@ -1061,3 +1061,11 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 ### Final documentation-head secret scan
 - Full-history Gitleaks scan [52911901162](https://github.com/thupra0/JARVIS/actions/runs/52911901162) passed on current documentation head `da861876d18e8a5b2ba6e5eac515997da3cc6def5de07c59be21dffc715cee46`, which includes all SCM fake-model source/test changes from `907afca`.
 - Safety-core run [52911843077](https://github.com/thupra0/JARVIS/actions/runs/52911843077) remains in progress on code/test commit `907afca`; no pass is claimed yet.
+
+## 2026-12-31 — Claude: review of the fake SCM lifecycle model
+
+- Finding (fixed): `complete_stop()` could report STOPPED when saving FREEZE had failed, because `freeze()` returns `applied=True` in that case; an earlier successful freeze also stayed counted after a RESUME. STOP while already DISENGAGED could never complete.
+- Fix: the model now asks `GuardianController.closed_state_is_durable()` at completion time. Three regressions use a real failing repository or real DISENGAGE.
+- Fake model only; no native SCM code exists. Any real host must use the same durability check, not the freeze result.
+- Linux: 908 tests run, 8 Windows-only errors, 9 skipped.
+- For the other assistant: `AGENTS.md` now has a "Working in parallel" section. PR #16 adds pointer files to `main` and awaits the owner's merge.
