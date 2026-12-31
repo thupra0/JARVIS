@@ -1,3 +1,13 @@
+## 2026-12-31 — Guardian storage schema and capability clock hardening
+
+- Added a shared SQLite schema-object allowlist. Repository open/migration, reads, write transactions, authenticated metadata creation and backup/restore validation reject triggers, views, virtual tables, unexpected objects and object type/owner mismatches. Revalidation occurs under `BEGIN IMMEDIATE` before trusted writes so triggers cannot alter state/audit rows and have those changes HMAC-signed.
+- The base SQLite adapter now refuses authenticated databases containing `guardian_integrity`; only the authenticated adapter can open/write them. Database identity is checked before journal-mode changes, and DELETE mode is verified rather than assumed.
+- Capability issuance/consumption now validates monotonic clock readings as finite and non-negative. Clock failures deny issuance and revoke outstanding grants; NaN/infinite readings cannot create non-expiring capabilities.
+- Hosted safety-core run [53015916592](https://github.com/thupra0/JARVIS/actions/runs/53015916592) passed **12/12 Windows jobs** on code commit `7c484408`; the inspected Python 3.11 job passed **981 tests** and **37 native SCM callback self-test assertions**. Full-history scan [53015916532](https://github.com/thupra0/JARVIS/actions/runs/53015916532) passed on the same commit.
+- Static review found no additional source-level authorization bypass in the inspected controller/Windows Job Object/identity paths. This is not an independent review or live same-user attacker acceptance. Windows ACLs, production key custody/anti-rollback, action-reconciliation integration, Job Object creator-death proof, Session 0 IPC and owner Windows 11 acceptance remain open. Guardian remains **NOT PRODUCTION-READY**.
+
+---
+
 ## 2026-12-31 — Native SCM shell prototype (not production Guardian)
 
 - Added `tools/windows_service_host/guardian_scm_host.c`: an isolated native SCM shell using `StartServiceCtrlDispatcherW`, `ServiceMain`, `RegisterServiceCtrlHandlerExW`, `HandlerEx` and `SetServiceStatus`.
