@@ -452,6 +452,7 @@ This section supersedes stale checklist statements above where later commits hav
 
 ### Safe work that can continue without the owner's laptop
 - [ ] Continue static security review of current controller, SQLite repository, capability ledger and Windows adapter; record concrete findings without claiming runtime proof.
+  - Claimed: ChatGPT — static review of `guardian/sqlite_repository.py`, `guardian/authenticated_sqlite.py`, and `guardian/capabilities.py` (2026-12-31). Scope: source-level threat review plus deterministic regression fixes only where contracts are explicit; no storage migration, key provisioning, ACL changes or production wiring.
 - [ ] Add deterministic, platform-independent tests only where the contract is fully specified.
 - [ ] Reconcile all continuity docs and requirement evidence against the current source tree.
 - [ ] Prepare an independent red-team review bundle for the current commit, clearly separating source review from runtime testing.
