@@ -1,3 +1,11 @@
+### CI correction — callback-race test import
+
+- Safety-core run `52953339245` failed because the new test omitted the `ServiceControlDisposition` import; the inspected Python 3.13 full suite ran 947 tests with exactly one `NameError`. The failed-startup regressions passed in that run.
+- Added the missing test import in commit `ec8f9eb`.
+- Fresh safety-core run `52953665224` pending; full-history scan `52953665241` queued. No latest-snapshot pass claimed.
+
+---
+
 ## 2026-12-31 — SCM lifecycle failed-startup durability and successful callback race
 
 - Failed-startup completion now requires both the test cleanup flag and a durable Guardian closed state. A non-durable/RUNNING state or an exception from the durability check leaves SCM `STOP_PENDING`, preserving the original nonzero startup error.
