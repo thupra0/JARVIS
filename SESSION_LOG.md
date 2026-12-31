@@ -1,3 +1,17 @@
+## 2026-12-31 — Native SCM service-host shell prototype
+
+- Claimed the native SCM host prototype on the assigned `work` branch in commit `0d2d96884dcdb4c1ca1ae1429ac9fd7af62a23753eed3280fc24bfad6288269c`, following `AGENTS.md)'s parallel-work rule.
+- Added `tools/windows_service_host/guardian_scm_host.c`: an isolated native service-shell prototype with `StartServiceCtrlDispatcherW`, `ServiceMain`, `RegisterServiceCtrlHandlerExW`, `HandlerEx` and `SetServiceStatus`. Native callbacks use interlocked latches and a worker event; accepted STOP/SHUTDOWN reports STOP_PENDING and returns NO_ERROR. Power/session notifications signal FREEZE; unlock/logon never resume. Worker-wait failure remains STOP_PENDING rather than reporting STOPPED.
+- Added a compile-time native callback/worker self-test. It covers STOP/SHUTDOWN latches, native event handoff, power/session FREEZE, INTERROGATE, rejected PRESHUTDOWN, status-report failure, missing worker-event failure and late-callback finalization.
+- Added the MSVC compile/self-test step to `.github/workflows/guardian-policy-tests.yml`. The first workflow attempt failed before compilation because the PowerShell `$vswhere` expression was escaped literally; this was diagnosed from job logs and corrected in commit `5181e58cf2c1a22a8e894d9dc917482ea7f92a32cf687fb00880dabfaf6def2d`. That failure was a workflow-path error, not a C compiler result.
+- Static review hardened one-way stop/freeze latches, retained signal/status errors, atomic publication of the SCM status handle, and fail-closed behavior on a failed worker wait. Microsoft HandlerEx/SetServiceStatus contracts were checked against current Microsoft Learn documentation.
+- Updated `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md`, `docs/GUARDIAN_READINESS_MATRIX.md` and `PROJECT_STATUS.md` to distinguish the native shell from a production Guardian service.
+- Latest code snapshot: `3c2ebb31c9a23d44ee44b56f27752a684e6a517c9dde00b1a27762f3e99461a4`. Hosted safety-core run [53013699284](https://github.com/thupra0/JARVIS/actions/runs/53013699284) is in progress; the native MSVC compile/self-test step has not yet been reached in the inspected job snapshot. Full-history secret scan [53013699304](https://github.com/thupra0/JARVIS/actions/runs/53013699304) is in progress.
+- No service was installed or registered; no DACL, service account, machine configuration, elevation, production Guardian composition, production key provisioning or protected operation was changed. The shell's SERVICE_STOPPED only reflects its no-op worker exiting; it is not Guardian DISENGAGED or shutdown evidence.
+- Guardian remains NOT PRODUCTION-READY. Live SCM registration, installed-service identity/DACL, Session 0 IPC, process containment, owner Windows 11 acceptance and independent review remain open.
+
+---
+
 ## 2026-12-31 — Guardian autonomous hardening and CI red-team cycle
 
 Scope: owner explicitly delegated autonomous technical decisions and implementation while offline. Work stayed on `work`; no Core feature work was started because Guardian remains blocked on production security gates.
