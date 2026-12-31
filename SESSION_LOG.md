@@ -1189,3 +1189,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - The same inspected job passed compileall, Windows Job Object supervisor/failure-path tests, AppContainer identity and same-user process-access probes, and the integrated native AppContainer pipe/Job Object launch probe.
 - Full-history scan [52956282953](https://github.com/thupra0/JARVIS/actions/runs/52956282953) passed on the code/test commit `2bfcf26`.
 - The regression demonstrates the current adapter's fail-closed behavior when the external anchor advances but SQLite COMMIT rolls back. It does not implement the future anchor-first pending/finalize design; that remains a proposal awaiting hardware feasibility and owner-approved testing.
+
+### Final hosted verification — ambiguous monotonic-anchor response
+
+- Safety-core run [52956757283](https://github.com/thupra0/JARVIS/actions/runs/52956757283) passed **12/12 Windows jobs** across Python 3.11–3.14 × 3. The inspected Python 3.14 job ran **949 full-suite tests** and passed, including both anchor/SQLite crash-window regressions.
+- The inspected job also passed compileall, Windows Job Object supervisor/failure-path tests, AppContainer identity and same-user process-access probes, and the integrated native AppContainer pipe/Job Object launch probe.
+- Full-history scan [52956757256](https://github.com/thupra0/JARVIS/actions/runs/52956757256) passed on the code/test commit `4ab3121`.
+- The new test confirms that when the test anchor increments but loses its response, the repository does not blindly retry; SQLite rolls back and integrity verification rejects the mismatch. No production TPM provider or retry/readback implementation was added.
