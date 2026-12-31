@@ -336,7 +336,7 @@ These are real-world identity, external permission, machine access, or privilege
 
 ### H2. Disposable TPM NV-counter feasibility experiment
 
-**Status: NOT APPROVED / NOT RUN.** Requires separate explicit owner approval after the read-only inventory and a reviewed recovery plan. Any experiment must use one disposable, non-production NV index only; verify authorization, read/increment/readback, no-orderly semantics, response-loss handling, service-identity access and same-user denial. Do not use or create a production Guardian index. Do not clear the TPM, change owner/platform authorization, retain TPM owner authorization, modify TBS policy, or alter machine-wide TPM settings. Stop if the supported provisioning authority is unavailable.
+**Status: NOT APPROVED / NOT RUN.** Requires separate explicit owner approval after the read-only inventory and a reviewed recovery plan. Any experiment must use one disposable, non-production NV index only; verify authorization, read/increment/readback, no-orderly semantics, `TPMA_NV_NO_DA` behavior with a random 256-bit auth value, TPM lockout resistance, response-loss handling, service-identity access and same-user denial. Do not use or create a production Guardian index. Do not clear the TPM, change owner/platform authorization, retain TPM owner authorization, modify TBS policy, or alter machine-wide TPM settings. Stop if the supported provisioning authority is unavailable.
 
 ### H3. Production key/anchor provisioning
 
