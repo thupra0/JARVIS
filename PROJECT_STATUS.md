@@ -1,8 +1,9 @@
-### CI correction — callback-race test import
+### Final CI verification — SCM lifecycle hardening
 
-- Safety-core run `52953339245` failed because the new test omitted the `ServiceControlDisposition` import; the inspected Python 3.13 full suite ran 947 tests with exactly one `NameError`. The failed-startup regressions passed in that run.
-- Added the missing test import in commit `ec8f9eb`.
-- Full-history scan `52953665241` passed on the import-fixed code/test commit. Safety-core run `52953665224` remains in progress (one matrix job running, remaining jobs queued); no full safety-core pass is claimed yet.
+- Safety-core run [52953665224](https://github.com/thupra0/JARVIS/actions/runs/52953665224) passed **12/12 Windows jobs** across Python 3.11–3.14 × 3. The inspected Python 3.13 job ran **947 full-suite tests** and passed; compileall, Windows Job Object supervisor tests, AppContainer probes and the native AppContainer pipe/Job Object launch probe also passed.
+- The matrix includes the failed-startup durability regressions, successful-worker STOP callback-race regression, and the corrected import in `ec8f9eb`.
+- Full-history Gitleaks scan [52954146902](https://github.com/thupra0/JARVIS/actions/runs/52954146902) passed on the subsequent documentation-updated `work` tip.
+- The earlier run `52953339245` failed due to the missing test import; the defect was corrected and the fresh matrix passed. Hosted CI only; no owner-laptop or native SCM service acceptance is claimed.
 
 ---
 
