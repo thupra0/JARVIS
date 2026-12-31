@@ -31,6 +31,7 @@ Older sections below are kept as historical record. Where they disagree with thi
 ## Active Guardian completion queue — 2026-12-31
 - [ ] Implement a non-installing native Windows SCM service-host prototype: real StartServiceCtrlDispatcherW/ServiceMain/HandlerEx/SetServiceStatus boundary, native atomic/event-only callback signalling, and worker-side status lifecycle. Keep it separate from production Guardian composition; no service installation, elevation, DACL changes, production key provisioning, or protected operations.
   - Claimed: ChatGPT — native SCM service-host prototype (2026-12-31). Scope is compile/testable prototype code and documentation only; native runtime acceptance remains separately gated.
+  - Implementation committed: `tools/windows_service_host/guardian_scm_host.c`; Windows MSVC compile/self-test is wired into `guardian-policy-tests.yml`. The first source compile exposed an invalid disconnect constant; it was replaced with the documented console/remote disconnect codes. Latest validation run is pending; do not mark complete until the exact-tip matrix passes.
 
 - [x] Draft `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md`; initial static review recorded the distinction between SCM STOP and authenticated DISENGAGE. Owner and independent security review remain required.
 - [x] Fix the transient emergency-freeze latch left by FREEZE requests received in DISENGAGED/DISENGAGING; add regressions for both recovery paths. Commits `a556440`, `6b0c0ab`, `96c55c2`; hosted Windows safety-core run `52823784264` passed 12/12 jobs.
