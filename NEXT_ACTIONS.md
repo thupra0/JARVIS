@@ -1,6 +1,6 @@
-## Latest repository verification — 2026-12-31
+## Latest repository verification — 2027-01-01
 
-- Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`. It includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
+- Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` (hosted verification below). Latest documentation tip before this continuity refresh: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`. The code snapshot includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
 - Safety-core run [53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3. The inspected Python 3.13 job passed **982 full-suite tests**, including `test_per_process_rejections_also_consume_aggregate_attempt_budget`; compileall, Job Object tests, AppContainer probes, native SCM callback self-tests and the integrated AppContainer launch probe passed.
 - Full-history secret scan [53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246): passed on the same commit. The workflow-audit commit also passed safety-core [52963100499](https://github.com/thupra0/JARVIS/actions/runs/52963100499), full-history scan [52963100620](https://github.com/thupra0/JARVIS/actions/runs/52963100620), and Gemini tooling validation [52963100693](https://github.com/thupra0/JARVIS/actions/runs/52963100693).
 - The earlier run [52961636679](https://github.com/thupra0/JARVIS/actions/runs/52961636679) exposed a missing import in a new regression test; corrected in `2108d82`, followed by the passing 12/12 matrix above.
@@ -11,7 +11,7 @@
 
 # JARVIS — Next Actions
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 Status: ACTIVE — GUARDIAN COMPLETION ONLY (owner instruction 2026-12-31)
 Active branch: work (renamed from chatgpt-work on 2026-12-31; see AGENTS.md)
 Branch reconciliation: PR #15 merged both divergent-but-identical working-branch histories into `work` without changing the Git tree; PRs #5–#12 now target `work`. The old remote `chatgpt-work` ref has been deleted. See `SESSION_LOG.md`.
