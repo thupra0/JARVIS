@@ -64,7 +64,7 @@ def _validate_database(path: Path) -> None:
     connection.row_factory = sqlite3.Row
     try:
         result = connection.execute("PRAGMA integrity_check").fetchall()
-        if result != [("ok",)]:
+        if len(result) != 1 or result[0][0] != "ok":
             raise ValueError("Guardian database integrity check failed")
         if connection.execute("PRAGMA application_id").fetchone()[0] != _APPLICATION_ID:
             raise ValueError("Guardian database application_id mismatch")
