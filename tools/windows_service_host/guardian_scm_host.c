@@ -217,7 +217,8 @@ static DWORD WINAPI GuardianServiceHandlerEx(
         }
         if (event_type == WTS_SESSION_LOCK ||
             event_type == WTS_SESSION_LOGOFF ||
-            event_type == WTS_SESSION_DISCONNECT ||
+            event_type == WTS_CONSOLE_DISCONNECT ||
+            event_type == WTS_REMOTE_DISCONNECT ||
             event_type == WTS_SESSION_UNLOCK ||
             event_type == WTS_SESSION_LOGON) {
             /* Unlock/logon reassert FREEZE; they never authorize RESUME. */
@@ -543,6 +544,32 @@ int wmain(void) {
     failures += CheckSelfTest(
         WaitForSingleObject(g_worker_event, 0) == WAIT_OBJECT_0,
         "power suspend wakes worker"
+    );
+
+    ResetSelfTestState(SERVICE_RUNNING);
+    result = GuardianServiceHandlerEx(
+        SERVICE_CONTROL_SESSIONCHANGE,
+        WTS_CONSOLE_DISCONNECT,
+        NULL,
+        NULL
+    );
+    failures += CheckSelfTest(result == NO_ERROR, "console disconnect callback accepted");
+    failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_freeze_requested, 0, 0) == 1,
+        "console disconnect sets FREEZE latch"
+    );
+
+    ResetSelfTestState(SERVICE_RUNNING);
+    result = GuardianServiceHandlerEx(
+        SERVICE_CONTROL_SESSIONCHANGE,
+        WTS_REMOTE_DISCONNECT,
+        NULL,
+        NULL
+    );
+    failures += CheckSelfTest(result == NO_ERROR, "remote disconnect callback accepted");
+    failures += CheckSelfTest(
+        InterlockedCompareExchange(&g_freeze_requested, 0, 0) == 1,
+        "remote disconnect sets FREEZE latch"
     );
 
     ResetSelfTestState(SERVICE_RUNNING);
