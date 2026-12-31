@@ -1149,5 +1149,5 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 
 - The combined safety-core run `52953339245` failed in all matrix jobs because the newly added regression referenced `ServiceControlDisposition` without importing it. The failure was a test `NameError`, not a production-code assertion failure; the four failed-startup regressions passed before that error. The inspected Python 3.13 job ran 947 tests and reported one error.
 - Added the missing import in `tests/test_guardian_service_status_model.py`, commit `ec8f9eb`.
-- Fresh safety-core run `52953665224` is pending; fresh full-history scan `52953665241` is queued. The preceding full-history scan `52953530489` completed successfully on the pre-import-fix tree, but does not replace the scan triggered by the latest commit.
+- Fresh full-history scan `52953665241` completed successfully on the import-fixed code/test commit. Safety-core run `52953665224` remains in progress (one matrix job running; the remaining jobs queued). The preceding scan `52953530489` also passed on the pre-import-fix tree.
 - No passing result is claimed for the latest code/test snapshot until `52953665224` completes.
