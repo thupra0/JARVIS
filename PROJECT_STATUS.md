@@ -5,7 +5,7 @@
 - Added regression `test_failed_startup_cannot_use_generic_stop_completion`, including proof that the rejected call leaves the service STOP_PENDING and the dedicated cleanup path preserves exit code 123.
 - Updated `docs/GUARDIAN_SERVICE_HOST_PROTOTYPE.md` and `SESSION_LOG.md`.
 - Commits: source `df7d19f`; test `8a81c2e`; docs `caa3664`, `76ead82` (plus NEXT_ACTIONS/PROJECT_STATUS updates).
-- Hosted CI has not yet been checked for this change. No test pass is claimed. No local/native SCM test, service installation, elevation, DACL change, protected action or main merge occurred.
+- Hosted safety-core run [52932148326](https://github.com/thupra0/JARVIS/actions/runs/52932148326) passed 12/12 Windows jobs (Python 3.11–3.14 × 3); the inspected job log reports 941 full-suite tests, and compileall plus all Windows harness/probe steps passed. Full-history secret scan [52932148410](https://github.com/thupra0/JARVIS/actions/runs/52932148410) passed. No owner-laptop/native SCM test, service installation, elevation, DACL change, protected action or main merge occurred.
 - Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
 ---
