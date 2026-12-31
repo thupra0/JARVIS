@@ -1,8 +1,9 @@
 ## Latest repository verification — 2026-12-31
 
-- Latest verified source/test snapshot: `10f9789c411cc732c690ab9da1d2ff8280f7ecb43387b0ed70669059780fc59f`.
-- Safety-core run [52922480765](https://github.com/thupra0/JARVIS/actions/runs/52922480765): **12/12 jobs passed**, Python 3.11–3.14 × 3, **940 full-suite tests per job**.
-- Full-history secret scan [52922480722](https://github.com/thupra0/JARVIS/actions/runs/52922480722): passed.
+- Latest code/test snapshot: `ec8f9eb920ce61432d1ff9cae6cdcea31b860635e7fd13ad9bce9cf0105cf1af`; the two SCM lifecycle hardening changes and their regressions are present.
+- Safety-core run [52953190947](https://github.com/thupra0/JARVIS/actions/runs/52953190947) passed **12/12 jobs** for the failed-startup durability change; the inspected Python 3.13 job ran **946 full-suite tests**. This run predates the successful-worker callback-race regression.
+- Current combined safety-core run [52953665224](https://github.com/thupra0/JARVIS/actions/runs/52953665224) is in progress. Its inspected Python 3.13 run 3/3 passed **947 tests**; remaining matrix jobs are queued/running.
+- Latest full-history secret scan [52953665241](https://github.com/thupra0/JARVIS/actions/runs/52953665241) passed on the import-fixed code/test snapshot.
 - GitHub API confirms old remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30` return 404. Keep issue #14 open until the owner-clone `git ls-remote` check is completed.
 - The SCM fake lifecycle model is implemented and tested; it is not a native SCM host.
 - Repository hygiene audit: 177 tree entries, 166 blobs, no duplicate blob hashes or confirmed disposable tracked files. No deletion was justified.
