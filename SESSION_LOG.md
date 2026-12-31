@@ -1116,6 +1116,7 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 
 
 - Follow-up correction: hosted run `52936764503` exercised the initial retry implementation and was still running when inspected. The subsequent no-spin correction is a new source/test commit and requires its own completed hosted CI evidence; do not treat the earlier run as verification of the final code.
+- No-spin correction commits: `4e2f4df` (source), `a83f5be` (updated persistence regression), `177465d` (prototype documentation). A separate hosted safety-core run `52937292750` later passed 12/12 jobs for that checkpoint; the worker-exception regression was then added in `07b5faf` and is covered by the newer run `52937879692` (pending at this log update).
 
 
 - Final no-spin source/test checkpoint: safety-core run [52937292750](https://github.com/thupra0/JARVIS/actions/runs/52937292750) completed successfully with **12/12 Windows jobs passed** (Python 3.11–3.14 × 3). An inspected Python 3.13 job log confirms `test_failed_freeze_persistence_keeps_worker_request_pending ... ok` and `Ran 942 tests`; compileall and the workflow's Windows harness/probe steps passed in the successful matrix. Full-history secret scan [52937383374](https://github.com/thupra0/JARVIS/actions/runs/52937383374) passed on the final documentation-updated `work` tip. These are hosted CI results, not owner-laptop/native SCM acceptance.
