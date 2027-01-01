@@ -632,3 +632,10 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+## 2027-01-01 — Action identity correlation hardening
+
+PR [#32](https://github.com/thupra0/JARVIS/pull/32) contains a fail-closed improvement to durable action lifecycle correlation. New action start, abort and completion audit events carry runtime ID, original action epoch, request ID, operation ID and canonical action digest. SQLite reconstruction clears a start only when a terminal event matches that complete identity; legacy starts without full identity remain unresolved. GuardianController now writes the same identity on terminal lifecycle events. Existing schema-v3 columns and authenticated audit HMAC coverage were reused; no migration was added.
+
+Hosted safety-core run [53130270735](https://github.com/thupra0/JARVIS/actions/runs/53130270735) passed 13/13 jobs; inspected Python 3.13 run 2/3 passed 995 tests. Full-history secret scan [53130270737](https://github.com/thupra0/JARVIS/actions/runs/53130270737) passed. No local tests were run. PR #32 remains draft pending review. This does not implement durable human reconciliation, does not prove operation termination, and does not change the fail-closed recovery gate. Guardian remains NOT PRODUCTION-READY.
+
