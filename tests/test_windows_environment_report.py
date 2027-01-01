@@ -39,6 +39,12 @@ class WindowsEnvironmentClassificationTests(unittest.TestCase):
             "python.exe",
         )
 
+    def test_report_redacts_posix_executable_path_too(self):
+        self.assertEqual(
+            _safe_executable_name("/home/alice/.local/bin/python.exe"),
+            "python.exe",
+        )
+
     def test_product_name_matching_is_case_insensitive(self):
         self.assertEqual(
             classify_windows_product("windows 11 pro", "Client"),
