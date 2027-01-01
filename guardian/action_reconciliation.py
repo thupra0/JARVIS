@@ -160,19 +160,17 @@ class ActionReconciliationJournal(Protocol):
 
 
 class AuthenticatedSQLiteActionReconciliationJournal:
-    """Durable administrative journal over the authenticated Guardian audit repository.
+    """Controller-owned durable journal over authenticated Guardian audit history.
 
-    Every append advances the repository revision and authenticated audit chain
-    atomically. This adapter is not controller-wired: callers must serialize it
-    with GuardianController or the controller's cached revision will become stale.
+    The controller owns startup reconstruction, serialization and repository
+    revision advancement. This adapter never writes to the repository directly.
     """
-    def __init__(self, *, repository):
-        if getattr(repository, "_supports_authenticated_schema", False) is not True:
-            raise TypeError("repository must be an authenticated Guardian SQLite adapter")
-        for name in ("load_state", "read_action_reconciliation_events", "commit"):
-            if not callable(getattr(repository, name, None)):
-                raise TypeError(f"repository must expose {name}()")
-        self._repository = repository
+    def __init__(self, *, controller):
+        if not callable(getattr(controller, "action_reconciliation_state", None)):
+            raise TypeError("controller must expose authenticated reconciliation state")
+        if not callable(getattr(controller, "append_action_reconciliation_event", None)):
+            raise TypeError("controller must expose serialized reconciliation append")
+        self._controller = controller
         self._lock = threading.RLock()
 
     @staticmethod
@@ -193,13 +191,13 @@ class AuthenticatedSQLiteActionReconciliationJournal:
 
     def snapshot(self):
         with self._lock:
-            record = self._repository.load_state()
-            if type(record) is not PersistedGuardianState:
-                raise ValueError("authenticated Guardian state is unavailable")
-            audit = self._repository.read_action_reconciliation_events(limit=8192)
+            revision, audit = self._controller.action_reconciliation_state()
+            if type(revision) is not int or type(audit) is not tuple or len(audit) > 8192:
+                raise ValueError("controller returned invalid reconciliation state")
             events = []
             starts = {}
             pending = {}
+            approved = set()
             for item in audit:
                 if item.event_type is AuditEventType.ACTION_START_REQUESTED:
                     action = self._started(item)
@@ -220,6 +218,9 @@ class AuthenticatedSQLiteActionReconciliationJournal:
                         raise ValueError("reconciliation record does not match an exact prior action start")
                     outcome = ActionOutcome(item.reconciliation_outcome)
                     if item.event_type is AuditEventType.ACTION_RECONCILIATION_APPROVED:
+                        if action.key in approved:
+                            raise ValueError("duplicate approved action disposition")
+                        approved.add(action.key)
                         event = JournalEvent(
                             len(events) + 1, JournalEventType.ACTION_RECONCILED,
                             action, outcome, item.reason_code or "HUMAN_DISPOSITION",
@@ -236,7 +237,7 @@ class AuthenticatedSQLiteActionReconciliationJournal:
                     events.append(event)
             # Administrative dispositions never clear operational blockers.
             return JournalSnapshot(
-                record.revision, tuple(events),
+                revision, tuple(events),
                 tuple(pending[key] for key in sorted(pending)),
                 tuple(starts[key] for key in sorted(starts)),
             )
@@ -244,26 +245,21 @@ class AuthenticatedSQLiteActionReconciliationJournal:
     def append(self, *, expected_revision, event):
         if type(expected_revision) is not int or type(event) is not JournalEvent:
             raise TypeError("invalid durable journal append arguments")
-        if event.sequence != expected_revision + 1:
-            raise RuntimeError("journal revision conflict")
         if event.event_type not in (
             JournalEventType.ACTION_RECONCILED,
             JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
         ):
             raise ValueError("Guardian action starts are recorded only by the controller")
-        expected_challenge = ReconciliationChallenge(
-            event.action, event.outcome, event.reason_code, expected_revision
-        )
-        if event.challenge_digest != expected_challenge.digest:
-            raise ValueError("reconciliation event challenge digest does not match the exact current challenge")
         with self._lock:
-            current = self._repository.load_state()
-            if type(current) is not PersistedGuardianState or current.revision != expected_revision:
-                raise RuntimeError("Guardian repository revision conflict")
             snapshot = self.snapshot()
             if snapshot.revision != expected_revision:
-                raise RuntimeError("Guardian journal revision changed")
-            action = next((item for item in snapshot.pending_actions if item.key == event.action.key), None)
+                raise RuntimeError("Guardian journal revision conflict")
+            if event.sequence != len(snapshot.events) + 1:
+                raise RuntimeError("Guardian journal sequence conflict")
+            action = next(
+                (item for item in snapshot.pending_actions if item.key == event.action.key),
+                None,
+            )
             if action != event.action:
                 raise RuntimeError("action is not awaiting administrative disposition")
             if event.event_type is JournalEventType.ACTION_RECONCILED and any(
@@ -271,37 +267,10 @@ class AuthenticatedSQLiteActionReconciliationJournal:
                 and prior.action.key == event.action.key for prior in snapshot.events
             ):
                 raise RuntimeError("action already has a human disposition")
-            audit_type = (
-                AuditEventType.ACTION_RECONCILIATION_APPROVED
-                if event.event_type is JournalEventType.ACTION_RECONCILED
-                else AuditEventType.ACTION_RECONCILIATION_DENIED
+            return self._controller.append_action_reconciliation_event(
+                expected_revision=expected_revision,
+                event=event,
             )
-            audit_event = AuditEvent(
-                event_type=audit_type,
-                epoch=current.epoch,
-                state=current.state,
-                request_id=event.action.request_id,
-                operation_id=event.action.operation_id,
-                reason_code=event.reason_code,
-                action_epoch=event.action.action_epoch,
-                runtime_id=event.action.runtime_id,
-                canonical_action_digest=event.action.canonical_action_digest,
-                challenge_digest=event.challenge_digest,
-                reconciliation_outcome=event.outcome.value,
-                authorization_id=event.authorization_id,
-            )
-            updated = PersistedGuardianState(
-                state=current.state, epoch=current.epoch,
-                revision=current.revision + 1, runtime_id=current.runtime_id,
-            )
-            saved = self._repository.commit(
-                expected_revision=current.revision,
-                new_state=updated,
-                event=audit_event,
-            )
-            if saved != updated:
-                raise RuntimeError("Guardian repository returned a mismatched revision")
-            return saved.revision
 
 class ReferenceActionReconciliationJournal:
     """In-memory test journal; intentionally not a durable production adapter."""
@@ -422,13 +391,13 @@ class GuardianActionReconciler:
             if type(current) is not JournalSnapshot or current.revision != snap.revision:
                 return ReconciliationResult(ReconciliationResultCode.STALE_SNAPSHOT, action_key, current.revision if type(current) is JournalSnapshot else snap.revision)
             if auth.decision is AuthorizationDecision.DENIED:
-                event = JournalEvent(snap.revision + 1, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
+                event = JournalEvent(len(snap.events) + 1, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
                     action, outcome, reason_code, challenge_digest=challenge.digest)
                 revision = self._journal.append(expected_revision=snap.revision, event=event)
                 return ReconciliationResult(ReconciliationResultCode.AUTHORIZATION_DENIED, action_key, revision)
             if auth.challenge_digest != challenge.digest:
                 return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key, snap.revision)
-            event = JournalEvent(snap.revision + 1, JournalEventType.ACTION_RECONCILED,
+            event = JournalEvent(len(snap.events) + 1, JournalEventType.ACTION_RECONCILED,
                 action, outcome, reason_code, auth.authorization_id, challenge.digest)
             revision = self._journal.append(expected_revision=snap.revision, event=event)
             return ReconciliationResult(ReconciliationResultCode.RECONCILED, action_key, revision)
