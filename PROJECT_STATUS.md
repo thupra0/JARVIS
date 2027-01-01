@@ -657,3 +657,11 @@ Added a candidate authenticated SQLite reconciliation journal. Reconciliation re
 The first hosted Python 3.13 run on code snapshot 9a336cf7bbdaa0308f5522638843c1d4bc84d391e74aa567f6bfe20041fe6767 reported 22 test errors. Inspected logs: the common causes were a misplaced JournalEvent.challenge_digest field (it had been duplicated on HumanAuthorizationResult), missing optional reconciliation keys in the fake streamed HMAC row, and v1/v2 migration tests simulating old schemas without dropping the new v4 columns. Corrected those source/test fixtures. The v3 migration test passed on that run. Full re-verification remains pending.
 
 Gitleaks flagged the test-only constructor line in historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65. Inspected context: it references the local FakeKeyProvider and in-memory test anchor, not an actual credential. Added one exact fingerprint to .gitleaksignore, with no broad suppression. Must verify that the new full-history scan passes.
+
+
+## 2027-01-01 — Durable reconciliation hosted verification
+
+- Draft PR #35 latest verified code/test head: c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3.
+- Hosted Windows safety-core run [53169008166](https://github.com/thupra0/JARVIS/actions/runs/53169008166) passed **13/13 jobs** across Python 3.11, 3.12, 3.13 and 3.14. Inspected Python 3.13 run 2/3: **995 full-suite tests passed** in 13.566s. Compileall and hosted Windows Job Object, AppContainer, named-pipe and native SCM host probe steps passed.
+- Full-history secret scans passed on both push [53169002435](https://github.com/thupra0/JARVIS/actions/runs/53169002435) and PR [53169008163](https://github.com/thupra0/JARVIS/actions/runs/53169008163); 3,258 commits scanned, no leaks. Exact fingerprint-only .gitleaksignore exception is for a reviewed test-only FakeKeyProvider/InMemoryMonotonicAnchor constructor pattern.
+- This confirms the persistence candidate and regression suite on hosted CI only. No local or owner-machine test was run. Adapter remains not wired to GuardianController; production recovery is not complete. PR #35 remains draft pending independent human security review.
