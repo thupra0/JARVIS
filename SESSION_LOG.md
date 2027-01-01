@@ -7,7 +7,7 @@
 - The durable journal adapter now accepts a controller and has no direct repository commit path. The controller's cached record/history advances only after successful authenticated repository CAS.
 - Fixed journal event sequence semantics: event sequence counts reconciliation journal events, while the challenge binds the separate Guardian repository revision.
 - Reconstructed administrative pending actions from unresolved-action IDs. Completed/aborted starts are not administratively pending, but all starts remain operational blockers. Human dispositions never clear unresolved action IDs or imply termination evidence; OUTCOME_UNKNOWN remains pending.
-- Added/updated authenticated SQLite tests for controller integration, restart reconstruction, cache/repository revision synchronization, stale authorization prompt rejection and completed-action classification.
+- Added/updated authenticated SQLite tests for controller integration, restart reconstruction, cache/repository revision synchronization, stale authorization prompt rejection, durable denial, caller-supplied-approver rejection and completed-action classification.
 - Updated reconciliation design, NEXT_ACTIONS, PROJECT_STATUS and OWNER_REVIEW.
 - Current code/test workflows were triggered on the latest implementation and documentation commits; final hosted status remains to be verified. No local tests were run.
 - PR #35 remains draft. `main` unchanged; no merge, owner-machine test, service installation/elevation or protected-action enablement.
