@@ -2,6 +2,8 @@
 
 The latest bounded Guardian adversarial review is [docs/GUARDIAN_INDEPENDENT_RED_TEAM_AUDIT_2027-01-01.md](docs/GUARDIAN_INDEPENDENT_RED_TEAM_AUDIT_2027-01-01.md). It reviewed the current `work` code/test snapshot `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` and recorded critical production integration/acceptance gaps. It is not an external human audit or owner-machine acceptance. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
+The Session 0 AppContainer launch guard review and hosted validation are recorded in [docs/GUARDIAN_SESSION0_LAUNCH_GUARD_2027-01-01.md](docs/GUARDIAN_SESSION0_LAUNCH_GUARD_2027-01-01.md). It is a fail-closed source change, not proof of a Session 0-to-interactive broker or owner Windows 11 acceptance.
+
 The focused durable action-reconciliation review is [docs/GUARDIAN_ACTION_RECONCILIATION_REVIEW_2027-01-01.md](docs/GUARDIAN_ACTION_RECONCILIATION_REVIEW_2027-01-01.md). The reference-policy unknown-outcome correction and its tests are recorded in `PROJECT_STATUS.md` and `SESSION_LOG.md`; hosted verification is tracked in `NEXT_ACTIONS.md`.
 
 ---

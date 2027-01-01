@@ -25,6 +25,8 @@ import time
 from ctypes import wintypes
 from dataclasses import dataclass, replace
 
+from guardian.session_policy import require_interactive_session_id
+
 
 TOKEN_QUERY = 0x0008
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -1007,6 +1009,11 @@ def _current_windows_session_id() -> int:
         raise _last_error("CURRENT_SESSION_ID_LOOKUP_FAILED")
     return int(session_id.value)
 
+def inspect_current_process_session_id() -> int:
+    """Return the caller's Windows session ID for launch-policy enforcement."""
+    return _current_windows_session_id()
+
+
 
 def _bind_appcontainer_object_path_to_session(
     object_path: str,
@@ -1151,6 +1158,7 @@ def create_guardian_named_pipe(
         client_session_id = _current_windows_session_id()
     if type(client_session_id) is not int or not 0 <= client_session_id <= 0xFFFFFFFF:
         raise ValueError("client_session_id must be an unsigned 32-bit integer")
+    require_interactive_session_id(client_session_id)
     native_pipe_name = _qualify_appcontainer_local_pipe_name(
         pipe_name,
         client_role_sid,

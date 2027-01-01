@@ -26,6 +26,7 @@ from ipc.authenticated_protocol import AuthenticatedFrameRejected, Authenticated
 from ipc.multiplexer import DEFAULT_MAX_CONNECTION_LIFETIME_SECONDS
 from ipc.protocol import decode_frame, encode_frame
 from guardian.contracts import AuthenticatedExecutorConnection
+from guardian.session_policy import require_interactive_session_id
 from guardian.windows_identity import (
     PIPE_HELLO,
     WindowsPipePeerExpectation,
@@ -244,6 +245,7 @@ def create_guardian_executor_pipe(
     output_buffer_bytes: int = 65536,
 ) -> int:
     """Create one role-specific Guardian pipe; expected SIDs come from provisioning."""
+    require_interactive_session_id(client_session_id)
     return create_guardian_named_pipe(
         pipe_name,
         service_sid=guardian_service_sid,
