@@ -827,3 +827,14 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 
 - Hosted safety-core workflow [53133365193](https://github.com/thupra0/JARVIS/actions/runs/53133365193) passed 13/13 Windows jobs (Python 3.11–3.14, three repetitions each); inspected Python 3.12 run 1/3 passed 1,004 full-suite tests.
 - Full-history secret scan [53133365164](https://github.com/thupra0/JARVIS/actions/runs/53133365164) passed. Three later commits changed only `NEXT_ACTIONS.md`, `PROJECT_STATUS.md` and `SESSION_LOG.md`; a direct compare confirms no code or test files changed after the verified code/test snapshot. No rerun was triggered for those documentation-only commits.
+
+## 2027-01-01 — Native registry anchor backend successor slice
+
+- [x] Port the historical HKLM byte-CAS store onto the current feature branch without merging the historical 493-commit stack.
+- [x] Fix the historical undefined `MUTEX_ALL_ACCESS` reference and ensure both service and maintenance mutex ACEs use only `MUTEX_ACCESS_REQUIRED`.
+- [x] Retain existing safeguards: open-only (no key creation/ACL mutation), exact descriptor policy via injected inspector, bounded mutex wait, REG_BINARY validation, flush/readback, fail-closed poisoning and retryable handle cleanup.
+- [x] Add synthetic Windows-registry API tests and typed `GuardianMonotonicAnchor` integration coverage.
+- [ ] Implement and independently test a native registry/mutex security-descriptor inspector; no such complete inspector is currently wired in `work`.
+- [ ] Implement separately reviewed installer/maintenance provisioning for HKLM owner/DACL and random mutex value; do not provision from Guardian runtime.
+- [ ] Verify native Windows 11 ACL, service identity, mutex, flush and crash behaviour after the required machine-test approvals.
+- [ ] Keep backend unwired and protected actions disabled until independent review, TPM/key-custody, rollback and deployment gates pass.
