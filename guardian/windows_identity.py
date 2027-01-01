@@ -1007,6 +1007,11 @@ def _current_windows_session_id() -> int:
         raise _last_error("CURRENT_SESSION_ID_LOOKUP_FAILED")
     return int(session_id.value)
 
+def inspect_current_process_session_id() -> int:
+    """Return the caller's Windows session ID for launch-policy enforcement."""
+    return _current_windows_session_id()
+
+
 
 def _bind_appcontainer_object_path_to_session(
     object_path: str,
