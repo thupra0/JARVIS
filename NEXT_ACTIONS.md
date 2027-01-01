@@ -824,3 +824,8 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Hosted Windows safety-core CI [53137359492](https://github.com/thupra0/JARVIS/actions/runs/53137359492) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 992 full-suite tests. Full-history secret scan [53137359516](https://github.com/thupra0/JARVIS/actions/runs/53137359516) passed.
 
 - [x] Add regression coverage proving `ACTION_STARTED` rejects challenge-digest metadata.
+
+
+## 2027-01-02 duplicate-field cleanup
+
+Static review identified a duplicate `challenge_digest` annotation in `HumanAuthorizationResult`. Python's class annotation mapping overwrote the earlier annotation, so it did not create a second dataclass field, but it made the declared contract ambiguous. The duplicate declaration has been removed. A source-AST regression test now asserts that the class declares `challenge_digest` exactly once, so this specific source-level duplication cannot silently recur. This is a clarity/maintainability correction; it does not change runtime authorization semantics or close any production security gate.

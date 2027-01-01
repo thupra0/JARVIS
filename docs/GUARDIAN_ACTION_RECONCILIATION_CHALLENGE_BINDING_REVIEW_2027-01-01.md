@@ -33,3 +33,8 @@ The reference tests now assert the digest on both approved and denied events and
 This remains an in-memory reference implementation. It is not wired to GuardianController, durable authenticated audit storage, startup pending-action reconstruction, or an independently verified human-authentication provider. It does not clear Guardian's durable recovery blockers. Production integration still requires typed authenticated audit events, atomic revision-CAS append, startup reconstruction, operation-specific evidence, independent review and owner-machine acceptance.
 
 No protected action is enabled.
+
+
+## 2027-01-02 duplicate-field cleanup
+
+Static review identified a duplicate `challenge_digest` annotation in `HumanAuthorizationResult`. Python's class annotation mapping overwrote the earlier annotation, so it did not create a second dataclass field, but it made the declared contract ambiguous. The duplicate declaration has been removed. A source-AST regression test now asserts that the class declares `challenge_digest` exactly once, so this specific source-level duplication cannot silently recur. This is a clarity/maintainability correction; it does not change runtime authorization semantics or close any production security gate.

@@ -91,7 +91,6 @@ class HumanAuthorizationResult:
     decision: AuthorizationDecision
     challenge_digest: str | None = None
     authorization_id: str | None = None
-    challenge_digest: str | None = None
     def __post_init__(self):
         if type(self.decision) is not AuthorizationDecision:
             raise TypeError("decision must be exact AuthorizationDecision")
