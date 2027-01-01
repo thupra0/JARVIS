@@ -164,8 +164,15 @@ class AuditEvent:
         if (self.runtime_id is None) != (self.canonical_action_digest is None):
             raise ValueError("runtime_id and canonical_action_digest must be recorded together")
         if self.runtime_id is not None:
-            if self.event_type is not AuditEventType.ACTION_START_REQUESTED:
-                raise ValueError("action identity belongs only to an action start")
+            if self.event_type not in (
+                AuditEventType.ACTION_START_REQUESTED,
+                AuditEventType.ACTION_ABORT_REQUESTED,
+                AuditEventType.ACTION_ABORTED,
+                AuditEventType.ACTION_COMPLETED,
+            ):
+                raise ValueError("action identity belongs only to action lifecycle events")
+            if self.request_id is None or self.operation_id is None or self.action_epoch is None:
+                raise ValueError("action identity requires request, operation and original action epoch")
             if type(self.runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
                 raise ValueError("runtime_id must be a safe identifier of 1 to 128 characters")
             digest = self.canonical_action_digest
