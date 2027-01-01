@@ -230,10 +230,10 @@ class AuthenticatedSQLiteActionReconciliationJournal:
                     action = self._started(item)
                     if starts.get(action.key) != action:
                         raise ValueError("reconciliation record does not match an exact prior action start")
+                    if action.key in approved:
+                        raise ValueError("reconciliation event follows an approved disposition")
                     outcome = ActionOutcome(item.reconciliation_outcome)
                     if item.event_type is AuditEventType.ACTION_RECONCILIATION_APPROVED:
-                        if action.key in approved:
-                            raise ValueError("duplicate approved action disposition")
                         approved.add(action.key)
                         event = JournalEvent(
                             len(events) + 1, JournalEventType.ACTION_RECONCILED,
