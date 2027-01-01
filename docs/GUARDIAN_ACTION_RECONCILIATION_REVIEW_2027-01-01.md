@@ -119,3 +119,16 @@ The latest previously inspected hosted safety-core run [53017922182](https://git
 - Keep production action registries disabled and Guardian recovery fail-closed.
 - No source/test code changed; no owner decision changed; no PR merged; `main` untouched.
 - Next implementation step, after a concrete reviewed diff exists: design and test the typed durable repository event transaction, preserving the `OUTCOME_UNKNOWN` recovery invariant.
+
+## Supplemental implementation update — 2027-01-01
+
+A separate draft PR [#32](https://github.com/thupra0/JARVIS/pull/32) now addresses one of the identity-correlation weaknesses identified above. Exact reviewed implementation head before this log update: `c9b8a423a310be2161aade0a40ace555e0080a4d2a7c4bd3339b9cb055222392` on `chatgpt/reconciliation-identity-binding-2027-01-01`, based on `work` at `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`.
+
+- New start/abort/completion lifecycle audit events carry runtime ID, original action epoch, request ID, operation ID and canonical action digest.
+- SQLite unresolved-action reconstruction now requires exact tuple equality. Identity-less legacy starts remain unresolved even if an identity-less completion exists.
+- GuardianController writes identity on abort and completion. Repository commit rejects an identity-bearing action event from a different persisted runtime.
+- The existing schema-v3 columns and authenticated SQLite HMAC coverage were reused; no schema migration was introduced.
+- Added regression coverage for operation/digest/runtime mismatch, legacy fail-closed behaviour, controller event binding, authenticated round-trip and backup/recovery.
+- Hosted safety-core run [53130270735](https://github.com/thupra0/JARVIS/actions/runs/53130270735) passed 13/13 jobs. The inspected Python 3.13 run 2/3 passed 995 tests. Full-history secret scan [53130270737](https://github.com/thupra0/JARVIS/actions/runs/53130270737) passed. No local tests were run.
+
+**Scope limit:** this does not add typed human reconciliation/disposition events, an atomic repository operation for human reconciliation, startup reconstruction of human dispositions, operation-specific terminal evidence or any retry/replay capability. `OUTCOME_UNKNOWN` remains an operational blocker. The in-memory reconciliation module remains reference-only, and Guardian remains NOT PRODUCTION-READY. PR #32 is draft pending review; no merge to `work` or `main` has occurred.
