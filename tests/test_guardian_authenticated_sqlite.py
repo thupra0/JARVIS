@@ -272,6 +272,63 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             frozenset({f"{action.action_epoch}:{action.request_id}"}),
         )
 
+    def test_guardian_owned_denial_is_durable_and_keeps_action_pending(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=current.epoch, state=current.state,
+                request_id="durable-denied-1", operation_id="files.read",
+                action_epoch=current.epoch, runtime_id=current.runtime_id,
+                canonical_action_digest="9" * 64,
+            ),
+        )
+
+        class Denier:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(AuthorizationDecision.DENIED)
+
+        controller = make_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=Denier()
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
+        action = journal.snapshot().pending_actions[0]
+        result = GuardianActionReconciler(
+            journal=journal, authorizer=journal
+        ).reconcile(
+            action_key=action.key,
+            outcome=ActionOutcome.OUTCOME_UNKNOWN,
+            reason_code="OWNER_REVIEWED_OUTCOME",
+        )
+        self.assertEqual(result.code.value, "AUTHORIZATION_DENIED")
+        after = journal.snapshot()
+        self.assertEqual(after.pending_actions, (action,))
+        self.assertEqual(after.operational_blockers, (action,))
+        self.assertEqual(
+            after.events[-1].event_type.value,
+            "RECONCILIATION_AUTHORIZATION_DENIED",
+        )
+
+        reopened = AuthenticatedSQLiteGuardianRepository(
+            self.database,
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
+        )
+        recovered = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=make_reconciliation_controller(reopened)
+        ).snapshot()
+        self.assertEqual(recovered.pending_actions, (action,))
+        self.assertEqual(
+            recovered.events[-1].event_type.value,
+            "RECONCILIATION_AUTHORIZATION_DENIED",
+        )
+
     def test_completed_start_is_not_admin_pending_but_remains_operational_blocker(self):
         current = self.initialize()
         request_id = "durable-completed-1"
