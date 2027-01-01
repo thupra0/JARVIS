@@ -368,3 +368,8 @@ The hosted Windows CI evidence does not satisfy the independent human review req
 ### PR #33 native mutex handle follow-up
 
 The current PR #33 code/test head is `72400b9c599afcfd14f208660cadba796ecfc23111ba1bed87e59daa4274bde9`. It replaces the full-access CreateMutexW/OpenMutexW downgrade sequence with CreateMutexExW requesting only the required mutex access mask. Hosted Windows safety-core CI [53138102690](https://github.com/thupra0/JARVIS/actions/runs/53138102690) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests including the native mutex DACL/wait/release test; full-history scan [53138102559](https://github.com/thupra0/JARVIS/actions/runs/53138102559) passed. No real HKLM key, Guardian service identity, service installation or owner-machine state was touched.
+
+
+### PR #33 limited-access mutex verification — final code/test head
+
+The current code/test head is `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c`. Hosted Windows safety-core CI [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests. The native mutex test verifies the protected DACL, wait/release behavior and that `SetKernelObjectSecurity` fails with `ERROR_ACCESS_DENIED` through the returned limited handle. Full-history secret scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed. This is a disposable hosted Local mutex, not owner-machine or installed-service acceptance.
