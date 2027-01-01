@@ -31,10 +31,11 @@ Still open: pending-action correlation uses action epoch and request ID only, an
 6. Guardian atomically appends the disposition. The original start record remains intact.
 7. Any failure leaves the action pending. The side effect is never retried.
 
-## Reference implementation limits
-guardian/action_reconciliation.py provides a protocol-driven policy state machine and in-memory append-only test journal. It demonstrates exact challenge binding, explicit unknown outcomes, denial, stale-revision rejection, duplicate rejection and preservation of the original start event. The reference snapshot keeps OUTCOME_UNKNOWN in pending_actions as an operational recovery blocker and rejects a second disposition for that action; observed success/failure dispositions remove it from this reference pending set but still do not replace the separate trusted termination, peer/session, storage-integrity and anti-rollback evidence required for recovery. This is not durable and is not connected to GuardianController, GuardianRepository or SQLiteGuardianRepository.
+## Reference policy and remaining production limits
 
-Before production use: add typed events to the authenticated audit chain; add a transactionally atomic repository operation and startup pending-action reconstruction; update the controller's in-memory unresolved set only after durable append; verify workers/descendants and operation-specific evidence before recovery; test SQLite/authenticated-SQLite migrations and anchor/MAC compatibility; obtain owner-approved Windows acceptance and independent security review.
+The in-memory reference policy remains available for isolated tests. It demonstrates exact challenge binding, explicit unknown outcomes, denial, stale-revision rejection, duplicate rejection and preservation of the original start event. The authenticated journal candidate now persists dispositions through GuardianController and reconstructs the administrative queue from authenticated history plus durable unresolved-action IDs.
+
+Remaining before production use: deploy a real Guardian-owned human authenticator and trusted UI/credential-entry path; integrate the controller with the installed Guardian service and IPC lifecycle; provision OS-protected integrity keys and a genuinely nonrollbackable anchor; establish independent worker/descendant termination evidence and operation-specific terminal proofs; complete backup/restore and Windows acceptance; obtain independent human security review.
 
 No action is retried. No existing history is removed. No protected action is enabled.
 
