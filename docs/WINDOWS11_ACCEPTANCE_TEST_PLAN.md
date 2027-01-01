@@ -56,7 +56,7 @@ Run from the repository root in a normal, non-elevated PowerShell session:
 
 ```powershell
 python --version
-python -c "import struct,sys; print('Python bits:', struct.calcsize('P')*8); print('Executable:', sys.executable)"
+python -c "import os,struct,sys; print('Python bits:', struct.calcsize('P')*8); print('Executable:', os.path.basename(sys.executable))"
 python -m tools.windows_identity_harness.windows_environment_report
 ```
 
@@ -66,7 +66,7 @@ Expected evidence:
 - Current process session ID.
 - GitHub runner metadata, if present.
 
-The inventory script reads the Windows version registry key and asks Windows for the current process session ID. It does not create processes, services, AppContainer profiles, pipes, Job Objects, files, registry values, or security-policy changes.
+The inventory script reads the Windows version registry key and asks Windows for the current process session ID. It reports only the Python executable basename, never the full user-profile path. It does not create processes, services, AppContainer profiles, pipes, Job Objects, files, registry values, or security-policy changes.
 
 Stop if the host is not Windows 11 for a WIN11-LOCAL run. Do not infer the Windows version from the build number alone.
 
@@ -182,7 +182,7 @@ Run link: https://github.com/thupra0/JARVIS/actions/runs/48982255282
 
 ## 13. Current verdict
 
-**Windows 11 local acceptance: NOT RUN — laptop unavailable.**
+**Windows 11 local acceptance: NOT RUN — no owner-machine acceptance evidence has been submitted.**
 
 **Hosted Windows CI: PASS — 13/13 jobs, on Windows Server 2025 Datacenter.** This is useful prototype/regression evidence, not Windows 11 local acceptance.
 
