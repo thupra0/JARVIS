@@ -829,3 +829,12 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 ## 2027-01-02 duplicate-field cleanup
 
 Static review identified a duplicate `challenge_digest` annotation in `HumanAuthorizationResult`. Python's class annotation mapping overwrote the earlier annotation, so it did not create a second dataclass field, but it made the declared contract ambiguous. The duplicate declaration has been removed. A source-AST regression test now asserts that the class declares `challenge_digest` exactly once, so this specific source-level duplication cannot silently recur. This is a clarity/maintainability correction; it does not change runtime authorization semantics or close any production security gate.
+
+
+## 2027-01-02 — PR #34 duplicate annotation cleanup verified
+
+- Removed the duplicate `challenge_digest` annotation from `HumanAuthorizationResult`; added an AST regression test that asserts the source class declares the field exactly once.
+- Code/test commit: `929526549e5c0cb13b07179ef5f403935c57346707cdbaa5fa86718edb031b4b`. Hosted safety-core run [53196740297](https://github.com/thupra0/JARVIS/actions/runs/53196740297) passed **13/13 jobs**; inspected Windows Python 3.13 passed **993 full-suite tests**, including the new AST regression.
+- Final PR branch head including documentation and exact Gitleaks fingerprint allowlist: `be092b8da7b228af144901a22a52f2549c510ac9d9a96f831d9a9371ffe2a9b4`. Final-head safety-core [53196853761](https://github.com/thupra0/JARVIS/actions/runs/53196853761) passed **13/13 jobs**; final-head full-history Gitleaks [53196853883](https://github.com/thupra0/JARVIS/actions/runs/53196853883) passed.
+- The Gitleaks exception is limited to the inspected historical test-fixture fingerprint at `tests/test_guardian_authenticated_sqlite.py:228`; no broad scanner suppression was added.
+- PR #34 remains draft and reference-only. No durable GuardianController integration, trusted Windows Hello verifier, independent process/side-effect evidence or production recovery authority was added. No merge or protected action.

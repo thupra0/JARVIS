@@ -363,3 +363,8 @@ The following branches are review candidates only. None is approved for merge in
 Repository state observed: `main` remains at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; `work` remains the integration base at `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`. The two histories remain substantially divergent (work 2,518 commits ahead and 22 behind main). No merge, force-push, branch deletion or ruleset change was performed.
 
 The hosted Windows CI evidence does not satisfy the independent human review requirement and does not replace owner-laptop Windows 11 acceptance. No actual HKLM key, ACL, mutex, TPM object or Guardian service was provisioned or modified.
+
+
+### PR #34 follow-up — duplicate field correction (2027-01-02)
+
+The duplicate `challenge_digest` annotation noted in the supplemental review has been removed on the PR branch. An AST regression now checks that `HumanAuthorizationResult` declares the field once. Hosted safety-core CI passed 13/13 on both the code/test commit and final branch head; the inspected Python 3.13 job passed 993 full-suite tests. Final-head full-history Gitleaks passed with only the exact verified historical test-fixture fingerprint allowlisted. PR #34 remains draft and in-memory/reference-only; this correction is not production approval.

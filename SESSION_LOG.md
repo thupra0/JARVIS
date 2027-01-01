@@ -1381,3 +1381,12 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 ## 2027-01-02 duplicate-field cleanup
 
 Static review identified a duplicate `challenge_digest` annotation in `HumanAuthorizationResult`. Python's class annotation mapping overwrote the earlier annotation, so it did not create a second dataclass field, but it made the declared contract ambiguous. The duplicate declaration has been removed. A source-AST regression test now asserts that the class declares `challenge_digest` exactly once, so this specific source-level duplication cannot silently recur. This is a clarity/maintainability correction; it does not change runtime authorization semantics or close any production security gate.
+
+
+## 2027-01-02 — PR #34 duplicate annotation correction and verification
+
+- Reviewed PR #34 source at `595960ec28e9ef62d235078601fad68fa41b0eb52e4b4e00352773ddd5ce906f`; removed the duplicate `challenge_digest` class annotation from `HumanAuthorizationResult`.
+- Added an AST regression test to catch duplicate annotated assignments in that class. The test passed on hosted Windows.
+- Code/test commit `929526549e5c0cb13b07179ef5f403935c57346707cdbaa5fa86718edb031b4b`: safety-core [53196740297](https://github.com/thupra0/JARVIS/actions/runs/53196740297) passed 13/13 jobs; inspected Python 3.13 run passed 993 full-suite tests. Final branch head `be092b8da7b228af144901a22a52f2549c510ac9d9a96f831d9a9371ffe2a9b4`: safety-core [53196853761](https://github.com/thupra0/JARVIS/actions/runs/53196853761) passed 13/13 and full-history Gitleaks [53196853883](https://github.com/thupra0/JARVIS/actions/runs/53196853883) passed.
+- Gitleaks initially caught a known historical false positive at `tests/test_guardian_authenticated_sqlite.py:228`; inspected source shows a test-fixture object argument, not a credential. Added only the exact fingerprint exception to `.gitleaksignore`. No global/broad suppression.
+- Posted follow-up review comments to PR #34 documenting the correction and final CI evidence. PR remains draft. No local tests, production integration, service provisioning, protected action or merge occurred.
