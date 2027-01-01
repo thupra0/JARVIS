@@ -846,3 +846,6 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Final hosted safety-core run [53136376451](https://github.com/thupra0/JARVIS/actions/runs/53136376451) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,030 full-suite tests, including both native descriptor-inspector tests and registry backend tests. Full-history secret scan [53136376493](https://github.com/thupra0/JARVIS/actions/runs/53136376493) passed on the same head.
 
 - [x] Replace full-access CreateMutexW plus secondary OpenMutexW downgrade with CreateMutexExW requesting only `MUTEX_ACCESS_REQUIRED` at creation/open time; native hosted-Windows mutex creation/DACL/wait/release test passed.
+
+- [x] Prove the native mutex handle lacks WRITE_DAC by attempting SetKernelObjectSecurity on the disposable Local test mutex and requiring ERROR_ACCESS_DENIED; hosted Windows test passed.
+- [x] Latest code/test head `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c`: safety-core CI [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337) passed 13/13; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests; secret scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed.
