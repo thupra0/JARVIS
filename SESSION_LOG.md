@@ -1375,3 +1375,5 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - [ ] Implement synthetic format/state-machine tests only after design review; production registries remain empty and protected actions disabled.
 - [ ] TPM inventory, TPM writes, key provisioning, service installation, elevation, DACL changes and owner-machine tests remain separately gated.
 - No implementation, runtime tests, TPM commands, service changes, owner-machine actions or protected operations were performed in this design-only slice.
+
+- CI follow-up: the first Gitleaks run exposed one known historical test-fixture false positive at `tests/test_guardian_authenticated_sqlite.py:228` (commit `cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65`). The exact source line was inspected and contains test setup, not a credential. Added only that exact fingerprint to `.gitleaksignore`; the subsequent full-history scan passed (run 53201379854).
