@@ -1373,6 +1373,6 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Updated `tests/test_guardian_action_reconciliation.py` to assert digest binding for approved and denied events and reject invalid event construction.
 - Added `docs/GUARDIAN_ACTION_RECONCILIATION_CHALLENGE_BINDING_REVIEW_2027-01-01.md` and updated the existing reconciliation design, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md` and `SESSION_LOG.md`.
 - This remains an in-memory reference. No durable repository, GuardianController, startup reconstruction or operational recovery state was changed. `OUTCOME_UNKNOWN` remains pending. No protected action is enabled.
-- Hosted CI and full-history secret scan are pending on this branch's final source/test head; no local tests were run.
+- Hosted Windows safety-core CI [53137359492](https://github.com/thupra0/JARVIS/actions/runs/53137359492) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 992 full-suite tests, including challenge-binding tests. Full-history secret scan [53137359516](https://github.com/thupra0/JARVIS/actions/runs/53137359516) passed on the final branch head. No local tests were run.
 
 - Added a further regression that `ACTION_STARTED` rejects challenge-digest metadata, alongside approved/denied digest binding and malformed/missing digest tests. A source review caught and corrected an initially omitted `JournalEvent.challenge_digest` dataclass field before the final hosted run; the corrected field is present on the current branch head.
