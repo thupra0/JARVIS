@@ -1,0 +1,84 @@
+# JARVIS — Open Guardian PR Review
+Date: 2027-01-02
+
+## Scope and provenance
+
+This is a bounded supplemental static review performed against the live GitHub repository, not an independent human security audit and not a production acceptance test.
+
+- Repository: `thupra0/JARVIS`
+- Base snapshot: `work` at `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`
+- Confirmed the current `work` ref was identical to that SHA before creating this report branch.
+- Review branch: `chatgpt/jan02-guardian-open-pr-review`
+- `main` was not changed.
+
+The review used GitHub PR metadata, changed-file inventories, diffs and focused source reads. It did not execute repository code locally. CI claims below are taken from the PR descriptions / linked workflow evidence, not independently rerun in this review.
+
+## Executive result
+
+No confirmed source-level authorization bypass was established in the focused portions of PRs #32–#35. That is not a clean bill of health: these are security-boundary changes, the review was bounded, and their production integrations remain incomplete. Keep all six PRs as drafts pending the required independent human review and their stated gates. Do not enable protected actions.
+
+## PR-by-PR findings
+
+### PR #29 — fail-closed Session 0 Executor launch
+- Head: `37d1a7183c75177fd946692144bd6058ddd65bdabd179e2da0aa19996003f49d`
+- Scope inspected here: PR metadata and diff; prior repository review records describe the changed source paths.
+- The stated change is a fail-closed guard: reject Session 0 before AppContainer launch work, bind the expected worker session to the creator's interactive session, and verify the child session before resume.
+- It deliberately does not implement a Session 0-to-interactive broker. That is the correct fail-closed limitation rather than a reason to weaken the guard.
+- **Integration blocker:** PR base is `42f62eb...`, while current `work` is `090c82f...`. The PR description says it is five commits behind; its CI predates the current base. Refresh without rewriting history and rerun safety-core CI and full-history secret scan before considering integration.
+- Independent human security review remains mandatory.
+
+### PR #32 — bind durable action lifecycle to full identity
+- Head: `f05d51433ef565af809e9c206ba9bf4b4d9e0c574d2225d284f1fd769a692ddd`
+- Focused source inspected: `guardian/contracts.py`, `guardian/controller.py`, `guardian/sqlite_repository.py`.
+- The identity tuple carries runtime ID, original action epoch, request ID, operation ID and canonical action digest. Legacy incomplete starts are intentionally unresolved; terminal events must match the original identity.
+- No confirmed mismatch/bypass was established in the inspected contract/controller paths.
+- **Integration note:** PR #35 carries overlapping identity/schema changes while adding reconciliation. Do not merge #32 and #35 independently in an arbitrary order. Compare the final trees and choose one reviewed integration sequence; avoid duplicate migrations or conflicting audit semantics.
+
+### PR #33 — Windows registry monotonic-anchor backend
+- Head: `7e7b7cf86139039baf575363fde282518779c0d9eb8e31707a5d11f4b3615246`
+- Focused source inspected: `guardian/windows_registry_anchor.py`, `guardian/registry_anchor_adapter.py`, the changed portions of `guardian/windows_identity.py`, and `tests/test_guardian_windows_registry_anchor.py`.
+- The backend opens an already-provisioned HKLM key, checks the owner/protected DACL/exact ACE masks, uses a named mutex with limited rights, performs byte-CAS, flushes and reads back, and retains failed-close handles for retry. It does not provision keys or change ACLs.
+- No confirmed source-level bypass was established in those paths.
+- **Acceptance limits:** native tests use synthetic descriptors/SIDs and do not prove the actual service token, real provisioned registry ACL, installer/maintenance path, rollback resistance, TPM semantics or owner Windows 11 acceptance. Registry flush/readback is not proof against every power-loss/rollback scenario. The adapter is not wired into Guardian startup.
+- Keep production key/anchor provisioning and service integration disabled.
+
+### PR #34 — bind reconciliation events to human challenge
+- Head: `d97642655d7d0d8553e16e6435911e71e9e19efc94de537b78cfba0b425285da`
+- Focused source inspected: `guardian/action_reconciliation.py` and `tests/test_guardian_action_reconciliation.py`.
+- Approval and denial records carry a challenge digest; denial carries no authorization ID; reconciliation-only fields are rejected on start events. The standalone reference journal has no retry API.
+- No confirmed defect was established in the inspected validation and reference-journal paths.
+- **Integration note:** PR #35 implements challenge binding as part of its durable controller-owned reconciliation path. PR #34 is likely overlapping/superseded for integration purposes. Reconcile its useful tests/requirements against #35 rather than merging both blindly.
+
+### PR #35 — controller-owned durable reconciliation
+- Head: `56f8264ddc0dc5a0e9ea212f18f7dfa15cdd3da7d9c20299135e682ad53333dc`
+- Focused source inspected: `guardian/action_reconciliation.py`, `guardian/controller.py`, `guardian/contracts.py`, `guardian/sqlite_repository.py`, `guardian/authenticated_sqlite.py`, and the related reconciliation/authenticated-SQLite tests.
+- The adapter delegates authorization and append to GuardianController. The controller checks FROZEN state, authenticated storage health, revision, exact prior action identity, challenge digest and a one-use Guardian-owned receipt. The audit-history cache is prepared before commit and updated only after the repository commit succeeds.
+- Startup reconstructs bounded authenticated start/reconciliation history and fails closed on missing, malformed or inconsistent history.
+- Administrative human disposition is separate from operational recovery: every start remains an operational blocker in this reference path; OBSERVED_SUCCEEDED/OBSERVED_FAILED and OUTCOME_UNKNOWN dispositions do not prove that a worker or descendant stopped. No retry/replay path is introduced.
+- No confirmed source-level authorization bypass was established in the inspected paths.
+- **Remaining blockers:** injected production Windows Hello/trusted UI, OS-protected integrity-key custody, genuinely nonrollbackable production anchor, independent operation/descendant termination evidence, service wiring, independent human review and owner Windows 11 acceptance. Do not treat the PR's hosted CI as any of those.
+- PR #35 overlaps #32 and #34. It is the more complete candidate for the durable reconciliation slice, but that is not approval to merge.
+
+### PR #37 — authenticated bounded audit archival design
+- Head: `681d1df3164d5118186d9af7c9497950f3f12afcc57f09607c2252a9018ac003`
+- Design-document review only: `docs/GUARDIAN_AUTHENTICATED_BOUNDED_ARCHIVAL_DESIGN_2027-01-02.md`.
+- The proposal preserves exact archived event history and unresolved-action identities, defines anchor-first staging/finalization, and explicitly identifies the conflict between bounded startup and verifying every historical archive byte before RUNNING.
+- The design correctly leaves that trade-off unresolved rather than claiming both guarantees. Independent human review and an owner decision are required before implementation.
+- No archive implementation or tests were added by this review.
+
+## Recommended integration sequence
+
+1. Keep all PRs draft. Appoint the required independent human security reviewer before treating any security-boundary review as satisfied.
+2. Refresh PR #29 onto current `work` without history rewriting; rerun its complete CI/secret scan. It remains a fail-closed guard, not a cross-session solution.
+3. Reconcile #32's action-identity work with #35's durable reconciliation implementation. Prefer one combined, reviewed integration path; port any unique tests from #34 into that path if needed.
+4. Review #33 independently against the actual service/maintenance provisioning design. Keep it unconnected to production startup until key custody, anti-rollback and owner-machine evidence exist.
+5. Obtain independent review and owner decision on PR #37's archive verification/startup trade-off before writing archive code.
+6. Preserve empty production operation registries and all protected-action gates until installed-component adversarial acceptance demonstrates zero unauthorized side effects.
+
+## Exact status and limitations
+
+- This review branch adds documentation only; no Guardian source or tests were modified.
+- No local tests were run in this review.
+- No Windows service was installed; no elevation, registry/DACL change, TPM operation, process-control experiment, protected action or ERP access occurred.
+- No PR was merged, no branch was deleted, no history was rewritten, and `main` was not modified.
+- Guardian remains **NOT PRODUCTION-READY**.
