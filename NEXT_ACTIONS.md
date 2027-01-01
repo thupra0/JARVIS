@@ -843,4 +843,4 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Add `WindowsSecurityDescriptorInspector` for self-relative descriptor parsing, strict DACL/owner checks, allow-ACE mask extraction, duplicate-principal rejection and deny/inherited/unsupported ACE rejection.
 - [x] Make the native inspector the default on Windows while preserving injected fakes for synthetic backend tests.
 - [x] Add two Windows-only tests that construct synthetic protected descriptors and verify exact ACE extraction and deny-ACE rejection.
-- [ ] Verify final hosted CI on exact code/test head; a prior run failed first on the ctypes boundary and a subsequent run caught a missing test helper. Both defects were corrected; final run is pending.
+- [x] Final hosted safety-core run [53136376451](https://github.com/thupra0/JARVIS/actions/runs/53136376451) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,030 full-suite tests, including both native descriptor-inspector tests and registry backend tests. Full-history secret scan [53136376493](https://github.com/thupra0/JARVIS/actions/runs/53136376493) passed on the same head.
