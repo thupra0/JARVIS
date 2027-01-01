@@ -49,3 +49,12 @@ The reference journal now exposes two distinct views:
 An `OBSERVED_SUCCEEDED` or `OBSERVED_FAILED` disposition may close the administrative review item, but it never removes the action from `operational_blockers`. `OUTCOME_UNKNOWN` remains pending in both views. This adapter intentionally has no trusted termination event, so it cannot clear an operational blocker at all. This prevents a human acknowledgment or reported outcome from being mistaken for proof that side effects or descendants stopped.
 
 This is a reference-policy correction only. Durable human disposition records, atomic append to the authenticated Guardian audit chain, controller integration and startup reconstruction remain unimplemented. Existing Guardian startup still relies on the repository's durable unresolved-action history; no recovery gate is opened by this change.
+
+
+## Authenticated SQLite persistence candidate — 2027-01-01
+
+The repository now has a bounded AuthenticatedSQLiteActionReconciliationJournal candidate. It reads action starts and reconciliation events only after verifying the complete authenticated audit chain. Approved/denied human dispositions are appended as ordinary Guardian audit commits using revision compare-and-swap, preserving the existing state epoch while advancing the repository revision. Each record binds the complete original action identity, the challenge digest, outcome, reason code and (approval only) authorization ID. The authenticated HMAC chain includes every non-null reconciliation field.
+
+SQLite schema v4 adds nullable challenge_digest, reconciliation_outcome and authorization_id columns. v1/v2/v3 migrations add these columns as NULL; the authenticated chain omits NULL optional fields so legacy row MAC inputs remain unchanged. OUTCOME_UNKNOWN remains in the administrative pending queue. Every action start remains in operational_blockers; reconciliation never removes it and unresolved_action_ids() remains unchanged.
+
+**Not production-wired:** this repository adapter advances the repository revision directly. It must not be used concurrently with a live GuardianController, whose cached revision would become stale. A controller-owned, lock-serialized reconciliation API and startup reconstruction integration are still required. The adapter is a persistence candidate/test surface only. It does not establish independent termination evidence or clear any operational blocker.
