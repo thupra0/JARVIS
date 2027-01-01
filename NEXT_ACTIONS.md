@@ -814,3 +814,58 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+## 2027-01-01 — Guardian registry-anchor protocol adapter
+
+- [x] Add a narrow adapter from the historical byte-oriented CAS backend to the current `GuardianMonotonicAnchor` protocol.
+- [x] Define a fixed-width, versioned binary checkpoint record with a signed-64-bit-bounded counter and 32-byte digest.
+- [x] Require exact one-step counter advancement and exact-byte CAS; stale/concurrent writes do not overwrite the current anchor.
+- [x] Add failure-path tests for corrupt/unknown records, stale counters, counter skips/rewinds, backend errors, malformed results and concurrent CAS conflict.
+- [x] Document that this is a protocol adapter only, not a Windows registry backend or production anti-rollback implementation.
+- [ ] Port the HKLM backend separately, with verified exact ACE masks, a defined least-privilege mutex SDDL, retained/retryable native handles, durable flush/readback and Windows-specific tests.
+- [ ] Keep the adapter unwired until independent review, actual backend durability/ACL evidence, key custody and rollback acceptance are complete.
+
+- Hosted safety-core workflow [53133365193](https://github.com/thupra0/JARVIS/actions/runs/53133365193) passed 13/13 Windows jobs (Python 3.11–3.14, three repetitions each); inspected Python 3.12 run 1/3 passed 1,004 full-suite tests.
+- Full-history secret scan [53133365164](https://github.com/thupra0/JARVIS/actions/runs/53133365164) passed. Three later commits changed only `NEXT_ACTIONS.md`, `PROJECT_STATUS.md` and `SESSION_LOG.md`; a direct compare confirms no code or test files changed after the verified code/test snapshot. No rerun was triggered for those documentation-only commits.
+
+## 2027-01-01 — Native registry anchor backend successor slice
+
+- [x] Port the historical HKLM byte-CAS store onto the current feature branch without merging the historical 493-commit stack.
+- [x] Fix the historical undefined `MUTEX_ALL_ACCESS` reference and ensure both service and maintenance mutex ACEs use only `MUTEX_ACCESS_REQUIRED`.
+- [x] Retain existing safeguards: open-only (no key creation/ACL mutation), exact descriptor policy via injected inspector, bounded mutex wait, REG_BINARY validation, flush/readback, fail-closed poisoning and retryable handle cleanup.
+- [x] Add synthetic Windows-registry API tests and typed `GuardianMonotonicAnchor` integration coverage.
+- [ ] Implement and independently test a native registry/mutex security-descriptor inspector; no such complete inspector is currently wired in `work`.
+- [ ] Implement separately reviewed installer/maintenance provisioning for HKLM owner/DACL and random mutex value; do not provision from Guardian runtime.
+- [ ] Verify native Windows 11 ACL, service identity, mutex, flush and crash behaviour after the required machine-test approvals.
+- [ ] Keep backend unwired and protected actions disabled until independent review, TPM/key-custody, rollback and deployment gates pass.
+
+- [x] Keep native `ctypes` calls inside the designated `guardian/windows_identity.py` OS adapter; policy/store module imports no ctypes.
+- [x] Add `WindowsSecurityDescriptorInspector` for self-relative descriptor parsing, strict DACL/owner checks, allow-ACE mask extraction, duplicate-principal rejection and deny/inherited/unsupported ACE rejection.
+- [x] Make the native inspector the default on Windows while preserving injected fakes for synthetic backend tests.
+- [x] Add two Windows-only tests that construct synthetic protected descriptors and verify exact ACE extraction and deny-ACE rejection.
+- [x] Final hosted safety-core run [53136376451](https://github.com/thupra0/JARVIS/actions/runs/53136376451) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,030 full-suite tests, including both native descriptor-inspector tests and registry backend tests. Full-history secret scan [53136376493](https://github.com/thupra0/JARVIS/actions/runs/53136376493) passed on the same head.
+
+- [x] Replace full-access CreateMutexW plus secondary OpenMutexW downgrade with CreateMutexExW requesting only `MUTEX_ACCESS_REQUIRED` at creation/open time; native hosted-Windows mutex creation/DACL/wait/release test passed.
+
+- [x] Prove the native mutex handle lacks WRITE_DAC by attempting SetKernelObjectSecurity on the disposable Local test mutex and requiring ERROR_ACCESS_DENIED; hosted Windows test passed.
+- [x] Latest code/test head `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c`: safety-core CI [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337) passed 13/13; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests; secret scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed.
+
+
+## 2027-01-02 — PR #33 default registry-inspector integration correction
+
+- Supplemental static review of exact PR #33 head `764aa7e350ff6e04e0d049d491286e455b64fe29cc198316c03e619cad51f9f7` found that the native security-descriptor inspector returned four fields while the registry store unpacked five. This made the default native registry backend reject valid descriptors. The finding was posted to PR #33; GitHub does not permit the connected repository identity to submit REQUEST_CHANGES on its own PR, so it was recorded as a COMMENT review with an inline finding.
+- Corrected `guardian/windows_registry_anchor.py` to consume the inspector's documented four-field result and continue enforcing exact owner, DACL protection, ACE count, principal/mask pairs. Updated the fake inspector fixture to the same contract.
+- Added Windows-only `test_default_native_inspector_composes_with_registry_store`, which constructs the store with its default native inspector, synthetic valid registry/mutex descriptors and a fake registry API. It asserts construction and read succeed without touching the real registry.
+- Commits: source `0ab46703927630de53c1411d6b95c523266f4fae68b8125ae210733f83704764`; regression test `d9a9c13d1bf5e593b255b062ba7b915e2f718ed7aae539dc45300f4db7957798`.
+- The first full-history Gitleaks run found a false positive on historical test line `tests/test_guardian_authenticated_sqlite.py:228` (`key_provider=self.key_provider`), not a credential. The exact fingerprint already allowlisted on PR #35 was added to this branch's `.gitleaksignore`; no broad rule was added. Commit `c24cbbeb3e75a8fd1922ee98dfe2a7e0270e5b80b97a3e5b33dc272c98af74b5`.
+- Gitleaks on the updated head passed: run [53194782172](https://github.com/thupra0/JARVIS/actions/runs/53194782172). Safety-core run [53194782115](https://github.com/thupra0/JARVIS/actions/runs/53194782115) was still in progress at this log update. No local tests were run.
+- Created issue [#36](https://github.com/thupra0/JARVIS/issues/36) to design authenticated bounded archival/compaction for PR #35's 8,192-event reader / 4,096-unresolved-action limits. No history truncation or cap increase is proposed.
+- No registry provisioning, DACL mutation, service installation, elevation, TPM operation, protected action, or main/work modification occurred. PR #33 remains draft. Independent human review and owner Windows 11 acceptance remain open.
+
+
+## 2027-01-02 — Final PR review and registry-anchor verification checkpoint
+
+- PR #33 final docs-updated head 606afc55d258a0889a0f2c8bd3b5419938fea7e1b61f2f0c725469c1b0a11bdb: safety-core [53195143741](https://github.com/thupra0/JARVIS/actions/runs/53195143741) passed **13/13 jobs**; full-history Gitleaks [53195143706](https://github.com/thupra0/JARVIS/actions/runs/53195143706) passed. On unchanged source/test head c24cbbeb3e75a8fd1922ee98dfe2a7e0270e5b80b97a3e5b33dc272c98af74b5, the inspected hosted Windows Python 3.13 run 1/3 passed **1,032 full-suite tests**, including test_default_native_inspector_composes_with_registry_store; safety-core [53194782115](https://github.com/thupra0/JARVIS/actions/runs/53194782115) passed 13/13 and Gitleaks [53194782172](https://github.com/thupra0/JARVIS/actions/runs/53194782172) passed. Docs-only commits after that source/test snapshot did not change code/tests.
+- Supplemental PR reviews posted: PR #29 review 6585883454 (Session 0 guard; no source bypass found in bounded diff; nonzero session is not proof of active desktop; branch 5 commits behind); PR #32 review 6585893220 (no blocking defect found in bounded full-identity lifecycle paths; overlaps PR #35); PR #34 review 6585888351 (duplicate challenge_digest annotation identified; in-memory-only scope); PR #33 review 6585851507 (four/five-field inspector mismatch, corrected on branch). These are AI-assisted comments, not independent human security approvals.
+- PR #35 review 6585809379 remains COMMENT only. Its exact head hosted safety-core [53173803181](https://github.com/thupra0/JARVIS/actions/runs/53173803181) passed 13/13; full-history scan [53173803231](https://github.com/thupra0/JARVIS/actions/runs/53173803231) passed. Issue [#36](https://github.com/thupra0/JARVIS/issues/36) tracks authenticated bounded archival/compaction for its 8,192-event and 4,096-unresolved-action bounds.
+- No local tests were run. No PR was merged or closed. work remains 090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a; protected main remains ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.

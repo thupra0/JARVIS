@@ -347,3 +347,47 @@ These are real-world identity, external permission, machine access, or privilege
 TPM clear, replacement, firmware identity change, missing key or missing/mismatched counter means the prior trust domain cannot be silently restored. Preserve the old database/backups as evidence, keep Guardian unavailable/action-disabled, and require a separately reviewed owner-authenticated recovery or new trust-domain ceremony. The DISENGAGED master recovery password is not a storage-key or anti-rollback recovery key.
 
 **No approval is inferred** from the 2026-12-31 autonomous engineering delegation. The owner retains final authority over native machine tests and production provisioning.
+
+
+## I. Open pull-request and independent-review status — 2027-01-01
+
+The following branches are review candidates only. None is approved for merge into `main`, and no independent human reviewer has been appointed.
+
+| PR | Scope | Hosted evidence | Current disposition |
+|---|---|---|---|
+| [#29](https://github.com/thupra0/JARVIS/pull/29) | Session 0 Executor launch boundary | Earlier safety-core 12/12 and secret scan passed on its recorded head | Draft; 5 commits behind current `work`; refresh and rerun before review. Independent human security review required. |
+| [#32](https://github.com/thupra0/JARVIS/pull/32) | Full action-identity correlation for lifecycle audit | Recorded safety-core 13/13 and full-history scan passed | Draft; current base; independent human security review required. |
+| [#33](https://github.com/thupra0/JARVIS/pull/33) | Typed monotonic-anchor adapter, HKLM byte-CAS backend and native descriptor inspector | Safety-core 13/13 and full-history scan passed on latest documented branch head | Draft; no installer/provisioning, TPM anti-rollback acceptance or production Guardian wiring. Independent human security review required. |
+| [#34](https://github.com/thupra0/JARVIS/pull/34) | Challenge-digest binding in standalone in-memory reconciliation reference | Safety-core 13/13 and full-history scan passed on source/test snapshot; later changes are continuity documentation only | Draft; no durable repository/controller integration; no operational recovery blocker is cleared. |
+
+Repository state observed: `main` remains at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; `work` remains the integration base at `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`. The two histories remain substantially divergent (work 2,518 commits ahead and 22 behind main). No merge, force-push, branch deletion or ruleset change was performed.
+
+The hosted Windows CI evidence does not satisfy the independent human review requirement and does not replace owner-laptop Windows 11 acceptance. No actual HKLM key, ACL, mutex, TPM object or Guardian service was provisioned or modified.
+
+
+### PR #33 native mutex handle follow-up
+
+The current PR #33 code/test head is `72400b9c599afcfd14f208660cadba796ecfc23111ba1bed87e59daa4274bde9`. It replaces the full-access CreateMutexW/OpenMutexW downgrade sequence with CreateMutexExW requesting only the required mutex access mask. Hosted Windows safety-core CI [53138102690](https://github.com/thupra0/JARVIS/actions/runs/53138102690) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests including the native mutex DACL/wait/release test; full-history scan [53138102559](https://github.com/thupra0/JARVIS/actions/runs/53138102559) passed. No real HKLM key, Guardian service identity, service installation or owner-machine state was touched.
+
+
+### PR #33 limited-access mutex verification — final code/test head
+
+The current code/test head is `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c`. Hosted Windows safety-core CI [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests. The native mutex test verifies the protected DACL, wait/release behavior and that `SetKernelObjectSecurity` fails with `ERROR_ACCESS_DENIED` through the returned limited handle. Full-history secret scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed. This is a disposable hosted Local mutex, not owner-machine or installed-service acceptance.
+
+
+### PR #33 supplemental static finding — 2027-01-02
+
+An AI-assisted review of exact head `764aa7e350ff6e04e0d049d491286e455b64fe29cc198316c03e619cad51f9f7` found the default native registry descriptor-inspector contract mismatch (four returned fields versus five unpacked by the store). The finding was posted as a COMMENT review with an inline note. A REQUEST_CHANGES review could not be submitted because the connected GitHub identity is the PR author. The feature branch now contains a consumer correction and Windows-only default-composition regression. Hosted safety-core CI is pending; independent human security review remains unappointed and owner Windows 11 acceptance remains open. This is not production approval.
+
+
+## J. Supplemental AI review checkpoint — 2027-01-02
+
+AI-assisted review comments were posted to the five open Guardian PRs. These comments are technical supplements only and do not appoint or substitute for an independent human security reviewer.
+
+- PR #29: no source-level bypass found in the bounded Session 0 guard diff. The code proves same nonzero session as creator, not that the session is currently active or has an interactive desktop. PR remains 5 commits behind work; no cross-session broker exists.
+- PR #32: no blocking defect identified in the inspected full-identity lifecycle paths. It overlaps the later durable reconciliation work in PR #35; do not integrate both independently.
+- PR #33: default native registry descriptor-inspector defect found and corrected on its feature branch. Final hosted safety-core CI passed 13/13 jobs and full-history Gitleaks passed. This does not verify a provisioned HKLM key, real service identity, TPM anchor or production deployment.
+- PR #34: duplicate challenge_digest dataclass annotation noted; branch remains an in-memory reference and does not provide durable controller integration.
+- PR #35: supplemental review found no blocking defect in the inspected reference integration path; bounded-history capacity follow-up is tracked in issue #36.
+
+The owner has not appointed an independent human reviewer. Owner Windows 11 acceptance, trusted human authentication, service/IPC production composition, key custody and nonrollbackable anchor acceptance remain open. No protected actions are approved.
