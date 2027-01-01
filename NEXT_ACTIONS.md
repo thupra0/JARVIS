@@ -840,3 +840,9 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Integrate through a GuardianController-owned serialized API; direct repository commits must not race the controller's cached revision.
 - [ ] Add independent trusted termination evidence and operation/descendant-specific proof before any operational blocker can be cleared.
 - [ ] Re-run hosted CI and full-history secret scan on final PR head; obtain independent human security review before merge.
+
+
+### Verification findings and scan allowlist
+- [ ] Re-run the full hosted matrix after correcting the first run's 22 errors: JournalEvent challenge_digest field placement, fake HMAC-row fixture fields, and v1/v2 migration fixtures that needed to drop the newly added v4 columns before simulating older schemas.
+- [x] Gitleaks finding reviewed at historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65, tests/test_guardian_authenticated_sqlite.py line 228. The matched text is a test-only repository constructor using the local FakeKeyProvider and InMemoryMonotonicAnchor, not a credential. Added an exact fingerprint-only .gitleaksignore entry; no broad path/rule suppression.
+- [ ] Verify the exact fingerprint suppression and a clean full-history scan on the final head.
