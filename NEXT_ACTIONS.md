@@ -829,3 +829,14 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Hosted Windows safety-core run [53150355093](https://github.com/thupra0/JARVIS/actions/runs/53150355093) passed **13/13 jobs** (Python 3.11–3.14 × 3 plus hosted host-inventory job). Inspected Python 3.13 run 2/3: **991 full-suite tests passed**, including `test_observed_dispositions_clear_only_admin_queue_not_operational_blocker`; compileall and the Windows Job Object/AppContainer/native SCM probe stages passed.
 - [x] Full-history secret scan [53150355084](https://github.com/thupra0/JARVIS/actions/runs/53150355084) passed.
 - [ ] Durable human disposition events, atomic append to the authenticated Guardian audit chain, controller integration and startup reconstruction remain open. PR #35 remains draft; no merge approval inferred.
+
+
+## Durable reconciliation persistence candidate
+- [x] Add typed authenticated audit metadata for approved/denied reconciliation: complete action identity, exact challenge digest, outcome, reason code and approval authorization ID.
+- [x] Add SQLite schema v4 migration from v1/v2/v3; NULL legacy fields preserve old HMAC event payloads.
+- [x] Add authenticated repository reader for bounded action-start/reconciliation history.
+- [x] Add a candidate authenticated SQLite journal adapter with atomic repository revision-CAS append and restart reconstruction.
+- [x] Add tests for approved observed outcome, OUTCOME_UNKNOWN, restart reconstruction, operational-blocker retention and HMAC tampering.
+- [ ] Integrate through a GuardianController-owned serialized API; direct repository commits must not race the controller's cached revision.
+- [ ] Add independent trusted termination evidence and operation/descendant-specific proof before any operational blocker can be cleared.
+- [ ] Re-run hosted CI and full-history secret scan on final PR head; obtain independent human security review before merge.
