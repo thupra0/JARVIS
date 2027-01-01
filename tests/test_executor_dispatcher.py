@@ -228,29 +228,32 @@ class InProcessDispatcherTests(unittest.TestCase):
             (
                 lambda event: (lambda ctx, params: event.set() or b""),
                 DispatchStatus.CANCELLED,
+                1000,
             ),
             (
                 lambda event: (lambda ctx, params: (time.sleep(0.03), b"")[1]),
                 DispatchStatus.TIMED_OUT,
+                10,
             ),
             (
                 lambda event: (lambda ctx, params: b"x" * 9),
                 DispatchStatus.OUTPUT_LIMIT_EXCEEDED,
+                1000,
             ),
         )
-        for make_handler, expected in cases:
+        for make_handler, expected, timeout_ms in cases:
             with self.subTest(expected=expected):
                 observed = []
                 event = threading.Event()
                 dispatcher = InProcessDispatcher(
-                    make_registry(timeout=10, output=16),
+                    make_registry(timeout=timeout_ms, output=16),
                     {"fixture.echo": make_handler(event)},
                     authorizer=lambda proposal: True,
                     terminal_observer=lambda proposal: observed.append(True),
                     start_callback=lambda proposal: True,
                 )
                 result = dispatcher.dispatch(
-                    make_proposal(timeout=10, output=8),
+                    make_proposal(timeout=timeout_ms, output=8),
                     cancel_event=event,
                 )
                 self.assertEqual(result.status, expected)
