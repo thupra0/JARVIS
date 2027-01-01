@@ -292,7 +292,6 @@ class GuardianController:
     def authorize_action_reconciliation(self, challenge):
         """Invoke Guardian's configured authenticator and retain a one-use receipt."""
         from guardian.action_reconciliation import (
-            ActionOutcome,
             AuthorizationDecision as ReconciliationAuthorizationDecision,
             HumanAuthorizationResult,
             ReconciliationChallenge,
@@ -366,16 +365,19 @@ class GuardianController:
                 or f"{challenge.action.action_epoch}:{challenge.action.request_id}" not in self._unresolved_action_ids
             ):
                 return auth
-            if len(self._pending_reconciliation_authorizations) >= 64 and challenge.digest not in self._pending_reconciliation_authorizations:
-                raise RuntimeError("too many pending reconciliation authorization receipts")
-            self._pending_reconciliation_authorizations[challenge.digest] = (
-                challenge.journal_revision,
-                challenge.action.key,
-                challenge.outcome.value,
-                challenge.reason_code,
-                auth.decision,
-                auth.authorization_id,
-            )
+            # Only one challenge may be awaiting append. A newer prompt
+            # invalidates any older unconsumed receipt rather than accumulating
+            # reusable approvals or allowing parallel administrative commits.
+            self._pending_reconciliation_authorizations = {
+                challenge.digest: (
+                    challenge.journal_revision,
+                    challenge.action.key,
+                    challenge.outcome.value,
+                    challenge.reason_code,
+                    auth.decision,
+                    auth.authorization_id,
+                )
+            }
         return auth
 
     def append_action_reconciliation_event(self, *, expected_revision: int, event) -> int:
