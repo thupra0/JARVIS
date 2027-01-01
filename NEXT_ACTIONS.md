@@ -814,3 +814,10 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+## 2027-01-01 — Reconciliation challenge audit binding
+
+- [x] Record the exact challenge digest on approved and denied reconciliation audit events in the standalone reference journal.
+- [x] Reject missing/malformed challenge digests and prevent start events from carrying reconciliation fields.
+- [x] Add tests for approved/denied digest binding and invalid event construction.
+- [ ] Durable typed audit events, authenticated SQLite atomic append, startup reconstruction and controller integration remain separate work; no recovery blocker is cleared by this reference change.
