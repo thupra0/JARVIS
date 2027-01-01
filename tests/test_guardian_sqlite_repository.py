@@ -51,6 +51,31 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertIn("canonical_action_digest", columns)
         self.assertEqual(version, 4)
 
+
+    def test_schema_v3_migrates_reconciliation_metadata_columns(self):
+        self.initialize()
+        connection = sqlite3.connect(self.database_path)
+        try:
+            for column in ("challenge_digest", "reconciliation_outcome", "authorization_id"):
+                connection.execute(f"ALTER TABLE guardian_audit DROP COLUMN {column}")
+            connection.execute("PRAGMA user_version = 3")
+            connection.commit()
+        finally:
+            connection.close()
+
+        migrated = SQLiteGuardianRepository(self.database_path)
+        self.assertEqual(migrated.load_state().state, GuardianState.FROZEN)
+        connection = sqlite3.connect(self.database_path)
+        try:
+            columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(guardian_audit)")
+            }
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            connection.close()
+        self.assertTrue({"challenge_digest", "reconciliation_outcome", "authorization_id"}.issubset(columns))
+        self.assertEqual(version, 4)
+
     def test_v1_migration_keeps_ambiguous_cross_epoch_completion_unresolved(self):
         initial = self.initialize()
         started = PersistedGuardianState(
