@@ -9,7 +9,7 @@
 - Reconstructed administrative pending actions from unresolved-action IDs. Completed/aborted starts are not administratively pending, but all starts remain operational blockers. Human dispositions never clear unresolved action IDs or imply termination evidence; OUTCOME_UNKNOWN remains pending.
 - Added/updated authenticated SQLite tests for controller integration, restart reconstruction, cache/repository revision synchronization, stale authorization prompt rejection, durable denial, caller-supplied-approver rejection and completed-action classification.
 - Updated reconciliation design, NEXT_ACTIONS, PROJECT_STATUS and OWNER_REVIEW.
-- Current code/test workflows were triggered on the latest implementation and documentation commits; final hosted status remains to be verified. No local tests were run.
+- Verified controller-integration code/test head 06e5b07: safety-core [53172604435](https://github.com/thupra0/JARVIS/actions/runs/53172604435) passed 13/13 jobs; inspected Python 3.13 run 2/3 passed 999 full-suite tests in 19.141s. Full-history PR scan [53172604503](https://github.com/thupra0/JARVIS/actions/runs/53172604503) passed. Documentation tip 82b90ef was also verified by safety-core [53172797947](https://github.com/thupra0/JARVIS/actions/runs/53172797947), 13/13 jobs and 999 tests, plus full-history PR scan [53172797903](https://github.com/thupra0/JARVIS/actions/runs/53172797903). No local tests were run.
 - PR #35 remains draft. `main` unchanged; no merge, owner-machine test, service installation/elevation or protected-action enablement.
 
 ---
