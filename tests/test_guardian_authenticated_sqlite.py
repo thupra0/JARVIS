@@ -292,8 +292,7 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                 event_type=AuditEventType.ACTION_COMPLETED,
                 epoch=completed.epoch, state=completed.state,
                 request_id=request_id, operation_id="files.read",
-                action_epoch=action_epoch, runtime_id=started.runtime_id,
-                canonical_action_digest="d" * 64,
+                action_epoch=action_epoch,
             ),
         )
         controller = make_reconciliation_controller(self.repository)
