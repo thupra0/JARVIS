@@ -115,6 +115,7 @@ class GuardianController:
         disengaged_recovery: DisengagedRecoveryCoordinator | None = None,
         interrupted_shutdown_recovery: InterruptedShutdownRecoveryCoordinator | None = None,
         interrupted_shutdown_authorizer: InterruptedShutdownRecoveryAuthorizer | None = None,
+        action_reconciliation_authorizer: object | None = None,
     ) -> None:
         if type(max_queued_actions) is not int or not 0 <= max_queued_actions <= 4096:
             raise ValueError("max_queued_actions must be between 0 and 4096")
@@ -134,6 +135,10 @@ class GuardianController:
         self._interrupted_shutdown_recovery = interrupted_shutdown_recovery
         self._interrupted_shutdown_authorizer = interrupted_shutdown_authorizer
         self._interrupted_shutdown_recovery_lock = threading.Lock()
+        self._action_reconciliation_authorizer = action_reconciliation_authorizer
+        # One-use receipts prove that the configured Guardian-owned verifier,
+        # not an arbitrary journal caller, approved this exact challenge.
+        self._pending_reconciliation_authorizations: dict[str, tuple] = {}
         self._action_registry = action_registry
         self._shutdown_evidence = shutdown_evidence
         self._shutdown_coordinator = shutdown_coordinator
@@ -284,6 +289,95 @@ class GuardianController:
                 raise RuntimeError("authenticated reconciliation history is unavailable")
             return self._record.revision, self._action_reconciliation_history
 
+    def authorize_action_reconciliation(self, challenge):
+        """Invoke Guardian's configured authenticator and retain a one-use receipt."""
+        from guardian.action_reconciliation import (
+            ActionOutcome,
+            AuthorizationDecision as ReconciliationAuthorizationDecision,
+            HumanAuthorizationResult,
+            ReconciliationChallenge,
+            StartedAction,
+        )
+
+        if type(challenge) is not ReconciliationChallenge:
+            raise TypeError("challenge must be an exact ReconciliationChallenge")
+        authorizer = self._action_reconciliation_authorizer
+        if not callable(getattr(authorizer, "authorize", None)):
+            raise RuntimeError("Guardian action reconciliation authenticator is unavailable")
+
+        with self._lock:
+            if (
+                not self._action_reconciliation_history_available
+                or self._record is None
+                or not self._storage_healthy
+                or self._state is not GuardianState.FROZEN
+                or self._record.revision != challenge.journal_revision
+            ):
+                raise RuntimeError("Guardian is not available for this reconciliation challenge")
+            starts = {}
+            approved = set()
+            for item in self._action_reconciliation_history:
+                action = StartedAction(
+                    runtime_id=item.runtime_id,
+                    request_id=item.request_id,
+                    operation_id=item.operation_id,
+                    action_epoch=item.action_epoch,
+                    canonical_action_digest=item.canonical_action_digest,
+                )
+                if item.event_type is AuditEventType.ACTION_START_REQUESTED:
+                    starts[action.key] = action
+                elif item.event_type is AuditEventType.ACTION_RECONCILIATION_APPROVED:
+                    approved.add(action.key)
+            if starts.get(challenge.action.key) != challenge.action:
+                raise RuntimeError("challenge does not identify an exact durable action start")
+            if f"{challenge.action.action_epoch}:{challenge.action.request_id}" not in self._unresolved_action_ids:
+                raise RuntimeError("action is no longer awaiting reconciliation")
+            if challenge.action.key in approved:
+                raise RuntimeError("action already has an approved human disposition")
+            if ReconciliationChallenge(
+                challenge.action, challenge.outcome, challenge.reason_code,
+                self._record.revision
+            ).digest != challenge.digest:
+                raise ValueError("reconciliation challenge digest is invalid")
+            # Receipts from an older revision can never be consumed.
+            self._pending_reconciliation_authorizations = {
+                key: value for key, value in self._pending_reconciliation_authorizations.items()
+                if value[0] == self._record.revision
+            }
+
+        auth = authorizer.authorize(challenge)
+        if type(auth) is not HumanAuthorizationResult:
+            return auth
+        if (
+            auth.decision is ReconciliationAuthorizationDecision.APPROVED
+            and auth.challenge_digest != challenge.digest
+        ):
+            return auth
+
+        with self._lock:
+            # The prompt ran outside the state lock. Re-check before recording
+            # its one-use receipt; the reconciler will classify a stale revision.
+            if (
+                not self._action_reconciliation_history_available
+                or self._record is None
+                or not self._storage_healthy
+                or self._state is not GuardianState.FROZEN
+                or self._record.revision != challenge.journal_revision
+                or f"{challenge.action.action_epoch}:{challenge.action.request_id}" not in self._unresolved_action_ids
+            ):
+                return auth
+            if len(self._pending_reconciliation_authorizations) >= 64 and challenge.digest not in self._pending_reconciliation_authorizations:
+                raise RuntimeError("too many pending reconciliation authorization receipts")
+            self._pending_reconciliation_authorizations[challenge.digest] = (
+                challenge.journal_revision,
+                challenge.action.key,
+                challenge.outcome.value,
+                challenge.reason_code,
+                auth.decision,
+                auth.authorization_id,
+            )
+        return auth
+
     def append_action_reconciliation_event(self, *, expected_revision: int, event) -> int:
         """Append one human disposition under the controller's state/revision lock.
 
@@ -292,6 +386,7 @@ class GuardianController:
         """
         from guardian.action_reconciliation import (
             ActionOutcome,
+            AuthorizationDecision as ReconciliationAuthorizationDecision,
             JournalEvent,
             JournalEventType,
             ReconciliationChallenge,
@@ -346,6 +441,25 @@ class GuardianController:
             if event.challenge_digest != challenge.digest:
                 raise ValueError("reconciliation challenge digest is stale or mismatched")
 
+            receipt = self._pending_reconciliation_authorizations.get(event.challenge_digest)
+            expected_decision = (
+                ReconciliationAuthorizationDecision.APPROVED
+                if event.event_type is JournalEventType.ACTION_RECONCILED
+                else ReconciliationAuthorizationDecision.DENIED
+            )
+            expected_receipt = (
+                expected_revision,
+                event.action.key,
+                event.outcome.value,
+                event.reason_code,
+                expected_decision,
+                event.authorization_id,
+            )
+            if receipt != expected_receipt:
+                raise RuntimeError("missing or mismatched Guardian-owned authorization receipt")
+            # Consume before persistence so an uncertain commit cannot be replayed.
+            self._pending_reconciliation_authorizations.pop(event.challenge_digest, None)
+
             audit_type = (
                 AuditEventType.ACTION_RECONCILIATION_APPROVED
                 if event.event_type is JournalEventType.ACTION_RECONCILED
@@ -367,6 +481,7 @@ class GuardianController:
             ):
                 raise RuntimeError("Guardian could not durably append reconciliation")
             assert self._record is not None
+            self._pending_reconciliation_authorizations.clear()
             return self._record.revision
 
     @property
