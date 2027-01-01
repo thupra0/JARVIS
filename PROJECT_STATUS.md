@@ -640,3 +640,9 @@ A small successor slice is being developed on `chatgpt/registry-anchor-protocol-
 This is not the Windows HKLM backend, does not verify registry/mutex ACLs, does not prove durable flush/readback or anti-rollback, and is not wired into Guardian. The historical CNG signer remains incompatible with the current HMAC key-provider contract. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
 - Hosted safety-core CI for the registry-anchor protocol adapter code/test snapshot passed 13/13 jobs (Python 3.11–3.14, three repetitions each); one inspected Python 3.12 run passed 1,004 full-suite tests. Full-history secret scan passed. The three commits after the verified code/test snapshot modify only continuity documentation; no code or test files changed. CI evidence applies to the unchanged source/test tree.
+
+## 2027-01-01 — Windows registry anchor backend prototype
+
+PR #33 now includes a port of the historical HKLM byte-CAS backend plus the typed monotonic-anchor adapter. The port fixes the historical undefined `MUTEX_ALL_ACCESS` reference and narrows both mutex ACEs to the exact required rights. It retains open-only registry access, injected ACL inspection, bounded mutex waits, flush/readback, fail-closed poisoning and retryable handle cleanup. Synthetic tests exercise the fake API and typed protocol integration.
+
+This remains a non-installed prototype. The native security-descriptor inspector, reviewed installer/provisioning, real service identity/DACL acceptance, TPM-backed key custody and anti-rollback evidence are still absent. No registry keys, ACLs, TPM state or services were changed. Guardian remains NOT PRODUCTION-READY and protected actions remain disabled.
