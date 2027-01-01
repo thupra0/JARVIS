@@ -6,7 +6,7 @@
 - Added `guardian/session_policy.py`; exposed `inspect_current_process_session_id()`; made `WindowsJobSupervisor.launch_appcontainer()` reject Session 0 before profile/temp/process work, bind the expected session, and verify the child session from its retained handle before resume; rejected session 0 in the pipe factory and service constructor.
 - Added 11 pure/static/synthetic tests in `tests/test_guardian_session_launch_boundary.py`.
 - Exact changed files: `guardian/session_policy.py`, `guardian/windows_identity.py`, `guardian/windows_job.py`, `guardian/windows_ipc.py`, `guardian/windows_ipc_service.py`, `tests/test_guardian_session_launch_boundary.py`.
-- Branch: `chatgpt/guardian-session0-boundary-2027-01-01`; draft PR [#29](https://github.com/thupra0/JARVIS/pull/29); head `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`.
+- Branch: `chatgpt/guardian-session0-boundary-2027-01-01`; draft PR [#29](https://github.com/thupra0/JARVIS/pull/29); source/test implementation commit `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`.
 - Hosted safety-core run [53109655241](https://github.com/thupra0/JARVIS/actions/runs/53109655241) passed **12/12 jobs** across Python 3.11–3.14 × 3. The inspected Python 3.13 job passed **995 tests**, including all 11 new session tests, compileall, Job Object harnesses, AppContainer probes, native SCM callback self-tests and the integrated AppContainer launch probe. Full-history secret scan [53109655207](https://github.com/thupra0/JARVIS/actions/runs/53109655207) passed.
 - No local tests were run. No owner-machine process/service, elevation, DACL change, protected operation or cross-session broker was created. PR #29 remains draft and unmerged; `main` unchanged.
 
