@@ -77,7 +77,7 @@ class WindowsRegistryAnchorStore:
         subkey: str,
         guardian_service_sid: str,
         maintenance_sid: str,
-        security_descriptor_inspector,
+        security_descriptor_inspector=None,
         api=None,
         lock_timeout_ms: int = 5000,
     ) -> None:
@@ -98,8 +98,12 @@ class WindowsRegistryAnchorStore:
             or maintenance_sid == guardian_service_sid
         ):
             raise ValueError("maintenance_sid must be a distinct restricted service SID")
+        if security_descriptor_inspector is None:
+            from guardian.windows_identity import WindowsSecurityDescriptorInspector
+            inspector = WindowsSecurityDescriptorInspector()
+            security_descriptor_inspector = inspector.inspect_security_descriptor_with_masks
         if not callable(security_descriptor_inspector):
-            raise ValueError("security_descriptor_inspector is required")
+            raise ValueError("security_descriptor_inspector must be callable")
         if type(lock_timeout_ms) is not int or not 100 <= lock_timeout_ms <= 30000:
             raise ValueError("lock_timeout_ms must be between 100 and 30000")
 
