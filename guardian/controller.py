@@ -223,9 +223,9 @@ class GuardianController:
                     else:
                         if starts.get(action.key) != action:
                             raise ValueError("reconciliation audit event lacks an exact prior action start")
+                        if action.key in approved:
+                            raise ValueError("reconciliation event follows an approved disposition")
                         if item.event_type is AuditEventType.ACTION_RECONCILIATION_APPROVED:
-                            if action.key in approved:
-                                raise ValueError("duplicate approved action disposition")
                             approved.add(action.key)
                 self._action_reconciliation_history = history
                 self._action_reconciliation_history_available = True
@@ -434,7 +434,7 @@ class GuardianController:
                     already_approved.add(action.key)
             if starts.get(event.action.key) != event.action:
                 raise RuntimeError("reconciliation does not identify an exact durable action start")
-            if event.event_type is JournalEventType.ACTION_RECONCILED and event.action.key in already_approved:
+            if event.action.key in already_approved:
                 raise RuntimeError("action already has an approved human disposition")
 
             challenge = ReconciliationChallenge(
