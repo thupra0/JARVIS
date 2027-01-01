@@ -58,3 +58,8 @@ The repository now has a bounded AuthenticatedSQLiteActionReconciliationJournal 
 SQLite schema v4 adds nullable challenge_digest, reconciliation_outcome and authorization_id columns. v1/v2/v3 migrations add these columns as NULL; the authenticated chain omits NULL optional fields so legacy row MAC inputs remain unchanged. OUTCOME_UNKNOWN remains in the administrative pending queue. Every action start remains in operational_blockers; reconciliation never removes it and unresolved_action_ids() remains unchanged.
 
 **Not production-wired:** this repository adapter advances the repository revision directly. It must not be used concurrently with a live GuardianController, whose cached revision would become stale. A controller-owned, lock-serialized reconciliation API and startup reconstruction integration are still required. The adapter is a persistence candidate/test surface only. It does not establish independent termination evidence or clear any operational blocker.
+
+
+## Hosted verification — 2027-01-01
+
+The authenticated SQLite reconciliation candidate passed hosted safety-core CI at code/test head c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3: 13/13 jobs passed; the inspected Python 3.13 full-suite run passed 995 tests. Full-history secret scans passed on both push and PR (3,258 commits, no leaks). These results do not waive independent human review, GuardianController integration, startup recovery reconstruction or trusted termination-evidence requirements.
