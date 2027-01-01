@@ -7,11 +7,8 @@ global mutex-name value. All registry and mutex operations are fail-closed.
 from __future__ import annotations
 
 import contextlib
-import ctypes
-import os
 import re
 import threading
-from ctypes import wintypes
 
 class WindowsRegistryAnchorError(RuntimeError):
     """Stable fail-closed error raised by the native registry anchor backend."""
@@ -45,198 +42,6 @@ REGISTRY_KEY_ACCESS_REQUIRED = 0x00020003  # READ_CONTROL | KEY_QUERY_VALUE | KE
 _MAX_ANCHOR_BYTES = 4096
 _PENDING_CLEANUP_LOCK = threading.RLock()
 _PENDING_CLEANUP_STORES = []
-
-
-class _SECURITY_ATTRIBUTES(ctypes.Structure):
-    _fields_ = [
-        ("nLength", wintypes.DWORD),
-        ("lpSecurityDescriptor", wintypes.LPVOID),
-        ("bInheritHandle", wintypes.BOOL),
-    ]
-
-
-def _build_mutex_sddl(service_sid: str, maintenance_sid: str) -> str:
-    """Build a protected mutex DACL granting only the exact required rights."""
-    return (
-        f"D:P(A;;0x{MUTEX_ACCESS_REQUIRED:08x};;;{service_sid})"
-        f"(A;;0x{MUTEX_ACCESS_REQUIRED:08x};;;{maintenance_sid})"
-    )
-
-
-class _WindowsRegistryApi:
-    """Small Win32 adapter. Import/instantiate only on Windows."""
-
-    def __init__(self) -> None:
-        if os.name != "nt":
-            raise OSError("Windows registry anchor is available only on Windows")
-        import winreg
-
-        self._winreg = winreg
-        self._advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
-        self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        self._configure()
-
-    def _configure(self) -> None:
-        self._advapi32.RegGetKeySecurity.argtypes = [
-            wintypes.HANDLE,
-            wintypes.DWORD,
-            wintypes.LPVOID,
-            ctypes.POINTER(wintypes.DWORD),
-        ]
-        self._advapi32.RegGetKeySecurity.restype = wintypes.LONG
-        self._advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
-            wintypes.LPCWSTR,
-            wintypes.DWORD,
-            ctypes.POINTER(wintypes.LPVOID),
-            ctypes.POINTER(wintypes.DWORD),
-        ]
-        self._advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
-        self._advapi32.GetKernelObjectSecurity.argtypes = [
-            wintypes.HANDLE,
-            wintypes.DWORD,
-            wintypes.LPVOID,
-            wintypes.DWORD,
-            ctypes.POINTER(wintypes.DWORD),
-        ]
-        self._advapi32.GetKernelObjectSecurity.restype = wintypes.BOOL
-        self._kernel32.CreateMutexW.argtypes = [
-            ctypes.POINTER(_SECURITY_ATTRIBUTES),
-            wintypes.BOOL,
-            wintypes.LPCWSTR,
-        ]
-        self._kernel32.CreateMutexW.restype = wintypes.HANDLE
-        self._kernel32.OpenMutexW.argtypes = [
-            wintypes.DWORD,
-            wintypes.BOOL,
-            wintypes.LPCWSTR,
-        ]
-        self._kernel32.OpenMutexW.restype = wintypes.HANDLE
-        self._kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-        self._kernel32.WaitForSingleObject.restype = wintypes.DWORD
-        self._kernel32.ReleaseMutex.argtypes = [wintypes.HANDLE]
-        self._kernel32.ReleaseMutex.restype = wintypes.BOOL
-        self._kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-        self._kernel32.CloseHandle.restype = wintypes.BOOL
-        self._kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
-        self._kernel32.LocalFree.restype = wintypes.HLOCAL
-
-    def open_key(self, subkey: str, access: int):
-        return self._winreg.OpenKey(
-            self._winreg.HKEY_LOCAL_MACHINE, subkey, 0, access
-        )
-
-    def query_value(self, key, name: str):
-        return self._winreg.QueryValueEx(key, name)
-
-    def set_binary_value(self, key, name: str, value: bytes) -> None:
-        self._winreg.SetValueEx(key, name, 0, self._winreg.REG_BINARY, value)
-
-    def flush_key(self, key) -> None:
-        self._winreg.FlushKey(key)
-
-    def close_key(self, key) -> None:
-        self._winreg.CloseKey(key)
-
-    def get_registry_security_descriptor(self, key) -> bytes:
-        required = wintypes.DWORD(0)
-        status = self._advapi32.RegGetKeySecurity(
-            wintypes.HANDLE(key.handle),
-            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-            None,
-            ctypes.byref(required),
-        )
-        if status != ERROR_INSUFFICIENT_BUFFER or not 1 <= required.value <= 65536:
-            raise OSError(int(status), "RegGetKeySecurity size query failed")
-        buffer = ctypes.create_string_buffer(required.value)
-        status = self._advapi32.RegGetKeySecurity(
-            wintypes.HANDLE(key.handle),
-            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-            buffer,
-            ctypes.byref(required),
-        )
-        if status != 0:
-            raise OSError(int(status), "RegGetKeySecurity failed")
-        return bytes(buffer.raw[: required.value])
-
-    def create_mutex(self, name: str, service_sid: str, maintenance_sid: str):
-        # The random name is provisioned in the protected HKLM key. The DACL
-        # grants full mutex access only to the two trusted identities.
-        sddl = _build_mutex_sddl(service_sid, maintenance_sid)
-        descriptor = wintypes.LPVOID()
-        if not self._advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            sddl, 1, ctypes.byref(descriptor), None
-        ):
-            raise ctypes.WinError(ctypes.get_last_error())
-        try:
-            attributes = _SECURITY_ATTRIBUTES(
-                ctypes.sizeof(_SECURITY_ATTRIBUTES), descriptor, False
-            )
-            handle = self._kernel32.CreateMutexW(
-                ctypes.byref(attributes), False, name
-            )
-            if handle:
-                # Keep the CreateMutexW handle alive while opening a second,
-                # limited handle. Closing the only handle first would destroy
-                # a newly-created named mutex before OpenMutexW can find it.
-                limited = self._kernel32.OpenMutexW(
-                    MUTEX_ACCESS_REQUIRED, False, name
-                )
-                if not limited:
-                    error = ctypes.get_last_error()
-                    self._kernel32.CloseHandle(handle)
-                    raise ctypes.WinError(error)
-                if not self._kernel32.CloseHandle(handle):
-                    error = ctypes.get_last_error()
-                    self._kernel32.CloseHandle(limited)
-                    raise ctypes.WinError(error)
-                return limited
-
-            error = ctypes.get_last_error()
-            if error == ERROR_ACCESS_DENIED:
-                # Existing object may grant the service only its narrow rights;
-                # CreateMutexW's all-access open can fail while OpenMutexW works.
-                limited = self._kernel32.OpenMutexW(
-                    MUTEX_ACCESS_REQUIRED, False, name
-                )
-                if limited:
-                    return limited
-                error = ctypes.get_last_error()
-            raise ctypes.WinError(error)
-        finally:
-            self._kernel32.LocalFree(descriptor)
-
-    def get_mutex_security_descriptor(self, handle) -> bytes:
-        required = wintypes.DWORD(0)
-        ok = self._advapi32.GetKernelObjectSecurity(
-            handle,
-            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-            None,
-            0,
-            ctypes.byref(required),
-        )
-        error = ctypes.get_last_error()
-        if ok or error != ERROR_INSUFFICIENT_BUFFER or not 1 <= required.value <= 65536:
-            raise ctypes.WinError(error)
-        buffer = ctypes.create_string_buffer(required.value)
-        ok = self._advapi32.GetKernelObjectSecurity(
-            handle,
-            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
-            buffer,
-            required.value,
-            ctypes.byref(required),
-        )
-        if not ok:
-            raise ctypes.WinError(ctypes.get_last_error())
-        return bytes(buffer.raw[: required.value])
-
-    def wait_mutex(self, handle, timeout_ms: int) -> int:
-        return int(self._kernel32.WaitForSingleObject(handle, timeout_ms))
-
-    def release_mutex(self, handle) -> bool:
-        return bool(self._kernel32.ReleaseMutex(handle))
-
-    def close_mutex(self, handle) -> bool:
-        return bool(self._kernel32.CloseHandle(handle))
 
 
 class WindowsRegistryAnchorStore:
@@ -294,7 +99,10 @@ class WindowsRegistryAnchorStore:
         self._service_sid = guardian_service_sid
         self._maintenance_sid = maintenance_sid
         self._inspect = security_descriptor_inspector
-        self._api = api if api is not None else _WindowsRegistryApi()
+        if api is None:
+            from guardian.windows_identity import WindowsRegistryAnchorApi
+            api = WindowsRegistryAnchorApi()
+        self._api = api
         self._lock_timeout_ms = lock_timeout_ms
         self._lock = threading.RLock()
         self._closed = False
