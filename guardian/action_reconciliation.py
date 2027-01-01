@@ -170,8 +170,14 @@ class AuthenticatedSQLiteActionReconciliationJournal:
             raise TypeError("controller must expose authenticated reconciliation state")
         if not callable(getattr(controller, "append_action_reconciliation_event", None)):
             raise TypeError("controller must expose serialized reconciliation append")
+        if not callable(getattr(controller, "authorize_action_reconciliation", None)):
+            raise TypeError("controller must expose Guardian-owned reconciliation authorization")
         self._controller = controller
         self._lock = threading.RLock()
+
+    def authorize(self, challenge):
+        """Use only the authenticator configured inside GuardianController."""
+        return self._controller.authorize_action_reconciliation(challenge)
 
     @staticmethod
     def _started(event):
