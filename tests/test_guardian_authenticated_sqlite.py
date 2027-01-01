@@ -370,6 +370,66 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         ))
         self.assertEqual(controller.snapshot().revision, self.repository.load_state().revision)
 
+    def test_caller_supplied_approver_cannot_bypass_guardian_owned_verifier(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=current.epoch, state=current.state,
+                request_id="durable-forged-approver", operation_id="files.read",
+                action_epoch=current.epoch, runtime_id=current.runtime_id,
+                canonical_action_digest="f" * 64,
+            ),
+        )
+
+        class GuardianApprover:
+            calls = 0
+
+            def authorize(self, challenge):
+                self.calls += 1
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "guardian-auth-only",
+                )
+
+        guardian_approver = GuardianApprover()
+        controller = make_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=guardian_approver
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
+        action = journal.snapshot().pending_actions[0]
+
+        class CallerSuppliedApprover:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "forged-caller-auth",
+                )
+
+        result = GuardianActionReconciler(
+            journal=journal, authorizer=CallerSuppliedApprover()
+        ).reconcile(
+            action_key=action.key,
+            outcome=ActionOutcome.OBSERVED_SUCCEEDED,
+            reason_code="OWNER_REVIEWED_OUTCOME",
+        )
+        self.assertEqual(result.code.value, "UNAVAILABLE")
+        self.assertEqual(guardian_approver.calls, 0)
+        after = journal.snapshot()
+        self.assertEqual(after.pending_actions, (action,))
+        self.assertFalse(any(
+            event.event_type.value == "ACTION_RECONCILED"
+            for event in after.events
+        ))
+
     def test_durable_reconciliation_challenge_digest_is_authenticated(self):
         current = self.initialize()
         started = PersistedGuardianState(
