@@ -1,6 +1,6 @@
 # Guardian unresolved-action reconciliation design
 
-Status: reference design and test-only policy implementation; not production-wired.
+Status: authenticated persistence candidate integrated through a GuardianController-owned serialized API; not production-ready or enabled for runtime actions.
 
 ## Problem
 A durable ACTION_START_REQUESTED record without a terminal record is ambiguous after a Guardian, Executor, service, or machine interruption. The side effect may have happened, may still be running, may have partially happened, or may not have begun. Loss of an in-memory reservation is not evidence that the action did not run.
@@ -63,3 +63,23 @@ SQLite schema v4 adds nullable challenge_digest, reconciliation_outcome and auth
 ## Hosted verification — 2027-01-01
 
 The authenticated SQLite reconciliation candidate passed hosted safety-core CI at code/test head c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3: 13/13 jobs passed; the inspected Python 3.13 full-suite run passed 995 tests. Full-history secret scans passed on both push and PR (3,258 commits, no leaks). These results do not waive independent human review, GuardianController integration, startup recovery reconstruction or trusted termination-evidence requirements.
+
+## GuardianController-owned authenticated integration — 2027-01-01
+
+The durable journal adapter now accepts a GuardianController, not a repository. The controller loads the bounded authenticated action-start/reconciliation history during startup, validates the event types and exact prior-action identity relationships, and fails closed if the authenticated history cannot be read or reconstructed. The adapter obtains its revision/history snapshot from that controller and delegates every append back to the controller; it has no direct repository write path.
+
+GuardianController.append_action_reconciliation_event() holds the controller state lock and requires:
+- authenticated reconciliation history to be available and storage healthy;
+- the current Guardian state to be FROZEN;
+- the exact repository revision and journal event sequence observed before human authorization;
+- an exact match to an immutable prior action-start identity;
+- a challenge digest recomputed from that action, outcome, reason and current repository revision;
+- no prior approved disposition for the action.
+
+The controller commits the typed disposition through its normal atomic state/audit compare-and-swap path. Only after the repository confirms the exact new record does it update its cached record and in-memory reconciliation history. A persistence failure marks storage unhealthy and leaves Guardian fail-closed. A stale prompt cannot append after another controller write has advanced the revision.
+
+The administrative queue is reconstructed from authenticated action history and durable unresolved-action IDs. Already completed/aborted starts are not shown as awaiting administrative disposition, but all action starts remain in operational_blockers because this implementation has no independent termination-evidence event. Approved OBSERVED_SUCCEEDED/OBSERVED_FAILED dispositions close only the administrative queue item. OUTCOME_UNKNOWN remains administratively pending. No disposition changes unresolved_action_ids(), creates termination evidence, retries work, or opens the action gate.
+
+Journal event sequence numbers count reconciliation journal events; the challenge separately binds the current Guardian repository revision. These are deliberately distinct because ordinary Guardian audit commits can advance the repository revision without adding a reconciliation journal event.
+
+This remains a persistence/reference integration. GuardianController is not wired into an installed service, human authentication is not production-deployed, authenticated SQLite key custody and anti-rollback provisioning are not production-approved, and no trusted worker/descendant termination evidence is implemented. Independent human security review and owner Windows 11 acceptance remain mandatory. No protected action is enabled.
