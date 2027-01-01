@@ -43,6 +43,13 @@ _MAX_ANCHOR_BYTES = 4096
 _PENDING_CLEANUP_LOCK = threading.RLock()
 _PENDING_CLEANUP_STORES = []
 
+def _build_mutex_sddl(service_sid: str, maintenance_sid: str) -> str:
+    """Build a protected mutex DACL granting only the exact required rights."""
+    return (
+        f"D:P(A;;0x{MUTEX_ACCESS_REQUIRED:08x};;;{service_sid})"
+        f"(A;;0x{MUTEX_ACCESS_REQUIRED:08x};;;{maintenance_sid})"
+    )
+
 
 class WindowsRegistryAnchorStore:
     """Protected HKLM anchor with named-mutex cross-process serialization.
