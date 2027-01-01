@@ -219,7 +219,7 @@ class AuditEvent:
                 or any(ch not in "0123456789abcdef" for ch in self.challenge_digest)
             ):
                 raise ValueError("reconciliation event requires a lowercase SHA-256 challenge digest")
-            if self.reconciliation_outcome not in (
+            if type(self.reconciliation_outcome) is not str or self.reconciliation_outcome not in (
                 "OBSERVED_SUCCEEDED", "OBSERVED_FAILED", "OUTCOME_UNKNOWN"
             ):
                 raise ValueError("invalid reconciliation outcome")
