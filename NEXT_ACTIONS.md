@@ -823,3 +823,9 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Implement durable reconciliation events with atomic revision-CAS append to the authenticated Guardian audit chain.
 - [ ] Integrate durable disposition reads/writes with GuardianController and startup reconstruction without treating dispositions as termination evidence.
 - [ ] Keep OUTCOME_UNKNOWN blocked until operation-specific termination and descendant evidence is independently verified.
+
+
+### Reconciliation blocker semantics — hosted verification
+- [x] Hosted Windows safety-core run [53150355093](https://github.com/thupra0/JARVIS/actions/runs/53150355093) passed **13/13 jobs** (Python 3.11–3.14 × 3 plus hosted host-inventory job). Inspected Python 3.13 run 2/3: **991 full-suite tests passed**, including `test_observed_dispositions_clear_only_admin_queue_not_operational_blocker`; compileall and the Windows Job Object/AppContainer/native SCM probe stages passed.
+- [x] Full-history secret scan [53150355084](https://github.com/thupra0/JARVIS/actions/runs/53150355084) passed.
+- [ ] Durable human disposition events, atomic append to the authenticated Guardian audit chain, controller integration and startup reconstruction remain open. PR #35 remains draft; no merge approval inferred.
