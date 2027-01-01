@@ -31,6 +31,7 @@ class ReconciliationResultCode(Enum):
     RECONCILED = "RECONCILED"
     AUTHORIZATION_DENIED = "AUTHORIZATION_DENIED"
     NOT_PENDING = "NOT_PENDING"
+    ALREADY_DISPOSITIONED = "ALREADY_DISPOSITIONED"
     STALE_SNAPSHOT = "STALE_SNAPSHOT"
     UNAVAILABLE = "UNAVAILABLE"
 
@@ -158,7 +159,10 @@ class ReferenceActionReconciliationJournal:
                 if event.event_type is JournalEventType.ACTION_STARTED:
                     pending[event.action.key] = event.action
                 elif event.event_type is JournalEventType.ACTION_RECONCILED:
-                    pending.pop(event.action.key, None)
+                    # OUTCOME_UNKNOWN is an administrative acknowledgment only.
+                    # It must remain an unresolved operational blocker.
+                    if event.outcome is not ActionOutcome.OUTCOME_UNKNOWN:
+                        pending.pop(event.action.key, None)
             return JournalSnapshot(
                 self._revision,
                 tuple(self._events),
@@ -199,6 +203,12 @@ class ReferenceActionReconciliationJournal:
                     raise RuntimeError("action key has already appeared in immutable history")
             elif pending.get(event.action.key) != event.action:
                 raise RuntimeError("action is no longer pending")
+            elif event.event_type is JournalEventType.ACTION_RECONCILED and any(
+                prior.event_type is JournalEventType.ACTION_RECONCILED
+                and prior.action.key == event.action.key
+                for prior in self._events
+            ):
+                raise RuntimeError("action already has a reconciliation disposition")
             self._events.append(event)
             self._revision += 1
             return self._revision
@@ -225,6 +235,12 @@ class GuardianActionReconciler:
             action = next((a for a in snap.pending_actions if a.key == action_key), None)
             if action is None:
                 return ReconciliationResult(ReconciliationResultCode.NOT_PENDING, action_key, snap.revision)
+            if any(
+                event.event_type is JournalEventType.ACTION_RECONCILED
+                and event.action.key == action_key
+                for event in snap.events
+            ):
+                return ReconciliationResult(ReconciliationResultCode.ALREADY_DISPOSITIONED, action_key, snap.revision)
             challenge = ReconciliationChallenge(action, outcome, reason_code, snap.revision)
             try:
                 auth = self._authorizer.authorize(challenge)
