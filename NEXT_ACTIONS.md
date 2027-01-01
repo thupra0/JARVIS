@@ -821,5 +821,6 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Reject missing/malformed challenge digests and prevent start events from carrying reconciliation fields.
 - [x] Add tests for approved/denied digest binding and invalid event construction.
 - [ ] Durable typed audit events, authenticated SQLite atomic append, startup reconstruction and controller integration remain separate work; no recovery blocker is cleared by this reference change.
+- [x] Hosted Windows safety-core CI [53137359492](https://github.com/thupra0/JARVIS/actions/runs/53137359492) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 992 full-suite tests. Full-history secret scan [53137359516](https://github.com/thupra0/JARVIS/actions/runs/53137359516) passed.
 
 - [x] Add regression coverage proving `ACTION_STARTED` rejects challenge-digest metadata.
