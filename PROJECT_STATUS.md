@@ -637,3 +637,11 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 ## 2027-01-01 — Administrative disposition cannot clear operational blockers
 
 The reconciliation reference snapshot now distinguishes actions awaiting human disposition from actions still blocking operational recovery. Human-reported OBSERVED_SUCCEEDED/OBSERVED_FAILED outcomes can close only the administrative queue; every ACTION_STARTED remains an operational blocker because this reference journal has no independent trusted termination-evidence event. OUTCOME_UNKNOWN remains pending. Added regression assertions for both observed outcomes. This is a policy/test slice only: durable human disposition persistence, authenticated audit-chain integration, GuardianController wiring and startup reconstruction remain open. No action retry/replay or protected operation was added.
+
+
+## 2027-01-01 — Reconciliation blocker semantics hosted verification
+
+- Draft PR [#35](https://github.com/thupra0/JARVIS/pull/35) adds a distinct `operational_blockers` view to the reference reconciliation snapshot. Human-reported OBSERVED_SUCCEEDED/OBSERVED_FAILED dispositions close only the administrative queue; they cannot clear operational blockers without independent trusted termination evidence. OUTCOME_UNKNOWN remains pending.
+- Hosted Windows safety-core run [53150355093](https://github.com/thupra0/JARVIS/actions/runs/53150355093) passed **13/13 jobs** (Python 3.11–3.14 × 3 plus hosted host inventory). Inspected Python 3.13 run 2/3: **991 full-suite tests passed** in 13.387s. The new regression `test_observed_dispositions_clear_only_admin_queue_not_operational_blocker` passed; compileall, Job Object, AppContainer and native SCM probe stages passed.
+- Full-history Gitleaks scan [53150355084](https://github.com/thupra0/JARVIS/actions/runs/53150355084) passed.
+- This remains a reference-policy change, not durable human-disposition persistence. Atomic authenticated-audit append, GuardianController integration and startup reconstruction remain open. No local tests, owner-machine tests, service install, elevation, main merge or protected action occurred.
