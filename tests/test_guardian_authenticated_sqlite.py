@@ -332,13 +332,11 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                 canonical_action_digest="e" * 64,
             ),
         )
-        controller = make_reconciliation_controller(self.repository)
-        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
-        action = journal.snapshot().pending_actions[0]
-
         class RevisionChangingApprover:
+            controller = None
+
             def authorize(self, challenge):
-                result = controller.record_action_denial(
+                result = self.controller.record_action_denial(
                     request_id="concurrent-controller-write",
                     reason_code="TEST_CONCURRENT_REVISION",
                 )
@@ -350,9 +348,14 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                     "human-auth-stale",
                 )
 
-        reconciler = GuardianActionReconciler(
-            journal=journal, authorizer=RevisionChangingApprover()
+        approver = RevisionChangingApprover()
+        controller = make_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=approver
         )
+        approver.controller = controller
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
+        action = journal.snapshot().pending_actions[0]
+        reconciler = GuardianActionReconciler(journal=journal, authorizer=journal)
         result = reconciler.reconcile(
             action_key=action.key,
             outcome=ActionOutcome.OBSERVED_FAILED,
