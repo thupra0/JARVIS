@@ -3,10 +3,14 @@
 These tests do not provision or modify the real Windows registry. Native
 security-descriptor parsing and installed-service acceptance remain separate.
 """
+import ctypes
+import os
 import unittest
+from ctypes import wintypes
 
 from guardian.registry_anchor_adapter import RegistryAnchorProtocolAdapter
 from guardian.authenticated_sqlite import AnchorCheckpoint
+from guardian.windows_identity import WindowsSecurityDescriptorInspector
 
 from guardian.windows_registry_anchor import (
     HKEY_READ_ANCHOR,
@@ -134,6 +138,83 @@ def make_store(api=None, **overrides):
 
 
 class WindowsRegistryAnchorStoreTests(unittest.TestCase):
+
+    @unittest.skipUnless(os.name == "nt", "requires native Windows security descriptor APIs")
+    def test_native_inspector_extracts_exact_registry_owner_and_ace_masks(self):
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree.restype = ctypes.c_void_p
+        sddl = (
+            f"O:{MAINTENANCE_SID}D:P"
+            f"(A;;0x{REGISTRY_KEY_ACCESS_REQUIRED:08x};;;{SERVICE_SID})"
+            f"(A;;0x{REGISTRY_KEY_ACCESS_REQUIRED:08x};;;{MAINTENANCE_SID})"
+        )
+        descriptor_pointer = ctypes.c_void_p()
+        descriptor_size = wintypes.DWORD()
+        self.assertTrue(
+            advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl, 1, ctypes.byref(descriptor_pointer), ctypes.byref(descriptor_size)
+            ),
+            ctypes.FormatError(ctypes.get_last_error()),
+        )
+        try:
+            descriptor = ctypes.string_at(descriptor_pointer, descriptor_size.value)
+            inspector = WindowsSecurityDescriptorInspector()
+            owner, ace_masks, protected, count = inspector.inspect_security_descriptor_with_masks(
+                descriptor
+            )
+            self.assertEqual(owner, MAINTENANCE_SID)
+            self.assertEqual(
+                ace_masks,
+                tuple(sorted((
+                    (SERVICE_SID, REGISTRY_KEY_ACCESS_REQUIRED),
+                    (MAINTENANCE_SID, REGISTRY_KEY_ACCESS_REQUIRED),
+                ))),
+            )
+            self.assertTrue(protected)
+            self.assertEqual(count, 2)
+        finally:
+            kernel32.LocalFree(descriptor_pointer)
+
+    @unittest.skipUnless(os.name == "nt", "requires native Windows security descriptor APIs")
+    def test_native_inspector_rejects_deny_aces(self):
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree.restype = ctypes.c_void_p
+        sddl = (
+            f"O:{MAINTENANCE_SID}D:P"
+            f"(D;;0x00000001;;;{SERVICE_SID})"
+            f"(A;;0x{REGISTRY_KEY_ACCESS_REQUIRED:08x};;;{SERVICE_SID})"
+            f"(A;;0x{REGISTRY_KEY_ACCESS_REQUIRED:08x};;;{MAINTENANCE_SID})"
+        )
+        descriptor_pointer = ctypes.c_void_p()
+        descriptor_size = wintypes.DWORD()
+        self.assertTrue(
+            advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl, 1, ctypes.byref(descriptor_pointer), ctypes.byref(descriptor_size)
+            ),
+            ctypes.FormatError(ctypes.get_last_error()),
+        )
+        try:
+            descriptor = ctypes.string_at(descriptor_pointer, descriptor_size.value)
+            inspector = WindowsSecurityDescriptorInspector()
+            with self.assertRaises(OSError):
+                inspector.inspect_security_descriptor_with_masks(descriptor)
+        finally:
+            kernel32.LocalFree(descriptor_pointer)
+
     def test_mutex_sddl_grants_only_exact_limited_rights_to_both_principals(self):
         sddl = _build_mutex_sddl(SERVICE_SID, MAINTENANCE_SID)
         expected = (
