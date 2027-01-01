@@ -1364,3 +1364,29 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+## 2027-01-01 — Reconciliation challenge audit binding
+
+- Created branch `chatgpt/reconciliation-challenge-audit-2027-01-01` from current `work`.
+- Updated `guardian/action_reconciliation.py`: both approved and denied reconciliation events now persist the exact challenge digest; start events reject reconciliation metadata; event validation rejects missing or malformed challenge digests.
+- Updated `tests/test_guardian_action_reconciliation.py` to assert digest binding for approved and denied events and reject invalid event construction.
+- Added `docs/GUARDIAN_ACTION_RECONCILIATION_CHALLENGE_BINDING_REVIEW_2027-01-01.md` and updated the existing reconciliation design, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md` and `SESSION_LOG.md`.
+- This remains an in-memory reference. No durable repository, GuardianController, startup reconstruction or operational recovery state was changed. `OUTCOME_UNKNOWN` remains pending. No protected action is enabled.
+- Hosted Windows safety-core CI [53137359492](https://github.com/thupra0/JARVIS/actions/runs/53137359492) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 992 full-suite tests, including challenge-binding tests. Full-history secret scan [53137359516](https://github.com/thupra0/JARVIS/actions/runs/53137359516) passed on the final branch head. No local tests were run.
+
+- Added a further regression that `ACTION_STARTED` rejects challenge-digest metadata, alongside approved/denied digest binding and malformed/missing digest tests. A source review caught and corrected an initially omitted `JournalEvent.challenge_digest` dataclass field before the final hosted run; the corrected field is present on the current branch head.
+
+
+## 2027-01-02 duplicate-field cleanup
+
+Static review identified a duplicate `challenge_digest` annotation in `HumanAuthorizationResult`. Python's class annotation mapping overwrote the earlier annotation, so it did not create a second dataclass field, but it made the declared contract ambiguous. The duplicate declaration has been removed. A source-AST regression test now asserts that the class declares `challenge_digest` exactly once, so this specific source-level duplication cannot silently recur. This is a clarity/maintainability correction; it does not change runtime authorization semantics or close any production security gate.
+
+
+## 2027-01-02 — PR #34 duplicate annotation correction and verification
+
+- Reviewed PR #34 source at `595960ec28e9ef62d235078601fad68fa41b0eb52e4b4e00352773ddd5ce906f`; removed the duplicate `challenge_digest` class annotation from `HumanAuthorizationResult`.
+- Added an AST regression test to catch duplicate annotated assignments in that class. The test passed on hosted Windows.
+- Code/test commit `929526549e5c0cb13b07179ef5f403935c57346707cdbaa5fa86718edb031b4b`: safety-core [53196740297](https://github.com/thupra0/JARVIS/actions/runs/53196740297) passed 13/13 jobs; inspected Python 3.13 run passed 993 full-suite tests. Final branch head `be092b8da7b228af144901a22a52f2549c510ac9d9a96f831d9a9371ffe2a9b4`: safety-core [53196853761](https://github.com/thupra0/JARVIS/actions/runs/53196853761) passed 13/13 and full-history Gitleaks [53196853883](https://github.com/thupra0/JARVIS/actions/runs/53196853883) passed.
+- Gitleaks initially caught a known historical false positive at `tests/test_guardian_authenticated_sqlite.py:228`; inspected source shows a test-fixture object argument, not a credential. Added only the exact fingerprint exception to `.gitleaksignore`. No global/broad suppression.
+- Posted follow-up review comments to PR #34 documenting the correction and final CI evidence. PR remains draft. No local tests, production integration, service provisioning, protected action or merge occurred.

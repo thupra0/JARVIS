@@ -110,6 +110,7 @@ class JournalEvent:
     outcome: ActionOutcome | None
     reason_code: str
     authorization_id: str | None = None
+    challenge_digest: str | None = None
     def __post_init__(self):
         if type(self.sequence) is not int or self.sequence < 1:
             raise ValueError("invalid event sequence")
@@ -118,13 +119,28 @@ class JournalEvent:
         if type(self.reason_code) is not str or not _REASON.fullmatch(self.reason_code):
             raise ValueError("invalid reason_code")
         if self.event_type is JournalEventType.ACTION_STARTED:
-            if self.outcome is not None or self.authorization_id is not None:
+            if (
+                self.outcome is not None
+                or self.authorization_id is not None
+                or self.challenge_digest is not None
+            ):
                 raise ValueError("start event cannot carry reconciliation data")
         elif self.event_type is JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED:
-            if type(self.outcome) is not ActionOutcome or self.authorization_id is not None:
+            if (
+                type(self.outcome) is not ActionOutcome
+                or self.authorization_id is not None
+                or type(self.challenge_digest) is not str
+                or not _SHA.fullmatch(self.challenge_digest)
+            ):
                 raise ValueError("invalid denial event")
         elif self.event_type is JournalEventType.ACTION_RECONCILED:
-            if type(self.outcome) is not ActionOutcome or type(self.authorization_id) is not str or not _ID.fullmatch(self.authorization_id):
+            if (
+                type(self.outcome) is not ActionOutcome
+                or type(self.authorization_id) is not str
+                or not _ID.fullmatch(self.authorization_id)
+                or type(self.challenge_digest) is not str
+                or not _SHA.fullmatch(self.challenge_digest)
+            ):
                 raise ValueError("invalid reconciliation event")
 
 @dataclass(frozen=True, slots=True)
@@ -253,14 +269,27 @@ class GuardianActionReconciler:
             if type(current) is not JournalSnapshot or current.revision != snap.revision:
                 return ReconciliationResult(ReconciliationResultCode.STALE_SNAPSHOT, action_key, current.revision if type(current) is JournalSnapshot else snap.revision)
             if auth.decision is AuthorizationDecision.DENIED:
-                event = JournalEvent(snap.revision + 1, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
-                    action, outcome, "HUMAN_AUTHORIZATION_DENIED")
+                event = JournalEvent(
+                    snap.revision + 1,
+                    JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
+                    action,
+                    outcome,
+                    "HUMAN_AUTHORIZATION_DENIED",
+                    challenge_digest=challenge.digest,
+                )
                 revision = self._journal.append(expected_revision=snap.revision, event=event)
                 return ReconciliationResult(ReconciliationResultCode.AUTHORIZATION_DENIED, action_key, revision)
             if auth.challenge_digest != challenge.digest:
                 return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key, snap.revision)
-            event = JournalEvent(snap.revision + 1, JournalEventType.ACTION_RECONCILED,
-                action, outcome, reason_code, auth.authorization_id)
+            event = JournalEvent(
+                snap.revision + 1,
+                JournalEventType.ACTION_RECONCILED,
+                action,
+                outcome,
+                reason_code,
+                auth.authorization_id,
+                challenge.digest,
+            )
             revision = self._journal.append(expected_revision=snap.revision, event=event)
             return ReconciliationResult(ReconciliationResultCode.RECONCILED, action_key, revision)
         except RuntimeError:

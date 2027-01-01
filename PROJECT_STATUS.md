@@ -632,3 +632,14 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+## 2027-01-01 — Reconciliation reference audit binding
+
+A small successor PR adds challenge-digest binding to approved and denied events in the standalone in-memory reconciliation reference. It records exactly which action/outcome/reason/revision was shown to the human, rejects malformed/missing digests, and keeps the original start event intact. This does not add durable storage, GuardianController integration or recovery authority. `OUTCOME_UNKNOWN` remains an operational blocker. Hosted safety-core CI [53137359492](https://github.com/thupra0/JARVIS/actions/runs/53137359492) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 992 full-suite tests; full-history secret scan [53137359516](https://github.com/thupra0/JARVIS/actions/runs/53137359516) passed.
+
+The challenge-binding reference change now also tests that `ACTION_STARTED` rejects reconciliation-only challenge metadata. Approved and denied events retain the exact challenge digest; all changes remain in-memory reference-only.
+
+
+## 2027-01-02 duplicate-field cleanup
+
+Static review identified a duplicate `challenge_digest` annotation in `HumanAuthorizationResult`. Python's class annotation mapping overwrote the earlier annotation, so it did not create a second dataclass field, but it made the declared contract ambiguous. The duplicate declaration has been removed. A source-AST regression test now asserts that the class declares `challenge_digest` exactly once, so this specific source-level duplication cannot silently recur. This is a clarity/maintainability correction; it does not change runtime authorization semantics or close any production security gate.

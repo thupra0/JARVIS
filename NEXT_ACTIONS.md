@@ -814,3 +814,27 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+## 2027-01-01 — Reconciliation challenge audit binding
+
+- [x] Record the exact challenge digest on approved and denied reconciliation audit events in the standalone reference journal.
+- [x] Reject missing/malformed challenge digests and prevent start events from carrying reconciliation fields.
+- [x] Add tests for approved/denied digest binding and invalid event construction.
+- [ ] Durable typed audit events, authenticated SQLite atomic append, startup reconstruction and controller integration remain separate work; no recovery blocker is cleared by this reference change.
+- [x] Hosted Windows safety-core CI [53137359492](https://github.com/thupra0/JARVIS/actions/runs/53137359492) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 992 full-suite tests. Full-history secret scan [53137359516](https://github.com/thupra0/JARVIS/actions/runs/53137359516) passed.
+
+- [x] Add regression coverage proving `ACTION_STARTED` rejects challenge-digest metadata.
+
+
+## 2027-01-02 duplicate-field cleanup
+
+Static review identified a duplicate `challenge_digest` annotation in `HumanAuthorizationResult`. Python's class annotation mapping overwrote the earlier annotation, so it did not create a second dataclass field, but it made the declared contract ambiguous. The duplicate declaration has been removed. A source-AST regression test now asserts that the class declares `challenge_digest` exactly once, so this specific source-level duplication cannot silently recur. This is a clarity/maintainability correction; it does not change runtime authorization semantics or close any production security gate.
+
+
+## 2027-01-02 — PR #34 duplicate annotation cleanup verified
+
+- Removed the duplicate `challenge_digest` annotation from `HumanAuthorizationResult`; added an AST regression test that asserts the source class declares the field exactly once.
+- Code/test commit: `929526549e5c0cb13b07179ef5f403935c57346707cdbaa5fa86718edb031b4b`. Hosted safety-core run [53196740297](https://github.com/thupra0/JARVIS/actions/runs/53196740297) passed **13/13 jobs**; inspected Windows Python 3.13 passed **993 full-suite tests**, including the new AST regression.
+- Final PR branch head including documentation and exact Gitleaks fingerprint allowlist: `be092b8da7b228af144901a22a52f2549c510ac9d9a96f831d9a9371ffe2a9b4`. Final-head safety-core [53196853761](https://github.com/thupra0/JARVIS/actions/runs/53196853761) passed **13/13 jobs**; final-head full-history Gitleaks [53196853883](https://github.com/thupra0/JARVIS/actions/runs/53196853883) passed.
+- The Gitleaks exception is limited to the inspected historical test-fixture fingerprint at `tests/test_guardian_authenticated_sqlite.py:228`; no broad scanner suppression was added.
+- PR #34 remains draft and reference-only. No durable GuardianController integration, trusted Windows Hello verifier, independent process/side-effect evidence or production recovery authority was added. No merge or protected action.

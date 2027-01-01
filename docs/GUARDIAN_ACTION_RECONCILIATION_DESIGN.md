@@ -37,3 +37,8 @@ guardian/action_reconciliation.py provides a protocol-driven policy state machin
 Before production use: add typed events to the authenticated audit chain; add a transactionally atomic repository operation and startup pending-action reconstruction; update the controller's in-memory unresolved set only after durable append; verify workers/descendants and operation-specific evidence before recovery; test SQLite/authenticated-SQLite migrations and anchor/MAC compatibility; obtain owner-approved Windows acceptance and independent security review.
 
 No action is retried. No existing history is removed. No protected action is enabled.
+
+
+## 2027-01-01 challenge audit binding update
+
+The standalone reference now stores the exact `ReconciliationChallenge.digest` in both approved `ACTION_RECONCILED` and denied `RECONCILIATION_AUTHORIZATION_DENIED` events. This binds the audit record to the action identity, proposed outcome, reason and journal revision shown to the human. Start events reject reconciliation-only fields. This remains in-memory only and does not satisfy durable authenticated audit, controller integration or operational recovery evidence. See `docs/GUARDIAN_ACTION_RECONCILIATION_CHALLENGE_BINDING_REVIEW_2027-01-01.md`.

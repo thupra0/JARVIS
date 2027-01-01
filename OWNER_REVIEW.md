@@ -347,3 +347,24 @@ These are real-world identity, external permission, machine access, or privilege
 TPM clear, replacement, firmware identity change, missing key or missing/mismatched counter means the prior trust domain cannot be silently restored. Preserve the old database/backups as evidence, keep Guardian unavailable/action-disabled, and require a separately reviewed owner-authenticated recovery or new trust-domain ceremony. The DISENGAGED master recovery password is not a storage-key or anti-rollback recovery key.
 
 **No approval is inferred** from the 2026-12-31 autonomous engineering delegation. The owner retains final authority over native machine tests and production provisioning.
+
+
+## I. Open pull-request and independent-review status — 2027-01-01
+
+The following branches are review candidates only. None is approved for merge into `main`, and no independent human reviewer has been appointed.
+
+| PR | Scope | Hosted evidence | Current disposition |
+|---|---|---|---|
+| [#29](https://github.com/thupra0/JARVIS/pull/29) | Session 0 Executor launch boundary | Earlier safety-core 12/12 and secret scan passed on its recorded head | Draft; 5 commits behind current `work`; refresh and rerun before review. Independent human security review required. |
+| [#32](https://github.com/thupra0/JARVIS/pull/32) | Full action-identity correlation for lifecycle audit | Recorded safety-core 13/13 and full-history scan passed | Draft; current base; independent human security review required. |
+| [#33](https://github.com/thupra0/JARVIS/pull/33) | Typed monotonic-anchor adapter, HKLM byte-CAS backend and native descriptor inspector | Safety-core 13/13 and full-history scan passed on latest documented branch head | Draft; no installer/provisioning, TPM anti-rollback acceptance or production Guardian wiring. Independent human security review required. |
+| [#34](https://github.com/thupra0/JARVIS/pull/34) | Challenge-digest binding in standalone in-memory reconciliation reference | Safety-core 13/13 and full-history scan passed on source/test snapshot; later changes are continuity documentation only | Draft; no durable repository/controller integration; no operational recovery blocker is cleared. |
+
+Repository state observed: `main` remains at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; `work` remains the integration base at `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`. The two histories remain substantially divergent (work 2,518 commits ahead and 22 behind main). No merge, force-push, branch deletion or ruleset change was performed.
+
+The hosted Windows CI evidence does not satisfy the independent human review requirement and does not replace owner-laptop Windows 11 acceptance. No actual HKLM key, ACL, mutex, TPM object or Guardian service was provisioned or modified.
+
+
+### PR #34 follow-up — duplicate field correction (2027-01-02)
+
+The duplicate `challenge_digest` annotation noted in the supplemental review has been removed on the PR branch. An AST regression now checks that `HumanAuthorizationResult` declares the field once. Hosted safety-core CI passed 13/13 on both the code/test commit and final branch head; the inspected Python 3.13 job passed 993 full-suite tests. Final-head full-history Gitleaks passed with only the exact verified historical test-fixture fingerprint allowlisted. PR #34 remains draft and in-memory/reference-only; this correction is not production approval.

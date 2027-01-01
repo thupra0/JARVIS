@@ -1,8 +1,9 @@
 import unittest
+import ast
 import threading
 from guardian.action_reconciliation import (
     ActionOutcome, AuthorizationDecision, GuardianActionReconciler,
-    HumanAuthorizationResult, JournalEventType, ReconciliationChallenge,
+    HumanAuthorizationResult, JournalEvent, JournalEventType, ReconciliationChallenge,
     ReconciliationResultCode, ReferenceActionReconciliationJournal, StartedAction,
 )
 
@@ -24,6 +25,25 @@ def action(request="req-1"):
     return StartedAction("runtime-1", request, "files.read", 7, "a" * 64)
 
 class ReconciliationTests(unittest.TestCase):
+    def test_human_authorization_result_declares_challenge_digest_once(self):
+        source_path = (
+            __import__("pathlib").Path(__file__).resolve().parents[1]
+            / "guardian"
+            / "action_reconciliation.py"
+        )
+        module = ast.parse(source_path.read_text(encoding="utf-8"))
+        target = next(
+            node for node in module.body
+            if isinstance(node, ast.ClassDef)
+            and node.name == "HumanAuthorizationResult"
+        )
+        annotations = [
+            node.target.id
+            for node in target.body
+            if isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+        ]
+        self.assertEqual(annotations.count("challenge_digest"), 1)
     def setUp(self):
         self.journal = ReferenceActionReconciliationJournal()
         self.action = action()
@@ -41,6 +61,13 @@ class ReconciliationTests(unittest.TestCase):
         self.assertEqual(after.events[0], before.events[0])
         self.assertEqual(after.events[-1].event_type, JournalEventType.ACTION_RECONCILED)
         self.assertIs(after.events[-1].outcome, ActionOutcome.OUTCOME_UNKNOWN)
+        expected_challenge = ReconciliationChallenge(
+            self.action,
+            ActionOutcome.OUTCOME_UNKNOWN,
+            "OWNER_REVIEWED_OUTCOME",
+            before.revision,
+        )
+        self.assertEqual(after.events[-1].challenge_digest, expected_challenge.digest)
         self.assertEqual(after.pending_actions, (self.action,))
     def test_unknown_disposition_remains_pending_and_cannot_be_reconciled_twice(self):
         result = self.run_reconcile(ActionOutcome.OUTCOME_UNKNOWN)
@@ -82,6 +109,43 @@ class ReconciliationTests(unittest.TestCase):
         self.assertEqual(result.code, ReconciliationResultCode.AUTHORIZATION_DENIED)
         self.assertEqual(snap.pending_actions, (self.action,))
         self.assertIs(snap.events[-1].event_type, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED)
+        expected_challenge = ReconciliationChallenge(
+            self.action,
+            ActionOutcome.OUTCOME_UNKNOWN,
+            "OWNER_REVIEWED_OUTCOME",
+            snap.revision - 1,
+        )
+        self.assertEqual(snap.events[-1].challenge_digest, expected_challenge.digest)
+    def test_reconciliation_events_require_a_valid_challenge_digest(self):
+        with self.assertRaises(ValueError):
+            JournalEvent(
+                2,
+                JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
+                self.action,
+                ActionOutcome.OUTCOME_UNKNOWN,
+                "HUMAN_AUTHORIZATION_DENIED",
+            )
+        with self.assertRaises(ValueError):
+            JournalEvent(
+                2,
+                JournalEventType.ACTION_RECONCILED,
+                self.action,
+                ActionOutcome.OBSERVED_SUCCEEDED,
+                "OWNER_REVIEWED_OUTCOME",
+                "human-auth-002",
+                "not-a-digest",
+            )
+
+        with self.assertRaises(ValueError):
+            JournalEvent(
+                1,
+                JournalEventType.ACTION_STARTED,
+                self.action,
+                None,
+                "ACTION_START_DURABLY_RECORDED",
+                challenge_digest="a" * 64,
+            )
+
     def test_duplicate_reconciliation_is_rejected(self):
         self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.RECONCILED)
         self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.ALREADY_DISPOSITIONED)
