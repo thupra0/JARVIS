@@ -8,7 +8,7 @@ from enum import Enum
 import hashlib, json, re, threading
 from typing import Protocol
 
-from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+from guardian.contracts import AuditEventType
 
 _ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _OP = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
