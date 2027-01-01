@@ -225,7 +225,9 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             reason_code="OWNER_REVIEWED_OUTCOME",
         )
         reopened = AuthenticatedSQLiteGuardianRepository(
-            self.database, key_provider=self.key_provider, monotonic_anchor=self.anchor
+            self.database,
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
         )
         recovered = AuthenticatedSQLiteActionReconciliationJournal(repository=reopened).snapshot()
         self.assertEqual(recovered.pending_actions, (action,))
