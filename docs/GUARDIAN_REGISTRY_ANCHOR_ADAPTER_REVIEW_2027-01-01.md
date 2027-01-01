@@ -76,3 +76,14 @@ The native adapter now uses `CreateMutexExW` with `MUTEX_ACCESS_REQUIRED` as `dw
 The hosted native mutex test additionally reapplies the same descriptor with `SetKernelObjectSecurity` through the returned handle and asserts `ERROR_ACCESS_DENIED`. This verifies that the `CreateMutexExW` handle does not have `WRITE_DAC`, while the existing test confirms it can read the descriptor, wait and release. The test uses a disposable Local mutex and synthetic SIDs only.
 
 Final code/test head `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c` passed hosted Windows safety-core run [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337), 13/13 jobs. Inspected Python 3.13 run 1/3 passed 1,031 full-suite tests. Full-history secret scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed.
+
+
+## Supplemental review and correction — 2027-01-02
+
+A later review of PR #33 head `764aa7e350ff6e04e0d049d491286e455b64fe29cc198316c03e619cad51f9f7` found a default-composition defect: the native inspector returned `(owner_sid, ace_masks, protected, ace_count)`, but the store expected five values. The constructor's default inspector path therefore failed for all descriptors. The feature branch was corrected to consume the four-field contract; the exact ACE SID/mask pairs remain checked against the expected service and maintenance principals and required mask.
+
+A Windows-only regression now builds synthetic valid registry and mutex security descriptors, uses the real `WindowsSecurityDescriptorInspector` through the store's default wiring, and exercises store construction/read using a fake registry API. It does not touch the real registry. The fake inspector fixture now follows the same four-field contract.
+
+The first Gitleaks run flagged a historical test-fixture expression at `tests/test_guardian_authenticated_sqlite.py:228`. The exact source was inspected and contains `key_provider=self.key_provider`, passing an in-memory test fixture object, not a secret. The same exact fingerprint was already allowlisted in PR #35; it was copied to this branch without broadening scanner rules. Gitleaks passed on updated head `c24cbbeb3e75a8fd1922ee98dfe2a7e0270e5b80b97a3e5b33dc272c98af74b5` (run [53194782172](https://github.com/thupra0/JARVIS/actions/runs/53194782172)). Safety-core run [53194782115](https://github.com/thupra0/JARVIS/actions/runs/53194782115) was pending/in progress at this documentation update. No local tests were run.
+
+This correction does not provide installer provisioning, actual HKLM/Global mutex acceptance, TPM-backed anti-rollback, key custody, production Guardian wiring, independent human security review, or owner Windows 11 acceptance. PR #33 remains a draft prototype; protected actions remain disabled.

@@ -373,3 +373,8 @@ The current PR #33 code/test head is `72400b9c599afcfd14f208660cadba796ecfc23111
 ### PR #33 limited-access mutex verification — final code/test head
 
 The current code/test head is `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c`. Hosted Windows safety-core CI [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests. The native mutex test verifies the protected DACL, wait/release behavior and that `SetKernelObjectSecurity` fails with `ERROR_ACCESS_DENIED` through the returned limited handle. Full-history secret scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed. This is a disposable hosted Local mutex, not owner-machine or installed-service acceptance.
+
+
+### PR #33 supplemental static finding — 2027-01-02
+
+An AI-assisted review of exact head `764aa7e350ff6e04e0d049d491286e455b64fe29cc198316c03e619cad51f9f7` found the default native registry descriptor-inspector contract mismatch (four returned fields versus five unpacked by the store). The finding was posted as a COMMENT review with an inline note. A REQUEST_CHANGES review could not be submitted because the connected GitHub identity is the PR author. The feature branch now contains a consumer correction and Windows-only default-composition regression. Hosted safety-core CI is pending; independent human security review remains unappointed and owner Windows 11 acceptance remains open. This is not production approval.

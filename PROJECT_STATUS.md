@@ -652,3 +652,12 @@ The registry-anchor successor slice now includes a native Windows security-descr
 The native mutex adapter now uses `CreateMutexExW` with only the required access mask in one call, removing a temporary full-access handle and its failure-to-close leak path. Hosted Windows native mutex/DACL/wait/release test passed; actual service-token ownership and installed service acceptance remain unverified.
 
 The current registry-anchor code/test head `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c` passed hosted Windows safety-core CI [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337), 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests including native mutex DACL inspection and a negative WRITE_DAC check. Full-history scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed. This remains a non-installed prototype.
+
+
+## 2027-01-02 — PR #33 registry-anchor integration correction in verification
+
+A supplemental static review found a four-value/five-value mismatch between `WindowsSecurityDescriptorInspector.inspect_security_descriptor_with_masks()` and `WindowsRegistryAnchorStore._verify_descriptor()`. The mismatch prevented default native backend construction with valid descriptors. The feature branch now consumes the documented four-field result and includes a Windows-only regression that composes the default native inspector with the store using synthetic descriptors and a fake registry API.
+
+The first full-history Gitleaks run identified an exact false positive on a historical test-fixture expression (`key_provider=self.key_provider`, not a secret). The exact fingerprint already allowlisted on PR #35 was added to this branch. Gitleaks passed on updated head `c24cbbeb3e75a8fd1922ee98dfe2a7e0270e5b80b97a3e5b33dc272c98af74b5`; safety-core CI was still running at this documentation update. No local tests were run. PR #33 remains draft and unmerged; no native registry provisioning or protected action occurred.
+
+Issue [#36](https://github.com/thupra0/JARVIS/issues/36) now tracks authenticated bounded archival/compaction for durable reconciliation history. Guardian remains NOT PRODUCTION-READY.

@@ -1398,3 +1398,14 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 
 - Added a negative native permission assertion: `SetKernelObjectSecurity` using the returned mutex handle must fail with `ERROR_ACCESS_DENIED`, proving the limited handle lacks `WRITE_DAC`. This operates only on the disposable Local mutex created by the hosted test, not a machine-wide Guardian object.
 - Final code/test head `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c` passed hosted safety-core run [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337), 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests. Full-history scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed. No local tests were run.
+
+
+## 2027-01-02 — PR #33 native registry-inspector correction
+
+- Reviewed PR #33 exact head `764aa7e350ff6e04e0d049d491286e455b64fe29cc198316c03e619cad51f9f7`. Found the default native descriptor inspector returned four fields while the registry store expected five; valid provisioned descriptors would be rejected as `ANCHOR_REGISTRY_DACL_INVALID`. Posted a COMMENT review with an inline finding. The connected identity cannot submit REQUEST_CHANGES on its own PR.
+- Fixed the consumer to use the inspector's four-field contract while retaining exact owner, protected-DACL, ACE-count and SID/mask validation. Updated fixtures and added a Windows-only integration regression that exercises the default native inspector through `WindowsRegistryAnchorStore` with synthetic descriptors and a fake API.
+- Source commit: `0ab46703927630de53c1411d6b95c523266f4fae68b8125ae210733f83704764`. Test commit: `d9a9c13d1bf5e593b255b062ba7b915e2f718ed7aae539dc45300f4db7957798`.
+- Gitleaks initially flagged the historical test expression `key_provider=self.key_provider` as generic-api-key. Inspected exact source at commit `cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65`; it passes a test fixture object and contains no credential. Added only the exact fingerprint already present in PR #35's allowlist. Updated head `c24cbbeb3e75a8fd1922ee98dfe2a7e0270e5b80b97a3e5b33dc272c98af74b5`; Gitleaks run `53194782172` passed.
+- Safety-core run `53194782115` was still in progress at this log update. No local tests were run.
+- Created issue #36 for a reviewed authenticated archive/compaction design covering the 8,192-event / 4,096-unresolved-action startup bounds introduced in PR #35.
+- PR #33 remains draft. `work` and `main` unchanged. No native registry or machine security settings changed, no service installed, no elevation, no TPM, no protected action. Guardian remains NOT PRODUCTION-READY.
