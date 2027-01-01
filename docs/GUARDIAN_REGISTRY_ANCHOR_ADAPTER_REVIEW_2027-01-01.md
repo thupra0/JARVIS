@@ -1,12 +1,34 @@
-# Guardian Registry Anchor Protocol Adapter Review — 2027-01-01
+# Guardian Registry Anchor Backend and Protocol Adapter Review — 2027-01-01
 
 ## Scope
 
-This successor slice adds a narrow adapter from the historical byte-oriented compare-and-swap (CAS) backend contract to the current `GuardianMonotonicAnchor` protocol used by `AuthenticatedSQLiteGuardianRepository`.
+This successor slice now contains two layers:
 
-It does not port the historical Windows registry API implementation, provision HKLM keys, change registry ACLs, install a service, or enable protected actions.
+1. `WindowsRegistryAnchorStore`, a Windows HKLM byte-CAS backend ported from the historical prototype.
+2. `RegistryAnchorProtocolAdapter`, which encodes/decodes the fixed-width checkpoint and implements the current `GuardianMonotonicAnchor` protocol over that backend.
 
-## Current interface
+The old prototype was not merged or rebased. Only this bounded implementation slice was ported onto the current PR branch.
+
+## Native registry backend
+
+`guardian/windows_registry_anchor.py`:
+
+- Opens an already-provisioned HKLM key under `SOFTWARE\\JARVIS\\Guardian\\...`; it never creates keys or changes ACLs.
+- Requests only query/set/read-control rights and the 64-bit registry view.
+- Requires a random, provisioned `Global\\JARVISGuardianAnchor-<32 lowercase hex>` mutex name stored as REG_SZ.
+- Requires a caller-supplied security-descriptor inspector and rejects descriptors unless they report a protected DACL, exactly the expected two principals, exactly two ACEs, exact masks and an allowed owner.
+- Serializes cross-process operations with a bounded named-mutex wait.
+- Accepts an abandoned mutex only so the authenticated SQLite repository can compare/reconcile the anchor with the signed database snapshot; it does not infer recovery success.
+- Writes the REG_BINARY checkpoint, calls `RegFlushKey`, and reads the value back before reporting CAS success.
+- Poisons the store after uncertain mutex ownership/release, invalid data, flush errors or readback mismatch.
+- Retains failed native handles and permits explicit retry during cleanup.
+- Never provisions the key, sets ACLs, creates a production mutex in advance, or changes machine state.
+
+### Corrected historical defect
+
+The historical prototype referenced undefined `MUTEX_ALL_ACCESS` when building the maintenance ACE and granted a broader mask than the verifier accepted. The port now uses `MUTEX_ACCESS_REQUIRED` for both the Guardian service SID and maintenance SID. A pure test pins the exact generated SDDL.
+
+## Typed adapter and record format
 
 The current authenticated SQLite adapter expects:
 
@@ -14,41 +36,31 @@ The current authenticated SQLite adapter expects:
 - `initialize_if_empty(counter, digest) -> bool`
 - `advance(expected_counter, new_counter, digest) -> bool`
 
-The historical registry prototype exposes `read_anchor() -> bytes | None` and `compare_and_swap(expected_bytes, replacement_bytes) -> bool`. The new `RegistryAnchorProtocolAdapter` bridges these contracts without pretending the old native backend is already compatible.
+The byte-CAS backend exposes `read_anchor() -> bytes | None` and `compare_and_swap(expected_bytes, replacement_bytes) -> bool`. The protocol adapter encodes a fixed-width versioned record: magic/version, an 8-byte big-endian counter bounded to SQLite's signed 64-bit range, and exactly 32 digest bytes.
 
-## Encoding and invariants
-
-The adapter uses one fixed-width, versioned binary record:
-
-- versioned magic prefix;
-- unsigned 8-byte big-endian counter, restricted to SQLite's signed 64-bit range;
-- exactly 32 digest bytes.
-
-The adapter rejects malformed lengths, unknown versions, invalid counters, and invalid digest inputs. It never synthesizes a checkpoint for a missing anchor.
-
-- Initialization is a single CAS from `None`.
-- Advancement must be exactly one counter step.
-- The backend must compare the exact previously-read bytes atomically across processes.
-- A stale counter or concurrent writer returns `False`; it is never overwritten.
-- Backend errors and malformed backend results fail closed.
+- Initialization is one CAS from `None`.
+- Advancement is exactly one counter step.
+- CAS compares the exact previously-read bytes under the backend's cross-process lock.
+- A stale/concurrent writer returns `False`; it is never overwritten.
+- Malformed records, unknown versions, invalid inputs, backend exceptions and malformed backend results fail closed.
 
 ## Tests added
 
-`tests/test_guardian_registry_anchor_adapter.py` covers encoding round-trip, empty reads, first initialization, no overwrite, exact counter advancement, stale counter rejection, counter skip/rewind rejection, concurrent CAS conflict, corrupt/unknown record rejection, backend read/write failures, malformed backend results and strict input types.
+- `tests/test_guardian_registry_anchor_adapter.py`: protocol encoding, initialization, exact-step advancement, stale/concurrent CAS, malformed records, input validation and backend error cases.
+- `tests/test_guardian_windows_registry_anchor.py`: fake-API registry backend tests for minimal access, ACL masks/principals/owner, mutex-name validation, bounded REG_BINARY values, CAS/flush/readback, mutex timeout/abandonment/release failures, poisoned state, cleanup retry and typed-adapter integration.
 
-## Explicit limitations
+These tests use fake registry/mutex APIs. They do not create or modify a real registry key or mutex.
 
-The backend is a protocol dependency, not a production implementation. It must provide:
+## Explicit production limitations
 
-1. cross-process atomic compare-and-swap;
-2. durable persistence before returning success;
-3. verified ownership and least-privilege ACLs;
-4. fail-closed behavior on lock, flush and readback failures.
+The backend is not production-wired. The security-descriptor inspector is injected and must itself be implemented/reviewed against native Windows security descriptor APIs; the current `work` branch does not yet provide that complete registry/mutex descriptor inspector. The HKLM key, owner, DACL, service SID, maintenance SID and random mutex value must be provisioned by a separately reviewed installer/maintenance flow. No such installer exists in this slice.
 
-This adapter itself does not prove those properties, does not prevent rollback of the backend's storage medium, and is not wired into Guardian startup or production service composition.
+The backend's use of `RegFlushKey` plus readback is a necessary durability measure, not proof against all storage rollback, power-loss or firmware/TPM failure scenarios. The TPM-backed anchor/key-custody design and acceptance gates remain separate and unresolved. Registry ACL correctness and actual service identity access have not been tested on the owner's Windows 11 machine.
 
-The historical CNG signer remains a separate issue: its ECDSA signer API does not satisfy the current HMAC `GuardianIntegrityKeyProvider.get_key() -> bytes` contract, and the current `work` branch has no `WindowsCngApi`/NCrypt implementation. No key-export workaround is proposed.
+The historical CNG signer remains separate: its ECDSA API does not implement the current HMAC `GuardianIntegrityKeyProvider.get_key() -> bytes` contract. No key-export workaround is proposed.
+
+No service installation, elevation, registry/DACL change, TPM operation, protected action or owner-machine test was performed. Guardian remains NOT PRODUCTION-READY.
 
 ## Validation status
 
-Hosted CI and full-history secret scanning must pass on this exact branch head before this slice is considered ready for review. No local tests or native Windows registry tests were run. No owner-machine registry state was changed.
+Hosted Windows safety-core CI and full-history secret scanning are running for the current code/test snapshot. No local tests or native Windows registry tests were run.
