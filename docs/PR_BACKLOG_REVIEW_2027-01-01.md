@@ -47,7 +47,7 @@ A clean successor was created from current `work`:
 - No local Job Object stage, service install, elevation, DACL change or protected operation is performed or authorized.
 - Windows 11 local acceptance remains NOT RUN; hosted Windows Server results are labelled HOSTED-WINDOWS-CI.
 
-The original PR #8 was closed as superseded after PR #30's code/test snapshot passed 13/13 safety-core jobs and the latest-head full-history scan passed. Its source branch is retained. A documentation-only follow-up safety-core run [53119978636](https://github.com/thupra0/JARVIS/actions/runs/53119978636) remained queued at the time of this review; no source/test code changed after the passing snapshot.
+The original PR #8 was closed as superseded after clean successor PR #30 passed latest-head safety-core run [53120232154](https://github.com/thupra0/JARVIS/actions/runs/53120232154), **13/13 jobs**, and latest-head full-history scan [53120232229](https://github.com/thupra0/JARVIS/actions/runs/53120232229). Its source branch is retained. The inspected Python 3.13 run 2/3 job passed **991 full-suite tests** and the new inventory/path-redaction tests. The inventory identified the host as Windows Server 2025 Datacenter, build 26100 UBR 34034, Python 3.13.17 x64, process session 2, and emitted only `python.exe` as the executable name. This is HOSTED-WINDOWS-CI, not Windows 11 local acceptance.
 
 ## PR #11 — Guardian production-hardening prototypes
 
