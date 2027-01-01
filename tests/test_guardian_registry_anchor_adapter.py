@@ -139,7 +139,7 @@ class RegistryAnchorProtocolAdapterTests(unittest.TestCase):
 
 
 def _MAGIC_BAD_RECORD():
-    return b"JARVIS-GUARDIAN-ANCHOR\\x00\\x02" + (0).to_bytes(8, "big") + bytes(32)
+    return b"JARVIS-GUARDIAN-ANCHOR\x00\x02" + (0).to_bytes(8, "big") + bytes(32)
 
 
 if __name__ == "__main__":
