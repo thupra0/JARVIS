@@ -623,3 +623,12 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - PR #11 was closed as deferred, not discarded. It was 493 commits ahead / 1,137 behind current `work`, with 64 changed files and non-mergeable divergence. Historical hosted CI passed 17/17, but static blockers include undefined `MUTEX_ALL_ACCESS`, conflicting maintenance ACE policy, and CNG handle cleanup that cannot retry after native close failure. Follow-up issue [#31](https://github.com/thupra0/JARVIS/issues/31); historical branch retained.
 - Detailed static review: `docs/PR_BACKLOG_REVIEW_2027-01-01.md`.
 - `main` unchanged. No branch deleted or history rewritten. No local Windows acceptance, service install, elevation, registry/DACL change, key provisioning or protected action occurred. Guardian remains **NOT PRODUCTION-READY**.
+
+## 2027-01-01 — Current integration status
+
+- PR [#30](https://github.com/thupra0/JARVIS/pull/30) was reviewed and squash-merged into `work` only. Merge commit: `f06ae1f9141848b7e54be87f42bf65857f3c806ba55fe2da5b240d49ed396822`.
+- Post-merge safety-core workflow [53129058912](https://github.com/thupra0/JARVIS/actions/runs/53129058912) passed 13/13 jobs; full-history secret scan [53129058743](https://github.com/thupra0/JARVIS/actions/runs/53129058743) passed.
+- PR #29 remains open and draft pending independent human review of its security-boundary change. Hosted CI is supplemental evidence only; no production broker or Windows 11 cross-session acceptance is established.
+- `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
+- Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
+
