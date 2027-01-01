@@ -1983,6 +1983,7 @@ class GuardianController:
             return False
 
         current = self._record
+        history_update = None
         try:
             if next_runtime_id is not None and (
                 type(next_runtime_id) is not str
@@ -2009,16 +2010,16 @@ class GuardianController:
                 reconciliation_outcome=reconciliation_outcome,
                 authorization_id=authorization_id,
             )
-            if (
-                self._action_reconciliation_history_available
-                and event_type in (
-                    AuditEventType.ACTION_START_REQUESTED,
-                    AuditEventType.ACTION_RECONCILIATION_APPROVED,
-                    AuditEventType.ACTION_RECONCILIATION_DENIED,
-                )
-                and len(self._action_reconciliation_history) >= 8192
+            if self._action_reconciliation_history_available and event_type in (
+                AuditEventType.ACTION_START_REQUESTED,
+                AuditEventType.ACTION_RECONCILIATION_APPROVED,
+                AuditEventType.ACTION_RECONCILIATION_DENIED,
             ):
-                raise ValueError("Guardian action reconciliation history exceeds its safety limit")
+                if len(self._action_reconciliation_history) >= 8192:
+                    raise ValueError("Guardian action reconciliation history exceeds its safety limit")
+                # Allocate the immutable cache replacement before durable commit;
+                # a post-commit allocation failure must not desynchronize memory.
+                history_update = self._action_reconciliation_history + (event,)
         except Exception:
             # Exhausted epoch/revision counters must fail closed without leaving
             # an out-of-range in-memory epoch that makes snapshots unusable.
@@ -2047,13 +2048,6 @@ class GuardianController:
         self._state = saved.state
         self._epoch = saved.epoch
         self._runtime_id = saved.runtime_id
-        if (
-            self._action_reconciliation_history_available
-            and event_type in (
-                AuditEventType.ACTION_START_REQUESTED,
-                AuditEventType.ACTION_RECONCILIATION_APPROVED,
-                AuditEventType.ACTION_RECONCILIATION_DENIED,
-            )
-        ):
-            self._action_reconciliation_history += (event,)
+        if history_update is not None:
+            self._action_reconciliation_history = history_update
         return True
