@@ -10,14 +10,14 @@ This review was static against `work` at `42f62eb04356b9b72ccf9e262605074920e19e
 
 Branch: `chatgpt/guardian-session0-boundary-2027-01-01`  
 PR: [#29](https://github.com/thupra0/JARVIS/pull/29)  
-Source/test implementation commit: `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`
+Source commit: `651feeecd648d9c846140c140fa5e71aeb977e1da30ac7b9a867e6c3dd3263e1`; final test commit: `df98f64a2da139abba4335e99ffca3a367e93b11ace892084d4a2aa23e44a606`.
 
 - Added pure `guardian/session_policy.py` helpers that reject Session 0 and require the launched worker to remain in the expected interactive session.
 - Exposed a Windows API wrapper for reading the current process session ID.
 - The AppContainer supervisor now rejects a Session 0 creator before profile/temp-directory/process work, binds the expected identity to the creator session, queries the child session from its retained process handle and verifies it before resuming the primary thread.
 - The Guardian pipe factory rejects Session 0 targets before creating a pipe.
 - The Guardian IPC service constructor rejects an Executor expectation with Session 0.
-- Added 11 pure/static/synthetic regression tests. No real service or process was launched on the owner's machine.
+- Added 12 pure/static/synthetic regression tests. No real service or process was launched on the owner's machine.
 
 ## Exact files changed
 
