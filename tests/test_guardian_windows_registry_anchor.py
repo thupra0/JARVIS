@@ -5,6 +5,9 @@ security-descriptor parsing and installed-service acceptance remain separate.
 """
 import unittest
 
+from guardian.registry_anchor_adapter import RegistryAnchorProtocolAdapter
+from guardian.authenticated_sqlite import AnchorCheckpoint
+
 from guardian.windows_registry_anchor import (
     HKEY_READ_ANCHOR,
     MUTEX_ACCESS_REQUIRED,
@@ -346,6 +349,18 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 make_store(api, **kwargs)
             self.assertIsNone(api.opened_subkey)
+
+    def test_typed_guardian_anchor_adapter_round_trips_through_registry_backend(self):
+        store, api = make_store()
+        anchor = RegistryAnchorProtocolAdapter(store)
+        self.assertTrue(anchor.initialize_if_empty(counter=0, digest="a" * 64))
+        self.assertEqual(anchor.read(), AnchorCheckpoint(0, "a" * 64))
+        self.assertTrue(
+            anchor.advance(expected_counter=0, new_counter=1, digest="b" * 64)
+        )
+        self.assertEqual(anchor.read(), AnchorCheckpoint(1, "b" * 64))
+        self.assertEqual(api.flush_calls, 2)
+        store.close()
 
     def test_close_is_idempotent_and_future_reads_fail(self):
         store, _api = make_store()
