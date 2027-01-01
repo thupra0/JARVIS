@@ -316,6 +316,22 @@ class SQLiteGuardianControllerIntegrationTests(unittest.TestCase):
         # The completion is committed in the DISENGAGING state epoch, but
         # must close the durable start recorded in the original RUNNING epoch.
         self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
+        audit = self.repository.read_audit_events()
+        started_event = next(
+            event for event in audit
+            if event.event_type is AuditEventType.ACTION_START_REQUESTED
+        )
+        completed_event = next(
+            event for event in audit
+            if event.event_type is AuditEventType.ACTION_COMPLETED
+        )
+        self.assertEqual(completed_event.runtime_id, started_event.runtime_id)
+        self.assertEqual(
+            completed_event.canonical_action_digest,
+            started_event.canonical_action_digest,
+        )
+        self.assertEqual(completed_event.operation_id, started_event.operation_id)
+        self.assertEqual(completed_event.action_epoch, started_event.action_epoch)
 
         final = self.controller.verify_shutdown()
         self.assertEqual(final.decision, ShutdownDecision.DISENGAGED)
