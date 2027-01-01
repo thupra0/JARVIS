@@ -293,14 +293,11 @@ class WindowsRegistryAnchorApi:
             ctypes.POINTER(wintypes.DWORD),
         ]
         self._advapi32.GetKernelObjectSecurity.restype = wintypes.BOOL
-        self._kernel32.CreateMutexW.argtypes = [
-            ctypes.POINTER(_SECURITY_ATTRIBUTES), wintypes.BOOL, wintypes.LPCWSTR,
+        self._kernel32.CreateMutexExW.argtypes = [
+            ctypes.POINTER(_SECURITY_ATTRIBUTES), wintypes.LPCWSTR,
+            wintypes.DWORD, wintypes.DWORD,
         ]
-        self._kernel32.CreateMutexW.restype = wintypes.HANDLE
-        self._kernel32.OpenMutexW.argtypes = [
-            wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR,
-        ]
-        self._kernel32.OpenMutexW.restype = wintypes.HANDLE
+        self._kernel32.CreateMutexExW.restype = wintypes.HANDLE
         self._kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
         self._kernel32.WaitForSingleObject.restype = wintypes.DWORD
         self._kernel32.ReleaseMutex.argtypes = [wintypes.HANDLE]
@@ -354,25 +351,12 @@ class WindowsRegistryAnchorApi:
             raise ctypes.WinError(ctypes.get_last_error())
         try:
             attributes = _SECURITY_ATTRIBUTES(ctypes.sizeof(_SECURITY_ATTRIBUTES), descriptor, False)
-            handle = self._kernel32.CreateMutexW(ctypes.byref(attributes), False, name)
-            if handle:
-                limited = self._kernel32.OpenMutexW(access, False, name)
-                if not limited:
-                    error = ctypes.get_last_error()
-                    self._kernel32.CloseHandle(handle)
-                    raise ctypes.WinError(error)
-                if not self._kernel32.CloseHandle(handle):
-                    error = ctypes.get_last_error()
-                    self._kernel32.CloseHandle(limited)
-                    raise ctypes.WinError(error)
-                return limited
-            error = ctypes.get_last_error()
-            if error == 5:
-                limited = self._kernel32.OpenMutexW(access, False, name)
-                if limited:
-                    return limited
-                error = ctypes.get_last_error()
-            raise ctypes.WinError(error)
+            handle = self._kernel32.CreateMutexExW(
+                ctypes.byref(attributes), name, 0, access,
+            )
+            if not handle:
+                raise ctypes.WinError(ctypes.get_last_error())
+            return handle
         finally:
             self._kernel32.LocalFree(descriptor)
 
