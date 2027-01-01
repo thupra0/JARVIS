@@ -11,7 +11,7 @@ This is a bounded supplemental static review performed against the live GitHub r
 - Review branch: `chatgpt/jan02-guardian-open-pr-review`
 - `main` was not changed.
 
-The review used GitHub PR metadata, changed-file inventories, diffs and focused source reads. It did not execute repository code locally. CI claims below are taken from the PR descriptions / linked workflow evidence, not independently rerun in this review. The review branch's first full-history Gitleaks run (53203741599) failed on the existing test-fixture false positive at `tests/test_guardian_authenticated_sqlite.py:228`, commit `cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65`. I fetched that exact source line and verified it is `key_provider=self.key_provider` in a test setup, not a credential. Added only the exact Gitleaks fingerprint to `.gitleaksignore`; no broad path/rule suppression. A replacement full-history scan is required and must pass before this branch is considered clean.
+The review used GitHub PR metadata, changed-file inventories, diffs and focused source reads. It did not execute repository code locally. CI claims below are taken from the PR descriptions / linked workflow evidence, not independently rerun in this review. The review branch's first full-history Gitleaks run (53203741599) failed on the existing test-fixture false positive at `tests/test_guardian_authenticated_sqlite.py:228`, commit `cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65`. I fetched that exact source line and verified it is `key_provider=self.key_provider` in a test setup, not a credential. Added only the exact Gitleaks fingerprint to `.gitleaksignore`; no broad path/rule suppression. Replacement full-history scan [53203922801](https://github.com/thupra0/JARVIS/actions/runs/53203922801) passed: 3,329 commits scanned, no leaks found. The push scan [53203919029](https://github.com/thupra0/JARVIS/actions/runs/53203919029) also passed after the exact fingerprint suppression.
 
 ## Executive result
 
@@ -78,7 +78,7 @@ No confirmed source-level authorization bypass was established in the focused po
 ## Exact status and limitations
 
 - This review branch adds the review document and one exact Gitleaks false-positive fingerprint suppression; no Guardian source or tests were modified.
-- No local tests were run in this review.
+- No local tests were run in this review. Full-history Gitleaks PR scan [53203922801](https://github.com/thupra0/JARVIS/actions/runs/53203922801) and push scan [53203919029](https://github.com/thupra0/JARVIS/actions/runs/53203919029) passed; both scanned the full reachable history (3,329 commits in the PR scan). Safety-core run [53203922902](https://github.com/thupra0/JARVIS/actions/runs/53203922902) was still running at the time of this update.
 - No Windows service was installed; no elevation, registry/DACL change, TPM operation, process-control experiment, protected action or ERP access occurred.
 - No PR was merged, no branch was deleted, no history was rewritten, and `main` was not modified.
 - Guardian remains **NOT PRODUCTION-READY**.
