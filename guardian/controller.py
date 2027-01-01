@@ -481,7 +481,7 @@ class GuardianController:
                 reconciliation_outcome=event.outcome.value,
                 authorization_id=event.authorization_id,
             ):
-                raise RuntimeError("Guardian could not durably append reconciliation")
+                raise OSError("Guardian could not durably append reconciliation")
             assert self._record is not None
             self._pending_reconciliation_authorizations.clear()
             return self._record.revision
