@@ -1364,3 +1364,17 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+## 2027-01-01 — Full action identity in durable lifecycle records
+
+- Working branch: `chatgpt/reconciliation-identity-binding-2027-01-01`, based on current `work` head `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`.
+- Inspected `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `NEXT_ACTIONS.md`, `OWNER_REVIEW.md`, `guardian/contracts.py`, `guardian/controller.py`, `guardian/sqlite_repository.py`, `guardian/authenticated_sqlite.py`, and existing SQLite/controller/authenticated-storage tests before implementation.
+- Finding: SQLite unresolved-action reconstruction previously correlated starts and terminal records by action epoch and request ID only. The audit schema already stored runtime ID and canonical digest on start records; terminal events did not carry those fields.
+- Changed `guardian/contracts.py` to allow complete action identity on start/abort/completion lifecycle events and require request ID, operation ID and original action epoch when identity is present.
+- Changed `guardian/controller.py` to persist the same runtime ID and canonical digest on abort-requested, aborted and completed records.
+- Changed `guardian/sqlite_repository.py` to correlate by action epoch, request ID, operation ID, runtime ID and canonical action digest; legacy starts without full identity remain unresolved. The repository rejects an identity-bearing action event whose runtime ID differs from the committed Guardian runtime.
+- Added tests in `tests/test_guardian_sqlite_repository.py`, `tests/test_guardian_sqlite_backup_recovery.py`, `tests/test_guardian_sqlite_controller.py`, `tests/test_guardian_authenticated_sqlite.py` and `tests/test_guardian_contracts.py`. Updated `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`.
+- PR [#32](https://github.com/thupra0/JARVIS/pull/32) at pre-log-update head `c9b8a423a310be2161aade0a40ace555e0080a4d2a7c4bd3339b9cb055222392`: safety-core run [53130270735](https://github.com/thupra0/JARVIS/actions/runs/53130270735) passed all 13 jobs; Python 3.13 run 2/3 passed 995 tests; full-history secret scan [53130270737](https://github.com/thupra0/JARVIS/actions/runs/53130270737) passed. A separate push secret scan [53130172439](https://github.com/thupra0/JARVIS/actions/runs/53130172439) also passed.
+- No local tests were run. No durable human-disposition/reconciliation event or API was added. No operation-specific termination evidence was added. No retry/replay path, protected operation, service installation, elevation or local-machine change was performed.
+- PR #32 remains draft pending review; `main` remains unchanged. This is lifecycle correlation hardening, not production readiness.
+
