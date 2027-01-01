@@ -378,3 +378,16 @@ The current code/test head is `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca2
 ### PR #33 supplemental static finding — 2027-01-02
 
 An AI-assisted review of exact head `764aa7e350ff6e04e0d049d491286e455b64fe29cc198316c03e619cad51f9f7` found the default native registry descriptor-inspector contract mismatch (four returned fields versus five unpacked by the store). The finding was posted as a COMMENT review with an inline note. A REQUEST_CHANGES review could not be submitted because the connected GitHub identity is the PR author. The feature branch now contains a consumer correction and Windows-only default-composition regression. Hosted safety-core CI is pending; independent human security review remains unappointed and owner Windows 11 acceptance remains open. This is not production approval.
+
+
+## J. Supplemental AI review checkpoint — 2027-01-02
+
+AI-assisted review comments were posted to the five open Guardian PRs. These comments are technical supplements only and do not appoint or substitute for an independent human security reviewer.
+
+- PR #29: no source-level bypass found in the bounded Session 0 guard diff. The code proves same nonzero session as creator, not that the session is currently active or has an interactive desktop. PR remains 5 commits behind work; no cross-session broker exists.
+- PR #32: no blocking defect identified in the inspected full-identity lifecycle paths. It overlaps the later durable reconciliation work in PR #35; do not integrate both independently.
+- PR #33: default native registry descriptor-inspector defect found and corrected on its feature branch. Final hosted safety-core CI passed 13/13 jobs and full-history Gitleaks passed. This does not verify a provisioned HKLM key, real service identity, TPM anchor or production deployment.
+- PR #34: duplicate challenge_digest dataclass annotation noted; branch remains an in-memory reference and does not provide durable controller integration.
+- PR #35: supplemental review found no blocking defect in the inspected reference integration path; bounded-history capacity follow-up is tracked in issue #36.
+
+The owner has not appointed an independent human reviewer. Owner Windows 11 acceptance, trusted human authentication, service/IPC production composition, key custody and nonrollbackable anchor acceptance remain open. No protected actions are approved.
