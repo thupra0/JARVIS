@@ -846,3 +846,9 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Re-run the full hosted matrix after correcting the first run's 22 errors: JournalEvent challenge_digest field placement, fake HMAC-row fixture fields, and v1/v2 migration fixtures that needed to drop the newly added v4 columns before simulating older schemas.
 - [x] Gitleaks finding reviewed at historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65, tests/test_guardian_authenticated_sqlite.py line 228. The matched text is a test-only repository constructor using the local FakeKeyProvider and InMemoryMonotonicAnchor, not a credential. Added an exact fingerprint-only .gitleaksignore entry; no broad path/rule suppression.
 - [ ] Verify the exact fingerprint suppression and a clean full-history scan on the final head.
+
+
+### Final hosted verification — 2027-01-01
+- [x] Latest code/test snapshot c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3: Windows safety-core run [53169008166](https://github.com/thupra0/JARVIS/actions/runs/53169008166) completed **13/13 jobs successfully** across Python 3.11–3.14. Inspected Python 3.13 run 2/3: **995 full-suite tests passed** in 13.566s; compileall, Job Object, AppContainer, native named-pipe and native SCM host probe steps passed.
+- [x] Full-history Gitleaks PR scan [53169008163](https://github.com/thupra0/JARVIS/actions/runs/53169008163) and push scan [53169002435](https://github.com/thupra0/JARVIS/actions/runs/53169002435) both passed; each scanned 3,258 commits with no leaks after the exact test-fixture fingerprint allowlist.
+- [ ] Controller-owned lock-serialized integration and startup reconstruction remain open. No merge or independent human review has occurred.
