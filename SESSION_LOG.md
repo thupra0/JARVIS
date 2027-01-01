@@ -1384,3 +1384,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Hosted safety-core run [53150355093](https://github.com/thupra0/JARVIS/actions/runs/53150355093) passed 13/13 jobs; inspected Python 3.13 run 2/3 passed **991 full-suite tests** in 13.387s. The new regression passed. Hosted full-history secret scan [53150355084](https://github.com/thupra0/JARVIS/actions/runs/53150355084) passed.
 - PR #35 remains draft. This is not the durable journal implementation: typed disposition events in authenticated SQLite, atomic revision-CAS append, controller integration and startup reconstruction remain unimplemented. It does not clear operational blockers, retry actions, enable protected actions or make Guardian production-ready. No local tests were run.
 - `main` unchanged; no merge, service installation, elevation, owner-machine test, or Windows security-setting change.
+
+
+## 2027-01-01 — Durable reconciliation implementation notes
+
+- Added ACTION_RECONCILIATION_APPROVED and ACTION_RECONCILIATION_DENIED typed audit events, carrying the exact action identity and challenge digest. Approved records also carry authorization ID; denied records cannot.
+- Added SQLite schema v4 with nullable reconciliation metadata and migration from v1/v2/v3. Historical NULL fields are omitted from the authenticated event payload to preserve old HMAC values.
+- Added authenticated bounded history reader and AuthenticatedSQLiteActionReconciliationJournal, which appends dispositions atomically with repository revision CAS and reconstructs the administrative queue after restart.
+- OUTCOME_UNKNOWN remains pending. All started actions remain operational blockers. Human dispositions do not alter unresolved_action_ids().
+- Added tests in tests/test_guardian_authenticated_sqlite.py and tests/test_guardian_sqlite_repository.py; hosted CI pending at time of this log. No local tests were run.
+- Important limitation: the adapter writes the repository directly and is not safe to run alongside a live GuardianController until a controller-owned lock-serialized API is implemented. No service composition, production wiring, independent termination evidence, or protected action was enabled.
