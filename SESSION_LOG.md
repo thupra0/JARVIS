@@ -1394,3 +1394,8 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - OUTCOME_UNKNOWN remains pending. All started actions remain operational blockers. Human dispositions do not alter unresolved_action_ids().
 - Added tests in tests/test_guardian_authenticated_sqlite.py and tests/test_guardian_sqlite_repository.py; hosted CI pending at time of this log. No local tests were run.
 - Important limitation: the adapter writes the repository directly and is not safe to run alongside a live GuardianController until a controller-owned lock-serialized API is implemented. No service composition, production wiring, independent termination evidence, or protected action was enabled.
+
+
+## 2027-01-01 — Review note: Gitleaks test-fixture false positive
+
+The full-history scan identified one generic-api-key pattern in tests/test_guardian_authenticated_sqlite.py at historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65, line 228. The matched context constructs a repository using the local FakeKeyProvider and InMemoryMonotonicAnchor test fixtures; it is not a real key/token. An exact fingerprint-only allowlist entry was added in .gitleaksignore. This is a narrow false-positive exception, not evidence that the source tree is secret-free; final scan must pass and future findings still require investigation.
