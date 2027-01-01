@@ -814,3 +814,13 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+## 2027-01-01 — Guardian registry-anchor protocol adapter
+
+- [x] Add a narrow adapter from the historical byte-oriented CAS backend to the current `GuardianMonotonicAnchor` protocol.
+- [x] Define a fixed-width, versioned binary checkpoint record with a signed-64-bit-bounded counter and 32-byte digest.
+- [x] Require exact one-step counter advancement and exact-byte CAS; stale/concurrent writes do not overwrite the current anchor.
+- [x] Add failure-path tests for corrupt/unknown records, stale counters, counter skips/rewinds, backend errors, malformed results and concurrent CAS conflict.
+- [x] Document that this is a protocol adapter only, not a Windows registry backend or production anti-rollback implementation.
+- [ ] Port the HKLM backend separately, with verified exact ACE masks, a defined least-privilege mutex SDDL, retained/retryable native handles, durable flush/readback and Windows-specific tests.
+- [ ] Keep the adapter unwired until independent review, actual backend durability/ACL evidence, key custody and rollback acceptance are complete.
