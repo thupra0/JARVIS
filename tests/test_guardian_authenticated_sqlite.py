@@ -76,8 +76,8 @@ class CommitFailingConnection:
         return getattr(self._connection, name)
 
 
-def make_reconciliation_controller(repository):
-    """Build the serialized controller boundary; no platform ports are invoked."""
+def make_reconciliation_controller(repository, action_reconciliation_authorizer=None):
+    """Build the serialized controller boundary with an explicit Guardian-owned verifier port."""
     return GuardianController(
         repository=repository,
         authorization=object(),
@@ -87,6 +87,7 @@ def make_reconciliation_controller(repository):
         freeze_coordinator=object(),
         resume_coordinator=object(),
         max_queued_actions=0,
+        action_reconciliation_authorizer=action_reconciliation_authorizer,
     )
 
 
@@ -162,11 +163,9 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                 canonical_action_digest="a" * 64,
             ),
         )
-        controller = make_reconciliation_controller(self.repository)
-        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
-        before = journal.snapshot()
-        self.assertEqual(len(before.pending_actions), 1)
-        action = before.pending_actions[0]
+        before_controller_history = self.repository.read_action_reconciliation_events()
+        self.assertEqual(len(before_controller_history), 1)
+        action_seed = before_controller_history[0]
 
         class Approver:
             def authorize(self, challenge):
@@ -176,7 +175,15 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                     "human-auth-durable-1",
                 )
 
-        reconciler = GuardianActionReconciler(journal=journal, authorizer=Approver())
+        controller = make_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=Approver()
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
+        before = journal.snapshot()
+        self.assertEqual(len(before.pending_actions), 1)
+        action = before.pending_actions[0]
+        self.assertEqual(action.request_id, action_seed.request_id)
+        reconciler = GuardianActionReconciler(journal=journal, authorizer=journal)
         result = reconciler.reconcile(
             action_key=action.key,
             outcome=ActionOutcome.OBSERVED_SUCCEEDED,
