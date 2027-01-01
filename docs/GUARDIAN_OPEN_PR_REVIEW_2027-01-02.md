@@ -32,7 +32,7 @@ No confirmed source-level authorization bypass was established in the focused po
 - Focused source inspected: `guardian/contracts.py`, `guardian/controller.py`, `guardian/sqlite_repository.py`.
 - The identity tuple carries runtime ID, original action epoch, request ID, operation ID and canonical action digest. Legacy incomplete starts are intentionally unresolved; terminal events must match the original identity.
 - No confirmed mismatch/bypass was established in the inspected contract/controller paths.
-- **Integration note:** PR #35 carries overlapping identity/schema changes while adding reconciliation. Do not merge #32 and #35 independently in an arbitrary order. Compare the final trees and choose one reviewed integration sequence; avoid duplicate migrations or conflicting audit semantics.
+- **Integration note:** PR #35 carries overlapping identity/schema changes while adding reconciliation. GitHub comparison shows #32 and #35 have diverged histories (PR #35 is 87 commits ahead and 14 behind #32, common base `090c82f...`). Do not merge #32 and #35 independently or assume one is a fast-forward/superset. Compare the exact final trees and reconcile source, migrations, tests and docs in one reviewed integration sequence.
 
 ### PR #33 — Windows registry monotonic-anchor backend
 - Head: `7e7b7cf86139039baf575363fde282518779c0d9eb8e31707a5d11f4b3615246`
@@ -47,7 +47,7 @@ No confirmed source-level authorization bypass was established in the focused po
 - Focused source inspected: `guardian/action_reconciliation.py` and `tests/test_guardian_action_reconciliation.py`.
 - Approval and denial records carry a challenge digest; denial carries no authorization ID; reconciliation-only fields are rejected on start events. The standalone reference journal has no retry API.
 - No confirmed defect was established in the inspected validation and reference-journal paths.
-- **Integration note:** PR #35 implements challenge binding as part of its durable controller-owned reconciliation path. PR #34 is likely overlapping/superseded for integration purposes. Reconcile its useful tests/requirements against #35 rather than merging both blindly.
+- **Integration note:** PR #35 implements challenge binding as part of its durable controller-owned reconciliation path. GitHub comparison shows #34 and #35 have diverged histories (PR #35 is 87 commits ahead and 20 behind #34, common base `090c82f...`). PR #34's requirements/tests may be reusable, but reconcile exact trees before integration; do not merge both blindly.
 
 ### PR #35 — controller-owned durable reconciliation
 - Head: `56f8264ddc0dc5a0e9ea212f18f7dfa15cdd3da7d9c20299135e682ad53333dc`
@@ -57,7 +57,7 @@ No confirmed source-level authorization bypass was established in the focused po
 - Administrative human disposition is separate from operational recovery: every start remains an operational blocker in this reference path; OBSERVED_SUCCEEDED/OBSERVED_FAILED and OUTCOME_UNKNOWN dispositions do not prove that a worker or descendant stopped. No retry/replay path is introduced.
 - No confirmed source-level authorization bypass was established in the inspected paths.
 - **Remaining blockers:** injected production Windows Hello/trusted UI, OS-protected integrity-key custody, genuinely nonrollbackable production anchor, independent operation/descendant termination evidence, service wiring, independent human review and owner Windows 11 acceptance. Do not treat the PR's hosted CI as any of those.
-- PR #35 overlaps #32 and #34. It is the more complete candidate for the durable reconciliation slice, but that is not approval to merge.
+- PR #35 overlaps #32 and #34 and has divergent history relative to both. It is feature-richer in the inspected reconciliation path, but that is not evidence of a clean superset or approval to merge.
 
 ### PR #37 — authenticated bounded audit archival design
 - Head: `681d1df3164d5118186d9af7c9497950f3f12afcc57f09607c2252a9018ac003`
