@@ -1,3 +1,15 @@
+## 2027-01-01 — Durable action-reconciliation review
+
+- Continued Guardian-only work on `work`; exact source snapshot reviewed: `8718fc6055c880ab15586303b2989a8939a54c632b88c6993952398af5997d26`. `main` remained `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf` at review start.
+- Read current project authority documents and inspected `guardian/action_reconciliation.py`, its tests, reconciliation design, Guardian audit contracts, controller startup/action lifecycle, SQLite unresolved-action reconstruction and authenticated SQLite adapter.
+- Confirmed the reconciler remains a protocol-driven in-memory reference. Current `AuditEventType` has no typed reconciliation events; `GuardianRepository` has no atomic reconciliation append; SQLite reconstructs unresolved starts using only `ACTION_COMPLETED` / `ACTION_ABORTED`; the controller has no reconciliation integration.
+- Checked the cited `claude/fix-restore-leftover-journal` branch: it is 0 commits ahead and 147 behind `work`; its `guardian/action_reconciliation.py` blob is identical to `work`. No unique durable implementation diff was found there.
+- Recorded the static findings and durable design requirements in `docs/GUARDIAN_ACTION_RECONCILIATION_REVIEW_2027-01-01.md`. Updated `NEXT_ACTIONS.md` to replace the unverified contributor claim with the checked status.
+- Key integration invariant: an `OUTCOME_UNKNOWN` disposition may acknowledge uncertainty but must not clear the operational recovery blocker; human approval is not independent operation/termination evidence.
+- No source/test code changed. No tests were run in this review. No service installation, elevation, owner-gated Windows stage, protected action, PR merge, main change or ruleset change occurred. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+---
+
 ## 2026-12-31 — Native SCM service-host shell prototype
 
 - Claimed the native SCM host prototype on the assigned `work` branch in commit `0d2d96884dcdb4c1ca1ae1429ac9fd7af62a23753eed3280fc24bfad6288269c`, following `AGENTS.md)'s parallel-work rule.
