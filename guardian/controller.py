@@ -967,6 +967,9 @@ class GuardianController:
             )
             if audited:
                 self._unresolved_action_ids.discard(request.request_id)
+                self._reconciliation_pending_action_ids.discard(
+                    f"{state_epoch}:{request.request_id}"
+                )
             return ControllerOperationResult(
                 True,
                 "ACTION_COMPLETED" if audited else "ACTION_COMPLETED_AUDIT_FAILED",
