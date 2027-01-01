@@ -402,6 +402,8 @@ class SQLiteGuardianRepository(GuardianRepository):
             raise ValueError("unsupported new Guardian state schema")
         if event.state is not new_state.state or event.epoch != new_state.epoch:
             raise ValueError("audit event must describe the exact committed state")
+        if event.runtime_id is not None and event.runtime_id != new_state.runtime_id:
+            raise ValueError("action audit identity must match the committed Guardian runtime")
         if new_state.revision != expected_revision + 1:
             raise ValueError("new revision must advance exactly once")
 
@@ -537,27 +539,35 @@ class SQLiteGuardianRepository(GuardianRepository):
             self._verify_integrity(connection, self._read_state_record(connection))
             rows = connection.execute(
                 """
-                SELECT event_type, epoch, request_id, action_epoch
+                SELECT event_type, epoch, request_id, operation_id, action_epoch,
+                       runtime_id, canonical_action_digest
                 FROM guardian_audit
                 WHERE request_id IS NOT NULL
                 ORDER BY sequence ASC
                 """
             )
-            # Request IDs may be reused after a Guardian restart because
-            # the runtime epoch changes. Pair each ID with its start epoch so a
-            # completion in a later epoch cannot erase an older unresolved action.
-            unresolved: set[tuple[int, str]] = set()
+            # Correlate by the complete action identity, not merely a reusable
+            # request ID. Rows from before identity binding (NULL runtime/digest)
+            # remain unresolved: a legacy terminal row cannot prove which exact
+            # action instance it belongs to.
+            unresolved: set[tuple[int, str, str | None, str | None, str | None]] = set()
             for row in rows:
                 event_type = row["event_type"]
                 request_id = row["request_id"]
-                # Correlate terminal records to the original action
-                # epoch, not the newer Guardian state epoch after FREEZE.
+                # Correlate terminal records to the original action epoch,
+                # not the newer Guardian state epoch after FREEZE.
                 epoch = (
                     row["action_epoch"]
                     if row["action_epoch"] is not None
                     else row["epoch"]
                 )
-                key = (epoch, request_id)
+                key = (
+                    epoch,
+                    request_id,
+                    row["operation_id"],
+                    row["runtime_id"],
+                    row["canonical_action_digest"],
+                )
                 if event_type == AuditEventType.ACTION_START_REQUESTED.value:
                     unresolved.add(key)
                     if len(unresolved) > 4096:
@@ -566,7 +576,10 @@ class SQLiteGuardianRepository(GuardianRepository):
                     AuditEventType.ACTION_COMPLETED.value,
                     AuditEventType.ACTION_ABORTED.value,
                 ):
-                    unresolved.discard(key)
-            return frozenset(f"{epoch}:{request_id}" for epoch, request_id in unresolved)
+                    # A terminal event without full identity cannot discharge a
+                    # start. This deliberately preserves pre-v3/legacy ambiguity.
+                    if row["runtime_id"] is not None and row["canonical_action_digest"] is not None:
+                        unresolved.discard(key)
+            return frozenset(f"{epoch}:{request_id}" for epoch, request_id, _, _, _ in unresolved)
         finally:
             connection.close()
