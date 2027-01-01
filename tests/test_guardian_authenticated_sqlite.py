@@ -329,6 +329,75 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             "RECONCILIATION_AUTHORIZATION_DENIED",
         )
 
+    def test_authenticated_history_after_approved_disposition_fails_closed(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=current.epoch, state=current.state,
+                request_id="durable-post-approval", operation_id="files.read",
+                action_epoch=current.epoch, runtime_id=current.runtime_id,
+                canonical_action_digest="8" * 64,
+            ),
+        )
+
+        class Approver:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "human-auth-post-approval",
+                )
+
+        controller = make_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=Approver()
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
+        action = journal.snapshot().pending_actions[0]
+        result = GuardianActionReconciler(
+            journal=journal, authorizer=journal
+        ).reconcile(
+            action_key=action.key,
+            outcome=ActionOutcome.OBSERVED_SUCCEEDED,
+            reason_code="OWNER_REVIEWED_OUTCOME",
+        )
+        self.assertEqual(result.code.value, "RECONCILED")
+
+        current = self.repository.load_state()
+        invalid = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=invalid,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_RECONCILIATION_DENIED,
+                epoch=current.epoch, state=current.state,
+                request_id=action.request_id, operation_id=action.operation_id,
+                reason_code="TEST_POST_APPROVAL_DENIAL",
+                action_epoch=action.action_epoch,
+                runtime_id=action.runtime_id,
+                canonical_action_digest=action.canonical_action_digest,
+                challenge_digest="0" * 64,
+                reconciliation_outcome=ActionOutcome.OBSERVED_SUCCEEDED.value,
+            ),
+        )
+        reopened = AuthenticatedSQLiteGuardianRepository(
+            self.database,
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
+        )
+        failed_closed = make_reconciliation_controller(reopened)
+        self.assertFalse(failed_closed.storage_healthy)
+        self.assertEqual(failed_closed.state, GuardianState.FROZEN)
+
     def test_completed_start_is_not_admin_pending_but_remains_operational_blocker(self):
         current = self.initialize()
         request_id = "durable-completed-1"
