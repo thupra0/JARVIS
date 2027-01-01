@@ -638,3 +638,5 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 A small successor slice is being developed on `chatgpt/registry-anchor-protocol-adapter-2027-01-01`. It bridges the historical byte-CAS interface to the current `GuardianMonotonicAnchor` contract using a fixed-width versioned record, exact one-step counter advancement and exact-byte compare-and-swap. It adds failure-path coverage for malformed records, stale/concurrent updates and backend failures.
 
 This is not the Windows HKLM backend, does not verify registry/mutex ACLs, does not prove durable flush/readback or anti-rollback, and is not wired into Guardian. The historical CNG signer remains incompatible with the current HMAC key-provider contract. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
+- Hosted safety-core CI for the registry-anchor protocol adapter code/test snapshot passed 13/13 jobs (Python 3.11–3.14, three repetitions each); one inspected Python 3.12 run passed 1,004 full-suite tests. Full-history secret scan passed. The continuity-doc update will require final-head verification.
