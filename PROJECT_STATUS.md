@@ -1,9 +1,9 @@
 ## 2027-01-01 — Guardian Session 0 launch guard (PR #29)
 
-- Added a fail-closed Session 0 guard to the AppContainer supervisor, Guardian pipe factory and Guardian IPC service constructor.
+- Added a fail-closed Session 0 guard to the AppContainer supervisor, Guardian pipe factory, low-level named-pipe creator (including implicit current-session default), and Guardian IPC service constructor.
 - The launcher now binds the expected Executor identity to the creator's interactive session and verifies the child session from the retained process handle before resuming.
-- Added 11 pure/static/synthetic regression tests. Source/test implementation commit: `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`; draft PR [#29](https://github.com/thupra0/JARVIS/pull/29).
-- Hosted safety-core run [53109655241](https://github.com/thupra0/JARVIS/actions/runs/53109655241) passed **12/12 Windows jobs** (Python 3.11–3.14 × 3). The inspected Python 3.13 job passed **995 full-suite tests**, including all 11 new tests. Full-history secret scan [53109655207](https://github.com/thupra0/JARVIS/actions/runs/53109655207) passed.
+- Added 12 pure/static/synthetic regression tests. Source commit: `651feeecd648d9c846140c140fa5e71aeb977e1da30ac7b9a867e6c3dd3263e1`; final test commit: `df98f64a2da139abba4335e99ffca3a367e93b11ace892084d4a2aa23e44a606`; draft PR [#29](https://github.com/thupra0/JARVIS/pull/29).
+- Hosted safety-core run [53110505265](https://github.com/thupra0/JARVIS/actions/runs/53110505265) passed **12/12 Windows jobs** (Python 3.11–3.14 × 3). The inspected Python 3.13 job passed **996 full-suite tests**, including all 12 new tests. Full-history secret scan [53110505254](https://github.com/thupra0/JARVIS/actions/runs/53110505254) passed.
 - This does not implement a Session 0-to-interactive broker or prove cross-session IPC. No owner Windows 11 tests, service installation, elevation, DACL/key provisioning or protected actions occurred. PR #29 is not merged; `main` is unchanged.
 
 ## 2027-01-01 — Reconciliation reference unknown-outcome hardening
