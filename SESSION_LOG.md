@@ -1364,3 +1364,14 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+## 2027-01-01 — Registry anchor protocol adapter successor slice
+
+- Created branch `chatgpt/registry-anchor-protocol-adapter-2027-01-01` from current `work` head `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`.
+- Inspected current `guardian/authenticated_sqlite.py` anchor contract and historical PR #11 registry/CNG prototypes. Confirmed the old registry API is byte-CAS (`read_anchor` / `compare_and_swap`) while current Guardian requires typed `AnchorCheckpoint` operations; confirmed the old CNG signer is ECDSA and does not implement the current HMAC `GuardianIntegrityKeyProvider.get_key() -> bytes` contract.
+- Added `guardian/registry_anchor_adapter.py` and `tests/test_guardian_registry_anchor_adapter.py`. The adapter encodes a fixed-width versioned checkpoint, validates signed-64-bit counter bounds and SHA-256 digest format, advances exactly one counter, and uses exact-byte CAS to avoid overwriting concurrent writers.
+- Added `docs/GUARDIAN_REGISTRY_ANCHOR_ADAPTER_REVIEW_2027-01-01.md` documenting scope, invariants, tests and explicit production limitations.
+- Updated `NEXT_ACTIONS.md`, `PROJECT_STATUS.md` and `SESSION_LOG.md` for continuity.
+- No local tests were run. Hosted safety-core CI and full-history secret scan are pending for the branch's final documentation-updated head.
+- No Windows registry key was opened or modified; no DACL, service, key provider, or protected action was changed. This adapter is not wired into Guardian production startup. `main` and `work` were not modified.
