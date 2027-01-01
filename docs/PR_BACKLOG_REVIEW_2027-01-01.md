@@ -47,7 +47,7 @@ A clean successor was created from current `work`:
 - No local Job Object stage, service install, elevation, DACL change or protected operation is performed or authorized.
 - Windows 11 local acceptance remains NOT RUN; hosted Windows Server results are labelled HOSTED-WINDOWS-CI.
 
-The original PR #8 branch is retained. Close the stale PR only after PR #30's safety-core and secret-scan workflows pass.
+The original PR #8 was closed as superseded after PR #30's code/test snapshot passed 13/13 safety-core jobs and the latest-head full-history scan passed. Its source branch is retained. A documentation-only follow-up safety-core run [53119978636](https://github.com/thupra0/JARVIS/actions/runs/53119978636) remained queued at the time of this review; no source/test code changed after the passing snapshot.
 
 ## PR #11 — Guardian production-hardening prototypes
 
