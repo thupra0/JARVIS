@@ -390,16 +390,19 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                 canonical_action_digest="b" * 64,
             ),
         )
-        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=make_reconciliation_controller(self.repository))
-        action = journal.snapshot().pending_actions[0]
-
         class Approver:
             def authorize(self, challenge):
                 return HumanAuthorizationResult(
                     AuthorizationDecision.APPROVED, challenge.digest, "human-auth-tamper"
                 )
 
-        GuardianActionReconciler(journal=journal, authorizer=Approver()).reconcile(
+        controller = make_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=Approver()
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
+        action = journal.snapshot().pending_actions[0]
+
+        GuardianActionReconciler(journal=journal, authorizer=journal).reconcile(
             action_key=action.key,
             outcome=ActionOutcome.OUTCOME_UNKNOWN,
             reason_code="OWNER_REVIEWED_OUTCOME",
