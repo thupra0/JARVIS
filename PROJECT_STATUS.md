@@ -632,3 +632,8 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+
+## 2027-01-02 — Authenticated archival design proposal
+
+A design-only proposal for Issue #36 was added on branch `chatgpt/guardian-authenticated-archive-design-2027-01-02`: `docs/GUARDIAN_AUTHENTICATED_BOUNDED_ARCHIVAL_DESIGN_2027-01-02.md`. It specifies authenticated archive/checkpoint structure, unresolved-action preservation, anchor-first commit ordering, crash recovery, threat analysis and acceptance tests. It records an unresolved trade-off between bounded startup and verifying every historical archive byte before RUNNING. No code or runtime tests were added. Independent human review and an owner decision are required before implementation. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
