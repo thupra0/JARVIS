@@ -1,3 +1,16 @@
+## 2027-01-01 — GuardianController-owned durable reconciliation integration
+
+- PR #35 now routes the authenticated SQLite reconciliation journal through GuardianController. The adapter no longer receives or writes to the repository directly.
+- GuardianController reconstructs the bounded authenticated action-start/reconciliation history during startup, validates exact action identity relationships, and fails closed if the history is unavailable or inconsistent.
+- The append API serializes under the controller state lock, requires FROZEN and healthy storage, verifies the expected repository revision, journal sequence, exact prior action identity and challenge digest, and rejects duplicate approved dispositions.
+- The controller updates its cached persisted record and in-memory reconciliation history only after the authenticated repository CAS commit succeeds. Stale human prompts are rejected.
+- The administrative queue is reconstructed using durable unresolved-action IDs. Completed/aborted starts are not administratively pending; every start remains an operational blocker. Human disposition does not clear unresolved action IDs or establish termination evidence. OUTCOME_UNKNOWN remains pending.
+- Added hosted regression coverage for controller restart reconstruction, cached-revision synchronization, stale prompt rejection and completed-action classification.
+- Current code/test changes have triggered fresh hosted safety-core and full-history secret-scan workflows. Their final status must be checked before claiming verification. No local tests were run.
+- PR #35 remains draft. No merge to main, service installation/elevation, protected-action enablement or owner-machine security changes occurred. Guardian remains NOT PRODUCTION-READY.
+
+---
+
 ## 2027-01-01 — Reconciliation reference unknown-outcome hardening
 
 - Corrected the in-memory reconciliation reference so an approved `OUTCOME_UNKNOWN` disposition remains in `pending_actions` and cannot clear the recovery blocker. Duplicate dispositions are rejected with `ALREADY_DISPOSITIONED`; duplicate journal appends are also rejected.
