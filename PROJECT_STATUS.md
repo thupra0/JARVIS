@@ -1,3 +1,10 @@
+## 2027-01-01 — Reconciliation reference unknown-outcome hardening
+
+- Corrected the in-memory reconciliation reference so an approved `OUTCOME_UNKNOWN` disposition remains in `pending_actions` and cannot clear the recovery blocker. Duplicate dispositions are rejected with `ALREADY_DISPOSITIONED`; duplicate journal appends are also rejected.
+- Added regression coverage for unknown-outcome retention, duplicate disposition, observed terminal dispositions and concurrent reconciliation.
+- Source commit: `bf2174dc341da0e0d4fe515e6af6aae2be4b920613267347692ad9ec37a71ca3`; test commit: `4605acfe8d9710bad53f72f815899bd7eed8572774f5c6fb9c820af1bb908eeb`. Hosted CI/secret-scan runs were triggered and are pending final verification.
+- Scope remains a test-only in-memory reference. No durable audit events, atomic authenticated repository append, controller startup reconstruction, or trusted side-effect evidence were implemented. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+---
 ## 2027-01-01 — Guardian adversarial audit checkpoint
 
 - Bounded independent adversarial pass completed against the `work` branch. Exact code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779`; current documentation tip before audit update: `ebd86e3cbe44f87aa410c5af9d5315964cb1b84c6769d08c5f61d4529ee04e06`.
