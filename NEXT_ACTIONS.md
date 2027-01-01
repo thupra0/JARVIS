@@ -824,3 +824,6 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Document that this is a protocol adapter only, not a Windows registry backend or production anti-rollback implementation.
 - [ ] Port the HKLM backend separately, with verified exact ACE masks, a defined least-privilege mutex SDDL, retained/retryable native handles, durable flush/readback and Windows-specific tests.
 - [ ] Keep the adapter unwired until independent review, actual backend durability/ACL evidence, key custody and rollback acceptance are complete.
+
+- Hosted safety-core workflow [53133365193](https://github.com/thupra0/JARVIS/actions/runs/53133365193) passed 13/13 Windows jobs (Python 3.11–3.14, three repetitions each); inspected Python 3.12 run 1/3 passed 1,004 full-suite tests.
+- Full-history secret scan [53133365164](https://github.com/thupra0/JARVIS/actions/runs/53133365164) passed. These results apply to the code/test snapshot before this documentation-only update; rerun final-head checks after updating continuity docs.
