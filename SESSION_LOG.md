@@ -1364,3 +1364,14 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+## 2027-01-02 — Issue #36 authenticated bounded archival design
+
+- [x] Read current `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `NEXT_ACTIONS.md`, `OWNER_REVIEW.md`, `PROJECT_STATUS.md`, the authenticated SQLite implementation/tests and the existing TPM/key-custody design on `work` at base `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`.
+- [x] Created design-only proposal `docs/GUARDIAN_AUTHENTICATED_BOUNDED_ARCHIVAL_DESIGN_2027-01-02.md` on `chatgpt/guardian-authenticated-archive-design-2027-01-02`. It defines a versioned authenticated checkpoint, append-only archive segments, exact unresolved-action preservation, anchor-first pending/finalize ordering, a crash matrix, threat analysis and deterministic acceptance plan.
+- [x] Explicitly identified the bounded-startup versus full-archive-verification trade-off; no claim is made that both are solved. Full history is retained; no archive deletion or event truncation is proposed.
+- [ ] Independent human security review and owner decision on the archive verification trade-off before implementation.
+- [ ] Implement synthetic format/state-machine tests only after design review; production registries remain empty and protected actions disabled.
+- [ ] TPM inventory, TPM writes, key provisioning, service installation, elevation, DACL changes and owner-machine tests remain separately gated.
+- No implementation, runtime tests, TPM commands, service changes, owner-machine actions or protected operations were performed in this design-only slice.
