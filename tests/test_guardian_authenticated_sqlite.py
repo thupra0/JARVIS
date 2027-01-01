@@ -262,6 +262,102 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             frozenset({f"{action.action_epoch}:{action.request_id}"}),
         )
 
+    def test_completed_start_is_not_admin_pending_but_remains_operational_blocker(self):
+        current = self.initialize()
+        request_id = "durable-completed-1"
+        action_epoch = current.epoch
+        started = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=current.epoch, state=current.state,
+                request_id=request_id, operation_id="files.read",
+                action_epoch=action_epoch, runtime_id=current.runtime_id,
+                canonical_action_digest="d" * 64,
+            ),
+        )
+        completed = PersistedGuardianState(
+            state=started.state, epoch=started.epoch,
+            revision=started.revision + 1, runtime_id=started.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=started.revision,
+            new_state=completed,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_COMPLETED,
+                epoch=completed.epoch, state=completed.state,
+                request_id=request_id, operation_id="files.read",
+                action_epoch=action_epoch, runtime_id=started.runtime_id,
+                canonical_action_digest="d" * 64,
+            ),
+        )
+        controller = make_reconciliation_controller(self.repository)
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
+        snapshot = journal.snapshot()
+        self.assertEqual(snapshot.pending_actions, ())
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset(),
+        )
+
+    def test_stale_human_prompt_cannot_commit_after_controller_revision_changes(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=current.epoch, state=current.state,
+                request_id="durable-stale-prompt", operation_id="files.read",
+                action_epoch=current.epoch, runtime_id=current.runtime_id,
+                canonical_action_digest="e" * 64,
+            ),
+        )
+        controller = make_reconciliation_controller(self.repository)
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
+        action = journal.snapshot().pending_actions[0]
+
+        class RevisionChangingApprover:
+            def authorize(self, challenge):
+                result = controller.record_action_denial(
+                    request_id="concurrent-controller-write",
+                    reason_code="TEST_CONCURRENT_REVISION",
+                )
+                if not result.applied:
+                    raise RuntimeError("controller revision update failed")
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "human-auth-stale",
+                )
+
+        reconciler = GuardianActionReconciler(
+            journal=journal, authorizer=RevisionChangingApprover()
+        )
+        result = reconciler.reconcile(
+            action_key=action.key,
+            outcome=ActionOutcome.OBSERVED_FAILED,
+            reason_code="OWNER_REVIEWED_OUTCOME",
+        )
+        self.assertEqual(result.code.value, "STALE_SNAPSHOT")
+        after = journal.snapshot()
+        self.assertEqual(after.pending_actions, (action,))
+        self.assertFalse(any(
+            event.event_type.value == "ACTION_RECONCILED"
+            for event in after.events
+        ))
+        self.assertEqual(controller.snapshot().revision, self.repository.load_state().revision)
+
     def test_durable_reconciliation_challenge_digest_is_authenticated(self):
         current = self.initialize()
         started = PersistedGuardianState(
