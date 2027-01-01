@@ -53,7 +53,7 @@ These tests use fake registry/mutex APIs. They do not create or modify a real re
 
 ## Explicit production limitations
 
-The backend is not production-wired. The security-descriptor inspector is injected and must itself be implemented/reviewed against native Windows security descriptor APIs; the current `work` branch does not yet provide that complete registry/mutex descriptor inspector. The HKLM key, owner, DACL, service SID, maintenance SID and random mutex value must be provisioned by a separately reviewed installer/maintenance flow. No such installer exists in this slice.
+The backend is not production-wired. A strict `WindowsSecurityDescriptorInspector` now parses self-relative Windows descriptors, rejects null/defaulted DACLs and owners, rejects deny/inherited/unsupported ACEs, extracts exact allow masks and checks duplicate principals. The backend uses this native inspector by default on Windows, while tests may inject a fake inspector. Its native parser has Windows-only tests that build synthetic descriptors; these are not registry provisioning tests. The HKLM key, owner, DACL, service SID, maintenance SID and random mutex value must be provisioned by a separately reviewed installer/maintenance flow. No such installer exists in this slice.
 
 The backend's use of `RegFlushKey` plus readback is a necessary durability measure, not proof against all storage rollback, power-loss or firmware/TPM failure scenarios. The TPM-backed anchor/key-custody design and acceptance gates remain separate and unresolved. Registry ACL correctness and actual service identity access have not been tested on the owner's Windows 11 machine.
 
@@ -63,4 +63,4 @@ No service installation, elevation, registry/DACL change, TPM operation, protect
 
 ## Validation status
 
-Hosted Windows safety-core CI and full-history secret scanning are running for the current code/test snapshot. No local tests or native Windows registry tests were run.
+Full-history secret scan [53136250421](https://github.com/thupra0/JARVIS/actions/runs/53136250421) passed on code/test head `ce31ef312a6f894717d7f25be9c2b7f05115538869058e260da8090d6ac53389`. Hosted Windows safety-core CI [53136250397](https://github.com/thupra0/JARVIS/actions/runs/53136250397) is pending at the time of this update. No local tests were run. The two native descriptor-parser tests run only on hosted Windows CI; no native HKLM key, mutex or installed service was exercised.
