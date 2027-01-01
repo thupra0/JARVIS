@@ -167,9 +167,7 @@ class WindowsRegistryAnchorStore:
         expected_owners: set[str],
     ) -> None:
         try:
-            owner_sid, allowed_sids, protected, ace_count, ace_masks = self._inspect(
-                descriptor
-            )
+            owner_sid, ace_masks, protected, ace_count = self._inspect(descriptor)
         except Exception as exc:
             raise WindowsRegistryAnchorError(error_code) from exc
         expected = {self._service_sid, self._maintenance_sid}
@@ -177,10 +175,6 @@ class WindowsRegistryAnchorStore:
         if (
             type(owner_sid) is not str
             or owner_sid not in expected_owners
-            or type(allowed_sids) is not tuple
-            or len(allowed_sids) != 2
-            or any(type(sid) is not str for sid in allowed_sids)
-            or set(allowed_sids) != expected
             or type(protected) is not bool
             or protected is not True
             or type(ace_count) is not int
