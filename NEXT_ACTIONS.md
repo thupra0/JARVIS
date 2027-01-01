@@ -824,3 +824,5 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+- CI follow-up: the first Gitleaks run exposed one known historical test-fixture false positive at `tests/test_guardian_authenticated_sqlite.py:228` (commit `cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65`). The exact source line was inspected and contains test setup, not a credential. Added only that exact fingerprint to `.gitleaksignore`; the subsequent full-history scan passed (run 53201379854).
