@@ -636,3 +636,5 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 ## 2027-01-01 — Reconciliation reference audit binding
 
 A small successor PR adds challenge-digest binding to approved and denied events in the standalone in-memory reconciliation reference. It records exactly which action/outcome/reason/revision was shown to the human, rejects malformed/missing digests, and keeps the original start event intact. This does not add durable storage, GuardianController integration or recovery authority. `OUTCOME_UNKNOWN` remains an operational blocker.
+
+The challenge-binding reference change now also tests that `ACTION_STARTED` rejects reconciliation-only challenge metadata. Approved and denied events retain the exact challenge digest; all changes remain in-memory reference-only.
