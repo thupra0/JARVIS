@@ -2,6 +2,7 @@
 
 - Checked final verification for the previous docs-only head `3f417df`: hosted safety-core run `53169261302` and full-history secret scan `53169261297` completed successfully.
 - Implemented a GuardianController-owned reconciliation state/append API. It serializes under the controller lock, checks FROZEN state, storage health, expected repository revision, journal event sequence, exact immutable action identity, challenge digest and duplicate approved dispositions.
+- GuardianController invokes its configured reconciliation-authenticator port itself and issues a single in-memory one-use receipt bound to the exact challenge, decision and authorization ID. The adapter delegates to the controller; a caller-supplied approver cannot forge the receipt. Missing Guardian-owned authentication leaves reconciliation unavailable.
 - Startup now reads and validates the bounded authenticated action-start/reconciliation history. Invalid or unavailable authenticated history leaves the controller fail-closed.
 - The durable journal adapter now accepts a controller and has no direct repository commit path. The controller's cached record/history advances only after successful authenticated repository CAS.
 - Fixed journal event sequence semantics: event sequence counts reconciliation journal events, while the challenge binds the separate Guardian repository revision.
