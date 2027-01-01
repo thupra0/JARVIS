@@ -11,6 +11,10 @@ from guardian.authenticated_sqlite import (
     restore_authenticated_backup,
 )
 from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+from guardian.action_reconciliation import (
+    ActionOutcome, AuthorizationDecision, AuthenticatedSQLiteActionReconciliationJournal,
+    GuardianActionReconciler, HumanAuthorizationResult,
+)
 from guardian.state import GuardianState
 from guardian.sqlite_repository import SQLiteGuardianRepository
 
@@ -121,6 +125,115 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertEqual(self.anchor.checkpoint.counter, 1)
         self.assertEqual(self.repository.load_state(), updated)
         self.assertEqual(self.repository.verify_integrity(), updated)
+
+
+    def test_durable_reconciliation_survives_restart_and_never_clears_operational_blocker(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=current.epoch,
+                state=current.state,
+                request_id="durable-reconcile-1",
+                operation_id="files.read",
+                action_epoch=current.epoch,
+                runtime_id=current.runtime_id,
+                canonical_action_digest="a" * 64,
+            ),
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(repository=self.repository)
+        before = journal.snapshot()
+        self.assertEqual(len(before.pending_actions), 1)
+        action = before.pending_actions[0]
+
+        class Approver:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "human-auth-durable-1",
+                )
+
+        reconciler = GuardianActionReconciler(journal=journal, authorizer=Approver())
+        result = reconciler.reconcile(
+            action_key=action.key,
+            outcome=ActionOutcome.OBSERVED_SUCCEEDED,
+            reason_code="OWNER_REVIEWED_OUTCOME",
+        )
+        self.assertEqual(result.code.value, "RECONCILED")
+        after = journal.snapshot()
+        self.assertEqual(after.pending_actions, ())
+        self.assertEqual(after.operational_blockers, (action,))
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({f"{action.action_epoch}:{action.request_id}"}),
+        )
+        disposition = after.events[-1]
+        self.assertEqual(disposition.challenge_digest, reconciler._journal.snapshot().events[-1].challenge_digest)
+        self.assertEqual(disposition.outcome, ActionOutcome.OBSERVED_SUCCEEDED)
+
+        reopened = AuthenticatedSQLiteGuardianRepository(
+            self.database,
+            key_provider=self.key_provider,
+            monotonic_anchor=self.anchor,
+        )
+        recovered = AuthenticatedSQLiteActionReconciliationJournal(repository=reopened).snapshot()
+        self.assertEqual(recovered.pending_actions, ())
+        self.assertEqual(recovered.operational_blockers, (action,))
+        self.assertEqual(recovered.events[-1].challenge_digest, disposition.challenge_digest)
+        self.assertEqual(reopened.verify_integrity(), reopened.load_state())
+
+    def test_durable_reconciliation_challenge_digest_is_authenticated(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=current.epoch,
+                state=current.state,
+                request_id="durable-reconcile-tamper",
+                operation_id="files.read",
+                action_epoch=current.epoch,
+                runtime_id=current.runtime_id,
+                canonical_action_digest="b" * 64,
+            ),
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(repository=self.repository)
+        action = journal.snapshot().pending_actions[0]
+
+        class Approver:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED, challenge.digest, "human-auth-tamper"
+                )
+
+        GuardianActionReconciler(journal=journal, authorizer=Approver()).reconcile(
+            action_key=action.key,
+            outcome=ActionOutcome.OUTCOME_UNKNOWN,
+            reason_code="OWNER_REVIEWED_OUTCOME",
+        )
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute(
+                "UPDATE guardian_audit SET challenge_digest = ? WHERE event_type = ?",
+                ("0" * 64, AuditEventType.ACTION_RECONCILIATION_APPROVED.value),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        with self.assertRaisesRegex(ValueError, "audit-chain authentication failed"):
+            self.repository.read_action_reconciliation_events()
 
     def test_state_tampering_is_rejected(self):
         self.initialize()
