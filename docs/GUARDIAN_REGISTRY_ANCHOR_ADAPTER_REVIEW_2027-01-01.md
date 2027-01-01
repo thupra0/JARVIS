@@ -69,3 +69,10 @@ Hosted Windows safety-core workflow [53136376451](https://github.com/thupra0/JAR
 ## Limited-access mutex handle correction
 
 The native adapter now uses `CreateMutexExW` with `MUTEX_ACCESS_REQUIRED` as `dwDesiredAccess` for both creation and opening. This avoids the previous CreateMutexW/full-access-handle then OpenMutexW/close downgrade sequence, which could leak a full-access handle if the close failed. A hosted-Windows native test creates a Local mutex with synthetic SIDs, inspects the resulting protected DACL and exercises wait/release through the limited-access handle. This still does not validate the actual service token's default owner or provisioned machine-wide mutex.
+
+
+## Limited-access handle verification
+
+The hosted native mutex test additionally reapplies the same descriptor with `SetKernelObjectSecurity` through the returned handle and asserts `ERROR_ACCESS_DENIED`. This verifies that the `CreateMutexExW` handle does not have `WRITE_DAC`, while the existing test confirms it can read the descriptor, wait and release. The test uses a disposable Local mutex and synthetic SIDs only.
+
+Final code/test head `06b0285645cee52e5a7120aba050284edb02589cd2ef94ca20d1ed6e1d4c954c` passed hosted Windows safety-core run [53138597337](https://github.com/thupra0/JARVIS/actions/runs/53138597337), 13/13 jobs. Inspected Python 3.13 run 1/3 passed 1,031 full-suite tests. Full-history secret scan [53138597340](https://github.com/thupra0/JARVIS/actions/runs/53138597340) passed.
