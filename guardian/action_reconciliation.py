@@ -251,6 +251,11 @@ class AuthenticatedSQLiteActionReconciliationJournal:
             JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
         ):
             raise ValueError("Guardian action starts are recorded only by the controller")
+        expected_challenge = ReconciliationChallenge(
+            event.action, event.outcome, event.reason_code, expected_revision
+        )
+        if event.challenge_digest != expected_challenge.digest:
+            raise ValueError("reconciliation event challenge digest does not match the exact current challenge")
         with self._lock:
             current = self._repository.load_state()
             if type(current) is not PersistedGuardianState or current.revision != expected_revision:
@@ -418,7 +423,7 @@ class GuardianActionReconciler:
                 return ReconciliationResult(ReconciliationResultCode.STALE_SNAPSHOT, action_key, current.revision if type(current) is JournalSnapshot else snap.revision)
             if auth.decision is AuthorizationDecision.DENIED:
                 event = JournalEvent(snap.revision + 1, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
-                    action, outcome, "HUMAN_AUTHORIZATION_DENIED", challenge_digest=challenge.digest)
+                    action, outcome, reason_code, challenge_digest=challenge.digest)
                 revision = self._journal.append(expected_revision=snap.revision, event=event)
                 return ReconciliationResult(ReconciliationResultCode.AUTHORIZATION_DENIED, action_key, revision)
             if auth.challenge_digest != challenge.digest:
