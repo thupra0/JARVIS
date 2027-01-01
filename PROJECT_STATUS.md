@@ -632,3 +632,8 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+
+## 2027-01-01 — Administrative disposition cannot clear operational blockers
+
+The reconciliation reference snapshot now distinguishes actions awaiting human disposition from actions still blocking operational recovery. Human-reported OBSERVED_SUCCEEDED/OBSERVED_FAILED outcomes can close only the administrative queue; every ACTION_STARTED remains an operational blocker because this reference journal has no independent trusted termination-evidence event. OUTCOME_UNKNOWN remains pending. Added regression assertions for both observed outcomes. This is a policy/test slice only: durable human disposition persistence, authenticated audit-chain integration, GuardianController wiring and startup reconstruction remain open. No action retry/replay or protected operation was added.
