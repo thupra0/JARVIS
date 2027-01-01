@@ -76,3 +76,12 @@ PR [#29](https://github.com/thupra0/JARVIS/pull/29) remains a draft against `wor
 - PR #29 remains draft and unmerged.
 - No local Windows acceptance, service installation, elevation, registry/DACL change, key provisioning or protected action occurred.
 - Guardian remains **NOT PRODUCTION-READY**. Protected actions remain disabled.
+
+## Post-review disposition — 2027-01-01
+
+- PR #30 was reviewed at head `db2ffe3b15becd3e87dd9f8334032266b467236affbc66cd7f7ef0224528bdeb` and squash-merged into `work` as `f06ae1f9141848b7e54be87f42bf65857f3c806ba55fe2da5b240d49ed396822`.
+- Post-merge safety-core run [53129058912](https://github.com/thupra0/JARVIS/actions/runs/53129058912) passed 13/13 jobs; full-history scan [53129058743](https://github.com/thupra0/JARVIS/actions/runs/53129058743) passed.
+- PR #29 remains a draft pending independent human review of its security-boundary change. ChatGPT's supplemental review is not independent approval. Hosted tests do not establish Windows 11 local acceptance or a real Session 0-to-interactive broker.
+- Current `main` remains unchanged. Work/main are diverged (2,514 ahead / 22 behind at the post-merge comparison); no main integration was attempted.
+- The open PR queue now contains only PR #29. Historical PR #11 remains closed/deferred; issue #31 tracks successor work. Its native CNG/registry-anchor files are absent from current `work`, so they require a reviewed port, not a blind cherry-pick.
+
