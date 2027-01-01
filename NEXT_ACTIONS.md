@@ -821,3 +821,5 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Reject missing/malformed challenge digests and prevent start events from carrying reconciliation fields.
 - [x] Add tests for approved/denied digest binding and invalid event construction.
 - [ ] Durable typed audit events, authenticated SQLite atomic append, startup reconstruction and controller integration remain separate work; no recovery blocker is cleared by this reference change.
+
+- [x] Add regression coverage proving `ACTION_STARTED` rejects challenge-digest metadata.
