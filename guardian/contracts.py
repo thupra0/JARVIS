@@ -190,8 +190,10 @@ class AuditEvent:
             AuditEventType.ACTION_ABORT_REQUESTED,
             AuditEventType.ACTION_ABORTED,
             AuditEventType.ACTION_COMPLETED,
+            AuditEventType.ACTION_RECONCILIATION_APPROVED,
+            AuditEventType.ACTION_RECONCILIATION_DENIED,
         ):
-            raise ValueError("action_epoch is only valid on action lifecycle events")
+            raise ValueError("action_epoch is only valid on action lifecycle/reconciliation events")
 
         reconciliation_types = (
             AuditEventType.ACTION_RECONCILIATION_APPROVED,
