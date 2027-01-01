@@ -639,4 +639,4 @@ A small successor slice is being developed on `chatgpt/registry-anchor-protocol-
 
 This is not the Windows HKLM backend, does not verify registry/mutex ACLs, does not prove durable flush/readback or anti-rollback, and is not wired into Guardian. The historical CNG signer remains incompatible with the current HMAC key-provider contract. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
-- Hosted safety-core CI for the registry-anchor protocol adapter code/test snapshot passed 13/13 jobs (Python 3.11–3.14, three repetitions each); one inspected Python 3.12 run passed 1,004 full-suite tests. Full-history secret scan passed. The continuity-doc update will require final-head verification.
+- Hosted safety-core CI for the registry-anchor protocol adapter code/test snapshot passed 13/13 jobs (Python 3.11–3.14, three repetitions each); one inspected Python 3.12 run passed 1,004 full-suite tests. Full-history secret scan passed. The three commits after the verified code/test snapshot modify only continuity documentation; no code or test files changed. CI evidence applies to the unchanged source/test tree.
