@@ -129,8 +129,8 @@ class AuditEvent:
     # Original action epoch survives a later FREEZE/DISENGAGE epoch change.
     # The event's own epoch always remains the committed Guardian state epoch.
     action_epoch: int | None = None
-    # Identity of the exact action at its start boundary, kept so that a later
-    # human reconciliation can name it. Both are None on rows that predate it.
+    # Exact action identity is carried across start and terminal lifecycle
+    # events. Both are None on legacy rows that predate identity binding.
     runtime_id: str | None = None
     canonical_action_digest: str | None = None
 
