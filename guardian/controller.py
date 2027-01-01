@@ -157,6 +157,10 @@ class GuardianController:
         # Durable ACTION_START_REQUESTED records survive a Guardian crash. They
         # must not disappear merely because the in-memory registry restarted.
         self._unresolved_action_ids: set[str] = set()
+        # Authenticated action-start/disposition history is reconstructed before
+        # startup state recovery and then advanced only by this controller lock.
+        self._action_reconciliation_history: tuple[AuditEvent, ...] = ()
+        self._action_reconciliation_history_available = False
 
         self._record: PersistedGuardianState | None = None
         self._state = GuardianState.FROZEN
@@ -183,6 +187,43 @@ class GuardianController:
                 ):
                     raise ValueError("repository returned invalid unresolved action history")
                 self._unresolved_action_ids = set(unresolved)
+            if getattr(repository, "_supports_authenticated_schema", False) is True:
+                history_reader = getattr(repository, "read_action_reconciliation_events", None)
+                if not callable(history_reader):
+                    raise ValueError("authenticated repository must expose reconciliation history")
+                history = history_reader(limit=8192)
+                if type(history) is not tuple or len(history) > 8192:
+                    raise ValueError("repository returned invalid reconciliation history")
+                from guardian.action_reconciliation import StartedAction
+                starts = {}
+                approved = set()
+                for item in history:
+                    if type(item) is not AuditEvent or item.event_type not in (
+                        AuditEventType.ACTION_START_REQUESTED,
+                        AuditEventType.ACTION_RECONCILIATION_APPROVED,
+                        AuditEventType.ACTION_RECONCILIATION_DENIED,
+                    ):
+                        raise ValueError("repository returned an invalid reconciliation audit event")
+                    action = StartedAction(
+                        runtime_id=item.runtime_id,
+                        request_id=item.request_id,
+                        operation_id=item.operation_id,
+                        action_epoch=item.action_epoch,
+                        canonical_action_digest=item.canonical_action_digest,
+                    )
+                    if item.event_type is AuditEventType.ACTION_START_REQUESTED:
+                        if action.key in starts:
+                            raise ValueError("duplicate immutable action start identity")
+                        starts[action.key] = action
+                    else:
+                        if starts.get(action.key) != action:
+                            raise ValueError("reconciliation audit event lacks an exact prior action start")
+                        if item.event_type is AuditEventType.ACTION_RECONCILIATION_APPROVED:
+                            if action.key in approved:
+                                raise ValueError("duplicate approved action disposition")
+                            approved.add(action.key)
+                self._action_reconciliation_history = history
+                self._action_reconciliation_history_available = True
             self._record = record
             self._runtime_id = record.runtime_id
 
@@ -231,6 +272,102 @@ class GuardianController:
             self._storage_healthy = False
             self._startup_recovery_required = True
             self._startup_reason = "STATE_UNAVAILABLE_FAIL_CLOSED"
+
+    def action_reconciliation_state(self) -> tuple[int, tuple[AuditEvent, ...]]:
+        """Return the controller-owned revision and reconstructed audit history."""
+        with self._lock:
+            if (
+                not self._action_reconciliation_history_available
+                or self._record is None
+                or not self._storage_healthy
+            ):
+                raise RuntimeError("authenticated reconciliation history is unavailable")
+            return self._record.revision, self._action_reconciliation_history
+
+    def append_action_reconciliation_event(self, *, expected_revision: int, event) -> int:
+        """Append one human disposition under the controller's state/revision lock.
+
+        This records administrative review only. It never removes an unresolved
+        action ID, creates termination evidence, retries work, or opens the gate.
+        """
+        from guardian.action_reconciliation import (
+            ActionOutcome,
+            JournalEvent,
+            JournalEventType,
+            ReconciliationChallenge,
+            StartedAction,
+        )
+
+        if type(expected_revision) is not int or type(event) is not JournalEvent:
+            raise TypeError("invalid action reconciliation append")
+        if event.event_type not in (
+            JournalEventType.ACTION_RECONCILED,
+            JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
+        ):
+            raise ValueError("only human reconciliation dispositions may be appended")
+        if type(event.outcome) is not ActionOutcome:
+            raise TypeError("reconciliation outcome is invalid")
+
+        with self._lock:
+            if (
+                not self._action_reconciliation_history_available
+                or self._record is None
+                or not self._storage_healthy
+                or self._state is not GuardianState.FROZEN
+            ):
+                raise RuntimeError("Guardian is not available for fail-closed reconciliation")
+            if self._record.revision != expected_revision:
+                raise RuntimeError("Guardian revision changed during human authorization")
+            if event.sequence != len(self._action_reconciliation_history) + 1:
+                raise RuntimeError("reconciliation journal sequence changed")
+
+            starts = {}
+            already_approved = set()
+            for item in self._action_reconciliation_history:
+                action = StartedAction(
+                    runtime_id=item.runtime_id,
+                    request_id=item.request_id,
+                    operation_id=item.operation_id,
+                    action_epoch=item.action_epoch,
+                    canonical_action_digest=item.canonical_action_digest,
+                )
+                if item.event_type is AuditEventType.ACTION_START_REQUESTED:
+                    starts[action.key] = action
+                elif item.event_type is AuditEventType.ACTION_RECONCILIATION_APPROVED:
+                    already_approved.add(action.key)
+            if starts.get(event.action.key) != event.action:
+                raise RuntimeError("reconciliation does not identify an exact durable action start")
+            if event.event_type is JournalEventType.ACTION_RECONCILED and event.action.key in already_approved:
+                raise RuntimeError("action already has an approved human disposition")
+
+            challenge = ReconciliationChallenge(
+                event.action, event.outcome, event.reason_code, expected_revision
+            )
+            if event.challenge_digest != challenge.digest:
+                raise ValueError("reconciliation challenge digest is stale or mismatched")
+
+            audit_type = (
+                AuditEventType.ACTION_RECONCILIATION_APPROVED
+                if event.event_type is JournalEventType.ACTION_RECONCILED
+                else AuditEventType.ACTION_RECONCILIATION_DENIED
+            )
+            if not self._commit_record(
+                next_state=self._state,
+                next_epoch=self._epoch,
+                event_type=audit_type,
+                request_id=event.action.request_id,
+                operation_id=event.action.operation_id,
+                reason_code=event.reason_code,
+                action_epoch=event.action.action_epoch,
+                runtime_id=event.action.runtime_id,
+                canonical_action_digest=event.action.canonical_action_digest,
+                challenge_digest=event.challenge_digest,
+                reconciliation_outcome=event.outcome.value,
+                authorization_id=event.authorization_id,
+            ):
+                raise RuntimeError("Guardian could not durably append reconciliation")
+            assert self._record is not None
+            return self._record.revision
 
     @property
     def action_authorization_policy(self) -> ActionAuthorizationPolicy | None:
@@ -1835,6 +1972,9 @@ class GuardianController:
         next_runtime_id: str | None = None,
         runtime_id: str | None = None,
         canonical_action_digest: str | None = None,
+        challenge_digest: str | None = None,
+        reconciliation_outcome: str | None = None,
+        authorization_id: str | None = None,
     ) -> bool:
         if self._record is None or not self._storage_healthy:
             if fail_closed_state is not None:
@@ -1865,7 +2005,20 @@ class GuardianController:
                 action_epoch=action_epoch,
                 runtime_id=runtime_id,
                 canonical_action_digest=canonical_action_digest,
+                challenge_digest=challenge_digest,
+                reconciliation_outcome=reconciliation_outcome,
+                authorization_id=authorization_id,
             )
+            if (
+                self._action_reconciliation_history_available
+                and event_type in (
+                    AuditEventType.ACTION_START_REQUESTED,
+                    AuditEventType.ACTION_RECONCILIATION_APPROVED,
+                    AuditEventType.ACTION_RECONCILIATION_DENIED,
+                )
+                and len(self._action_reconciliation_history) >= 8192
+            ):
+                raise ValueError("Guardian action reconciliation history exceeds its safety limit")
         except Exception:
             # Exhausted epoch/revision counters must fail closed without leaving
             # an out-of-range in-memory epoch that makes snapshots unusable.
@@ -1894,4 +2047,13 @@ class GuardianController:
         self._state = saved.state
         self._epoch = saved.epoch
         self._runtime_id = saved.runtime_id
+        if (
+            self._action_reconciliation_history_available
+            and event_type in (
+                AuditEventType.ACTION_START_REQUESTED,
+                AuditEventType.ACTION_RECONCILIATION_APPROVED,
+                AuditEventType.ACTION_RECONCILIATION_DENIED,
+            )
+        ):
+            self._action_reconciliation_history += (event,)
         return True
