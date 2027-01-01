@@ -347,3 +347,8 @@ These are real-world identity, external permission, machine access, or privilege
 TPM clear, replacement, firmware identity change, missing key or missing/mismatched counter means the prior trust domain cannot be silently restored. Preserve the old database/backups as evidence, keep Guardian unavailable/action-disabled, and require a separately reviewed owner-authenticated recovery or new trust-domain ceremony. The DISENGAGED master recovery password is not a storage-key or anti-rollback recovery key.
 
 **No approval is inferred** from the 2026-12-31 autonomous engineering delegation. The owner retains final authority over native machine tests and production provisioning.
+
+
+## Durable reconciliation persistence review gate — 2027-01-01
+
+The authenticated SQLite journal adapter added on the current draft branch is a persistence candidate only. It advances the repository revision directly; it is **not approved for live GuardianController use** because that controller caches its persisted revision. Before any runtime integration, implement a GuardianController-owned API that serializes reconciliation commits under the controller lock, updates the controller's cached record atomically, and reconstructs the administrative reconciliation queue at startup. This does not change the existing requirement for independent trusted termination evidence before an operational blocker can ever be cleared.
