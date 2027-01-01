@@ -10,7 +10,18 @@ from guardian.authenticated_sqlite import (
     create_authenticated_backup,
     restore_authenticated_backup,
 )
-from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+from guardian.contracts import (
+    ActionCompletionDecision,
+    ActionRequest,
+    ActionStartDecision,
+    AuditEvent,
+    AuditEventType,
+    AuthenticatedExecutorConnection,
+    AuthorizationDecision as GuardianAuthorizationDecision,
+    FreezeNotificationDecision,
+    PersistedGuardianState,
+    ResumeNotificationDecision,
+)
 from guardian.controller import GuardianController
 from guardian.action_reconciliation import (
     ActionOutcome, AuthorizationDecision, AuthenticatedSQLiteActionReconciliationJournal,
@@ -91,6 +102,53 @@ def make_reconciliation_controller(repository, action_reconciliation_authorizer=
     )
 
 
+def make_live_reconciliation_controller(repository, action_reconciliation_authorizer):
+    """Build a synthetic running Executor boundary for live reconciliation tests."""
+    class ActionRegistry:
+        def __init__(self):
+            self.in_flight = set()
+            self.next_start_decision = ActionStartDecision.STARTED
+
+        def in_flight_action_ids(self):
+            return frozenset(self.in_flight)
+
+        def start_authorized_action(self, *, request, **kwargs):
+            decision = self.next_start_decision
+            if decision is ActionStartDecision.STARTED:
+                self.in_flight.add(request.request_id)
+            return decision
+
+        def complete_authorized_action(self, *, request, **kwargs):
+            self.in_flight.discard(request.request_id)
+            return ActionCompletionDecision.COMPLETED
+
+    class Coordinator:
+        def notify_frozen(self, snapshot):
+            return FreezeNotificationDecision.DELIVERED
+
+        def notify_resumed(self, snapshot):
+            return ResumeNotificationDecision.DELIVERED
+
+    class ResumeAuthorizer:
+        def verify_resume(self, snapshot, *, recovery_required):
+            return GuardianAuthorizationDecision.APPROVED
+
+    registry = ActionRegistry()
+    coordinator = Coordinator()
+    controller = GuardianController(
+        repository=repository,
+        authorization=ResumeAuthorizer(),
+        action_registry=registry,
+        shutdown_evidence=object(),
+        shutdown_coordinator=object(),
+        freeze_coordinator=coordinator,
+        resume_coordinator=coordinator,
+        max_queued_actions=0,
+        action_reconciliation_authorizer=action_reconciliation_authorizer,
+    )
+    return controller, registry
+
+
 class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -141,6 +199,157 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertEqual(self.anchor.checkpoint.counter, 1)
         self.assertEqual(self.repository.load_state(), updated)
         self.assertEqual(self.repository.verify_integrity(), updated)
+
+
+    def test_live_action_is_visible_and_reconcilable_before_restart(self):
+        self.initialize()
+
+        class Approver:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "human-auth-live-1",
+                )
+
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, Approver()
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-reconcile-1",
+            operation_id="files.read",
+            canonical_action_digest="d" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-connection",
+        )
+        started = controller.start_authorized_action(
+            executor=executor,
+            request=request,
+            state_epoch=before.epoch,
+        )
+        self.assertTrue(started.applied, started.reason_code)
+        self.assertTrue(controller.freeze().applied)
+
+        journal = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        )
+        before_reconciliation = journal.snapshot()
+        self.assertEqual(len(before_reconciliation.pending_actions), 1)
+        action = before_reconciliation.pending_actions[0]
+        self.assertEqual(action.request_id, request.request_id)
+        self.assertEqual(action.action_epoch, before.epoch)
+
+        result = GuardianActionReconciler(
+            journal=journal, authorizer=journal
+        ).reconcile(
+            action_key=action.key,
+            outcome=ActionOutcome.OBSERVED_SUCCEEDED,
+            reason_code="OWNER_REVIEWED_OUTCOME",
+        )
+        self.assertEqual(result.code.value, "RECONCILED")
+        after = journal.snapshot()
+        self.assertEqual(after.pending_actions, ())
+        self.assertEqual(after.operational_blockers, (action,))
+        self.assertIn(
+            f"{action.action_epoch}:{action.request_id}",
+            controller.action_reconciliation_state()[2],
+        )
+        # An administrative disposition does not clear the live recovery blocker.
+        self.assertTrue(controller.recovery_pending_action_ids)
+
+    def test_live_trusted_completion_removes_exact_reconciliation_pending_key(self):
+        self.initialize()
+
+        class Approver:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "human-auth-live-complete",
+                )
+
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, Approver()
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-complete-1",
+            operation_id="files.read",
+            canonical_action_digest="e" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-completion-connection",
+        )
+        started = controller.start_authorized_action(
+            executor=executor,
+            request=request,
+            state_epoch=before.epoch,
+        )
+        self.assertTrue(started.applied, started.reason_code)
+        completed = controller.complete_authorized_action(
+            executor=executor,
+            request=request,
+            state_epoch=before.epoch,
+            runtime_id=before.runtime_id,
+        )
+        self.assertTrue(completed.applied, completed.reason_code)
+        self.assertNotIn(
+            f"{before.epoch}:{request.request_id}",
+            controller.action_reconciliation_state()[2],
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        )
+        self.assertEqual(journal.snapshot().pending_actions, ())
+
+
+    def test_live_start_rejected_before_side_effect_clears_exact_pending_key(self):
+        self.initialize()
+
+        class Approver:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "human-auth-live-abort",
+                )
+
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, Approver()
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-abort-1",
+            operation_id="files.read",
+            canonical_action_digest="f" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-abort-connection",
+        )
+        registry.next_start_decision = ActionStartDecision.NOT_FOUND
+        result = controller.start_authorized_action(
+            executor=executor,
+            request=request,
+            state_epoch=before.epoch,
+        )
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "ACTION_RESERVATION_NOT_FOUND")
+        self.assertNotIn(
+            f"{before.epoch}:{request.request_id}",
+            controller.action_reconciliation_state()[2],
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        )
+        self.assertEqual(journal.snapshot().pending_actions, ())
 
 
     def test_durable_reconciliation_survives_restart_and_never_clears_operational_blocker(self):

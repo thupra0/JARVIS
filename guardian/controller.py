@@ -162,6 +162,10 @@ class GuardianController:
         # Durable ACTION_START_REQUESTED records survive a Guardian crash. They
         # must not disappear merely because the in-memory registry restarted.
         self._unresolved_action_ids: set[str] = set()
+        # Exact epoch/request keys are kept separately for reconciliation. The
+        # recovery set above also serves the live Executor registry and retains
+        # its historical request-ID representation; it is not a reconciliation key.
+        self._reconciliation_pending_action_ids: set[str] = set()
         # Authenticated action-start/disposition history is reconstructed before
         # startup state recovery and then advanced only by this controller lock.
         self._action_reconciliation_history: tuple[AuditEvent, ...] = ()
@@ -192,6 +196,7 @@ class GuardianController:
                 ):
                     raise ValueError("repository returned invalid unresolved action history")
                 self._unresolved_action_ids = set(unresolved)
+                self._reconciliation_pending_action_ids = set(unresolved)
             if getattr(repository, "_supports_authenticated_schema", False) is True:
                 history_reader = getattr(repository, "read_action_reconciliation_events", None)
                 if not callable(history_reader):
@@ -271,6 +276,7 @@ class GuardianController:
             # No absent/corrupt/ambiguous state is converted into RUNNING.
             self._record = None
             self._unresolved_action_ids.clear()
+            self._reconciliation_pending_action_ids.clear()
             self._runtime_id = None
             self._state = GuardianState.FROZEN
             self._epoch = 0
@@ -278,8 +284,10 @@ class GuardianController:
             self._startup_recovery_required = True
             self._startup_reason = "STATE_UNAVAILABLE_FAIL_CLOSED"
 
-    def action_reconciliation_state(self) -> tuple[int, tuple[AuditEvent, ...]]:
-        """Return the controller-owned revision and reconstructed audit history."""
+    def action_reconciliation_state(
+        self,
+    ) -> tuple[int, tuple[AuditEvent, ...], frozenset[str]]:
+        """Return one atomic revision/history/pending-key reconciliation snapshot."""
         with self._lock:
             if (
                 not self._action_reconciliation_history_available
@@ -287,7 +295,11 @@ class GuardianController:
                 or not self._storage_healthy
             ):
                 raise RuntimeError("authenticated reconciliation history is unavailable")
-            return self._record.revision, self._action_reconciliation_history
+            return (
+                self._record.revision,
+                self._action_reconciliation_history,
+                frozenset(self._reconciliation_pending_action_ids),
+            )
 
     def authorize_action_reconciliation(self, challenge):
         """Invoke Guardian's configured authenticator and retain a one-use receipt."""
@@ -329,7 +341,7 @@ class GuardianController:
                     approved.add(action.key)
             if starts.get(challenge.action.key) != challenge.action:
                 raise RuntimeError("challenge does not identify an exact durable action start")
-            if f"{challenge.action.action_epoch}:{challenge.action.request_id}" not in self._unresolved_action_ids:
+            if f"{challenge.action.action_epoch}:{challenge.action.request_id}" not in self._reconciliation_pending_action_ids:
                 raise RuntimeError("action is no longer awaiting reconciliation")
             if challenge.action.key in approved:
                 raise RuntimeError("action already has an approved human disposition")
@@ -362,7 +374,7 @@ class GuardianController:
                 or not self._storage_healthy
                 or self._state is not GuardianState.FROZEN
                 or self._record.revision != challenge.journal_revision
-                or f"{challenge.action.action_epoch}:{challenge.action.request_id}" not in self._unresolved_action_ids
+                or f"{challenge.action.action_epoch}:{challenge.action.request_id}" not in self._reconciliation_pending_action_ids
             ):
                 return auth
             # Only one challenge may be awaiting append. A newer prompt
@@ -763,6 +775,9 @@ class GuardianController:
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
                 )
             self._unresolved_action_ids.add(request.request_id)
+            self._reconciliation_pending_action_ids.add(
+                f"{state_epoch}:{request.request_id}"
+            )
 
             try:
                 # The emergency signal lock makes this final RESERVED -> STARTED
@@ -811,6 +826,9 @@ class GuardianController:
                 )
                 if aborted:
                     self._unresolved_action_ids.discard(request.request_id)
+                    self._reconciliation_pending_action_ids.discard(
+                        f"{state_epoch}:{request.request_id}"
+                    )
                 return ControllerOperationResult(
                     False,
                     "ACTION_RESERVATION_NOT_FOUND" if aborted else "PERSISTENCE_UNAVAILABLE",
@@ -877,6 +895,9 @@ class GuardianController:
             )
             if audited:
                 self._unresolved_action_ids.discard(request.request_id)
+                self._reconciliation_pending_action_ids.discard(
+                    f"{state_epoch}:{request.request_id}"
+                )
             return ControllerOperationResult(
                 True,
                 "ACTION_ABORTED" if audited else "ACTION_ABORTED_AUDIT_FAILED",
@@ -946,6 +967,9 @@ class GuardianController:
             )
             if audited:
                 self._unresolved_action_ids.discard(request.request_id)
+                self._reconciliation_pending_action_ids.discard(
+                    f"{state_epoch}:{request.request_id}"
+                )
             return ControllerOperationResult(
                 True,
                 "ACTION_COMPLETED" if audited else "ACTION_COMPLETED_AUDIT_FAILED",
