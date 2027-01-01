@@ -844,3 +844,5 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Make the native inspector the default on Windows while preserving injected fakes for synthetic backend tests.
 - [x] Add two Windows-only tests that construct synthetic protected descriptors and verify exact ACE extraction and deny-ACE rejection.
 - [x] Final hosted safety-core run [53136376451](https://github.com/thupra0/JARVIS/actions/runs/53136376451) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,030 full-suite tests, including both native descriptor-inspector tests and registry backend tests. Full-history secret scan [53136376493](https://github.com/thupra0/JARVIS/actions/runs/53136376493) passed on the same head.
+
+- [x] Replace full-access CreateMutexW plus secondary OpenMutexW downgrade with CreateMutexExW requesting only `MUTEX_ACCESS_REQUIRED` at creation/open time; native hosted-Windows mutex creation/DACL/wait/release test passed.
