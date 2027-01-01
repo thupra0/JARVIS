@@ -37,3 +37,15 @@ guardian/action_reconciliation.py provides a protocol-driven policy state machin
 Before production use: add typed events to the authenticated audit chain; add a transactionally atomic repository operation and startup pending-action reconstruction; update the controller's in-memory unresolved set only after durable append; verify workers/descendants and operation-specific evidence before recovery; test SQLite/authenticated-SQLite migrations and anchor/MAC compatibility; obtain owner-approved Windows acceptance and independent security review.
 
 No action is retried. No existing history is removed. No protected action is enabled.
+
+
+## Operational blocker separation — 2027-01-01
+
+The reference journal now exposes two distinct views:
+
+- `pending_actions`: actions awaiting an administrative human disposition.
+- `operational_blockers`: every action start for which this journal has no independent trusted termination evidence.
+
+An `OBSERVED_SUCCEEDED` or `OBSERVED_FAILED` disposition may close the administrative review item, but it never removes the action from `operational_blockers`. `OUTCOME_UNKNOWN` remains pending in both views. This adapter intentionally has no trusted termination event, so it cannot clear an operational blocker at all. This prevents a human acknowledgment or reported outcome from being mistaken for proof that side effects or descendants stopped.
+
+This is a reference-policy correction only. Durable human disposition records, atomic append to the authenticated Guardian audit chain, controller integration and startup reconstruction remain unimplemented. Existing Guardian startup still relies on the repository's durable unresolved-action history; no recovery gate is opened by this change.
