@@ -184,6 +184,8 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
                 request_id="cross-epoch-action",
                 operation_id="files.read",
                 action_epoch=0,
+                runtime_id=current.runtime_id,
+                canonical_action_digest="a" * 64,
             ),
         )
         running = PersistedGuardianState(
@@ -232,12 +234,139 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
                 request_id="cross-epoch-action",
                 operation_id="files.read",
                 action_epoch=0,
+                runtime_id=current.runtime_id,
+                canonical_action_digest="a" * 64,
             ),
         )
         self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
         events = self.repository.read_audit_events()
         self.assertEqual(events[-1].epoch, 3)
         self.assertEqual(events[-1].action_epoch, 0)
+
+    def test_terminal_action_requires_exact_operation_and_digest_match(self):
+        current = self.initialize()
+        digest = "a" * 64
+        started = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=1,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id="identity-bound-action",
+                operation_id="files.read",
+                action_epoch=0,
+                runtime_id=current.runtime_id,
+                canonical_action_digest=digest,
+            ),
+        )
+
+        def append_completion(expected_revision, operation_id, completion_digest):
+            next_record = PersistedGuardianState(
+                state=GuardianState.FROZEN,
+                epoch=0,
+                revision=expected_revision + 1,
+                runtime_id=current.runtime_id,
+            )
+            self.repository.commit(
+                expected_revision=expected_revision,
+                new_state=next_record,
+                event=AuditEvent(
+                    event_type=AuditEventType.ACTION_COMPLETED,
+                    epoch=0,
+                    state=GuardianState.FROZEN,
+                    request_id="identity-bound-action",
+                    operation_id=operation_id,
+                    action_epoch=0,
+                    runtime_id=current.runtime_id,
+                    canonical_action_digest=completion_digest,
+                ),
+            )
+
+        # Matching only request ID and epoch is insufficient.
+        append_completion(1, "files.write", digest)
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({"0:identity-bound-action"}),
+        )
+        # Matching the operation but not the canonical action digest is insufficient.
+        append_completion(2, "files.read", "b" * 64)
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({"0:identity-bound-action"}),
+        )
+
+        # A mismatched runtime identity is rejected at the repository boundary.
+        next_record = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=4,
+            runtime_id=current.runtime_id,
+        )
+        wrong_runtime = AuditEvent(
+            event_type=AuditEventType.ACTION_COMPLETED,
+            epoch=0,
+            state=GuardianState.FROZEN,
+            request_id="identity-bound-action",
+            operation_id="files.read",
+            action_epoch=0,
+            runtime_id="different-runtime",
+            canonical_action_digest=digest,
+        )
+        with self.assertRaisesRegex(ValueError, "action audit identity"):
+            self.repository.commit(
+                expected_revision=3,
+                new_state=next_record,
+                event=wrong_runtime,
+            )
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({"0:identity-bound-action"}),
+        )
+
+        append_completion(3, "files.read", digest)
+        self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
+
+    def test_legacy_action_without_full_identity_remains_unresolved(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=1,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id="legacy-unbound-action",
+                operation_id="files.read",
+                action_epoch=0,
+            ),
+        )
+        completed = PersistedGuardianState(
+            state=GuardianState.FROZEN, epoch=0, revision=2,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=1,
+            new_state=completed,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_COMPLETED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id="legacy-unbound-action",
+                operation_id="files.read",
+                action_epoch=0,
+            ),
+        )
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({"0:legacy-unbound-action"}),
+        )
 
     def test_stale_revision_is_rejected(self):
         current = self.initialize()

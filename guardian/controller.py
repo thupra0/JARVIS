@@ -554,6 +554,8 @@ class GuardianController:
                     operation_id=request.operation_id,
                     reason_code="NO_RESERVATION_EXISTED_AT_START_BOUNDARY",
                     action_epoch=state_epoch,
+                    runtime_id=self._runtime_id,
+                    canonical_action_digest=request.canonical_action_digest,
                 )
                 if aborted:
                     self._unresolved_action_ids.discard(request.request_id)
@@ -600,6 +602,8 @@ class GuardianController:
                 operation_id=request.operation_id,
                 reason_code="EXECUTOR_REQUESTED_ABORT_BEFORE_START",
                 action_epoch=state_epoch,
+                runtime_id=self._runtime_id,
+                canonical_action_digest=request.canonical_action_digest,
             ):
                 return ControllerOperationResult(
                     False, "PERSISTENCE_UNAVAILABLE", self._snapshot_locked()
@@ -620,6 +624,8 @@ class GuardianController:
                 operation_id=request.operation_id,
                 reason_code="RESERVED_ACTION_ABORTED_BEFORE_START",
                 action_epoch=state_epoch,
+                runtime_id=self._runtime_id,
+                canonical_action_digest=request.canonical_action_digest,
             )
             if audited:
                 self._unresolved_action_ids.discard(request.request_id)
@@ -689,6 +695,8 @@ class GuardianController:
                 operation_id=request.operation_id,
                 reason_code="TRUSTED_EXECUTOR_REPORTED_TERMINAL_OPERATION",
                 action_epoch=state_epoch,
+                runtime_id=runtime_id,
+                canonical_action_digest=request.canonical_action_digest,
             )
             if audited:
                 self._unresolved_action_ids.discard(request.request_id)

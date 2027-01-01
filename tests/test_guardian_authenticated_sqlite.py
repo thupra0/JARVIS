@@ -122,6 +122,66 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertEqual(self.repository.load_state(), updated)
         self.assertEqual(self.repository.verify_integrity(), updated)
 
+    def test_authenticated_action_lifecycle_binds_full_identity(self):
+        current = self.initialize()
+        digest = "c" * 64
+        started = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=0,
+            revision=1,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=0,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id="authenticated-action",
+                operation_id="files.read",
+                action_epoch=0,
+                runtime_id=current.runtime_id,
+                canonical_action_digest=digest,
+            ),
+        )
+        completed = PersistedGuardianState(
+            state=GuardianState.FROZEN,
+            epoch=0,
+            revision=2,
+            runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=1,
+            new_state=completed,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_COMPLETED,
+                epoch=0,
+                state=GuardianState.FROZEN,
+                request_id="authenticated-action",
+                operation_id="files.read",
+                action_epoch=0,
+                runtime_id=current.runtime_id,
+                canonical_action_digest=digest,
+            ),
+        )
+        self.assertEqual(self.repository.verify_integrity(), completed)
+        self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
+        events = self.repository.read_audit_events(limit=10)
+        start_event = next(
+            event for event in events
+            if event.event_type is AuditEventType.ACTION_START_REQUESTED
+        )
+        completion_event = next(
+            event for event in events
+            if event.event_type is AuditEventType.ACTION_COMPLETED
+        )
+        self.assertEqual(completion_event.runtime_id, start_event.runtime_id)
+        self.assertEqual(
+            completion_event.canonical_action_digest,
+            start_event.canonical_action_digest,
+        )
+
     def test_state_tampering_is_rejected(self):
         self.initialize()
         connection = sqlite3.connect(self.database)

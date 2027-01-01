@@ -20,7 +20,9 @@ Persist runtime ID, action epoch, request ID, operation ID and canonical action 
 
 Update 2026-12-31: SQLite schema version 3 records runtime ID and canonical action digest on each ACTION_START_REQUESTED, and the authenticated repository covers both in the audit MAC chain. Migration from versions 1 and 2 adds empty columns and never back-fills them; rows without identity keep their original MAC and remain unresolved. Backup/restore helpers accept only the current schema version, so a version 2 backup is refused. The digest is the one presented in the start request, which the registry may still reject.
 
-Still open: pending-action correlation uses action epoch and request ID only, and there are no typed reconciliation events or an atomic repository operation for them.
+2027-01-01 identity-binding hardening: new ACTION_START_REQUESTED, ACTION_ABORT_REQUESTED, ACTION_ABORTED and ACTION_COMPLETED audit events carry the exact runtime ID, original action epoch, request ID, operation ID and canonical action digest. SQLite startup reconstruction now clears a start only when a terminal event matches the complete identity tuple. Legacy starts without runtime/digest remain unresolved; an identity-less terminal record cannot discharge them. The controller writes the same identity on start, abort and completion. The existing schema-v3 columns already store these values, and AuthenticatedSQLiteGuardianRepository includes non-null identity fields in its audit HMAC chain, so no schema migration was required.
+
+Still open: this is exact lifecycle correlation, not human reconciliation. There are still no typed ACTION_RECONCILED / reconciliation-denial events, no atomic repository operation for an authorized human disposition, no controller startup reconstruction of reconciliation dispositions, and no trusted operation-specific evidence provider. OUTCOME_UNKNOWN must continue to block recovery.
 
 ## Sequence
 1. Guardian reads a verified journal snapshot and selects one pending start.

@@ -129,8 +129,8 @@ class AuditEvent:
     # Original action epoch survives a later FREEZE/DISENGAGE epoch change.
     # The event's own epoch always remains the committed Guardian state epoch.
     action_epoch: int | None = None
-    # Identity of the exact action at its start boundary, kept so that a later
-    # human reconciliation can name it. Both are None on rows that predate it.
+    # Exact action identity is carried across start and terminal lifecycle
+    # events. Both are None on legacy rows that predate identity binding.
     runtime_id: str | None = None
     canonical_action_digest: str | None = None
 
@@ -164,8 +164,15 @@ class AuditEvent:
         if (self.runtime_id is None) != (self.canonical_action_digest is None):
             raise ValueError("runtime_id and canonical_action_digest must be recorded together")
         if self.runtime_id is not None:
-            if self.event_type is not AuditEventType.ACTION_START_REQUESTED:
-                raise ValueError("action identity belongs only to an action start")
+            if self.event_type not in (
+                AuditEventType.ACTION_START_REQUESTED,
+                AuditEventType.ACTION_ABORT_REQUESTED,
+                AuditEventType.ACTION_ABORTED,
+                AuditEventType.ACTION_COMPLETED,
+            ):
+                raise ValueError("action identity belongs only to action lifecycle events")
+            if self.request_id is None or self.operation_id is None or self.action_epoch is None:
+                raise ValueError("action identity requires request, operation and original action epoch")
             if type(self.runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
                 raise ValueError("runtime_id must be a safe identifier of 1 to 128 characters")
             digest = self.canonical_action_digest
