@@ -456,7 +456,7 @@ class GuardianController:
                 event.authorization_id,
             )
             if receipt != expected_receipt:
-                raise RuntimeError("missing or mismatched Guardian-owned authorization receipt")
+                raise PermissionError("missing or mismatched Guardian-owned authorization receipt")
             # Consume before persistence so an uncertain commit cannot be replayed.
             self._pending_reconciliation_authorizations.pop(event.challenge_digest, None)
 
