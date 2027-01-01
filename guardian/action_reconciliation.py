@@ -1,6 +1,7 @@
-"""Fail-closed reference policy for human-authorized action reconciliation.
+"""Fail-closed action reconciliation policy and authenticated journal adapter.
 
-Standalone reference only: not wired into GuardianController or durable storage.
+The durable adapter is controller-owned reference integration, not a production
+Guardian service or human-authentication implementation.
 """
 from __future__ import annotations
 from dataclasses import dataclass
