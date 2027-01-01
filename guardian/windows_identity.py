@@ -85,6 +85,182 @@ class _SECURITY_ATTRIBUTES(ctypes.Structure):
 
 
 
+
+class WindowsSecurityDescriptorInspector:
+    """Strict native parser for self-relative Windows security descriptors.
+
+    Returns the owner SID, sorted (allowed SID, exact mask) ACE pairs, DACL
+    protection state and total ACE count. Deny, inherited, object, callback
+    and unknown ACE types are rejected rather than silently ignored.
+    """
+
+    SE_SELF_RELATIVE = 0x8000
+    SE_DACL_PROTECTED = 0x1000
+    ACL_INFORMATION_SIZE = 2
+    ACCESS_ALLOWED_ACE_TYPE = 0
+
+    class _AclSizeInformation(ctypes.Structure):
+        _fields_ = [
+            ("AceCount", wintypes.DWORD),
+            ("AclBytesInUse", wintypes.DWORD),
+            ("AclBytesFree", wintypes.DWORD),
+        ]
+
+    class _AceHeader(ctypes.Structure):
+        _fields_ = [
+            ("AceType", ctypes.c_ubyte),
+            ("AceFlags", ctypes.c_ubyte),
+            ("AceSize", wintypes.WORD),
+        ]
+
+    class _AllowedAce(ctypes.Structure):
+        _fields_ = [
+            ("AceType", ctypes.c_ubyte),
+            ("AceFlags", ctypes.c_ubyte),
+            ("AceSize", wintypes.WORD),
+            ("Mask", wintypes.DWORD),
+            ("SidStart", wintypes.DWORD),
+        ]
+
+    def __init__(self) -> None:
+        if os.name != "nt":
+            raise WindowsPeerIdentityError("WINDOWS_ONLY")
+        self._advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._advapi32.IsValidSecurityDescriptor.argtypes = [ctypes.c_void_p]
+        self._advapi32.IsValidSecurityDescriptor.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorControl.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(wintypes.WORD),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        self._advapi32.GetSecurityDescriptorControl.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorDacl.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(wintypes.BOOL),
+            ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.BOOL),
+        ]
+        self._advapi32.GetSecurityDescriptorDacl.restype = wintypes.BOOL
+        self._advapi32.GetSecurityDescriptorOwner.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.BOOL),
+        ]
+        self._advapi32.GetSecurityDescriptorOwner.restype = wintypes.BOOL
+        self._advapi32.GetAclInformation.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_int,
+        ]
+        self._advapi32.GetAclInformation.restype = wintypes.BOOL
+        self._advapi32.GetAce.argtypes = [
+            ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+        ]
+        self._advapi32.GetAce.restype = wintypes.BOOL
+        self._advapi32.GetLengthSid.argtypes = [ctypes.c_void_p]
+        self._advapi32.GetLengthSid.restype = wintypes.DWORD
+        self._advapi32.ConvertSidToStringSidW.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+        ]
+        self._advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+        self._kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        self._kernel32.LocalFree.restype = ctypes.c_void_p
+
+    def _sid_text(self, sid_pointer: ctypes.c_void_p) -> str:
+        string_pointer = ctypes.c_void_p()
+        if not self._advapi32.ConvertSidToStringSidW(
+            sid_pointer, ctypes.byref(string_pointer)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            return ctypes.wstring_at(string_pointer)
+        finally:
+            self._kernel32.LocalFree(string_pointer)
+
+    def inspect_security_descriptor_with_masks(
+        self, descriptor: bytes
+    ) -> tuple[str, tuple[tuple[str, int], ...], bool, int]:
+        if type(descriptor) is not bytes or not 20 <= len(descriptor) <= 65536:
+            raise ValueError("security descriptor bytes are outside bounds")
+        sd_buffer = ctypes.create_string_buffer(descriptor)
+        sd_pointer = ctypes.cast(sd_buffer, ctypes.c_void_p)
+        if not self._advapi32.IsValidSecurityDescriptor(sd_pointer):
+            raise OSError("security descriptor is invalid")
+
+        control = wintypes.WORD()
+        revision = wintypes.DWORD()
+        if not self._advapi32.GetSecurityDescriptorControl(
+            sd_pointer, ctypes.byref(control), ctypes.byref(revision)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not (int(control.value) & self.SE_SELF_RELATIVE):
+            raise OSError("security descriptor is not self-relative")
+        dacl_protected = bool(int(control.value) & self.SE_DACL_PROTECTED)
+
+        dacl_present = wintypes.BOOL()
+        dacl = ctypes.c_void_p()
+        dacl_defaulted = wintypes.BOOL()
+        if not self._advapi32.GetSecurityDescriptorDacl(
+            sd_pointer, ctypes.byref(dacl_present), ctypes.byref(dacl),
+            ctypes.byref(dacl_defaulted),
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not dacl_present.value or not dacl.value or dacl_defaulted.value:
+            raise OSError("security descriptor DACL is absent, null or defaulted")
+
+        owner = ctypes.c_void_p()
+        owner_defaulted = wintypes.BOOL()
+        if not self._advapi32.GetSecurityDescriptorOwner(
+            sd_pointer, ctypes.byref(owner), ctypes.byref(owner_defaulted)
+        ) or not owner.value:
+            raise OSError("security descriptor owner is absent")
+        if owner_defaulted.value:
+            raise OSError("security descriptor owner is defaulted")
+        owner_sid = self._sid_text(owner)
+
+        size_info = self._AclSizeInformation()
+        if not self._advapi32.GetAclInformation(
+            dacl, ctypes.byref(size_info), ctypes.sizeof(size_info),
+            self.ACL_INFORMATION_SIZE,
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if not 1 <= size_info.AceCount <= 64:
+            raise OSError("security descriptor ACE count is outside bounds")
+
+        allowed_aces = []
+        for index in range(int(size_info.AceCount)):
+            ace_pointer = ctypes.c_void_p()
+            if not self._advapi32.GetAce(
+                dacl, index, ctypes.byref(ace_pointer)
+            ) or not ace_pointer.value:
+                raise ctypes.WinError(ctypes.get_last_error())
+            header = ctypes.cast(
+                ace_pointer, ctypes.POINTER(self._AceHeader)
+            ).contents
+            if header.AceType != self.ACCESS_ALLOWED_ACE_TYPE:
+                raise OSError("security descriptor contains a deny or unsupported ACE")
+            if int(header.AceFlags) != 0:
+                raise OSError("security descriptor contains inherited or flagged ACE")
+            ace = ctypes.cast(
+                ace_pointer, ctypes.POINTER(self._AllowedAce)
+            ).contents
+            if ace.Mask == 0 or header.AceSize < 16:
+                raise OSError("security descriptor contains an invalid allow ACE")
+            sid_pointer = ctypes.c_void_p(
+                ace_pointer.value + ctypes.sizeof(self._AceHeader)
+                + ctypes.sizeof(wintypes.DWORD)
+            )
+            sid_length = int(self._advapi32.GetLengthSid(sid_pointer))
+            if sid_length < 8 or header.AceSize < 8 + sid_length:
+                raise OSError("security descriptor ACE SID is truncated")
+            allowed_aces.append((self._sid_text(sid_pointer), int(ace.Mask)))
+
+        allowed_sids = [sid for sid, _mask in allowed_aces]
+        if len(set(allowed_sids)) != len(allowed_sids):
+            raise OSError("security descriptor contains duplicate allow principals")
+        return (
+            owner_sid,
+            tuple(sorted(allowed_aces)),
+            dacl_protected,
+            int(size_info.AceCount),
+        )
+
+
 class WindowsRegistryAnchorApi:
     """Native HKLM and named-mutex calls, isolated in the Windows OS adapter."""
 
