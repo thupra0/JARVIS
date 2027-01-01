@@ -1364,3 +1364,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+## 2027-01-01 — Reconciliation blocker semantics hardening
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `NEXT_ACTIONS.md` and `OWNER_REVIEW.md` before repository changes.
+- Created branch `chatgpt/durable-reconciliation-journal-2027-01-01` from GitHub `work`.
+- Updated `guardian/action_reconciliation.py` so `JournalSnapshot` separates `pending_actions` (administrative disposition queue) from `operational_blockers` (started actions without independent trusted termination evidence). This reference journal deliberately has no termination-evidence event, so every started action remains an operational blocker even after an OBSERVED_SUCCEEDED/OBSERVED_FAILED disposition.
+- Updated `tests/test_guardian_action_reconciliation.py` to assert observed dispositions never clear operational blockers. `OUTCOME_UNKNOWN` remains in both views.
+- Updated the reconciliation design, next-actions queue and project status. Durable human disposition records, atomic append to the authenticated Guardian audit chain, controller integration and startup reconstruction remain unimplemented; this change does not claim to complete those tasks.
+- No local tests were run. Hosted CI is pending. No main merge, service installation, elevation, local Windows security change, protected action or owner-machine test occurred.
