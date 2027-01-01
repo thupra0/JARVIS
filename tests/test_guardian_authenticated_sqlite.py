@@ -193,6 +193,14 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         disposition = after.events[-1]
         self.assertEqual(disposition.challenge_digest, reconciler._journal.snapshot().events[-1].challenge_digest)
         self.assertEqual(disposition.outcome, ActionOutcome.OBSERVED_SUCCEEDED)
+        # A subsequent controller-owned audit write proves the cached revision
+        # advanced with the reconciliation transaction (no stale controller CAS).
+        controller_result = controller.record_action_denial(
+            request_id="after-reconciliation",
+            reason_code="TEST_REVISION_STAYS_SYNCHRONIZED",
+        )
+        self.assertTrue(controller_result.applied, controller_result.reason_code)
+        self.assertEqual(controller.snapshot().revision, self.repository.load_state().revision)
 
         reopened = AuthenticatedSQLiteGuardianRepository(
             self.database,
@@ -227,7 +235,7 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                 canonical_action_digest="c" * 64,
             ),
         )
-        journal = AuthenticatedSQLiteActionReconciliationJournal(repository=self.repository)
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=make_reconciliation_controller(self.repository))
         action = journal.snapshot().pending_actions[0]
 
         class Approver:
@@ -246,7 +254,7 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             key_provider=self.key_provider,
             monotonic_anchor=self.anchor,
         )
-        recovered = AuthenticatedSQLiteActionReconciliationJournal(repository=reopened).snapshot()
+        recovered = AuthenticatedSQLiteActionReconciliationJournal(controller=make_reconciliation_controller(reopened)).snapshot()
         self.assertEqual(recovered.pending_actions, (action,))
         self.assertEqual(recovered.operational_blockers, (action,))
         self.assertEqual(
@@ -274,7 +282,7 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                 canonical_action_digest="b" * 64,
             ),
         )
-        journal = AuthenticatedSQLiteActionReconciliationJournal(repository=self.repository)
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=make_reconciliation_controller(self.repository))
         action = journal.snapshot().pending_actions[0]
 
         class Approver:
