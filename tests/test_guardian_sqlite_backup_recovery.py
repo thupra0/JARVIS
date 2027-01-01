@@ -177,7 +177,9 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
         start_event = AuditEvent(
             event_type=AuditEventType.ACTION_START_REQUESTED, epoch=0,
             state=GuardianState.FROZEN, request_id="crash-window-action",
-            operation_id="files.read",
+            operation_id="files.read", action_epoch=0,
+            runtime_id=self.initial.runtime_id,
+            canonical_action_digest="a" * 64,
         )
         self.repository.commit(
             expected_revision=0, new_state=started, event=start_event
@@ -195,7 +197,9 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
         complete_event = AuditEvent(
             event_type=AuditEventType.ACTION_COMPLETED, epoch=0,
             state=GuardianState.FROZEN, request_id="crash-window-action",
-            operation_id="files.read",
+            operation_id="files.read", action_epoch=0,
+            runtime_id=self.initial.runtime_id,
+            canonical_action_digest="a" * 64,
         )
         self.repository.commit(
             expected_revision=1, new_state=completed, event=complete_event
@@ -221,7 +225,9 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
             event=AuditEvent(
                 event_type=AuditEventType.ACTION_START_REQUESTED, epoch=0,
                 state=GuardianState.FROZEN, request_id=request_id,
-                operation_id="files.read",
+                operation_id="files.read", action_epoch=0,
+                runtime_id=self.initial.runtime_id,
+                canonical_action_digest="a" * 64,
             ),
         )
 
@@ -248,7 +254,9 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
             event=AuditEvent(
                 event_type=AuditEventType.ACTION_START_REQUESTED, epoch=1,
                 state=GuardianState.RUNNING, request_id=request_id,
-                operation_id="files.read",
+                operation_id="files.read", action_epoch=1,
+                runtime_id=self.initial.runtime_id,
+                canonical_action_digest="b" * 64,
             ),
         )
         later_completed = PersistedGuardianState(
@@ -261,7 +269,9 @@ class SQLiteBackupRecoveryTests(unittest.TestCase):
             event=AuditEvent(
                 event_type=AuditEventType.ACTION_COMPLETED, epoch=1,
                 state=GuardianState.RUNNING, request_id=request_id,
-                operation_id="files.read",
+                operation_id="files.read", action_epoch=1,
+                runtime_id=self.initial.runtime_id,
+                canonical_action_digest="b" * 64,
             ),
         )
 
