@@ -85,6 +85,22 @@ class GuardianSessionLaunchBoundaryTests(unittest.TestCase):
             source[start:end],
         )
 
+    def test_low_level_pipe_creator_rejects_session_zero_before_native_api(self):
+        from guardian.windows_identity import create_guardian_named_pipe
+
+        with patch("guardian.windows_identity._windows_api") as native_api:
+            with self.assertRaisesRegex(
+                RuntimeError, "INTERACTIVE_SESSION_REQUIRED"
+            ):
+                create_guardian_named_pipe(
+                    r"\\.\pipe\LOCAL\JARVIS.Guardian.Test",
+                    service_sid="S-1-5-80-1-2-3-4-5",
+                    client_user_sid="S-1-5-21-1-2-3-1001",
+                    client_role_sid="S-1-15-2-1-2-3",
+                    client_session_id=0,
+                )
+        native_api.assert_not_called()
+
     def test_executor_pipe_factory_rejects_session_zero_before_pipe_creation(self):
         from guardian.windows_ipc import create_guardian_executor_pipe
 
