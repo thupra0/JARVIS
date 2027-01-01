@@ -17,8 +17,8 @@ Read before this review: `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, 
 | PR #29 Session 0 guard, final code/test snapshot | [53110505265](https://github.com/thupra0/JARVIS/actions/runs/53110505265) | 12/12 jobs passed |
 | PR #29 latest documentation-updated head | [53110856682](https://github.com/thupra0/JARVIS/actions/runs/53110856682) | 12/12 jobs passed |
 | PR #29 latest full-history scan | [53110856685](https://github.com/thupra0/JARVIS/actions/runs/53110856685) | Passed |
-| Clean Windows acceptance successor PR #30 | [53119840258](https://github.com/thupra0/JARVIS/actions/runs/53119840258) | In progress when this review was written |
-| PR #30 full-history scan | [53119840266](https://github.com/thupra0/JARVIS/actions/runs/53119840266) | In progress when this review was written |
+| Clean Windows acceptance successor PR #30, latest head | [53120232154](https://github.com/thupra0/JARVIS/actions/runs/53120232154) | **13/13 jobs passed** |
+| PR #30 latest full-history scan | [53120232229](https://github.com/thupra0/JARVIS/actions/runs/53120232229) | **Passed** |
 
 PR #8's 13 jobs and PR #11's 17 jobs passed on their own historical branch snapshots. They are not current-`work` integration evidence. PR #29's latest head passed all 12 Windows matrix jobs and the full-history scan.
 
