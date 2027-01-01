@@ -814,3 +814,12 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+
+## 2027-01-01 — Reconciliation safety invariant
+- [x] Separate administrative human disposition from operational recovery blockers in the reference reconciliation snapshot.
+- [x] Keep every started action as an operational blocker unless independent trusted termination evidence exists; the reference journal has no such evidence event and therefore never clears this set.
+- [x] Add regression coverage proving OBSERVED_SUCCEEDED/OBSERVED_FAILED dispositions do not clear operational blockers.
+- [ ] Implement durable reconciliation events with atomic revision-CAS append to the authenticated Guardian audit chain.
+- [ ] Integrate durable disposition reads/writes with GuardianController and startup reconstruction without treating dispositions as termination evidence.
+- [ ] Keep OUTCOME_UNKNOWN blocked until operation-specific termination and descendant evidence is independently verified.
