@@ -1,3 +1,36 @@
+## 2027-01-01 — Session 0 Executor launch guard and CI inbox triage
+
+### PR #29 implementation
+- Reviewed project authority docs and the current `work` implementation. Found the AppContainer supervisor could be invoked from Session 0, and the Guardian pipe factory/service constructor accepted Executor session ID 0.
+- Ported only the fail-closed session boundary from historical PR #9 onto a fresh branch. Did not port its older admission limiter because current `work` has a newer aggregate/per-process limiter.
+- Added `guardian/session_policy.py`; exposed `inspect_current_process_session_id()`; made `WindowsJobSupervisor.launch_appcontainer()` reject Session 0 before profile/temp/process work, bind the expected session, and verify the child session from its retained handle before resume; rejected session 0 in the pipe factory and service constructor.
+- Added 11 pure/static/synthetic tests in `tests/test_guardian_session_launch_boundary.py`.
+- Exact changed files: `guardian/session_policy.py`, `guardian/windows_identity.py`, `guardian/windows_job.py`, `guardian/windows_ipc.py`, `guardian/windows_ipc_service.py`, `tests/test_guardian_session_launch_boundary.py`.
+- Branch: `chatgpt/guardian-session0-boundary-2027-01-01`; draft PR [#29](https://github.com/thupra0/JARVIS/pull/29); head `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`.
+- Hosted safety-core run [53109655241](https://github.com/thupra0/JARVIS/actions/runs/53109655241) passed **12/12 jobs** across Python 3.11–3.14 × 3. The inspected Python 3.13 job passed **995 tests**, including all 11 new session tests, compileall, Job Object harnesses, AppContainer probes, native SCM callback self-tests and the integrated AppContainer launch probe. Full-history secret scan [53109655207](https://github.com/thupra0/JARVIS/actions/runs/53109655207) passed.
+- No local tests were run. No owner-machine process/service, elevation, DACL change, protected operation or cross-session broker was created. PR #29 remains draft and unmerged; `main` unchanged.
+
+### Inbox CI failure triage
+- Reviewed all 18 GitHub Actions failure notifications in the inbox and inspected representative job logs for each distinct failure class.
+- Historical intermediate failures included: immutable reconciliation-history expectation, rate-limiter test import/SCM status-model regressions, freeze-persistence and SCM STOP_PENDING test expectation mismatches, native SCM C compilation failure on undefined `WTS_SESSION_DISCONNECT` plus workflow-script failure, SQLite base/authenticated adapter expectation mismatch, SQLite backup integrity-result comparison, and the source-before-test `OUTCOME_UNKNOWN` commit.
+- These were superseded by later commits. The combined reconciliation code/test snapshot passed run [53091813058](https://github.com/thupra0/JARVIS/actions/runs/53091813058), **12/12 jobs**, with **984 tests** in the inspected Python 3.13 job. Secret scan [53091912925](https://github.com/thupra0/JARVIS/actions/runs/53091912925) passed on `work`.
+- No currently outstanding failure was identified in the latest verified code snapshot. The inbox also contained Codex review-quota failure notices for PRs #21/#22/#23/#26/#28; those are not CI failures, and the referenced PRs are already merged.
+
+### Open PR review
+- PR #5's 30-second fixed session budget is superseded by the current multiplexer lifetime/idle-deadline policy and its active-session tests.
+- PR #9's Session 0 guard was selectively ported into PR #29; its older rate limiter is superseded by the current limiter.
+- PR #10's pipe close handling is superseded by the current cancellation-event/lock-drain implementation and pending read/write close regressions.
+- PR #12's Core conversation interface and tests are already present in `work` with additional UTF-8 validation; Core feature development remains paused.
+- PR #11 received a static review comment identifying an undefined `MUTEX_ALL_ACCESS`, an internal mutex ACE-mask mismatch, and lost CNG handles on close failure. It remains unmerged and not production-ready.
+- PR #8 remains a draft acceptance-inventory candidate; review noted that its full `sys.executable` path may expose the local profile name.
+- PRs #6/#7 are historical documentation branches; PR #13 targets a legacy PowerShell scanner absent from current `work`, which uses the Gitleaks full-history workflow.
+- No PR was merged into `main`, no branch history was rewritten, and no branches were deleted.
+
+### Remaining gates
+- PR #29 still requires review before merge to `work`.
+- A Session 0-to-interactive-session broker is not implemented. Installed SCM composition, actual cross-session IPC acceptance, production key/anti-rollback, durable reconciliation, process containment evidence, trusted human authentication, owner Windows 11 acceptance and independent human review remain open.
+- Guardian remains **NOT PRODUCTION-READY**; protected actions remain disabled.
+
 ## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
 
 - Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
