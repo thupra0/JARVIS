@@ -838,3 +838,9 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Implement separately reviewed installer/maintenance provisioning for HKLM owner/DACL and random mutex value; do not provision from Guardian runtime.
 - [ ] Verify native Windows 11 ACL, service identity, mutex, flush and crash behaviour after the required machine-test approvals.
 - [ ] Keep backend unwired and protected actions disabled until independent review, TPM/key-custody, rollback and deployment gates pass.
+
+- [x] Keep native `ctypes` calls inside the designated `guardian/windows_identity.py` OS adapter; policy/store module imports no ctypes.
+- [x] Add `WindowsSecurityDescriptorInspector` for self-relative descriptor parsing, strict DACL/owner checks, allow-ACE mask extraction, duplicate-principal rejection and deny/inherited/unsupported ACE rejection.
+- [x] Make the native inspector the default on Windows while preserving injected fakes for synthetic backend tests.
+- [x] Add two Windows-only tests that construct synthetic protected descriptors and verify exact ACE extraction and deny-ACE rejection.
+- [ ] Verify final hosted CI on exact code/test head; a prior run failed first on the ctypes boundary and a subsequent run caught a missing test helper. Both defects were corrected; final run is pending.
