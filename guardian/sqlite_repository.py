@@ -551,6 +551,8 @@ class SQLiteGuardianRepository(GuardianRepository):
 
     def read_action_reconciliation_events(self, *, limit: int = 8192) -> tuple[AuditEvent, ...]:
         """Read bounded action-start and reconciliation history after full-chain verification."""
+        if self._supports_authenticated_schema is not True:
+            raise RuntimeError("action reconciliation history requires authenticated Guardian storage")
         if type(limit) is not int or not 1 <= limit <= 8192:
             raise ValueError("limit must be between 1 and 8192")
         connection = self._connect()
