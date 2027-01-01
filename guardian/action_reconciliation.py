@@ -192,7 +192,13 @@ class AuthenticatedSQLiteActionReconciliationJournal:
     def snapshot(self):
         with self._lock:
             revision, audit = self._controller.action_reconciliation_state()
-            if type(revision) is not int or type(audit) is not tuple or len(audit) > 8192:
+            unresolved_ids = self._controller.recovery_pending_action_ids
+            if (
+                type(revision) is not int
+                or type(audit) is not tuple
+                or len(audit) > 8192
+                or type(unresolved_ids) is not frozenset
+            ):
                 raise ValueError("controller returned invalid reconciliation state")
             events = []
             starts = {}
@@ -204,7 +210,8 @@ class AuthenticatedSQLiteActionReconciliationJournal:
                     if action.key in starts:
                         raise ValueError("duplicate immutable action start identity")
                     starts[action.key] = action
-                    pending[action.key] = action
+                    if f"{action.action_epoch}:{action.request_id}" in unresolved_ids:
+                        pending[action.key] = action
                     events.append(JournalEvent(
                         len(events) + 1, JournalEventType.ACTION_STARTED,
                         action, None, "ACTION_START_DURABLY_RECORDED"
