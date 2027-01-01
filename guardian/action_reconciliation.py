@@ -111,6 +111,7 @@ class JournalEvent:
     outcome: ActionOutcome | None
     reason_code: str
     authorization_id: str | None = None
+    challenge_digest: str | None = None
     def __post_init__(self):
         if type(self.sequence) is not int or self.sequence < 1:
             raise ValueError("invalid event sequence")
