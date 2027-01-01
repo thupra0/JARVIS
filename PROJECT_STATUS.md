@@ -1,8 +1,16 @@
+## 2027-01-01 — Guardian Session 0 launch guard (PR #29)
+
+- Added a fail-closed Session 0 guard to the AppContainer supervisor, Guardian pipe factory and Guardian IPC service constructor.
+- The launcher now binds the expected Executor identity to the creator's interactive session and verifies the child session from the retained process handle before resuming.
+- Added 11 pure/static/synthetic regression tests. Exact source head: `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`; draft PR [#29](https://github.com/thupra0/JARVIS/pull/29).
+- Hosted safety-core run [53109655241](https://github.com/thupra0/JARVIS/actions/runs/53109655241) passed **12/12 Windows jobs** (Python 3.11–3.14 × 3). The inspected Python 3.13 job passed **995 full-suite tests**, including all 11 new tests. Full-history secret scan [53109655207](https://github.com/thupra0/JARVIS/actions/runs/53109655207) passed.
+- This does not implement a Session 0-to-interactive broker or prove cross-session IPC. No owner Windows 11 tests, service installation, elevation, DACL/key provisioning or protected actions occurred. PR #29 is not merged; `main` is unchanged.
+
 ## 2027-01-01 — Reconciliation reference unknown-outcome hardening
 
 - Corrected the in-memory reconciliation reference so an approved `OUTCOME_UNKNOWN` disposition remains in `pending_actions` and cannot clear the recovery blocker. Duplicate dispositions are rejected with `ALREADY_DISPOSITIONED`; duplicate journal appends are also rejected.
 - Added regression coverage for unknown-outcome retention, duplicate disposition, observed terminal dispositions and concurrent reconciliation.
-- Source commit: `bf2174dc341da0e0d4fe515e6af6aae2be4b920613267347692ad9ec37a71ca3`; test commit: `4605acfe8d9710bad53f72f815899bd7eed8572774f5c6fb9c820af1bb908eeb`. Hosted CI/secret-scan runs were triggered and are pending final verification.
+- Source commit: `bf2174dc341da0e0d4fe515e6af6aae2be4b920613267347692ad9ec37a71ca3`; test commit: `4605acfe8d9710bad53f72f815899bd7eed8572774f5c6fb9c820af1bb908eeb`. Hosted safety-core run [53091813058](https://github.com/thupra0/JARVIS/actions/runs/53091813058) passed **12/12 Windows jobs**; the inspected Python 3.13 job passed **984 tests**. Full-history secret scan [53091912925](https://github.com/thupra0/JARVIS/actions/runs/53091912925) passed on the current `work` tip.
 - Scope remains a test-only in-memory reference. No durable audit events, atomic authenticated repository append, controller startup reconstruction, or trusted side-effect evidence were implemented. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 ---
 ## 2027-01-01 — Guardian adversarial audit checkpoint
