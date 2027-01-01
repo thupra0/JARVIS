@@ -351,8 +351,16 @@ TPM clear, replacement, firmware identity change, missing key or missing/mismatc
 
 ## Durable reconciliation persistence review gate — 2027-01-01
 
-The authenticated SQLite journal adapter added on the current draft branch is a persistence candidate only. It advances the repository revision directly; it is **not approved for live GuardianController use** because that controller caches its persisted revision. Before any runtime integration, implement a GuardianController-owned API that serializes reconciliation commits under the controller lock, updates the controller's cached record atomically, and reconstructs the administrative reconciliation queue at startup. This does not change the existing requirement for independent trusted termination evidence before an operational blocker can ever be cleared.
-undefined
+**Implementation status: controller-owned reference integration completed on PR #35. Production approval remains withheld.**
+
+- The authenticated journal adapter now receives GuardianController, not the repository, and has no direct repository commit path.
+- GuardianController reconstructs the bounded authenticated action-start/reconciliation history at startup and fails closed if that history is invalid or unavailable.
+- The controller-owned append API serializes under its state lock, requires FROZEN and a healthy authenticated repository, checks the exact cached revision/sequence/action identity/challenge digest, and advances the cached record/history only after the atomic repository commit succeeds.
+- A concurrent controller audit write makes an already displayed human challenge stale; the stale disposition is rejected.
+- Completed/aborted starts are excluded from the administrative pending queue, but every start remains an operational blocker. Human disposition does not clear unresolved action IDs or provide independent termination evidence.
+- Regression coverage now includes restart reconstruction, OUTCOME_UNKNOWN retention, stale prompt rejection, cached-revision synchronization and completed-action queue classification.
+
+**Still not approved or implemented:** production service wiring, production human authentication, OS-protected integrity-key custody, a genuinely nonrollbackable production anchor, independent worker/descendant termination evidence, owner Windows 11 acceptance, and independent human security review. This implementation does not enable protected actions and does not authorize service installation/elevation or a merge to main.
 
 ## 2027-01-01 — Hosted verification evidence
 
