@@ -632,3 +632,9 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+## 2027-01-01 — Registry anchor protocol adapter
+
+A small successor slice is being developed on `chatgpt/registry-anchor-protocol-adapter-2027-01-01`. It bridges the historical byte-CAS interface to the current `GuardianMonotonicAnchor` contract using a fixed-width versioned record, exact one-step counter advancement and exact-byte compare-and-swap. It adds failure-path coverage for malformed records, stale/concurrent updates and backend failures.
+
+This is not the Windows HKLM backend, does not verify registry/mutex ACLs, does not prove durable flush/readback or anti-rollback, and is not wired into Guardian. The historical CNG signer remains incompatible with the current HMAC key-provider contract. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
