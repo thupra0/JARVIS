@@ -1399,3 +1399,12 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 ## 2027-01-01 — Review note: Gitleaks test-fixture false positive
 
 The full-history scan identified one generic-api-key pattern in tests/test_guardian_authenticated_sqlite.py at historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65, line 228. The matched context constructs a repository using the local FakeKeyProvider and InMemoryMonotonicAnchor test fixtures; it is not a real key/token. An exact fingerprint-only allowlist entry was added in .gitleaksignore. This is a narrow false-positive exception, not evidence that the source tree is secret-free; final scan must pass and future findings still require investigation.
+
+
+## 2027-01-01 — Durable reconciliation final verification
+
+- Corrected the first hosted run's JournalEvent field-placement, fake HMAC-row fixture and simulated legacy migration fixture errors. A subsequent run found one additional v1 migration fixture that had not dropped the new schema-v4 columns; corrected that fixture.
+- Final hosted Windows safety-core run [53169008166](https://github.com/thupra0/JARVIS/actions/runs/53169008166) passed **13/13 jobs**. Inspected Python 3.13 run 2/3 job 164646576762: **995 full-suite tests passed** in 13.566s. The same job completed compileall, Windows Job Object tests, AppContainer probes, native named-pipe peer probe and native SCM host self-tests successfully.
+- Final full-history Gitleaks scans passed on push [53169002435](https://github.com/thupra0/JARVIS/actions/runs/53169002435) and PR [53169008163](https://github.com/thupra0/JARVIS/actions/runs/53169008163); each scanned 3,258 commits and reported no leaks. One test-only false positive from historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65 was reviewed and narrowly allowlisted by exact fingerprint in .gitleaksignore.
+- Latest verified code/test head: c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3. Subsequent documentation-only updates, if any, require fresh hosted checks.
+- No local tests, owner-machine tests, service installation, elevation, main merge, protected action or operational-blocker clearance occurred. Controller-owned serialized integration and startup wiring remain unimplemented; PR stays draft and Guardian remains not production-ready.
