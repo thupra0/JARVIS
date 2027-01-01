@@ -23,7 +23,6 @@ def require_interactive_session_id(session_id: int) -> int:
 def require_same_session(expected_session_id: int, actual_session_id: int) -> None:
     """Fail closed unless a launched worker remains in its expected session."""
     require_interactive_session_id(expected_session_id)
-    if type(actual_session_id) is not int or not 0 <= actual_session_id <= 0xFFFFFFFF:
-        raise ValueError("actual_session_id must be an unsigned 32-bit integer")
+    actual_session_id = require_interactive_session_id(actual_session_id)
     if actual_session_id != expected_session_id:
         raise RuntimeError("WORKER_SESSION_MISMATCH")
