@@ -64,3 +64,8 @@ No service installation, elevation, registry/DACL change, TPM operation, protect
 ## Validation status
 
 Hosted Windows safety-core workflow [53136376451](https://github.com/thupra0/JARVIS/actions/runs/53136376451) passed 13/13 jobs across Python 3.11–3.14, three repetitions each. Inspected Python 3.13 run 1/3 passed 1,030 full-suite tests, including both native descriptor-inspector tests, registry backend tests, compileall and the Job Object/AppContainer/SCM probe steps. Full-history secret scan [53136376493](https://github.com/thupra0/JARVIS/actions/runs/53136376493) passed on the same final head `960ba8bc2ebcb5f1d4d0e95abe7692f5346e102e1b2498a0d552f54e81d22f19`. No local tests were run. The native descriptor tests use synthetic descriptors; no native HKLM key, mutex or installed service was exercised.
+
+
+## Limited-access mutex handle correction
+
+The native adapter now uses `CreateMutexExW` with `MUTEX_ACCESS_REQUIRED` as `dwDesiredAccess` for both creation and opening. This avoids the previous CreateMutexW/full-access-handle then OpenMutexW/close downgrade sequence, which could leak a full-access handle if the close failed. A hosted-Windows native test creates a Local mutex with synthetic SIDs, inspects the resulting protected DACL and exercises wait/release through the limited-access handle. This still does not validate the actual service token's default owner or provisioned machine-wide mutex.
