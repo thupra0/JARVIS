@@ -6,7 +6,7 @@
 - GuardianController invokes its configured reconciliation-authenticator port itself and issues a single in-memory one-use receipt bound to the exact challenge, decision and authorization ID. The journal adapter delegates authorization to that controller method; a caller-supplied approver cannot forge the receipt. With no configured Guardian authenticator, reconciliation is unavailable.
 - The controller updates its cached persisted record and in-memory reconciliation history only after the authenticated repository CAS commit succeeds. Stale human prompts are rejected.
 - The administrative queue is reconstructed using durable unresolved-action IDs. Completed/aborted starts are not administratively pending; every start remains an operational blocker. Human disposition does not clear unresolved action IDs or establish termination evidence. OUTCOME_UNKNOWN remains pending.
-- Added hosted regression coverage for controller restart reconstruction, cached-revision synchronization, stale prompt rejection and completed-action classification.
+- Added hosted regression coverage for controller restart reconstruction, cached-revision synchronization, stale prompt rejection, durable denial, caller-supplied-approver rejection and completed-action classification.
 - Current code/test changes have triggered fresh hosted safety-core and full-history secret-scan workflows. Their final status must be checked before claiming verification. No local tests were run.
 - PR #35 remains draft. No merge to main, service installation/elevation, protected-action enablement or owner-machine security changes occurred. Guardian remains NOT PRODUCTION-READY.
 
