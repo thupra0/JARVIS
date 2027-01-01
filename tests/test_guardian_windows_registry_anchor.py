@@ -117,11 +117,11 @@ def make_inspector(
         principals = tuple(sorted((MAINTENANCE_SID, SERVICE_SID)))
         if descriptor == b"key-descriptor":
             masks = tuple(sorted((sid, key_mask) for sid in principals))
-            return key_owner, principals, True, 2, masks
+            return key_owner, masks, True, 2
         if descriptor == b"mutex-descriptor":
             masks = tuple(sorted((sid, mutex_mask) for sid in principals))
-            return mutex_owner, principals, True, 2, masks
-        return "S-1-5-21-99-99-99-1001", (SERVICE_SID,), False, 1, ((SERVICE_SID, 0),)
+            return mutex_owner, masks, True, 2
+        return "S-1-5-21-99-99-99-1001", ((SERVICE_SID, 0),), False, 1
     return inspect
 
 
@@ -182,6 +182,60 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
             self.assertEqual(count, 2)
         finally:
             kernel32.LocalFree(descriptor_pointer)
+
+    @unittest.skipUnless(os.name == "nt", "requires native Windows security descriptor APIs")
+    def test_default_native_inspector_composes_with_registry_store(self):
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree.restype = ctypes.c_void_p
+
+        def build_descriptor(owner_sid, mask):
+            sddl = (
+                f"O:{owner_sid}D:P"
+                f"(A;;0x{mask:08x};;;{SERVICE_SID})"
+                f"(A;;0x{mask:08x};;;{MAINTENANCE_SID})"
+            )
+            pointer = ctypes.c_void_p()
+            size = wintypes.DWORD()
+            self.assertTrue(
+                advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                    sddl, 1, ctypes.byref(pointer), ctypes.byref(size)
+                ),
+                ctypes.FormatError(ctypes.get_last_error()),
+            )
+            return ctypes.string_at(pointer, size.value), pointer
+
+        key_descriptor, key_pointer = build_descriptor(
+            MAINTENANCE_SID, REGISTRY_KEY_ACCESS_REQUIRED
+        )
+        mutex_descriptor, mutex_pointer = build_descriptor(
+            SERVICE_SID, MUTEX_ACCESS_REQUIRED
+        )
+
+        class NativeDescriptorApi(FakeRegistryApi):
+            def get_registry_security_descriptor(self, key):
+                return key_descriptor
+
+            def get_mutex_security_descriptor(self, handle):
+                return mutex_descriptor
+
+        store = None
+        try:
+            store, _api = make_store(
+                NativeDescriptorApi(), security_descriptor_inspector=None
+            )
+            self.assertIsNone(store.read_anchor())
+        finally:
+            if store is not None:
+                store.close()
+            kernel32.LocalFree(key_pointer)
+            kernel32.LocalFree(mutex_pointer)
 
     @unittest.skipUnless(os.name == "nt", "requires native Windows security descriptor APIs")
     def test_native_inspector_rejects_deny_aces(self):
