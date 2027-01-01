@@ -363,3 +363,8 @@ The following branches are review candidates only. None is approved for merge in
 Repository state observed: `main` remains at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; `work` remains the integration base at `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`. The two histories remain substantially divergent (work 2,518 commits ahead and 22 behind main). No merge, force-push, branch deletion or ruleset change was performed.
 
 The hosted Windows CI evidence does not satisfy the independent human review requirement and does not replace owner-laptop Windows 11 acceptance. No actual HKLM key, ACL, mutex, TPM object or Guardian service was provisioned or modified.
+
+
+### PR #33 native mutex handle follow-up
+
+The current PR #33 code/test head is `72400b9c599afcfd14f208660cadba796ecfc23111ba1bed87e59daa4274bde9`. It replaces the full-access CreateMutexW/OpenMutexW downgrade sequence with CreateMutexExW requesting only the required mutex access mask. Hosted Windows safety-core CI [53138102690](https://github.com/thupra0/JARVIS/actions/runs/53138102690) passed 13/13 jobs; inspected Python 3.13 run 1/3 passed 1,031 full-suite tests including the native mutex DACL/wait/release test; full-history scan [53138102559](https://github.com/thupra0/JARVIS/actions/runs/53138102559) passed. No real HKLM key, Guardian service identity, service installation or owner-machine state was touched.
