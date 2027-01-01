@@ -359,7 +359,7 @@ TPM clear, replacement, firmware identity change, missing key or missing/mismatc
 - GuardianController invokes its configured reconciliation-authenticator port itself and issues one in-memory, one-use receipt bound to the exact challenge/decision/authorization ID. The adapter delegates authorization to that controller method. A caller-supplied approver cannot forge the receipt; without a configured Guardian-owned authenticator, reconciliation remains unavailable.
 - A concurrent controller audit write makes an already displayed human challenge stale; the stale disposition is rejected.
 - Completed/aborted starts are excluded from the administrative pending queue, but every start remains an operational blocker. Human disposition does not clear unresolved action IDs or provide independent termination evidence.
-- Regression coverage now includes restart reconstruction, OUTCOME_UNKNOWN retention, stale prompt rejection, cached-revision synchronization and completed-action queue classification.
+- Regression coverage now includes restart reconstruction, OUTCOME_UNKNOWN retention, durable denial, stale prompt rejection, cached-revision synchronization, completed-action queue classification and rejection of caller-supplied approvers.
 
 **Still not approved or implemented:** production service wiring, production human authentication, OS-protected integrity-key custody, a genuinely nonrollbackable production anchor, independent worker/descendant termination evidence, owner Windows 11 acceptance, and independent human security review. This implementation does not enable protected actions and does not authorize service installation/elevation or a merge to main.
 
