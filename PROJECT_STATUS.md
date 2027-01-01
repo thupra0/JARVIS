@@ -7,7 +7,7 @@
 - The controller updates its cached persisted record and in-memory reconciliation history only after the authenticated repository CAS commit succeeds. Stale human prompts are rejected.
 - The administrative queue is reconstructed using durable unresolved-action IDs. Completed/aborted starts are not administratively pending; every start remains an operational blocker. Human disposition does not clear unresolved action IDs or establish termination evidence. OUTCOME_UNKNOWN remains pending.
 - Added hosted regression coverage for controller restart reconstruction, cached-revision synchronization, stale prompt rejection, durable denial, caller-supplied-approver rejection and completed-action classification.
-- Current code/test changes have triggered fresh hosted safety-core and full-history secret-scan workflows. Their final status must be checked before claiming verification. No local tests were run.
+- Verified hosted evidence: controller-integration code/test head 06e5b07 passed safety-core [53172604435](https://github.com/thupra0/JARVIS/actions/runs/53172604435), 13/13 jobs; inspected Python 3.13 run 2/3 passed 999 full-suite tests in 19.141s. Full-history PR scan [53172604503](https://github.com/thupra0/JARVIS/actions/runs/53172604503) passed. Documentation tip 82b90ef was re-verified by safety-core [53172797947](https://github.com/thupra0/JARVIS/actions/runs/53172797947), 13/13 jobs and 999 tests, plus full-history PR scan [53172797903](https://github.com/thupra0/JARVIS/actions/runs/53172797903). No local tests were run.
 - PR #35 remains draft. No merge to main, service installation/elevation, protected-action enablement or owner-machine security changes occurred. Guardian remains NOT PRODUCTION-READY.
 
 ---
