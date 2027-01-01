@@ -549,6 +549,54 @@ class SQLiteGuardianRepository(GuardianRepository):
             connection.close()
 
 
+    def read_action_reconciliation_events(self, *, limit: int = 8192) -> tuple[AuditEvent, ...]:
+        """Read bounded action-start and reconciliation history after full-chain verification."""
+        if type(limit) is not int or not 1 <= limit <= 8192:
+            raise ValueError("limit must be between 1 and 8192")
+        connection = self._connect()
+        try:
+            self._quick_check(connection)
+            self._verify_integrity(connection, self._read_state_record(connection))
+            rows = connection.execute(
+                """
+                SELECT event_type, epoch, state, request_id, operation_id,
+                       reason_code, action_epoch, runtime_id, canonical_action_digest,
+                       challenge_digest, reconciliation_outcome, authorization_id
+                FROM guardian_audit
+                WHERE event_type IN (?, ?, ?)
+                ORDER BY sequence ASC
+                LIMIT ?
+                """,
+                (
+                    AuditEventType.ACTION_START_REQUESTED.value,
+                    AuditEventType.ACTION_RECONCILIATION_APPROVED.value,
+                    AuditEventType.ACTION_RECONCILIATION_DENIED.value,
+                    limit + 1,
+                ),
+            ).fetchall()
+            if len(rows) > limit:
+                raise ValueError("Guardian action reconciliation history exceeds its safety limit")
+            return tuple(
+                AuditEvent(
+                    event_type=AuditEventType(row["event_type"]),
+                    epoch=row["epoch"],
+                    state=GuardianState(row["state"]),
+                    request_id=row["request_id"],
+                    operation_id=row["operation_id"],
+                    reason_code=row["reason_code"],
+                    action_epoch=row["action_epoch"],
+                    runtime_id=row["runtime_id"],
+                    canonical_action_digest=row["canonical_action_digest"],
+                    challenge_digest=row["challenge_digest"],
+                    reconciliation_outcome=row["reconciliation_outcome"],
+                    authorization_id=row["authorization_id"],
+                )
+                for row in rows
+            )
+        finally:
+            connection.close()
+
+
     def unresolved_action_ids(self) -> frozenset[str]:
         """Return action starts without a durable completion or pre-start abort.
 
