@@ -25,6 +25,7 @@
 - PR #8 remains a draft acceptance-inventory candidate; review noted that its full `sys.executable` path may expose the local profile name.
 - PRs #6/#7 are historical documentation branches; PR #13 targets a legacy PowerShell scanner absent from current `work`, which uses the Gitleaks full-history workflow.
 - No PR was merged into `main`, no branch history was rewritten, and no branches were deleted.
+- Closed draft PRs #5, #6, #7, #9, #10, #12 and #13 as superseded/historical/obsolete, with a disposition appended to each PR body. Their source branches were retained. PR #8 and PR #11 remain open drafts with review comments; PR #29 remains open draft pending CI on the documentation-updated head.
 
 ### Remaining gates
 - PR #29 still requires review before merge to `work`.
