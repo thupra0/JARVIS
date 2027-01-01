@@ -131,7 +131,11 @@ class JournalEvent:
 class JournalSnapshot:
     revision: int
     events: tuple[JournalEvent, ...]
+    # Actions still awaiting an administrative human disposition.
     pending_actions: tuple[StartedAction, ...]
+    # Every start lacking independent trusted termination evidence. Human
+    # disposition events never clear this operational recovery blocker.
+    operational_blockers: tuple[StartedAction, ...]
 
 @dataclass(frozen=True, slots=True)
 class ReconciliationResult:
@@ -163,10 +167,22 @@ class ReferenceActionReconciliationJournal:
                     # It must remain an unresolved operational blocker.
                     if event.outcome is not ActionOutcome.OUTCOME_UNKNOWN:
                         pending.pop(event.action.key, None)
+            # This reference journal has no event type capable of proving that
+            # an operation and its descendants have stopped. Therefore every
+            # ACTION_STARTED record remains an operational blocker forever in
+            # this adapter, even after an OBSERVED_SUCCEEDED/FAILED disposition.
+            # Human acknowledgment is administrative metadata, not termination
+            # evidence and must never make recovery appear safe.
+            started = {
+                event.action.key: event.action
+                for event in self._events
+                if event.event_type is JournalEventType.ACTION_STARTED
+            }
             return JournalSnapshot(
                 self._revision,
                 tuple(self._events),
                 tuple(pending[k] for k in sorted(pending)),
+                tuple(started[k] for k in sorted(started)),
             )
     def record_started(self, action):
         if type(action) is not StartedAction:
