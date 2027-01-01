@@ -1,3 +1,26 @@
+## 2027-01-01 — PR #35 final hardening and verification
+
+- Added a final history-consistency guard: once an action has an approved disposition, any later reconciliation event for that action is rejected during controller startup and append. Added an authenticated malformed-history regression proving startup remains FROZEN and storage-unhealthy.
+- Final hardening code/test head: `f5fc2a608940c03126debb6f5a191874fad65f3f20faba52228c2bc8858f3588`.
+- Hosted Windows safety-core [53173294699](https://github.com/thupra0/JARVIS/actions/runs/53173294699) passed **13/13 jobs** across Python 3.11–3.14. Inspected Python 3.13 run 2/3: **1,000 full-suite tests passed** in 13.187s. Full-history PR secret scan [53173294713](https://github.com/thupra0/JARVIS/actions/runs/53173294713) passed.
+- PR #35 remains draft, targets `work`, and has no independent human review. No merge to `main`, service installation/elevation, owner-machine test or protected-action enablement.
+
+## 2027-01-01 — PR #35 controller-owned reconciliation integration
+
+- Checked final verification for the previous docs-only head `3f417df`: hosted safety-core run `53169261302` and full-history secret scan `53169261297` completed successfully.
+- Implemented a GuardianController-owned reconciliation state/append API. It serializes under the controller lock, checks FROZEN state, storage health, expected repository revision, journal event sequence, exact immutable action identity, challenge digest and duplicate approved dispositions.
+- GuardianController invokes its configured reconciliation-authenticator port itself and issues a single in-memory one-use receipt bound to the exact challenge, decision and authorization ID. The adapter delegates to the controller; a caller-supplied approver cannot forge the receipt. Missing Guardian-owned authentication leaves reconciliation unavailable.
+- Startup now reads and validates the bounded authenticated action-start/reconciliation history. Invalid or unavailable authenticated history leaves the controller fail-closed.
+- The durable journal adapter now accepts a controller and has no direct repository commit path. The controller's cached record/history advances only after successful authenticated repository CAS.
+- Fixed journal event sequence semantics: event sequence counts reconciliation journal events, while the challenge binds the separate Guardian repository revision.
+- Reconstructed administrative pending actions from unresolved-action IDs. Completed/aborted starts are not administratively pending, but all starts remain operational blockers. Human dispositions never clear unresolved action IDs or imply termination evidence; OUTCOME_UNKNOWN remains pending.
+- Added/updated authenticated SQLite tests for controller integration, restart reconstruction, cache/repository revision synchronization, stale authorization prompt rejection, durable denial, caller-supplied-approver rejection and completed-action classification.
+- Updated reconciliation design, NEXT_ACTIONS, PROJECT_STATUS and OWNER_REVIEW.
+- Verified controller-integration code/test head 06e5b07: safety-core [53172604435](https://github.com/thupra0/JARVIS/actions/runs/53172604435) passed 13/13 jobs; inspected Python 3.13 run 2/3 passed 999 full-suite tests in 19.141s. Full-history PR scan [53172604503](https://github.com/thupra0/JARVIS/actions/runs/53172604503) passed. Documentation tip 82b90ef was also verified by safety-core [53172797947](https://github.com/thupra0/JARVIS/actions/runs/53172797947), 13/13 jobs and 999 tests, plus full-history PR scan [53172797903](https://github.com/thupra0/JARVIS/actions/runs/53172797903). No local tests were run.
+- PR #35 remains draft. `main` unchanged; no merge, owner-machine test, service installation/elevation or protected-action enablement.
+
+---
+
 ## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
 
 - Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
@@ -1364,3 +1387,47 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+## 2027-01-01 — Reconciliation blocker semantics hardening
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `NEXT_ACTIONS.md` and `OWNER_REVIEW.md` before repository changes.
+- Created branch `chatgpt/durable-reconciliation-journal-2027-01-01` from GitHub `work`.
+- Updated `guardian/action_reconciliation.py` so `JournalSnapshot` separates `pending_actions` (administrative disposition queue) from `operational_blockers` (started actions without independent trusted termination evidence). This reference journal deliberately has no termination-evidence event, so every started action remains an operational blocker even after an OBSERVED_SUCCEEDED/OBSERVED_FAILED disposition.
+- Updated `tests/test_guardian_action_reconciliation.py` to assert observed dispositions never clear operational blockers. `OUTCOME_UNKNOWN` remains in both views.
+- Updated the reconciliation design, next-actions queue and project status. Durable human disposition records, atomic append to the authenticated Guardian audit chain, controller integration and startup reconstruction remain unimplemented; this change does not claim to complete those tasks.
+- No local tests were run. Hosted CI is pending. No main merge, service installation, elevation, local Windows security change, protected action or owner-machine test occurred.
+
+
+### 2027-01-01 — Reconciliation blocker semantics hosted verification
+
+- Draft PR [#35](https://github.com/thupra0/JARVIS/pull/35), branch `chatgpt/durable-reconciliation-journal-2027-01-01`, contains six commits and six changed files. `work` base was `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`; branch is six commits ahead and zero behind at the check.
+- Implemented separate administrative `pending_actions` and operational `operational_blockers` views. The in-memory reference journal has no independent trusted termination event, so all started actions remain operational blockers even after human-reported OBSERVED_SUCCEEDED/OBSERVED_FAILED dispositions. OUTCOME_UNKNOWN remains pending in both views.
+- Modified `guardian/action_reconciliation.py`, `tests/test_guardian_action_reconciliation.py`, `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md`, and `SESSION_LOG.md`.
+- Hosted safety-core run [53150355093](https://github.com/thupra0/JARVIS/actions/runs/53150355093) passed 13/13 jobs; inspected Python 3.13 run 2/3 passed **991 full-suite tests** in 13.387s. The new regression passed. Hosted full-history secret scan [53150355084](https://github.com/thupra0/JARVIS/actions/runs/53150355084) passed.
+- PR #35 remains draft. This is not the durable journal implementation: typed disposition events in authenticated SQLite, atomic revision-CAS append, controller integration and startup reconstruction remain unimplemented. It does not clear operational blockers, retry actions, enable protected actions or make Guardian production-ready. No local tests were run.
+- `main` unchanged; no merge, service installation, elevation, owner-machine test, or Windows security-setting change.
+
+
+## 2027-01-01 — Durable reconciliation implementation notes
+
+- Added ACTION_RECONCILIATION_APPROVED and ACTION_RECONCILIATION_DENIED typed audit events, carrying the exact action identity and challenge digest. Approved records also carry authorization ID; denied records cannot.
+- Added SQLite schema v4 with nullable reconciliation metadata and migration from v1/v2/v3. Historical NULL fields are omitted from the authenticated event payload to preserve old HMAC values.
+- Added authenticated bounded history reader and AuthenticatedSQLiteActionReconciliationJournal, which appends dispositions atomically with repository revision CAS and reconstructs the administrative queue after restart.
+- OUTCOME_UNKNOWN remains pending. All started actions remain operational blockers. Human dispositions do not alter unresolved_action_ids().
+- Added tests in tests/test_guardian_authenticated_sqlite.py and tests/test_guardian_sqlite_repository.py; hosted CI pending at time of this log. No local tests were run.
+- Important limitation: the adapter writes the repository directly and is not safe to run alongside a live GuardianController until a controller-owned lock-serialized API is implemented. No service composition, production wiring, independent termination evidence, or protected action was enabled.
+
+
+## 2027-01-01 — Review note: Gitleaks test-fixture false positive
+
+The full-history scan identified one generic-api-key pattern in tests/test_guardian_authenticated_sqlite.py at historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65, line 228. The matched context constructs a repository using the local FakeKeyProvider and InMemoryMonotonicAnchor test fixtures; it is not a real key/token. An exact fingerprint-only allowlist entry was added in .gitleaksignore. This is a narrow false-positive exception, not evidence that the source tree is secret-free; final scan must pass and future findings still require investigation.
+
+
+## 2027-01-01 — Durable reconciliation final verification
+
+- Corrected the first hosted run's JournalEvent field-placement, fake HMAC-row fixture and simulated legacy migration fixture errors. A subsequent run found one additional v1 migration fixture that had not dropped the new schema-v4 columns; corrected that fixture.
+- Final hosted Windows safety-core run [53169008166](https://github.com/thupra0/JARVIS/actions/runs/53169008166) passed **13/13 jobs**. Inspected Python 3.13 run 2/3 job 164646576762: **995 full-suite tests passed** in 13.566s. The same job completed compileall, Windows Job Object tests, AppContainer probes, native named-pipe peer probe and native SCM host self-tests successfully.
+- Final full-history Gitleaks scans passed on push [53169002435](https://github.com/thupra0/JARVIS/actions/runs/53169002435) and PR [53169008163](https://github.com/thupra0/JARVIS/actions/runs/53169008163); each scanned 3,258 commits and reported no leaks. One test-only false positive from historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65 was reviewed and narrowly allowlisted by exact fingerprint in .gitleaksignore.
+- Latest verified code/test head: c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3. Subsequent documentation-only updates, if any, require fresh hosted checks.
+- No local tests, owner-machine tests, service installation, elevation, main merge, protected action or operational-blocker clearance occurred. Controller-owned serialized integration and startup wiring remain unimplemented; PR stays draft and Guardian remains not production-ready.

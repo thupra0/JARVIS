@@ -23,7 +23,7 @@ from guardian.contracts import (
 from guardian.state import GuardianState
 
 
-_SCHEMA_VERSION = 3  # SQLite file schema
+_SCHEMA_VERSION = 4  # SQLite file schema
 _RECORD_SCHEMA_VERSION = 1  # PersistedGuardianState/AuditEvent row schema
 _APPLICATION_ID = 0x4A415256  # ASCII-like "JARV", identifying this SQLite file.
 _ALLOWED_SCHEMA_OBJECTS = {
@@ -133,13 +133,13 @@ class SQLiteGuardianRepository(GuardianRepository):
             }
             if application_id not in (0, _APPLICATION_ID):
                 raise ValueError("database belongs to another application")
-            if user_version not in (0, 1, 2, _SCHEMA_VERSION):
+            if user_version not in (0, 1, 2, 3, _SCHEMA_VERSION):
                 raise ValueError("unsupported Guardian repository schema version")
             if application_id == 0 and (user_version != 0 or existing_schema_objects):
                 raise ValueError("refusing to adopt a non-empty unrelated SQLite database")
             if application_id == _APPLICATION_ID:
                 required_tables = {"guardian_state", "guardian_audit"}
-                if user_version not in (1, 2, _SCHEMA_VERSION) or not required_tables.issubset(existing_schema_objects):
+                if user_version not in (1, 2, 3, _SCHEMA_VERSION) or not required_tables.issubset(existing_schema_objects):
                     raise ValueError("Guardian SQLite repository schema is incomplete or corrupt")
                 self._assert_safe_schema(connection)
                 audit_columns = {
@@ -150,8 +150,10 @@ class SQLiteGuardianRepository(GuardianRepository):
                 required_columns = set()
                 if user_version >= 2:
                     required_columns.add("action_epoch")
-                if user_version == _SCHEMA_VERSION:
+                if user_version >= 3:
                     required_columns.update(("runtime_id", "canonical_action_digest"))
+                if user_version == _SCHEMA_VERSION:
+                    required_columns.update(("challenge_digest", "reconciliation_outcome", "authorization_id"))
                 if not required_columns.issubset(audit_columns):
                     raise ValueError("Guardian SQLite audit schema is incomplete or corrupt")
 
@@ -180,6 +182,19 @@ class SQLiteGuardianRepository(GuardianRepository):
                     )
                     connection.execute(
                         "ALTER TABLE guardian_audit ADD COLUMN canonical_action_digest TEXT"
+                    )
+                if application_id == _APPLICATION_ID and user_version in (1, 2, 3):
+                    # Reconciliation fields are NULL on all historical rows;
+                    # the authenticated chain omits NULL optional fields so
+                    # existing row MACs remain byte-for-byte compatible.
+                    connection.execute(
+                        "ALTER TABLE guardian_audit ADD COLUMN challenge_digest TEXT"
+                    )
+                    connection.execute(
+                        "ALTER TABLE guardian_audit ADD COLUMN reconciliation_outcome TEXT"
+                    )
+                    connection.execute(
+                        "ALTER TABLE guardian_audit ADD COLUMN authorization_id TEXT"
                     )
                 connection.execute(
                     """
@@ -214,7 +229,10 @@ class SQLiteGuardianRepository(GuardianRepository):
                         ),
                         created_utc TEXT NOT NULL,
                         runtime_id TEXT,
-                        canonical_action_digest TEXT
+                        canonical_action_digest TEXT,
+                        challenge_digest TEXT,
+                        reconciliation_outcome TEXT,
+                        authorization_id TEXT
                     )
                     """
                 )
@@ -245,8 +263,9 @@ class SQLiteGuardianRepository(GuardianRepository):
             INSERT INTO guardian_audit (
                 schema_version, event_type, epoch, state,
                 request_id, operation_id, reason_code, action_epoch, created_utc,
-                runtime_id, canonical_action_digest
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                runtime_id, canonical_action_digest, challenge_digest,
+                reconciliation_outcome, authorization_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 _RECORD_SCHEMA_VERSION,
@@ -260,6 +279,9 @@ class SQLiteGuardianRepository(GuardianRepository):
                 SQLiteGuardianRepository._utc_now(),
                 event.runtime_id,
                 event.canonical_action_digest,
+                event.challenge_digest,
+                event.reconciliation_outcome,
+                event.authorization_id,
             ),
         )
 
@@ -496,7 +518,8 @@ class SQLiteGuardianRepository(GuardianRepository):
             rows = connection.execute(
                 """
                 SELECT event_type, epoch, state, request_id, operation_id,
-                       reason_code, action_epoch, runtime_id, canonical_action_digest
+                       reason_code, action_epoch, runtime_id, canonical_action_digest,
+                       challenge_digest, reconciliation_outcome, authorization_id
                 FROM guardian_audit
                 ORDER BY sequence DESC
                 LIMIT ?
@@ -516,9 +539,62 @@ class SQLiteGuardianRepository(GuardianRepository):
                         action_epoch=row["action_epoch"],
                         runtime_id=row["runtime_id"],
                         canonical_action_digest=row["canonical_action_digest"],
+                        challenge_digest=row["challenge_digest"],
+                        reconciliation_outcome=row["reconciliation_outcome"],
+                        authorization_id=row["authorization_id"],
                     )
                 )
             return tuple(events)
+        finally:
+            connection.close()
+
+
+    def read_action_reconciliation_events(self, *, limit: int = 8192) -> tuple[AuditEvent, ...]:
+        """Read bounded action-start and reconciliation history after full-chain verification."""
+        if self._supports_authenticated_schema is not True:
+            raise RuntimeError("action reconciliation history requires authenticated Guardian storage")
+        if type(limit) is not int or not 1 <= limit <= 8192:
+            raise ValueError("limit must be between 1 and 8192")
+        connection = self._connect()
+        try:
+            self._quick_check(connection)
+            self._verify_integrity(connection, self._read_state_record(connection))
+            rows = connection.execute(
+                """
+                SELECT event_type, epoch, state, request_id, operation_id,
+                       reason_code, action_epoch, runtime_id, canonical_action_digest,
+                       challenge_digest, reconciliation_outcome, authorization_id
+                FROM guardian_audit
+                WHERE event_type IN (?, ?, ?)
+                ORDER BY sequence ASC
+                LIMIT ?
+                """,
+                (
+                    AuditEventType.ACTION_START_REQUESTED.value,
+                    AuditEventType.ACTION_RECONCILIATION_APPROVED.value,
+                    AuditEventType.ACTION_RECONCILIATION_DENIED.value,
+                    limit + 1,
+                ),
+            ).fetchall()
+            if len(rows) > limit:
+                raise ValueError("Guardian action reconciliation history exceeds its safety limit")
+            return tuple(
+                AuditEvent(
+                    event_type=AuditEventType(row["event_type"]),
+                    epoch=row["epoch"],
+                    state=GuardianState(row["state"]),
+                    request_id=row["request_id"],
+                    operation_id=row["operation_id"],
+                    reason_code=row["reason_code"],
+                    action_epoch=row["action_epoch"],
+                    runtime_id=row["runtime_id"],
+                    canonical_action_digest=row["canonical_action_digest"],
+                    challenge_digest=row["challenge_digest"],
+                    reconciliation_outcome=row["reconciliation_outcome"],
+                    authorization_id=row["authorization_id"],
+                )
+                for row in rows
+            )
         finally:
             connection.close()
 

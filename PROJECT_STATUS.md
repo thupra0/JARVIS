@@ -1,3 +1,17 @@
+## 2027-01-01 — GuardianController-owned durable reconciliation integration
+
+- PR #35 now routes the authenticated SQLite reconciliation journal through GuardianController. The adapter no longer receives or writes to the repository directly.
+- GuardianController reconstructs the bounded authenticated action-start/reconciliation history during startup, validates exact action identity relationships, and fails closed if the history is unavailable or inconsistent.
+- The append API serializes under the controller state lock, requires FROZEN and healthy storage, verifies the expected repository revision, journal sequence, exact prior action identity and challenge digest, and rejects duplicate approved dispositions.
+- GuardianController invokes its configured reconciliation-authenticator port itself and issues a single in-memory one-use receipt bound to the exact challenge, decision and authorization ID. The journal adapter delegates authorization to that controller method; a caller-supplied approver cannot forge the receipt. With no configured Guardian authenticator, reconciliation is unavailable.
+- The controller updates its cached persisted record and in-memory reconciliation history only after the authenticated repository CAS commit succeeds. Stale human prompts are rejected.
+- The administrative queue is reconstructed using durable unresolved-action IDs. Completed/aborted starts are not administratively pending; every start remains an operational blocker. Human disposition does not clear unresolved action IDs or establish termination evidence. OUTCOME_UNKNOWN remains pending.
+- Added hosted regression coverage for controller restart reconstruction, cached-revision synchronization, stale prompt rejection, durable denial, caller-supplied-approver rejection and completed-action classification.
+- Verified hosted evidence: controller-integration code/test head 06e5b07 passed safety-core [53172604435](https://github.com/thupra0/JARVIS/actions/runs/53172604435), 13/13 jobs; inspected Python 3.13 run 2/3 passed 999 full-suite tests in 19.141s. Full-history PR scan [53172604503](https://github.com/thupra0/JARVIS/actions/runs/53172604503) passed. Documentation tip 82b90ef was re-verified by safety-core [53172797947](https://github.com/thupra0/JARVIS/actions/runs/53172797947), 13/13 jobs and 999 tests, plus full-history PR scan [53172797903](https://github.com/thupra0/JARVIS/actions/runs/53172797903). No local tests were run.
+- PR #35 remains draft. No merge to main, service installation/elevation, protected-action enablement or owner-machine security changes occurred. Guardian remains NOT PRODUCTION-READY.
+
+---
+
 ## 2027-01-01 — Reconciliation reference unknown-outcome hardening
 
 - Corrected the in-memory reconciliation reference so an approved `OUTCOME_UNKNOWN` disposition remains in `pending_actions` and cannot clear the recovery blocker. Duplicate dispositions are rejected with `ALREADY_DISPOSITIONED`; duplicate journal appends are also rejected.
@@ -632,3 +646,36 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+
+## 2027-01-01 — Administrative disposition cannot clear operational blockers
+
+The reconciliation reference snapshot now distinguishes actions awaiting human disposition from actions still blocking operational recovery. Human-reported OBSERVED_SUCCEEDED/OBSERVED_FAILED outcomes can close only the administrative queue; every ACTION_STARTED remains an operational blocker because this reference journal has no independent trusted termination-evidence event. OUTCOME_UNKNOWN remains pending. Added regression assertions for both observed outcomes. This is a policy/test slice only: durable human disposition persistence, authenticated audit-chain integration, GuardianController wiring and startup reconstruction remain open. No action retry/replay or protected operation was added.
+
+
+## 2027-01-01 — Reconciliation blocker semantics hosted verification
+
+- Draft PR [#35](https://github.com/thupra0/JARVIS/pull/35) adds a distinct `operational_blockers` view to the reference reconciliation snapshot. Human-reported OBSERVED_SUCCEEDED/OBSERVED_FAILED dispositions close only the administrative queue; they cannot clear operational blockers without independent trusted termination evidence. OUTCOME_UNKNOWN remains pending.
+- Hosted Windows safety-core run [53150355093](https://github.com/thupra0/JARVIS/actions/runs/53150355093) passed **13/13 jobs** (Python 3.11–3.14 × 3 plus hosted host inventory). Inspected Python 3.13 run 2/3: **991 full-suite tests passed** in 13.387s. The new regression `test_observed_dispositions_clear_only_admin_queue_not_operational_blocker` passed; compileall, Job Object, AppContainer and native SCM probe stages passed.
+- Full-history Gitleaks scan [53150355084](https://github.com/thupra0/JARVIS/actions/runs/53150355084) passed.
+- This remains a reference-policy change, not durable human-disposition persistence. Atomic authenticated-audit append, GuardianController integration and startup reconstruction remain open. No local tests, owner-machine tests, service install, elevation, main merge or protected action occurred.
+
+
+## 2027-01-01 — Durable reconciliation persistence candidate
+
+Added a candidate authenticated SQLite reconciliation journal. Reconciliation records now persist full action identity, exact challenge digest, outcome, reason code and approval authorization ID inside the authenticated append-only audit chain. SQLite schema v4 migrates v1/v2/v3 databases by adding nullable fields; legacy NULL values are omitted from HMAC payloads to preserve prior event MAC inputs. A bounded reader reconstructs starts/dispositions after restart. Atomic repository revision-CAS commits persist the disposition. OUTCOME_UNKNOWN remains pending, and all started actions remain operational blockers even after OBSERVED_SUCCEEDED/FAILED human dispositions. Tests added for restart reconstruction, unknown outcomes and tamper detection. The adapter is explicitly not wired to a live GuardianController because direct repository commits would stale the controller's cached revision; controller-owned serialization/integration remains a hard blocker. No blocker-clearance evidence, retry or replay path was added.
+
+
+## 2027-01-01 — CI findings and fixes in progress
+
+The first hosted Python 3.13 run on code snapshot 9a336cf7bbdaa0308f5522638843c1d4bc84d391e74aa567f6bfe20041fe6767 reported 22 test errors. Inspected logs: the common causes were a misplaced JournalEvent.challenge_digest field (it had been duplicated on HumanAuthorizationResult), missing optional reconciliation keys in the fake streamed HMAC row, and v1/v2 migration tests simulating old schemas without dropping the new v4 columns. Corrected those source/test fixtures. The v3 migration test passed on that run. Full re-verification remains pending.
+
+Gitleaks flagged the test-only constructor line in historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65. Inspected context: it references the local FakeKeyProvider and in-memory test anchor, not an actual credential. Added one exact fingerprint to .gitleaksignore, with no broad suppression. Must verify that the new full-history scan passes.
+
+
+## 2027-01-01 — Durable reconciliation hosted verification
+
+- Draft PR #35 latest verified code/test head: c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3.
+- Hosted Windows safety-core run [53169008166](https://github.com/thupra0/JARVIS/actions/runs/53169008166) passed **13/13 jobs** across Python 3.11, 3.12, 3.13 and 3.14. Inspected Python 3.13 run 2/3: **995 full-suite tests passed** in 13.566s. Compileall and hosted Windows Job Object, AppContainer, named-pipe and native SCM host probe steps passed.
+- Full-history secret scans passed on both push [53169002435](https://github.com/thupra0/JARVIS/actions/runs/53169002435) and PR [53169008163](https://github.com/thupra0/JARVIS/actions/runs/53169008163); 3,258 commits scanned, no leaks. Exact fingerprint-only .gitleaksignore exception is for a reviewed test-only FakeKeyProvider/InMemoryMonotonicAnchor constructor pattern.
+- This confirms the persistence candidate and regression suite on hosted CI only. No local or owner-machine test was run. Adapter remains not wired to GuardianController; production recovery is not complete. PR #35 remains draft pending independent human security review.

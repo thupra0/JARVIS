@@ -1,3 +1,7 @@
+## Latest reconciliation integration update — 2027-01-01
+
+PR #35 now routes durable reconciliation through GuardianController rather than writing to the authenticated repository independently. Controller startup reconstructs the authenticated history, serialized append advances the controller's cached revision only after durable commit, and stale prompts fail closed. See PR #35 and docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md. This remains a reference integration, not production Guardian readiness.
+
 ## Latest repository verification — 2027-01-01
 
 - Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` (hosted verification below). Latest documentation tip before this continuity refresh: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`. The code snapshot includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
@@ -54,10 +58,14 @@ Older sections below are kept as historical record. Where they disagree with thi
 - [x] Record runtime ID and canonical action digest on action starts (SQLite schema v3, covered by the audit MAC; older rows stay unresolved).
 - [x] Independently statically review Claude's schema-v3 action identity change; record exact files, findings, and limits in `docs/GUARDIAN_ACTION_START_IDENTITY_REVIEW_2026-12-31.md`.
 - [x] Verify hosted safety-core run `52911094056` (12/12 Windows/Python jobs; 925 full-suite tests in the inspected job log) and full-history secret scan `52911094102` (Gitleaks passed).
-- [ ] Integrate reconciliation with the authenticated Guardian audit chain and controller startup/recovery. The start record now carries the action identity; still needed: typed reconciliation events, durable atomic append, and controller in-memory refresh before production use.
-  - Verification 2027-01-01: the claimed typed-event implementation is not present on current `work`; `AuditEventType`, `GuardianRepository` and SQLite unresolved-action reconstruction still lack reconciliation events/append. The cited `claude/fix-restore-leftover-journal` branch is 0 commits ahead / 147 behind and has the same in-memory policy blob. See `docs/GUARDIAN_ACTION_RECONCILIATION_REVIEW_2027-01-01.md`.
-  - Keep `OUTCOME_UNKNOWN` as an operational recovery blocker even if it is administratively dispositioned; human approval is not independent side-effect evidence.
-  - Reference-policy hardening (2027-01-01): `OUTCOME_UNKNOWN` now remains in `pending_actions`; repeat disposition returns `ALREADY_DISPOSITIONED`; duplicate append is rejected. Regression tests added for unknown-pending, duplicate disposition and observed terminal classifications. Code commit `bf2174d`; test commit `4605acf`. Hosted safety-core and full-history scans were triggered for these commits and are pending at time of writing. This is still in-memory reference behavior, not durable integration.
+- [x] Add typed reconciliation audit events, authenticated SQLite schema v4/history reading, and a GuardianController-owned serialized append path (PR #35 draft).
+  - Controller startup reconstructs the bounded authenticated start/disposition history and fails closed if it is unavailable or inconsistent.
+  - The durable journal adapter accepts GuardianController only; it no longer writes directly to the repository. The controller checks FROZEN state, exact revision, journal sequence, action identity, challenge digest and duplicate approved dispositions under its state lock.
+  - GuardianController invokes its configured reconciliation-authenticator port and issues a single in-memory one-use receipt bound to the exact challenge/decision/authorization ID. The adapter delegates to that controller method; a caller-supplied approver cannot forge the receipt. No configured Guardian authenticator means reconciliation remains unavailable.
+  - Controller cache/history advances only after the authenticated repository CAS commit succeeds. Stale human prompts are rejected. The administrative queue is reconstructed from unresolved-action IDs; completed/aborted starts are not administratively pending.
+  - All starts remain operational blockers; human disposition never clears unresolved action IDs or supplies independent termination evidence. OUTCOME_UNKNOWN remains pending and no retry/replay path exists.
+  - Added hosted regression coverage for restart reconstruction, cached-revision synchronization, stale prompts, durable denial, caller-supplied-approver rejection and completed-action classification. Verified code/test head 06e5b07: safety-core [53172604435](https://github.com/thupra0/JARVIS/actions/runs/53172604435) passed 13/13 jobs, with 999 full-suite tests in the inspected Python 3.13 run; PR Gitleaks [53172604503](https://github.com/thupra0/JARVIS/actions/runs/53172604503) passed. Documentation tip 82b90ef was also re-verified: safety-core [53172797947](https://github.com/thupra0/JARVIS/actions/runs/53172797947) passed 13/13 jobs and 999 tests; PR Gitleaks [53172797903](https://github.com/thupra0/JARVIS/actions/runs/53172797903) passed.
+  - Remaining: independent trusted termination evidence, production Guardian service wiring, production human authentication/key custody/anti-rollback, independent human review and owner Windows 11 acceptance. PR remains draft; no merge or protected action is authorized.
 - [x] Select delegated lifecycle defaults in `DECISIONS.md` §14 and `docs/GUARDIAN_SERVICE_LIFECYCLE_DESIGN.md`: Manual start; bounded restart after unexpected failures (5/30/120 seconds, then stop after three attempts per 24-hour reset window); normal DISENGAGED exit does not restart; FREEZE on suspend/hibernate, lock/logoff/disconnect and reassert on resume; unlock/logon never auto-resumes. Design only; no SCM settings or machine state changed.
 - [x] Fix SCM bridge lost-request failure: `process_pending()` previously consumed the only pending FREEZE signal before persistence succeeded. It now retains pending work when the worker raises or `closed_state_is_durable()` remains false, without leaving the wake event set; regressions `test_failed_freeze_persistence_keeps_worker_request_pending` and `test_worker_exception_keeps_freeze_pending_for_bounded_retry` (added in `07b5faf`; both passed in final safety-core run `52937879692`, 12/12 Windows jobs). Commits `19f85c3` (initial fix), `398fe4d` (initial test), `4e2f4df` (no-spin correction), `a83f5be` (updated persistence test), `07b5faf` (worker-exception test), `38b066c` and `177465d` (prototype documentation). Final hosted safety-core run `52937879692` passed 12/12 Windows jobs (Python 3.11–3.14 × 3); inspected Python 3.13 job log confirms both SCM retry regressions and 943 full-suite tests. Full-history secret scan `52938084644` passed on final `work` tip.
 - [x] Fix SCM status ordering after accepted STOP/SHUTDOWN worker failure: report STOP_PENDING before worker persistence/notification and re-check pending flags after exceptions/races. Regression: `test_worker_exception_does_not_leave_accepted_stop_reported_running`; commits `3eeaa1d` and `c7e28c9`. Hosted safety-core run [52944816474](https://github.com/thupra0/JARVIS/actions/runs/52944816474) and full-history secret scan [52944897999](https://github.com/thupra0/JARVIS/actions/runs/52944897999) completed successfully. Fake SCM model only; no native SCM acceptance.
@@ -814,3 +822,41 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+
+## 2027-01-01 — Reconciliation safety invariant
+- [x] Separate administrative human disposition from operational recovery blockers in the reference reconciliation snapshot.
+- [x] Keep every started action as an operational blocker unless independent trusted termination evidence exists; the reference journal has no such evidence event and therefore never clears this set.
+- [x] Add regression coverage proving OBSERVED_SUCCEEDED/OBSERVED_FAILED dispositions do not clear operational blockers.
+- [ ] Implement durable reconciliation events with atomic revision-CAS append to the authenticated Guardian audit chain.
+- [ ] Integrate durable disposition reads/writes with GuardianController and startup reconstruction without treating dispositions as termination evidence.
+- [ ] Keep OUTCOME_UNKNOWN blocked until operation-specific termination and descendant evidence is independently verified.
+
+
+### Reconciliation blocker semantics — hosted verification
+- [x] Hosted Windows safety-core run [53150355093](https://github.com/thupra0/JARVIS/actions/runs/53150355093) passed **13/13 jobs** (Python 3.11–3.14 × 3 plus hosted host-inventory job). Inspected Python 3.13 run 2/3: **991 full-suite tests passed**, including `test_observed_dispositions_clear_only_admin_queue_not_operational_blocker`; compileall and the Windows Job Object/AppContainer/native SCM probe stages passed.
+- [x] Full-history secret scan [53150355084](https://github.com/thupra0/JARVIS/actions/runs/53150355084) passed.
+- [ ] Durable human disposition events, atomic append to the authenticated Guardian audit chain, controller integration and startup reconstruction remain open. PR #35 remains draft; no merge approval inferred.
+
+
+## Durable reconciliation persistence candidate
+- [x] Add typed authenticated audit metadata for approved/denied reconciliation: complete action identity, exact challenge digest, outcome, reason code and approval authorization ID.
+- [x] Add SQLite schema v4 migration from v1/v2/v3; NULL legacy fields preserve old HMAC event payloads.
+- [x] Add authenticated repository reader for bounded action-start/reconciliation history.
+- [x] Add a candidate authenticated SQLite journal adapter with atomic repository revision-CAS append and restart reconstruction.
+- [x] Add tests for approved observed outcome, OUTCOME_UNKNOWN, restart reconstruction, operational-blocker retention and HMAC tampering.
+- [ ] Integrate through a GuardianController-owned serialized API; direct repository commits must not race the controller's cached revision.
+- [ ] Add independent trusted termination evidence and operation/descendant-specific proof before any operational blocker can be cleared.
+- [ ] Re-run hosted CI and full-history secret scan on final PR head; obtain independent human security review before merge.
+
+
+### Verification findings and scan allowlist
+- [ ] Re-run the full hosted matrix after correcting the first run's 22 errors: JournalEvent challenge_digest field placement, fake HMAC-row fixture fields, and v1/v2 migration fixtures that needed to drop the newly added v4 columns before simulating older schemas.
+- [x] Gitleaks finding reviewed at historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65, tests/test_guardian_authenticated_sqlite.py line 228. The matched text is a test-only repository constructor using the local FakeKeyProvider and InMemoryMonotonicAnchor, not a credential. Added an exact fingerprint-only .gitleaksignore entry; no broad path/rule suppression.
+- [ ] Verify the exact fingerprint suppression and a clean full-history scan on the final head.
+
+
+### Final hosted verification — 2027-01-01
+- [x] Latest code/test snapshot c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3: Windows safety-core run [53169008166](https://github.com/thupra0/JARVIS/actions/runs/53169008166) completed **13/13 jobs successfully** across Python 3.11–3.14. Inspected Python 3.13 run 2/3: **995 full-suite tests passed** in 13.566s; compileall, Job Object, AppContainer, native named-pipe and native SCM host probe steps passed.
+- [x] Full-history Gitleaks PR scan [53169008163](https://github.com/thupra0/JARVIS/actions/runs/53169008163) and push scan [53169002435](https://github.com/thupra0/JARVIS/actions/runs/53169002435) both passed; each scanned 3,258 commits with no leaks after the exact test-fixture fingerprint allowlist.
+- [ ] Controller-owned lock-serialized integration and startup reconstruction remain open. No merge or independent human review has occurred.

@@ -347,3 +347,24 @@ These are real-world identity, external permission, machine access, or privilege
 TPM clear, replacement, firmware identity change, missing key or missing/mismatched counter means the prior trust domain cannot be silently restored. Preserve the old database/backups as evidence, keep Guardian unavailable/action-disabled, and require a separately reviewed owner-authenticated recovery or new trust-domain ceremony. The DISENGAGED master recovery password is not a storage-key or anti-rollback recovery key.
 
 **No approval is inferred** from the 2026-12-31 autonomous engineering delegation. The owner retains final authority over native machine tests and production provisioning.
+
+
+## Durable reconciliation persistence review gate — 2027-01-01
+
+**Implementation status: controller-owned reference integration completed on PR #35. Production approval remains withheld.**
+
+- The authenticated journal adapter now receives GuardianController, not the repository, and has no direct repository commit path.
+- GuardianController reconstructs the bounded authenticated action-start/reconciliation history at startup and fails closed if that history is invalid or unavailable.
+- The controller-owned append API serializes under its state lock, requires FROZEN and a healthy authenticated repository, checks the exact cached revision/sequence/action identity/challenge digest, and advances the cached record/history only after the atomic repository commit succeeds.
+- GuardianController invokes its configured reconciliation-authenticator port itself and issues one in-memory, one-use receipt bound to the exact challenge/decision/authorization ID. The adapter delegates authorization to that controller method. A caller-supplied approver cannot forge the receipt; without a configured Guardian-owned authenticator, reconciliation remains unavailable.
+- A concurrent controller audit write makes an already displayed human challenge stale; the stale disposition is rejected.
+- Completed/aborted starts are excluded from the administrative pending queue, but every start remains an operational blocker. Human disposition does not clear unresolved action IDs or provide independent termination evidence.
+- Regression coverage now includes restart reconstruction, OUTCOME_UNKNOWN retention, durable denial, stale prompt rejection, cached-revision synchronization, completed-action queue classification and rejection of caller-supplied approvers.
+
+**Still not approved or implemented:** production service wiring, production human authentication, OS-protected integrity-key custody, a genuinely nonrollbackable production anchor, independent worker/descendant termination evidence, owner Windows 11 acceptance, and independent human security review. This implementation does not enable protected actions and does not authorize service installation/elevation or a merge to main.
+
+## 2027-01-01 — Hosted verification evidence
+
+Controller-integration code/test head 06e5b07c3a2d4172f523f4bb7306c48fcf692ee965c845816fd6f925ea30187c passed hosted Windows safety-core [53172604435](https://github.com/thupra0/JARVIS/actions/runs/53172604435), 13/13 jobs across Python 3.11–3.14. The inspected Python 3.13 run 2/3 passed 999 full-suite tests in 19.141s. Full-history PR secret scan [53172604503](https://github.com/thupra0/JARVIS/actions/runs/53172604503) passed.
+
+Documentation tip 82b90ef6fc3430d3fca659bc78256ca0164ec95d5e7ccd42f919dd050551c75e was also re-verified: safety-core [53172797947](https://github.com/thupra0/JARVIS/actions/runs/53172797947) passed 13/13 jobs and 999 tests in the inspected Python 3.13 run 2/3; full-history PR scan [53172797903](https://github.com/thupra0/JARVIS/actions/runs/53172797903) passed. This is hosted CI evidence only. No local tests were run. Independent human review and production acceptance remain open.

@@ -42,11 +42,13 @@ class ReconciliationTests(unittest.TestCase):
         self.assertEqual(after.events[-1].event_type, JournalEventType.ACTION_RECONCILED)
         self.assertIs(after.events[-1].outcome, ActionOutcome.OUTCOME_UNKNOWN)
         self.assertEqual(after.pending_actions, (self.action,))
+        self.assertEqual(after.operational_blockers, (self.action,))
     def test_unknown_disposition_remains_pending_and_cannot_be_reconciled_twice(self):
         result = self.run_reconcile(ActionOutcome.OUTCOME_UNKNOWN)
         self.assertEqual(result.code, ReconciliationResultCode.RECONCILED)
         snapshot = self.journal.snapshot()
         self.assertEqual(snapshot.pending_actions, (self.action,))
+        self.assertEqual(snapshot.operational_blockers, (self.action,))
         self.assertEqual(
             self.reconciler.reconcile(
                 action_key=self.action.key,
@@ -61,7 +63,7 @@ class ReconciliationTests(unittest.TestCase):
             1,
         )
 
-    def test_observed_terminal_dispositions_remove_reference_pending_action(self):
+    def test_observed_dispositions_clear_only_admin_queue_not_operational_blocker(self):
         for outcome in (ActionOutcome.OBSERVED_SUCCEEDED, ActionOutcome.OBSERVED_FAILED):
             journal = ReferenceActionReconciliationJournal()
             started = action(f"request-{outcome.value}")
@@ -73,7 +75,11 @@ class ReconciliationTests(unittest.TestCase):
                 reason_code="OWNER_REVIEWED_OUTCOME",
             )
             self.assertEqual(result.code, ReconciliationResultCode.RECONCILED)
-            self.assertEqual(journal.snapshot().pending_actions, ())
+            snapshot = journal.snapshot()
+            self.assertEqual(snapshot.pending_actions, ())
+            # A human-reported outcome is not proof that the side effect or
+            # descendants stopped. No trusted termination event exists here.
+            self.assertEqual(snapshot.operational_blockers, (started,))
 
     def test_denial_is_audited_and_action_stays_pending(self):
         self.auth.decision = AuthorizationDecision.DENIED
