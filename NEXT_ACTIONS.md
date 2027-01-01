@@ -5,6 +5,7 @@
 - Session 0 launch guard is isolated in draft PR [#29](https://github.com/thupra0/JARVIS/pull/29), head `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`. Safety-core run [53109655241](https://github.com/thupra0/JARVIS/actions/runs/53109655241) passed **12/12 Windows jobs**; the inspected Python 3.13 job passed **995 full-suite tests**, including all 11 new session-boundary tests. Full-history secret scan [53109655207](https://github.com/thupra0/JARVIS/actions/runs/53109655207) passed.
 - The new guard rejects Session 0 and verifies the launched worker remains in the creator's interactive session before resume. It does not implement or prove a real Session 0-to-interactive-session broker. Owner Windows 11 acceptance remains open.
 - Older failed CI notifications correspond to intermediate commits; see the failure triage in the 2027-01-01 session log. No outstanding failure is present in the latest verified code snapshot.
+- PR backlog review: closed stale/superseded drafts #5, #6, #7, #9, #10, #12 and #13 with reasons in each PR body; source branches remain intact. PR #8 (Windows 11 inventory) and PR #11 (CNG/registry prototypes) remain draft for targeted review; PR #29 is the new Session 0 guard draft.
 - `main` remains unchanged. Guardian remains **NOT PRODUCTION-READY**; protected actions remain disabled.
 
 ---
