@@ -11,6 +11,7 @@ from guardian.authenticated_sqlite import (
     restore_authenticated_backup,
 )
 from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+from guardian.controller import GuardianController
 from guardian.action_reconciliation import (
     ActionOutcome, AuthorizationDecision, AuthenticatedSQLiteActionReconciliationJournal,
     GuardianActionReconciler, HumanAuthorizationResult,
@@ -73,6 +74,20 @@ class CommitFailingConnection:
 
     def __getattr__(self, name):
         return getattr(self._connection, name)
+
+
+def make_reconciliation_controller(repository):
+    """Build the serialized controller boundary; no platform ports are invoked."""
+    return GuardianController(
+        repository=repository,
+        authorization=object(),
+        action_registry=object(),
+        shutdown_evidence=object(),
+        shutdown_coordinator=object(),
+        freeze_coordinator=object(),
+        resume_coordinator=object(),
+        max_queued_actions=0,
+    )
 
 
 class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
@@ -147,7 +162,8 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
                 canonical_action_digest="a" * 64,
             ),
         )
-        journal = AuthenticatedSQLiteActionReconciliationJournal(repository=self.repository)
+        controller = make_reconciliation_controller(self.repository)
+        journal = AuthenticatedSQLiteActionReconciliationJournal(controller=controller)
         before = journal.snapshot()
         self.assertEqual(len(before.pending_actions), 1)
         action = before.pending_actions[0]
@@ -183,7 +199,8 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             key_provider=self.key_provider,
             monotonic_anchor=self.anchor,
         )
-        recovered = AuthenticatedSQLiteActionReconciliationJournal(repository=reopened).snapshot()
+        recovered_controller = make_reconciliation_controller(reopened)
+        recovered = AuthenticatedSQLiteActionReconciliationJournal(controller=recovered_controller).snapshot()
         self.assertEqual(recovered.pending_actions, ())
         self.assertEqual(recovered.operational_blockers, (action,))
         self.assertEqual(recovered.events[-1].challenge_digest, disposition.challenge_digest)
