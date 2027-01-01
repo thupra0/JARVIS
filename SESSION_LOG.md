@@ -1,3 +1,18 @@
+## 2027-01-01 — PR #35 controller-owned reconciliation integration
+
+- Checked final verification for the previous docs-only head `3f417df`: hosted safety-core run `53169261302` and full-history secret scan `53169261297` completed successfully.
+- Implemented a GuardianController-owned reconciliation state/append API. It serializes under the controller lock, checks FROZEN state, storage health, expected repository revision, journal event sequence, exact immutable action identity, challenge digest and duplicate approved dispositions.
+- Startup now reads and validates the bounded authenticated action-start/reconciliation history. Invalid or unavailable authenticated history leaves the controller fail-closed.
+- The durable journal adapter now accepts a controller and has no direct repository commit path. The controller's cached record/history advances only after successful authenticated repository CAS.
+- Fixed journal event sequence semantics: event sequence counts reconciliation journal events, while the challenge binds the separate Guardian repository revision.
+- Reconstructed administrative pending actions from unresolved-action IDs. Completed/aborted starts are not administratively pending, but all starts remain operational blockers. Human dispositions never clear unresolved action IDs or imply termination evidence; OUTCOME_UNKNOWN remains pending.
+- Added/updated authenticated SQLite tests for controller integration, restart reconstruction, cache/repository revision synchronization, stale authorization prompt rejection and completed-action classification.
+- Updated reconciliation design, NEXT_ACTIONS, PROJECT_STATUS and OWNER_REVIEW.
+- Current code/test workflows were triggered on the latest implementation and documentation commits; final hosted status remains to be verified. No local tests were run.
+- PR #35 remains draft. `main` unchanged; no merge, owner-machine test, service installation/elevation or protected-action enablement.
+
+---
+
 ## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
 
 - Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
