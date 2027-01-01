@@ -164,7 +164,8 @@ class AuthenticatedSQLiteGuardianRepository(SQLiteGuardianRepository):
             """
             SELECT sequence, schema_version, event_type, epoch, state,
                    request_id, operation_id, reason_code, action_epoch, created_utc,
-                   runtime_id, canonical_action_digest
+                   runtime_id, canonical_action_digest, challenge_digest,
+                   reconciliation_outcome, authorization_id
             FROM guardian_audit ORDER BY sequence ASC
             """
         )
@@ -185,7 +186,10 @@ class AuthenticatedSQLiteGuardianRepository(SQLiteGuardianRepository):
             }
             # Included only when present, so rows written before these columns
             # existed keep their MAC. Adding or removing a value changes it.
-            for column in ("runtime_id", "canonical_action_digest"):
+            for column in (
+                "runtime_id", "canonical_action_digest", "challenge_digest",
+                "reconciliation_outcome", "authorization_id",
+            ):
                 if row[column] is not None:
                     event_payload[column] = row[column]
             previous = hmac.new(
