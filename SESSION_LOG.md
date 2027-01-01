@@ -1,3 +1,16 @@
+## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
+
+- Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
+- Found a semantic gap: the reference journal removed an action from `pending_actions` after any `ACTION_RECONCILED`, including `OUTCOME_UNKNOWN`. This conflicted with the design invariant that an unknown disposition cannot open the recovery gate.
+- Updated `guardian/action_reconciliation.py`: unknown outcomes remain pending; repeated reconciliation returns `ALREADY_DISPOSITIONED`; the journal rejects a duplicate reconciliation append for the same action.
+- Updated `tests/test_guardian_action_reconciliation.py`: unknown outcome remains pending; second disposition is rejected; observed success/failure behavior is explicit; concurrent reconciliation retains the unknown action as pending.
+- Updated `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md` and `NEXT_ACTIONS.md` to distinguish administrative disposition from operational recovery status and evidence.
+- Code commit: `bf2174dc341da0e0d4fe515e6af6aae2be4b920613267347692ad9ec37a71ca3`. Test commit: `4605acfe8d9710bad53f72f815899bd7eed8572774f5c6fb9c820af1bb908eeb`. Documentation commits follow.
+- Hosted safety-core runs `53091799958` (code commit) and `53091813058` (test commit), plus full-history secret scans `53091800126` and `53091813009`, were triggered. They were pending/in progress when this entry was first recorded; final results must be checked before claiming validation.
+- No local tests were run. This remains an in-memory reference and is not connected to GuardianController or authenticated SQLite. No production authorization, protected action, service installation, elevation, owner-gated test stage, main merge or ruleset change occurred. Guardian remains NOT PRODUCTION-READY.
+
+---
+
 ## 2027-01-01 — Durable action-reconciliation review
 
 - Continued Guardian-only work on `work`; exact source snapshot reviewed: `8718fc6055c880ab15586303b2989a8939a54c632b88c6993952398af5997d26`. `main` remained `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf` at review start.
