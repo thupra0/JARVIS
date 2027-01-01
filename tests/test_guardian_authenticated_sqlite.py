@@ -107,13 +107,16 @@ def make_live_reconciliation_controller(repository, action_reconciliation_author
     class ActionRegistry:
         def __init__(self):
             self.in_flight = set()
+            self.next_start_decision = ActionStartDecision.STARTED
 
         def in_flight_action_ids(self):
             return frozenset(self.in_flight)
 
         def start_authorized_action(self, *, request, **kwargs):
-            self.in_flight.add(request.request_id)
-            return ActionStartDecision.STARTED
+            decision = self.next_start_decision
+            if decision is ActionStartDecision.STARTED:
+                self.in_flight.add(request.request_id)
+            return decision
 
         def complete_authorized_action(self, *, request, **kwargs):
             self.in_flight.discard(request.request_id)
@@ -296,6 +299,49 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             runtime_id=before.runtime_id,
         )
         self.assertTrue(completed.applied, completed.reason_code)
+        self.assertNotIn(
+            f"{before.epoch}:{request.request_id}",
+            controller.action_reconciliation_state()[2],
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        )
+        self.assertEqual(journal.snapshot().pending_actions, ())
+
+
+    def test_live_start_rejected_before_side_effect_clears_exact_pending_key(self):
+        self.initialize()
+
+        class Approver:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED,
+                    challenge.digest,
+                    "human-auth-live-abort",
+                )
+
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, Approver()
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-abort-1",
+            operation_id="files.read",
+            canonical_action_digest="f" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-abort-connection",
+        )
+        registry.next_start_decision = ActionStartDecision.NOT_FOUND
+        result = controller.start_authorized_action(
+            executor=executor,
+            request=request,
+            state_epoch=before.epoch,
+        )
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "ACTION_RESERVATION_NOT_FOUND")
         self.assertNotIn(
             f"{before.epoch}:{request.request_id}",
             controller.action_reconciliation_state()[2],
