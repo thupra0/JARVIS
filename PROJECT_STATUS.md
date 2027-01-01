@@ -2,7 +2,7 @@
 
 - Added a fail-closed Session 0 guard to the AppContainer supervisor, Guardian pipe factory and Guardian IPC service constructor.
 - The launcher now binds the expected Executor identity to the creator's interactive session and verifies the child session from the retained process handle before resuming.
-- Added 11 pure/static/synthetic regression tests. Exact source head: `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`; draft PR [#29](https://github.com/thupra0/JARVIS/pull/29).
+- Added 11 pure/static/synthetic regression tests. Source/test implementation commit: `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`; draft PR [#29](https://github.com/thupra0/JARVIS/pull/29).
 - Hosted safety-core run [53109655241](https://github.com/thupra0/JARVIS/actions/runs/53109655241) passed **12/12 Windows jobs** (Python 3.11–3.14 × 3). The inspected Python 3.13 job passed **995 full-suite tests**, including all 11 new tests. Full-history secret scan [53109655207](https://github.com/thupra0/JARVIS/actions/runs/53109655207) passed.
 - This does not implement a Session 0-to-interactive broker or prove cross-session IPC. No owner Windows 11 tests, service installation, elevation, DACL/key provisioning or protected actions occurred. PR #29 is not merged; `main` is unchanged.
 
