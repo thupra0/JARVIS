@@ -1,12 +1,12 @@
 ## Latest repository verification — 2027-01-01
 
-- Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` (hosted verification below). Latest documentation tip before this continuity refresh: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`. The code snapshot includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
-- Safety-core run [53017922182](https://github.com/thupra0/JARVIS/actions/runs/53017922182): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3. The inspected Python 3.13 job passed **982 full-suite tests**, including `test_per_process_rejections_also_consume_aggregate_attempt_budget`; compileall, Job Object tests, AppContainer probes, native SCM callback self-tests and the integrated AppContainer launch probe passed.
-- Full-history secret scan [53017922246](https://github.com/thupra0/JARVIS/actions/runs/53017922246): passed on the same commit. The workflow-audit commit also passed safety-core [52963100499](https://github.com/thupra0/JARVIS/actions/runs/52963100499), full-history scan [52963100620](https://github.com/thupra0/JARVIS/actions/runs/52963100620), and Gemini tooling validation [52963100693](https://github.com/thupra0/JARVIS/actions/runs/52963100693).
-- The earlier run [52961636679](https://github.com/thupra0/JARVIS/actions/runs/52961636679) exposed a missing import in a new regression test; corrected in `2108d82`, followed by the passing 12/12 matrix above.
-- GitHub API confirms old remote refs `chatgpt-work` and `chatgpt-resume-2026-12-30` return 404. Keep issue #14 open until the owner-clone `git ls-remote` check is completed.
-- Repository hygiene audit: 177 tree entries, 166 blobs, no duplicate blob hashes or confirmed disposable tracked files. No deletion was justified.
-- Main remains unchanged. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+- Current `work` tip: `42f62eb04356b9b72ccf9e262605074920e19e48bc2cb032c6fec1a5b2d86a5c`. Its five commits after the latest code/test snapshot `4605acfe8d9710bad53f72f815899bd7eed8572774f5c6fb9c820af1bb908eeb` are documentation-only.
+- Safety-core run [53091813058](https://github.com/thupra0/JARVIS/actions/runs/53091813058): **12/12 Windows jobs passed**, Python 3.11–3.14 × 3. The inspected Python 3.13 job passed **984 full-suite tests**. Full-history secret scan [53091912925](https://github.com/thupra0/JARVIS/actions/runs/53091912925) passed on the current `work` tip.
+- Session 0 launch guard is isolated in draft PR [#29](https://github.com/thupra0/JARVIS/pull/29), head `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`. Safety-core run [53109655241](https://github.com/thupra0/JARVIS/actions/runs/53109655241) passed **12/12 Windows jobs**; the inspected Python 3.13 job passed **995 full-suite tests**, including all 11 new session-boundary tests. Full-history secret scan [53109655207](https://github.com/thupra0/JARVIS/actions/runs/53109655207) passed.
+- The new guard rejects Session 0 and verifies the launched worker remains in the creator's interactive session before resume. It does not implement or prove a real Session 0-to-interactive-session broker. Owner Windows 11 acceptance remains open.
+- Older failed CI notifications correspond to intermediate commits; see the failure triage in the 2027-01-01 session log. No outstanding failure is present in the latest verified code snapshot.
+- `main` remains unchanged. Guardian remains **NOT PRODUCTION-READY**; protected actions remain disabled.
+
 ---
 
 # JARVIS — Next Actions
