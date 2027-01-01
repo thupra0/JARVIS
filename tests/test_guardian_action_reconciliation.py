@@ -32,7 +32,7 @@ class ReconciliationTests(unittest.TestCase):
         self.reconciler = GuardianActionReconciler(journal=self.journal, authorizer=self.auth)
     def run_reconcile(self, outcome=ActionOutcome.OUTCOME_UNKNOWN):
         return self.reconciler.reconcile(action_key=self.action.key, outcome=outcome, reason_code="OWNER_REVIEWED_OUTCOME")
-    def test_approved_unknown_is_append_only_and_pending_becomes_dispositioned(self):
+    def test_approved_unknown_is_append_only_and_remains_operationally_pending(self):
         before = self.journal.snapshot()
         result = self.run_reconcile()
         after = self.journal.snapshot()
@@ -41,7 +41,40 @@ class ReconciliationTests(unittest.TestCase):
         self.assertEqual(after.events[0], before.events[0])
         self.assertEqual(after.events[-1].event_type, JournalEventType.ACTION_RECONCILED)
         self.assertIs(after.events[-1].outcome, ActionOutcome.OUTCOME_UNKNOWN)
-        self.assertEqual(after.pending_actions, ())
+        self.assertEqual(after.pending_actions, (self.action,))
+    def test_unknown_disposition_remains_pending_and_cannot_be_reconciled_twice(self):
+        result = self.run_reconcile(ActionOutcome.OUTCOME_UNKNOWN)
+        self.assertEqual(result.code, ReconciliationResultCode.RECONCILED)
+        snapshot = self.journal.snapshot()
+        self.assertEqual(snapshot.pending_actions, (self.action,))
+        self.assertEqual(
+            self.reconciler.reconcile(
+                action_key=self.action.key,
+                outcome=ActionOutcome.OBSERVED_SUCCEEDED,
+                reason_code="OWNER_REVIEWED_OUTCOME",
+            ).code,
+            ReconciliationResultCode.ALREADY_DISPOSITIONED,
+        )
+        self.assertEqual(self.journal.snapshot().pending_actions, (self.action,))
+        self.assertEqual(
+            sum(event.event_type is JournalEventType.ACTION_RECONCILED for event in self.journal.snapshot().events),
+            1,
+        )
+
+    def test_observed_terminal_dispositions_remove_reference_pending_action(self):
+        for outcome in (ActionOutcome.OBSERVED_SUCCEEDED, ActionOutcome.OBSERVED_FAILED):
+            journal = ReferenceActionReconciliationJournal()
+            started = action(f"request-{outcome.value}")
+            journal.record_started(started)
+            reconciler = GuardianActionReconciler(journal=journal, authorizer=Authorizer())
+            result = reconciler.reconcile(
+                action_key=started.key,
+                outcome=outcome,
+                reason_code="OWNER_REVIEWED_OUTCOME",
+            )
+            self.assertEqual(result.code, ReconciliationResultCode.RECONCILED)
+            self.assertEqual(journal.snapshot().pending_actions, ())
+
     def test_denial_is_audited_and_action_stays_pending(self):
         self.auth.decision = AuthorizationDecision.DENIED
         result = self.run_reconcile()
@@ -51,7 +84,7 @@ class ReconciliationTests(unittest.TestCase):
         self.assertIs(snap.events[-1].event_type, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED)
     def test_duplicate_reconciliation_is_rejected(self):
         self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.RECONCILED)
-        self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.NOT_PENDING)
+        self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.ALREADY_DISPOSITIONED)
         self.assertEqual(sum(e.event_type is JournalEventType.ACTION_RECONCILED for e in self.journal.snapshot().events), 1)
     def test_revision_change_during_human_prompt_fails_closed(self):
         self.auth.mutate = lambda: self.journal.record_started(action("other"))
@@ -130,7 +163,7 @@ class ReconciliationTests(unittest.TestCase):
             sum(event.event_type is JournalEventType.ACTION_RECONCILED for event in snapshot.events),
             1,
         )
-        self.assertEqual(snapshot.pending_actions, ())
+        self.assertEqual(snapshot.pending_actions, (self.action,))
 
     def test_concurrent_start_appends_have_unique_monotonic_sequences(self):
         journal = ReferenceActionReconciliationJournal()
