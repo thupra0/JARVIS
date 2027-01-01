@@ -57,7 +57,7 @@ Run from the repository root in a normal, non-elevated PowerShell session:
 ```powershell
 python --version
 python -c "import os,struct,sys; print('Python bits:', struct.calcsize('P')*8); print('Executable:', os.path.basename(sys.executable))"
-python -m tools.windows_identity_harness.windows_environment_report
+python -B -m tools.windows_identity_harness.windows_environment_report
 ```
 
 Expected evidence:
