@@ -1,3 +1,13 @@
+## 2027-01-02 — Issue #36 authenticated bounded archival design
+
+- [x] Read current `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `NEXT_ACTIONS.md`, `OWNER_REVIEW.md`, `PROJECT_STATUS.md`, the authenticated SQLite implementation/tests and the existing TPM/key-custody design on `work` at base `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`.
+- [x] Created design-only proposal `docs/GUARDIAN_AUTHENTICATED_BOUNDED_ARCHIVAL_DESIGN_2027-01-02.md` on `chatgpt/guardian-authenticated-archive-design-2027-01-02`. It defines a versioned authenticated checkpoint, append-only archive segments, exact unresolved-action preservation, anchor-first pending/finalize ordering, a crash matrix, threat analysis and deterministic acceptance plan.
+- [x] Explicitly identified the bounded-startup versus full-archive-verification trade-off; no claim is made that both are solved. Full history is retained; no archive deletion or event truncation is proposed.
+- [ ] Independent human security review and owner decision on the archive verification trade-off before implementation.
+- [ ] Implement synthetic format/state-machine tests only after design review; production registries remain empty and protected actions disabled.
+- [ ] TPM inventory, TPM writes, key provisioning, service installation, elevation, DACL changes and owner-machine tests remain separately gated.
+- No implementation, runtime tests, TPM commands, service changes, owner-machine actions or protected operations were performed in this design-only slice.
+
 ## Latest repository verification — 2027-01-01
 
 - Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` (hosted verification below). Latest documentation tip before this continuity refresh: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`. The code snapshot includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
@@ -814,3 +824,5 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+- CI follow-up: the first Gitleaks run exposed one known historical test-fixture false positive at `tests/test_guardian_authenticated_sqlite.py:228` (commit `cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65`). The exact source line was inspected and contains test setup, not a credential. Added only that exact fingerprint to `.gitleaksignore`; the subsequent full-history scan passed (run 53201379854).
