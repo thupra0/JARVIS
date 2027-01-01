@@ -20,6 +20,7 @@ import time
 from dataclasses import dataclass
 
 from guardian.action_gateway import GuardianActionGateway
+from guardian.session_policy import require_interactive_session_id
 from guardian.contracts import GuardianState
 from guardian.windows_ipc_control import GuardianIpcControlCoordinator
 from ipc.multiplexer import (
@@ -205,6 +206,7 @@ class GuardianExecutorPipeService:
             raise ValueError("Guardian service requires the exact launched Executor process instance")
         if expected_executor.session_id is None:
             raise ValueError("Guardian service requires the Executor's verified Windows session ID")
+        require_interactive_session_id(expected_executor.session_id)
         if type(gateway) is not GuardianActionGateway:
             raise TypeError("gateway must be an exact GuardianActionGateway")
         if type(allow_action_only_compatibility) is not bool:
