@@ -58,12 +58,12 @@ The repository now has a bounded AuthenticatedSQLiteActionReconciliationJournal 
 
 SQLite schema v4 adds nullable challenge_digest, reconciliation_outcome and authorization_id columns. v1/v2/v3 migrations add these columns as NULL; the authenticated chain omits NULL optional fields so legacy row MAC inputs remain unchanged. OUTCOME_UNKNOWN remains in the administrative pending queue. Every action start remains in operational_blockers; reconciliation never removes it and unresolved_action_ids() remains unchanged.
 
-**Not production-wired:** this repository adapter advances the repository revision directly. It must not be used concurrently with a live GuardianController, whose cached revision would become stale. A controller-owned, lock-serialized reconciliation API and startup reconstruction integration are still required. The adapter is a persistence candidate/test surface only. It does not establish independent termination evidence or clear any operational blocker.
+**Historical status at the initial persistence-candidate commit:** the first adapter advanced the repository revision directly and was not safe to use concurrently with GuardianController. The controller-owned integration below supersedes that limitation. Production service wiring and independent termination evidence remain absent.
 
 
 ## Hosted verification — 2027-01-01
 
-The authenticated SQLite reconciliation candidate passed hosted safety-core CI at code/test head c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3: 13/13 jobs passed; the inspected Python 3.13 full-suite run passed 995 tests. Full-history secret scans passed on both push and PR (3,258 commits, no leaks). These results do not waive independent human review, GuardianController integration, startup recovery reconstruction or trusted termination-evidence requirements.
+The initial authenticated SQLite persistence candidate passed hosted safety-core CI at code/test head c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3: 13/13 jobs passed; the inspected Python 3.13 full-suite run passed 995 tests. This was the pre-controller-integration implementation; the later controller-owned implementation and its verification are recorded below.
 
 ## GuardianController-owned authenticated integration — 2027-01-01
 
@@ -86,3 +86,9 @@ The administrative queue is reconstructed from authenticated action history and 
 Journal event sequence numbers count reconciliation journal events; the challenge separately binds the current Guardian repository revision. These are deliberately distinct because ordinary Guardian audit commits can advance the repository revision without adding a reconciliation journal event.
 
 This remains a persistence/reference integration. GuardianController is not wired into an installed service, human authentication is not production-deployed, authenticated SQLite key custody and anti-rollback provisioning are not production-approved, and no trusted worker/descendant termination evidence is implemented. Independent human security review and owner Windows 11 acceptance remain mandatory. No protected action is enabled.
+
+## Controller integration verification — 2027-01-01
+
+Controller-integration code/test head 06e5b07c3a2d4172f523f4bb7306c48fcf692ee965c845816fd6f925ea30187c passed hosted Windows safety-core [53172604435](https://github.com/thupra0/JARVIS/actions/runs/53172604435), **13/13 jobs** across Python 3.11–3.14. The inspected Python 3.13 run 2/3 passed **999 full-suite tests** in 19.141s. Full-history PR secret scan [53172604503](https://github.com/thupra0/JARVIS/actions/runs/53172604503) passed.
+
+Documentation tip 82b90ef6fc3430d3fca659bc78256ca0164ec95d5e7ccd42f919dd050551c75e was also re-verified: safety-core [53172797947](https://github.com/thupra0/JARVIS/actions/runs/53172797947) passed **13/13 jobs**, including 999 tests in the inspected Python 3.13 run 2/3; full-history PR scan [53172797903](https://github.com/thupra0/JARVIS/actions/runs/53172797903) passed. No local tests were run. These hosted results do not waive independent human review, production authenticator/service/key provisioning, trusted termination evidence or owner Windows acceptance.
