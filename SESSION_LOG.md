@@ -1374,3 +1374,5 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Added `docs/GUARDIAN_ACTION_RECONCILIATION_CHALLENGE_BINDING_REVIEW_2027-01-01.md` and updated the existing reconciliation design, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md` and `SESSION_LOG.md`.
 - This remains an in-memory reference. No durable repository, GuardianController, startup reconstruction or operational recovery state was changed. `OUTCOME_UNKNOWN` remains pending. No protected action is enabled.
 - Hosted CI and full-history secret scan are pending on this branch's final source/test head; no local tests were run.
+
+- Added a further regression that `ACTION_STARTED` rejects challenge-digest metadata, alongside approved/denied digest binding and malformed/missing digest tests. A source review caught and corrected an initially omitted `JournalEvent.challenge_digest` dataclass field before the final hosted run; the corrected field is present on the current branch head.
