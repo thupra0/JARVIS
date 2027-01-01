@@ -650,3 +650,10 @@ The reconciliation reference snapshot now distinguishes actions awaiting human d
 ## 2027-01-01 — Durable reconciliation persistence candidate
 
 Added a candidate authenticated SQLite reconciliation journal. Reconciliation records now persist full action identity, exact challenge digest, outcome, reason code and approval authorization ID inside the authenticated append-only audit chain. SQLite schema v4 migrates v1/v2/v3 databases by adding nullable fields; legacy NULL values are omitted from HMAC payloads to preserve prior event MAC inputs. A bounded reader reconstructs starts/dispositions after restart. Atomic repository revision-CAS commits persist the disposition. OUTCOME_UNKNOWN remains pending, and all started actions remain operational blockers even after OBSERVED_SUCCEEDED/FAILED human dispositions. Tests added for restart reconstruction, unknown outcomes and tamper detection. The adapter is explicitly not wired to a live GuardianController because direct repository commits would stale the controller's cached revision; controller-owned serialization/integration remains a hard blocker. No blocker-clearance evidence, retry or replay path was added.
+
+
+## 2027-01-01 — CI findings and fixes in progress
+
+The first hosted Python 3.13 run on code snapshot 9a336cf7bbdaa0308f5522638843c1d4bc84d391e74aa567f6bfe20041fe6767 reported 22 test errors. Inspected logs: the common causes were a misplaced JournalEvent.challenge_digest field (it had been duplicated on HumanAuthorizationResult), missing optional reconciliation keys in the fake streamed HMAC row, and v1/v2 migration tests simulating old schemas without dropping the new v4 columns. Corrected those source/test fixtures. The v3 migration test passed on that run. Full re-verification remains pending.
+
+Gitleaks flagged the test-only constructor line in historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65. Inspected context: it references the local FakeKeyProvider and in-memory test anchor, not an actual credential. Added one exact fingerprint to .gitleaksignore, with no broad suppression. Must verify that the new full-history scan passes.
