@@ -225,6 +225,19 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
         handle = api.create_mutex(name, service_sid, maintenance_sid)
         try:
             descriptor = api.get_mutex_security_descriptor(handle)
+            advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+            advapi32.SetKernelObjectSecurity.argtypes = [
+                wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID,
+            ]
+            advapi32.SetKernelObjectSecurity.restype = wintypes.BOOL
+            descriptor_buffer = ctypes.create_string_buffer(descriptor)
+            self.assertFalse(
+                advapi32.SetKernelObjectSecurity(
+                    handle, 0x00000004, descriptor_buffer
+                ),
+                "limited mutex handle unexpectedly has WRITE_DAC access",
+            )
+            self.assertEqual(ctypes.get_last_error(), 5)
             owner, ace_masks, protected, count = (
                 WindowsSecurityDescriptorInspector().inspect_security_descriptor_with_masks(
                     descriptor
