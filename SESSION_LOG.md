@@ -1374,3 +1374,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Updated `tests/test_guardian_action_reconciliation.py` to assert observed dispositions never clear operational blockers. `OUTCOME_UNKNOWN` remains in both views.
 - Updated the reconciliation design, next-actions queue and project status. Durable human disposition records, atomic append to the authenticated Guardian audit chain, controller integration and startup reconstruction remain unimplemented; this change does not claim to complete those tasks.
 - No local tests were run. Hosted CI is pending. No main merge, service installation, elevation, local Windows security change, protected action or owner-machine test occurred.
+
+
+### 2027-01-01 — Reconciliation blocker semantics hosted verification
+
+- Draft PR [#35](https://github.com/thupra0/JARVIS/pull/35), branch `chatgpt/durable-reconciliation-journal-2027-01-01`, contains six commits and six changed files. `work` base was `090c82f0b9b35979d2ff584ef4bf5313989d3711bb7dd41964249853951cc06a`; branch is six commits ahead and zero behind at the check.
+- Implemented separate administrative `pending_actions` and operational `operational_blockers` views. The in-memory reference journal has no independent trusted termination event, so all started actions remain operational blockers even after human-reported OBSERVED_SUCCEEDED/OBSERVED_FAILED dispositions. OUTCOME_UNKNOWN remains pending in both views.
+- Modified `guardian/action_reconciliation.py`, `tests/test_guardian_action_reconciliation.py`, `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`, `NEXT_ACTIONS.md`, `PROJECT_STATUS.md`, and `SESSION_LOG.md`.
+- Hosted safety-core run [53150355093](https://github.com/thupra0/JARVIS/actions/runs/53150355093) passed 13/13 jobs; inspected Python 3.13 run 2/3 passed **991 full-suite tests** in 13.387s. The new regression passed. Hosted full-history secret scan [53150355084](https://github.com/thupra0/JARVIS/actions/runs/53150355084) passed.
+- PR #35 remains draft. This is not the durable journal implementation: typed disposition events in authenticated SQLite, atomic revision-CAS append, controller integration and startup reconstruction remain unimplemented. It does not clear operational blockers, retry actions, enable protected actions or make Guardian production-ready. No local tests were run.
+- `main` unchanged; no merge, service installation, elevation, owner-machine test, or Windows security-setting change.
