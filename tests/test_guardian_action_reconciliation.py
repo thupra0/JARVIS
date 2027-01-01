@@ -116,6 +116,16 @@ class ReconciliationTests(unittest.TestCase):
                 "not-a-digest",
             )
 
+        with self.assertRaises(ValueError):
+            JournalEvent(
+                1,
+                JournalEventType.ACTION_STARTED,
+                self.action,
+                None,
+                "ACTION_START_DURABLY_RECORDED",
+                challenge_digest="a" * 64,
+            )
+
     def test_duplicate_reconciliation_is_rejected(self):
         self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.RECONCILED)
         self.assertEqual(self.run_reconcile().code, ReconciliationResultCode.ALREADY_DISPOSITIONED)
