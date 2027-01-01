@@ -6,11 +6,12 @@ security-descriptor parsing and installed-service acceptance remain separate.
 import ctypes
 import os
 import unittest
+import uuid
 from ctypes import wintypes
 
 from guardian.registry_anchor_adapter import RegistryAnchorProtocolAdapter
 from guardian.authenticated_sqlite import AnchorCheckpoint
-from guardian.windows_identity import WindowsSecurityDescriptorInspector
+from guardian.windows_identity import WindowsRegistryAnchorApi, WindowsSecurityDescriptorInspector
 
 from guardian.windows_registry_anchor import (
     HKEY_READ_ANCHOR,
@@ -214,6 +215,35 @@ class WindowsRegistryAnchorStoreTests(unittest.TestCase):
                 inspector.inspect_security_descriptor_with_masks(descriptor)
         finally:
             kernel32.LocalFree(descriptor_pointer)
+
+    @unittest.skipUnless(os.name == "nt", "requires native Windows mutex APIs")
+    def test_native_mutex_api_creates_and_verifies_limited_access_mutex(self):
+        api = WindowsRegistryAnchorApi()
+        name = "Local\\JARVIS-Anchor-Test-" + uuid.uuid4().hex
+        service_sid = "S-1-1-0"
+        maintenance_sid = "S-1-5-11"
+        handle = api.create_mutex(name, service_sid, maintenance_sid)
+        try:
+            descriptor = api.get_mutex_security_descriptor(handle)
+            owner, ace_masks, protected, count = (
+                WindowsSecurityDescriptorInspector().inspect_security_descriptor_with_masks(
+                    descriptor
+                )
+            )
+            self.assertTrue(owner.startswith("S-1-"))
+            self.assertEqual(
+                ace_masks,
+                tuple(sorted((
+                    (service_sid, MUTEX_ACCESS_REQUIRED),
+                    (maintenance_sid, MUTEX_ACCESS_REQUIRED),
+                ))),
+            )
+            self.assertTrue(protected)
+            self.assertEqual(count, 2)
+            self.assertEqual(api.wait_mutex(handle, 0), WAIT_OBJECT_0)
+            self.assertTrue(api.release_mutex(handle))
+        finally:
+            self.assertTrue(api.close_mutex(handle))
 
     def test_mutex_sddl_grants_only_exact_limited_rights_to_both_principals(self):
         sddl = _build_mutex_sddl(SERVICE_SID, MAINTENANCE_SID)
