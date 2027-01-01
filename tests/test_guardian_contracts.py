@@ -244,6 +244,9 @@ class AuditActionIdentityContractTests(unittest.TestCase):
             event_type=AuditEventType.ACTION_START_REQUESTED,
             epoch=1,
             state=GuardianState.RUNNING,
+            request_id="request-1",
+            operation_id="files.read",
+            action_epoch=1,
             runtime_id="runtime-1",
             canonical_action_digest="a" * 64,
         )
@@ -253,6 +256,10 @@ class AuditActionIdentityContractTests(unittest.TestCase):
     def test_accepts_complete_identity_on_action_start(self):
         self.assertEqual(self.event().runtime_id, "runtime-1")
 
+    def test_accepts_complete_identity_on_terminal_action_event(self):
+        event = self.event(event_type=AuditEventType.ACTION_COMPLETED)
+        self.assertEqual(event.canonical_action_digest, "a" * 64)
+
     def test_rejects_partial_malformed_or_misplaced_identity(self):
         for overrides in (
             {"runtime_id": None},
@@ -260,7 +267,10 @@ class AuditActionIdentityContractTests(unittest.TestCase):
             {"runtime_id": "has space"},
             {"canonical_action_digest": "A" * 64},
             {"canonical_action_digest": "a" * 63},
-            {"event_type": AuditEventType.ACTION_COMPLETED},
+            {"request_id": None},
+            {"operation_id": None},
+            {"action_epoch": None},
+            {"event_type": AuditEventType.FREEZE_ACTIVATED},
         ):
             with self.subTest(overrides=overrides):
                 with self.assertRaises(ValueError):
