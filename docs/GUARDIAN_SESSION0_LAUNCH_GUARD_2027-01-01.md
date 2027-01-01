@@ -10,7 +10,7 @@ This review was static against `work` at `42f62eb04356b9b72ccf9e262605074920e19e
 
 Branch: `chatgpt/guardian-session0-boundary-2027-01-01`  
 PR: [#29](https://github.com/thupra0/JARVIS/pull/29)  
-Head commit: `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`
+Source/test implementation commit: `d54e392b2da5914dc0e050eac8ab980e6bcff9a4d29b5dbffd5c4c1467ee5211`
 
 - Added pure `guardian/session_policy.py` helpers that reject Session 0 and require the launched worker to remain in the expected interactive session.
 - Exposed a Windows API wrapper for reading the current process session ID.
