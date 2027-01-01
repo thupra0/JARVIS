@@ -814,3 +814,15 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+## 2027-01-01 — Exact action-identity correlation hardening
+
+- [x] Carry runtime ID, original action epoch, request ID, operation ID and canonical action digest across new ACTION_START_REQUESTED / ACTION_ABORT_REQUESTED / ACTION_ABORTED / ACTION_COMPLETED audit events.
+- [x] Require identity-bearing lifecycle events to include all action identity fields; reject an action event whose runtime ID differs from the committed Guardian runtime.
+- [x] Reconstruct SQLite unresolved actions using the full identity tuple. Terminal records clear only an exact match. Legacy starts without runtime/digest remain unresolved.
+- [x] Update GuardianController to write the exact identity on abort and completion; schema-v3 already has identity columns and authenticated SQLite HMAC already covers non-null identity fields, so no schema migration was introduced.
+- [x] Add SQLite, authenticated-SQLite, controller, backup/recovery and contract regression tests.
+- [x] PR [#32](https://github.com/thupra0/JARVIS/pull/32) hosted safety-core run [53130270735](https://github.com/thupra0/JARVIS/actions/runs/53130270735) passed 13/13 jobs. The inspected Python 3.13 run 2/3 passed 995 tests. Full-history secret scan [53130270737](https://github.com/thupra0/JARVIS/actions/runs/53130270737) passed.
+- [ ] PR #32 remains a draft pending supplemental/independent review before integration. No production reconciliation API or protected action is enabled.
+- [ ] Continue durable reconciliation: typed human-disposition events, atomic authenticated append, startup reconstruction, operation-specific evidence and `OUTCOME_UNKNOWN` recovery blocking remain open.
+
