@@ -1,3 +1,10 @@
+## 2027-01-01 — PR #35 final hardening and verification
+
+- Added a final history-consistency guard: once an action has an approved disposition, any later reconciliation event for that action is rejected during controller startup and append. Added an authenticated malformed-history regression proving startup remains FROZEN and storage-unhealthy.
+- Final hardening code/test head: `f5fc2a608940c03126debb6f5a191874fad65f3f20faba52228c2bc8858f3588`.
+- Hosted Windows safety-core [53173294699](https://github.com/thupra0/JARVIS/actions/runs/53173294699) passed **13/13 jobs** across Python 3.11–3.14. Inspected Python 3.13 run 2/3: **1,000 full-suite tests passed** in 13.187s. Full-history PR secret scan [53173294713](https://github.com/thupra0/JARVIS/actions/runs/53173294713) passed.
+- PR #35 remains draft, targets `work`, and has no independent human review. No merge to `main`, service installation/elevation, owner-machine test or protected-action enablement.
+
 ## 2027-01-01 — PR #35 controller-owned reconciliation integration
 
 - Checked final verification for the previous docs-only head `3f417df`: hosted safety-core run `53169261302` and full-history secret scan `53169261297` completed successfully.
