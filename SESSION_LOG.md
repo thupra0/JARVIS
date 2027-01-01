@@ -1377,3 +1377,14 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - No Windows registry key was opened or modified; no DACL, service, key provider, or protected action was changed. This adapter is not wired into Guardian production startup. `main` and `work` were not modified.
 
 - Hosted safety-core run 53133365193 passed 13/13 Windows jobs on the code/test snapshot; inspected Python 3.12 run 1/3 passed 1,004 full-suite tests. Full-history secret scan 53133365164 passed. The three commits after the verified code/test snapshot changed only `NEXT_ACTIONS.md`, `PROJECT_STATUS.md` and `SESSION_LOG.md`; a direct compare confirmed no source or test changes. No workflow rerun was triggered for those documentation-only commits.
+
+
+## 2027-01-01 — Native registry anchor backend successor slice
+
+- Ported `guardian/windows_registry_anchor.py` from the retained historical prototype onto PR #33's current-work-based branch. The port defines a stable local fail-closed exception, keeps registry access open-only, validates the injected security-descriptor report, uses a bounded global mutex, verifies REG_BINARY values, flushes and reads back writes, poisons on uncertain failure and retains failed handles for explicit cleanup retry.
+- Corrected the historical defect where `MUTEX_ALL_ACCESS` was undefined and the maintenance ACE requested a broader mask than the verifier accepted. Both mutex ACEs now use `MUTEX_ACCESS_REQUIRED`; added a pure SDDL regression.
+- Added `tests/test_guardian_windows_registry_anchor.py` with fake-API failure-path coverage and a round-trip test through `RegistryAnchorProtocolAdapter` and the current `AnchorCheckpoint` type.
+- Updated `docs/GUARDIAN_REGISTRY_ANCHOR_ADAPTER_REVIEW_2027-01-01.md` with the backend contract, defect correction, test scope and explicit production limitations.
+- Hosted safety-core CI and full-history secret scan started on code/test head `c403d44d13eaa38789b98288318bcd409ff4a8234b8fa6831ecd6972aec9acd2`; see runs 53135557964 and 53135557989. Final results must be checked before any pass claim.
+- No local tests were run. Fake API tests do not exercise real Windows registry/mutex security descriptors, service SID access or installed service behaviour.
+- No registry key, ACL, TPM, service or protected action was changed. The native descriptor inspector and installer/provisioning flow are not yet implemented; backend is not wired into Guardian production startup.
