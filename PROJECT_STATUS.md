@@ -632,3 +632,7 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+## 2027-01-01 — Reconciliation reference audit binding
+
+A small successor PR adds challenge-digest binding to approved and denied events in the standalone in-memory reconciliation reference. It records exactly which action/outcome/reason/revision was shown to the human, rejects malformed/missing digests, and keeps the original start event intact. This does not add durable storage, GuardianController integration or recovery authority. `OUTCOME_UNKNOWN` remains an operational blocker.
