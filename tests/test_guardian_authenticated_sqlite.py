@@ -189,6 +189,52 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertEqual(recovered.events[-1].challenge_digest, disposition.challenge_digest)
         self.assertEqual(reopened.verify_integrity(), reopened.load_state())
 
+
+    def test_durable_outcome_unknown_remains_pending_after_restart(self):
+        current = self.initialize()
+        started = PersistedGuardianState(
+            state=current.state, epoch=current.epoch,
+            revision=current.revision + 1, runtime_id=current.runtime_id,
+        )
+        self.repository.commit(
+            expected_revision=current.revision,
+            new_state=started,
+            event=AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=current.epoch,
+                state=current.state,
+                request_id="durable-unknown-1",
+                operation_id="files.read",
+                action_epoch=current.epoch,
+                runtime_id=current.runtime_id,
+                canonical_action_digest="c" * 64,
+            ),
+        )
+        journal = AuthenticatedSQLiteActionReconciliationJournal(repository=self.repository)
+        action = journal.snapshot().pending_actions[0]
+
+        class Approver:
+            def authorize(self, challenge):
+                return HumanAuthorizationResult(
+                    AuthorizationDecision.APPROVED, challenge.digest, "human-auth-unknown"
+                )
+
+        GuardianActionReconciler(journal=journal, authorizer=Approver()).reconcile(
+            action_key=action.key,
+            outcome=ActionOutcome.OUTCOME_UNKNOWN,
+            reason_code="OWNER_REVIEWED_OUTCOME",
+        )
+        reopened = AuthenticatedSQLiteGuardianRepository(
+            self.database, key_provider=self.key_provider, monotonic_anchor=self.anchor
+        )
+        recovered = AuthenticatedSQLiteActionReconciliationJournal(repository=reopened).snapshot()
+        self.assertEqual(recovered.pending_actions, (action,))
+        self.assertEqual(recovered.operational_blockers, (action,))
+        self.assertEqual(
+            reopened.unresolved_action_ids(),
+            frozenset({f"{action.action_epoch}:{action.request_id}"}),
+        )
+
     def test_durable_reconciliation_challenge_digest_is_authenticated(self):
         current = self.initialize()
         started = PersistedGuardianState(
