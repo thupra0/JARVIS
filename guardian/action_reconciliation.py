@@ -8,6 +8,8 @@ from enum import Enum
 import hashlib, json, re, threading
 from typing import Protocol
 
+from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+
 _ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _OP = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
 _REASON = re.compile(r"^[A-Z][A-Z0-9_.:-]{0,127}$")
@@ -91,6 +93,7 @@ class HumanAuthorizationResult:
     decision: AuthorizationDecision
     challenge_digest: str | None = None
     authorization_id: str | None = None
+    challenge_digest: str | None = None
     def __post_init__(self):
         if type(self.decision) is not AuthorizationDecision:
             raise TypeError("decision must be exact AuthorizationDecision")
@@ -118,14 +121,18 @@ class JournalEvent:
         if type(self.reason_code) is not str or not _REASON.fullmatch(self.reason_code):
             raise ValueError("invalid reason_code")
         if self.event_type is JournalEventType.ACTION_STARTED:
-            if self.outcome is not None or self.authorization_id is not None:
+            if self.outcome is not None or self.authorization_id is not None or self.challenge_digest is not None:
                 raise ValueError("start event cannot carry reconciliation data")
         elif self.event_type is JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED:
             if type(self.outcome) is not ActionOutcome or self.authorization_id is not None:
                 raise ValueError("invalid denial event")
+            if type(self.challenge_digest) is not str or not _SHA.fullmatch(self.challenge_digest):
+                raise ValueError("denial event must bind the exact challenge digest")
         elif self.event_type is JournalEventType.ACTION_RECONCILED:
             if type(self.outcome) is not ActionOutcome or type(self.authorization_id) is not str or not _ID.fullmatch(self.authorization_id):
                 raise ValueError("invalid reconciliation event")
+            if type(self.challenge_digest) is not str or not _SHA.fullmatch(self.challenge_digest):
+                raise ValueError("approved event must bind the exact challenge digest")
 
 @dataclass(frozen=True, slots=True)
 class JournalSnapshot:
@@ -149,6 +156,147 @@ class HumanReconciliationAuthorizer(Protocol):
 class ActionReconciliationJournal(Protocol):
     def snapshot(self) -> JournalSnapshot: ...
     def append(self, *, expected_revision: int, event: JournalEvent) -> int: ...
+
+
+
+class AuthenticatedSQLiteActionReconciliationJournal:
+    """Durable administrative journal over the authenticated Guardian audit repository.
+
+    Every append advances the repository revision and authenticated audit chain
+    atomically. This adapter is not controller-wired: callers must serialize it
+    with GuardianController or the controller's cached revision will become stale.
+    """
+    def __init__(self, *, repository):
+        if getattr(repository, "_supports_authenticated_schema", False) is not True:
+            raise TypeError("repository must be an authenticated Guardian SQLite adapter")
+        for name in ("load_state", "read_action_reconciliation_events", "commit"):
+            if not callable(getattr(repository, name, None)):
+                raise TypeError(f"repository must expose {name}()")
+        self._repository = repository
+        self._lock = threading.RLock()
+
+    @staticmethod
+    def _started(event):
+        if (
+            event.request_id is None or event.operation_id is None
+            or event.action_epoch is None or event.runtime_id is None
+            or event.canonical_action_digest is None
+        ):
+            raise ValueError("legacy action start lacks complete identity; recovery remains unavailable")
+        return StartedAction(
+            runtime_id=event.runtime_id,
+            request_id=event.request_id,
+            operation_id=event.operation_id,
+            action_epoch=event.action_epoch,
+            canonical_action_digest=event.canonical_action_digest,
+        )
+
+    def snapshot(self):
+        with self._lock:
+            record = self._repository.load_state()
+            if type(record) is not PersistedGuardianState:
+                raise ValueError("authenticated Guardian state is unavailable")
+            audit = self._repository.read_action_reconciliation_events(limit=8192)
+            events = []
+            starts = {}
+            pending = {}
+            for item in audit:
+                if item.event_type is AuditEventType.ACTION_START_REQUESTED:
+                    action = self._started(item)
+                    if action.key in starts:
+                        raise ValueError("duplicate immutable action start identity")
+                    starts[action.key] = action
+                    pending[action.key] = action
+                    events.append(JournalEvent(
+                        len(events) + 1, JournalEventType.ACTION_STARTED,
+                        action, None, "ACTION_START_DURABLY_RECORDED"
+                    ))
+                elif item.event_type in (
+                    AuditEventType.ACTION_RECONCILIATION_APPROVED,
+                    AuditEventType.ACTION_RECONCILIATION_DENIED,
+                ):
+                    action = self._started(item)
+                    if starts.get(action.key) != action:
+                        raise ValueError("reconciliation record does not match an exact prior action start")
+                    outcome = ActionOutcome(item.reconciliation_outcome)
+                    if item.event_type is AuditEventType.ACTION_RECONCILIATION_APPROVED:
+                        event = JournalEvent(
+                            len(events) + 1, JournalEventType.ACTION_RECONCILED,
+                            action, outcome, item.reason_code or "HUMAN_DISPOSITION",
+                            item.authorization_id, item.challenge_digest
+                        )
+                        if outcome is not ActionOutcome.OUTCOME_UNKNOWN:
+                            pending.pop(action.key, None)
+                    else:
+                        event = JournalEvent(
+                            len(events) + 1, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
+                            action, outcome, item.reason_code or "HUMAN_AUTHORIZATION_DENIED",
+                            None, item.challenge_digest
+                        )
+                    events.append(event)
+            # Administrative dispositions never clear operational blockers.
+            return JournalSnapshot(
+                record.revision, tuple(events),
+                tuple(pending[key] for key in sorted(pending)),
+                tuple(starts[key] for key in sorted(starts)),
+            )
+
+    def append(self, *, expected_revision, event):
+        if type(expected_revision) is not int or type(event) is not JournalEvent:
+            raise TypeError("invalid durable journal append arguments")
+        if event.sequence != expected_revision + 1:
+            raise RuntimeError("journal revision conflict")
+        if event.event_type not in (
+            JournalEventType.ACTION_RECONCILED,
+            JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
+        ):
+            raise ValueError("Guardian action starts are recorded only by the controller")
+        with self._lock:
+            current = self._repository.load_state()
+            if type(current) is not PersistedGuardianState or current.revision != expected_revision:
+                raise RuntimeError("Guardian repository revision conflict")
+            snapshot = self.snapshot()
+            if snapshot.revision != expected_revision:
+                raise RuntimeError("Guardian journal revision changed")
+            action = next((item for item in snapshot.pending_actions if item.key == event.action.key), None)
+            if action != event.action:
+                raise RuntimeError("action is not awaiting administrative disposition")
+            if event.event_type is JournalEventType.ACTION_RECONCILED and any(
+                prior.event_type is JournalEventType.ACTION_RECONCILED
+                and prior.action.key == event.action.key for prior in snapshot.events
+            ):
+                raise RuntimeError("action already has a human disposition")
+            audit_type = (
+                AuditEventType.ACTION_RECONCILIATION_APPROVED
+                if event.event_type is JournalEventType.ACTION_RECONCILED
+                else AuditEventType.ACTION_RECONCILIATION_DENIED
+            )
+            audit_event = AuditEvent(
+                event_type=audit_type,
+                epoch=current.epoch,
+                state=current.state,
+                request_id=event.action.request_id,
+                operation_id=event.action.operation_id,
+                reason_code=event.reason_code,
+                action_epoch=event.action.action_epoch,
+                runtime_id=event.action.runtime_id,
+                canonical_action_digest=event.action.canonical_action_digest,
+                challenge_digest=event.challenge_digest,
+                reconciliation_outcome=event.outcome.value,
+                authorization_id=event.authorization_id,
+            )
+            updated = PersistedGuardianState(
+                state=current.state, epoch=current.epoch,
+                revision=current.revision + 1, runtime_id=current.runtime_id,
+            )
+            saved = self._repository.commit(
+                expected_revision=current.revision,
+                new_state=updated,
+                event=audit_event,
+            )
+            if saved != updated:
+                raise RuntimeError("Guardian repository returned a mismatched revision")
+            return saved.revision
 
 class ReferenceActionReconciliationJournal:
     """In-memory test journal; intentionally not a durable production adapter."""
@@ -270,13 +418,13 @@ class GuardianActionReconciler:
                 return ReconciliationResult(ReconciliationResultCode.STALE_SNAPSHOT, action_key, current.revision if type(current) is JournalSnapshot else snap.revision)
             if auth.decision is AuthorizationDecision.DENIED:
                 event = JournalEvent(snap.revision + 1, JournalEventType.RECONCILIATION_AUTHORIZATION_DENIED,
-                    action, outcome, "HUMAN_AUTHORIZATION_DENIED")
+                    action, outcome, "HUMAN_AUTHORIZATION_DENIED", challenge_digest=challenge.digest)
                 revision = self._journal.append(expected_revision=snap.revision, event=event)
                 return ReconciliationResult(ReconciliationResultCode.AUTHORIZATION_DENIED, action_key, revision)
             if auth.challenge_digest != challenge.digest:
                 return ReconciliationResult(ReconciliationResultCode.UNAVAILABLE, action_key, snap.revision)
             event = JournalEvent(snap.revision + 1, JournalEventType.ACTION_RECONCILED,
-                action, outcome, reason_code, auth.authorization_id)
+                action, outcome, reason_code, auth.authorization_id, challenge.digest)
             revision = self._journal.append(expected_revision=snap.revision, event=event)
             return ReconciliationResult(ReconciliationResultCode.RECONCILED, action_key, revision)
         except RuntimeError:
