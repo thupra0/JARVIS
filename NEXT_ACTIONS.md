@@ -1,3 +1,27 @@
+# P0 — Windows Hello production authentication (claimed 2027-01-02)
+
+**Claimed:** ChatGPT — Windows Hello production authentication research, broker transport/launch design, continuity updates and safe implementation (2027-01-02).  
+**Branch:** `chatgpt/windows-hello-production-2027-01-02` (based on PR #42 head; targets `work`).  
+**Status:** ACTIVE — research update recorded; broker implementation is blocked on a supported Session 0 ↔ interactive AppContainer transport/launch design.
+
+- [x] Read `AGENTS.md`, `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `NEXT_ACTIONS.md`, and the existing Windows Hello / human-control / interactive-session design documents before editing.
+- [x] Review the existing Guardian-side challenge, CNG verifier, Windows identity, AppContainer process-supervisor and test design at the PR #42 head.
+- [x] Research current Microsoft Windows Hello, MSIX/AppContainer, named-pipe and Windows IPC documentation.
+- [x] Record new finding F-03: Microsoft's documented AppContainer named-pipe restriction does not establish support for the proposed separate Session 0 service ↔ AppContainer broker pipe. Do not implement that transport without proof.
+- [x] Add `docs/WINDOWS_HELLO_PRODUCTION_RESEARCH_2027-01-02.md`.
+- [ ] Compare supported Session 0 ↔ interactive broker activation/IPC candidates, including inherited anonymous handles, App Services, RPC/COM and a narrowly scoped launcher. Preserve restricted Guardian identity; do not assume LocalSystem/`SeTcbPrivilege`.
+- [ ] Select a transport only after exact OS identity, launch authority, endpoint ACL, handle ownership, deadline and cancellation are demonstrated.
+- [ ] Implement a bounded broker protocol and supervised broker lifecycle after the transport decision.
+- [ ] Build the minimal packaged AppContainer Windows Hello broker; verify runtime AppContainer token/package SID and actual KeyCredential isolation.
+- [ ] Implement owner-present enrollment, protected public-key store, rotation/revocation and durable cross-process rate limiting.
+- [ ] Resolve F-02 trusted display/input against same-user UI spoofing before DISENGAGE is made available.
+- [ ] Integrate with Guardian controller/service only after the adapters are real and fail closed.
+- [ ] Run focused tests, full suite, compileall and Python 3.15 CI; inspect actual run logs.
+- [ ] Obtain owner Windows 11 Windows Hello acceptance and independent human security review.
+- Gate: no service installation, elevation, package registration on the owner's machine, DACL changes, production credential/key provisioning, protected-action enablement or merge to `main` without the separately required approval/evidence. Keep the default operation registry empty.
+
+---
+
 ## Latest repository verification — 2027-01-01
 
 - Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` (hosted verification below). Latest documentation tip before this continuity refresh: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`. The code snapshot includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
