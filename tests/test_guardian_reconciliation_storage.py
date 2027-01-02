@@ -115,6 +115,13 @@ class DurableReconciliationAuditTests(unittest.TestCase):
 
     def test_unknown_disposition_is_durable_but_remains_operationally_unresolved(self):
         self.start_action()
+        records = self.repository.unresolved_action_records()
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].runtime_id, self.record.runtime_id)
+        self.assertEqual(records[0].request_id, "request-1")
+        self.assertEqual(records[0].operation_id, "files.read")
+        self.assertEqual(records[0].action_epoch, self.record.epoch)
+        self.assertEqual(records[0].canonical_action_digest, "a" * 64)
         self.reconcile(ActionReconciliationOutcome.OUTCOME_UNKNOWN)
         self.assertEqual(
             self.repository.unresolved_action_ids(),
