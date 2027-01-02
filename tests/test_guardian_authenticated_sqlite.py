@@ -413,6 +413,60 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         )
 
 
+    def test_expired_executor_completion_keeps_live_action_pending(self):
+        self.initialize()
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=None
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-expired-completion-1",
+            operation_id="files.read",
+            canonical_action_digest="d" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-expired-completion-connection",
+            expires_at_monotonic=1.0,
+        )
+
+        # Allow the authenticated session through both start-boundary checks.
+        with patch("guardian.controller.time.monotonic", side_effect=(0.0, 0.0)):
+            started = controller.start_authorized_action(
+                executor=executor,
+                request=request,
+                state_epoch=before.epoch,
+            )
+        self.assertTrue(started.applied)
+        self.assertIn(request.request_id, registry.in_flight)
+
+        # An expired connection cannot attest completion or clear the pending
+        # action. The registry must retain the in-flight reservation.
+        with patch("guardian.controller.time.monotonic", return_value=2.0):
+            completed = controller.complete_authorized_action(
+                executor=executor,
+                request=request,
+                state_epoch=before.epoch,
+                runtime_id=before.runtime_id,
+            )
+        self.assertFalse(completed.applied)
+        self.assertEqual(completed.reason_code, "EXECUTOR_SESSION_EXPIRED")
+        self.assertIn(request.request_id, registry.in_flight)
+
+        snapshot = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        ).snapshot()
+        self.assertEqual(len(snapshot.pending_actions), 1)
+        self.assertEqual(
+            snapshot.pending_actions[0].request_id, request.request_id
+        )
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            snapshot.operational_blockers[0].request_id, request.request_id
+        )
+
+
     def test_live_start_rejected_before_side_effect_clears_exact_pending_key(self):
         self.initialize()
 
