@@ -5,7 +5,7 @@
 - Added `tests/test_guardian_reconciliation_process_restart.py`: child process killed after durable action-start commit, followed by new controller reconstruction/reconciliation; and child process killed inside an uncommitted state-plus-audit transaction, followed by verification that SQLite restores the prior revision and no start row.
 - Added dedicated safety-core workflow execution for the process-crash test module.
 - Static review identified a defensive type-contract weakness: enum membership was checked without exact type validation. Hardened the evidence/authorization dataclasses and controller to require exact `ActionReconciliationOutcome` instances. Added two regressions using an object with adversarial equality.
-- Updated reconciliation design and review docs. Hosted CI is pending; no local test result is claimed.
+- Updated reconciliation design and review docs. Final hosted safety-core [53302946670](https://github.com/thupra0/JARVIS/actions/runs/53302946670) passed 16/16 jobs across Python 3.11–3.15 × 3; all 15 matrix jobs passed the 1,023-test full suite and compileall, and all process-crash regressions passed. Full-history Gitleaks [53302946706](https://github.com/thupra0/JARVIS/actions/runs/53302946706) scanned 3,567 commits with no leaks. No local test result or owner Windows 11 acceptance is claimed.
 - No production service, native owner-machine test, elevation, protected action, key provisioning, main merge or ruleset change occurred.
 
 ---
