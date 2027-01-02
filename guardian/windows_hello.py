@@ -160,8 +160,12 @@ class WindowsHelloAssertionBroker(Protocol):
 
     It must show the signed purpose/runtime context, require exact typed phrase
     entry when requested, call the Windows Hello key-signing API, and return
-    only the signature. The pipe endpoint must be ACL-bound to the provisioned
-    broker AppContainer identity and independently verified by Guardian.
+    only the signature. It MUST enforce deadline_monotonic_ns at the IPC/request
+    boundary and return or abort by that absolute deadline; Guardian's process
+    supervisor must terminate/restart an unresponsive broker rather than leave
+    an authentication worker blocked indefinitely. The pipe endpoint must be
+    ACL-bound to the provisioned broker AppContainer identity and independently
+    verified by Guardian.
     """
 
     def request_signature(
