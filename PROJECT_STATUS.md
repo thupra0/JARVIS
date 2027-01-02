@@ -1,3 +1,13 @@
+## 2027-01-02 — Windows Hello Guardian-side verifier checkpoint
+
+- Added `guardian/windows_hello.py`: fresh 256-bit nonce, purpose/runtime/epoch/recovery/request binding, 60-second expiry, process-local one-use challenge ledger, exact DISENGAGE phrase binding, durable attempt-guard port, protected credential-store port, interactive broker port, and Windows CNG RSA-2048/PSS-SHA-256 verification.
+- Added `tests/test_guardian_windows_hello.py`: challenge construction/binding, one-use/expiry, invalid states, broker/store/rate-limiter failures, wrong challenge/credential, invalid signatures, strict CNG public-key blob validation, and a Windows-only real CNG sign/verify/tamper test.
+- Added `docs/WINDOWS_HELLO_AUTHENTICATION.md` and a focused Windows Hello test step in `.github/workflows/guardian-policy-tests.yml`.
+- This is Guardian-side verification logic only. No interactive Windows Hello broker, AppContainer package identity, credential enrollment/store, durable rate limiter, service integration or real-device acceptance exists. The provider is not wired into the default assembly. Production authentication remains unavailable; Guardian remains NOT PRODUCTION-READY and protected actions remain disabled.
+- Hosted CI and full-history secret scan are pending. No local tests, service installation, elevation, machine-security changes, credential provisioning or owner-machine Windows Hello prompt were performed.
+
+---
+
 ## 2027-01-01 — Reconciliation reference unknown-outcome hardening
 
 - Corrected the in-memory reconciliation reference so an approved `OUTCOME_UNKNOWN` disposition remains in `pending_actions` and cannot clear the recovery blocker. Duplicate dispositions are rejected with `ALREADY_DISPOSITIONED`; duplicate journal appends are also rejected.
