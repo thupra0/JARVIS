@@ -76,7 +76,7 @@ MAX_TOKEN_INFO_BYTES = 1024 * 1024
 MAX_SID_STRING_CHARS = 184
 MAX_PACKAGE_FAMILY_NAME_CHARS = 256
 APPMODEL_ERROR_NO_PACKAGE = 15700
-_PACKAGE_FAMILY_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,49}_[A-Za-z0-9]{13}\\Z")
+_PACKAGE_FAMILY_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,49}_[A-Za-z0-9]{13}\Z")
 PIPE_HELLO = b"JARVIS-GUARDIAN-HELLO/1"
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
@@ -172,12 +172,6 @@ class WindowsPipePeerIdentity:
             or not _PACKAGE_FAMILY_NAME_RE.fullmatch(self.package_family_name)
         ):
             raise ValueError("package_family_name must be a valid bounded Windows package family name")
-        if self.package_family_name is not None and (
-            type(self.package_family_name) is not str
-            or len(self.package_family_name) > MAX_PACKAGE_FAMILY_NAME_CHARS
-            or not _PACKAGE_FAMILY_NAME_RE.fullmatch(self.package_family_name)
-        ):
-            raise ValueError("package_family_name must be a valid bounded Windows package family name")
 
 
 
@@ -256,6 +250,12 @@ class WindowsPipePeerExpectation:
             type(self.session_id) is not int or not 0 <= self.session_id <= 0xFFFFFFFF
         ):
             raise ValueError("session_id must be an unsigned 32-bit integer")
+        if self.package_family_name is not None and (
+            type(self.package_family_name) is not str
+            or len(self.package_family_name) > MAX_PACKAGE_FAMILY_NAME_CHARS
+            or not _PACKAGE_FAMILY_NAME_RE.fullmatch(self.package_family_name)
+        ):
+            raise ValueError("package_family_name must be a valid bounded Windows package family name")
 
 
 class WindowsPeerIdentityError(RuntimeError):
@@ -742,8 +742,6 @@ def _token_group_sid_strings(
 
 
 def _inspect_service_token(advapi32, token) -> WindowsServicePeerIdentity:
-    if kernel32 is None:
-        kernel32, _ = _windows_api()
     user_buffer = _token_buffer(advapi32, token, TOKEN_USER_CLASS)
     user_sid_ptr = ctypes.cast(
         user_buffer, ctypes.POINTER(_SID_AND_ATTRIBUTES)
@@ -895,6 +893,8 @@ def _package_family_name_from_token(kernel32, token) -> str | None:
 
 
 def _inspect_token(advapi32, token, *, kernel32=None) -> WindowsPipePeerIdentity:
+    if kernel32 is None:
+        kernel32, _ = _windows_api()
     user_buffer = _token_buffer(advapi32, token, TOKEN_USER_CLASS)
     user_sid_ptr = ctypes.cast(
         user_buffer, ctypes.POINTER(_SID_AND_ATTRIBUTES)
