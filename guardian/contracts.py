@@ -58,6 +58,12 @@ class ResumeNotificationDecision(Enum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class ActionReconciliationOutcome(Enum):
+    OBSERVED_SUCCEEDED = "OBSERVED_SUCCEEDED"
+    OBSERVED_FAILED = "OBSERVED_FAILED"
+    OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN"
+
+
 class AuditEventType(Enum):
     STARTUP_FAIL_CLOSED = "STARTUP_FAIL_CLOSED"
     STARTUP_STATE_UNAVAILABLE = "STARTUP_STATE_UNAVAILABLE"
@@ -69,6 +75,8 @@ class AuditEventType(Enum):
     ACTION_ABORT_REQUESTED = "ACTION_ABORT_REQUESTED"
     ACTION_ABORTED = "ACTION_ABORTED"
     ACTION_COMPLETED = "ACTION_COMPLETED"
+    ACTION_RECONCILIATION_AUTHORIZATION_DENIED = "ACTION_RECONCILIATION_AUTHORIZATION_DENIED"
+    ACTION_RECONCILED = "ACTION_RECONCILED"
     FREEZE_ACTIVATED = "FREEZE_ACTIVATED"
     FREEZE_COORDINATOR_DELIVERED = "FREEZE_COORDINATOR_DELIVERED"
     FREEZE_COORDINATOR_FAILED = "FREEZE_COORDINATOR_FAILED"
@@ -133,6 +141,8 @@ class AuditEvent:
     # human reconciliation can name it. Both are None on rows that predate it.
     runtime_id: str | None = None
     canonical_action_digest: str | None = None
+    reconciliation_outcome: ActionReconciliationOutcome | None = None
+    authorization_id: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.event_type) is not AuditEventType:
@@ -164,8 +174,12 @@ class AuditEvent:
         if (self.runtime_id is None) != (self.canonical_action_digest is None):
             raise ValueError("runtime_id and canonical_action_digest must be recorded together")
         if self.runtime_id is not None:
-            if self.event_type is not AuditEventType.ACTION_START_REQUESTED:
-                raise ValueError("action identity belongs only to an action start")
+            if self.event_type not in (
+                AuditEventType.ACTION_START_REQUESTED,
+                AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+                AuditEventType.ACTION_RECONCILED,
+            ):
+                raise ValueError("action identity belongs only to action start/reconciliation events")
             if type(self.runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
                 raise ValueError("runtime_id must be a safe identifier of 1 to 128 characters")
             digest = self.canonical_action_digest
@@ -180,8 +194,29 @@ class AuditEvent:
             AuditEventType.ACTION_ABORT_REQUESTED,
             AuditEventType.ACTION_ABORTED,
             AuditEventType.ACTION_COMPLETED,
+            AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+            AuditEventType.ACTION_RECONCILED,
         ):
-            raise ValueError("action_epoch is only valid on action lifecycle events")
+            raise ValueError("action_epoch is only valid on action lifecycle/reconciliation events")
+        reconciliation_event = self.event_type in (
+            AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+            AuditEventType.ACTION_RECONCILED,
+        )
+        if reconciliation_event:
+            if (
+                self.request_id is None or self.operation_id is None
+                or self.action_epoch is None or self.runtime_id is None
+                or self.canonical_action_digest is None
+                or type(self.reconciliation_outcome) is not ActionReconciliationOutcome
+            ):
+                raise ValueError("reconciliation events require complete action identity and outcome")
+            if self.event_type is AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED:
+                if self.authorization_id is not None:
+                    raise ValueError("denied reconciliation cannot carry authorization_id")
+            elif type(self.authorization_id) is not str or not _IDENTIFIER_RE.fullmatch(self.authorization_id):
+                raise ValueError("approved reconciliation requires a safe authorization_id")
+        elif self.reconciliation_outcome is not None or self.authorization_id is not None:
+            raise ValueError("reconciliation fields are only valid on reconciliation events")
 
 
 @dataclass(frozen=True, slots=True)
