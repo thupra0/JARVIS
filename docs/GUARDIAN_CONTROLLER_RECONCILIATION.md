@@ -28,6 +28,6 @@ The SQLite repository is a reference adapter. Production use still requires auth
 
 ## Tests
 
-`tests/test_guardian_controller_reconciliation.py` covers exact identity, observed success/failure, missing or mismatched evidence, forbidden unknown outcomes, human denial, in-flight refusal, expired authorization, stale revision and ambiguous request identity. `tests/test_guardian_reconciliation_storage.py` covers durable identity reconstruction, authenticated audit metadata, schema migration, terminal lifecycle and duplicate disposition rejection.
+`tests/test_guardian_controller_reconciliation.py` covers exact identity, observed success/failure, missing or mismatched evidence, forbidden unknown outcomes, human denial, in-flight refusal, expired authorization, stale revision and ambiguous request identity. `tests/test_guardian_reconciliation_storage.py` covers durable identity reconstruction, authenticated audit metadata, schema migration, terminal lifecycle and duplicate disposition rejection. `tests/test_guardian_reconciliation_process_restart.py` terminates a child process inside an uncommitted state-plus-audit transaction and after a committed action start. It verifies rollback-journal recovery, absence/presence of the durable action as appropriate, and controller reconciliation after a real process restart. These tests exercise the SQLite reference adapter only; they do not establish production storage trust or anti-rollback.
 
 Hosted Windows CI is required on Python 3.11–3.15. CI is not owner Windows 11 acceptance or same-user attacker proof.
