@@ -854,12 +854,15 @@ class GuardianController:
                 or authorization.action != action
                 or authorization.outcome is not evidence.outcome
                 or authorization.evidence_id != evidence.evidence_id
-                or evidence.expires_at_monotonic <= now
                 or authorization.expires_at_monotonic <= now
                 or authorization.expires_at_monotonic > now + 60.0
             ):
                 return ControllerOperationResult(
                     False, "INVALID_OR_EXPIRED_RECONCILIATION_AUTHORIZATION", self.snapshot()
+                )
+            if evidence.expires_at_monotonic <= now:
+                return ControllerOperationResult(
+                    False, "INDEPENDENT_TERMINAL_EVIDENCE_EXPIRED", self.snapshot()
                 )
 
             with self._lock:
