@@ -53,6 +53,9 @@ from guardian.windows_identity import (
     PIPE_CLIENT_ACCESS,
     _TOKEN_GROUPS,
     _token_group_sid_strings,
+    _package_family_name_from_token,
+    MAX_PACKAGE_FAMILY_NAME_CHARS,
+    APPMODEL_ERROR_NO_PACKAGE,
 )
 
 
@@ -314,6 +317,134 @@ class WindowsPeerIdentityContractTests(unittest.TestCase):
         inspect.assert_called_once_with(123)
 
     @patch("guardian.windows_identity.inspect_named_pipe_client")
+
+    def test_package_family_name_is_bounded_and_validated(self):
+        valid = "Jarvis.WindowsHello_1234567890123"
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            package_family_name=valid,
+        )
+        self.assertEqual(expected.package_family_name, valid)
+        for invalid in ("", "not-a-package-family", "Jarvis.App_123", "A" * (MAX_PACKAGE_FAMILY_NAME_CHARS + 1)):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    WindowsPipePeerExpectation(
+                        self.expected.user_sid,
+                        self.expected.appcontainer_sid,
+                        package_family_name=invalid,
+                    )
+        with self.assertRaises(ValueError):
+            WindowsPipePeerIdentity(
+                self.expected.user_sid,
+                self.expected.appcontainer_sid,
+                0x1000,
+                True,
+                package_family_name="not-a-package-family",
+            )
+
+    def test_package_family_name_is_read_from_token_not_caller_data(self):
+        package_family_name = "Jarvis.WindowsHello_1234567890123"
+
+        class Kernel:
+            def __init__(self):
+                self.calls = 0
+                self.GetPackageFamilyNameFromToken = Mock(side_effect=self.query)
+
+            def query(self, token, length_ptr, output):
+                if token.value != 456:
+                    raise AssertionError("unexpected token handle")
+                length = ctypes.cast(
+                    length_ptr, ctypes.POINTER(ctypes.c_uint32)
+                )
+                self.calls += 1
+                if output is None:
+                    length.contents.value = len(package_family_name) + 1
+                    return 122
+                source = ctypes.create_unicode_buffer(package_family_name)
+                ctypes.memmove(
+                    output,
+                    source,
+                    (len(package_family_name) + 1) * ctypes.sizeof(ctypes.c_wchar),
+                )
+                return 0
+
+        kernel = Kernel()
+        self.assertEqual(
+            _package_family_name_from_token(kernel, ctypes.c_void_p(456)),
+            package_family_name,
+        )
+        self.assertEqual(kernel.calls, 2)
+
+    def test_unpackaged_token_has_no_package_family_name(self):
+        kernel = type("Kernel", (), {})()
+        kernel.GetPackageFamilyNameFromToken = Mock(
+            return_value=APPMODEL_ERROR_NO_PACKAGE
+        )
+        self.assertIsNone(
+            _package_family_name_from_token(kernel, ctypes.c_void_p(456))
+        )
+        kernel.GetPackageFamilyNameFromToken.assert_called_once()
+
+    def test_package_family_query_errors_fail_closed(self):
+        kernel = type("Kernel", (), {})()
+        kernel.GetPackageFamilyNameFromToken = Mock(return_value=5)
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "PACKAGE_FAMILY_QUERY_FAILED"
+        ):
+            _package_family_name_from_token(kernel, ctypes.c_void_p(456))
+
+    @patch("guardian.windows_identity.inspect_named_pipe_client")
+    def test_package_peer_verification_requires_exact_package_family(self, inspect):
+        package_family_name = "Jarvis.WindowsHello_1234567890123"
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            package_family_name=package_family_name,
+        )
+        inspect.return_value = replace(
+            self.identity, package_family_name=package_family_name
+        )
+        self.assertEqual(
+            verify_named_pipe_client(123, expected).package_family_name,
+            package_family_name,
+        )
+        inspect.return_value = self.identity
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "UNEXPECTED_PACKAGE_FAMILY_NAME"
+        ):
+            verify_named_pipe_client(123, expected)
+        inspect.return_value = replace(
+            self.identity, package_family_name="Other.Broker_1234567890123"
+        )
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "UNEXPECTED_PACKAGE_FAMILY_NAME"
+        ):
+            verify_named_pipe_client(123, expected)
+
+    @patch("guardian.windows_identity.inspect_process_appcontainer_identity")
+    def test_process_appcontainer_verification_requires_package_family(self, inspect):
+        from guardian.windows_identity import verify_process_appcontainer_identity
+
+        package_family_name = "Jarvis.WindowsHello_1234567890123"
+        expected = WindowsPipePeerExpectation(
+            self.expected.user_sid,
+            self.expected.appcontainer_sid,
+            package_family_name=package_family_name,
+        )
+        inspect.return_value = replace(
+            self.identity, package_family_name=package_family_name
+        )
+        self.assertEqual(
+            verify_process_appcontainer_identity(123, expected).package_family_name,
+            package_family_name,
+        )
+        inspect.return_value = self.identity
+        with self.assertRaisesRegex(
+            WindowsPeerIdentityError, "UNEXPECTED_PROCESS_PACKAGE_FAMILY_NAME"
+        ):
+            verify_process_appcontainer_identity(123, expected)
+
     def test_rejects_wrong_user_even_when_package_sid_matches(self, inspect):
         inspect.return_value = WindowsPipePeerIdentity(
             "S-1-5-21-999-999-999-1001",
