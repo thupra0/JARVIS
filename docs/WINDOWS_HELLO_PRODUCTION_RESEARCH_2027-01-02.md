@@ -157,3 +157,12 @@ The proposed named-pipe cross-boundary path is not yet accepted because the docu
 13. Microsoft, [Writing a Secure RPC Client or Server](https://learn.microsoft.com/en-us/windows/win32/rpc/writing-a-secure-rpc-client-or-server) — ncalrpc threat model and RPC security guidance.
 14. Microsoft, [RpcServerUseProtseqEp](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-rpcserveruseprotseqep) — endpoint descriptor caveat.
 15. Microsoft, [WTSQueryUserToken](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtsqueryusertoken) — LocalSystem and SeTcb requirement for direct session-token acquisition.
+
+
+## Implementation update — F-04 package identity helper (2027-01-02)
+
+- Implemented `_package_family_name_from_token()` in `guardian/windows_identity.py`, using the Windows `GetPackageFamilyNameFromToken` API. The helper distinguishes `APPMODEL_ERROR_NO_PACKAGE` from API errors, bounds the returned buffer, validates the package-family format and fails closed on unexpected results.
+- Extended `WindowsPipePeerIdentity` and `WindowsPipePeerExpectation` with an optional exact package family name. The existing pipe-peer and AppContainer process verifiers now reject a missing or mismatched package family whenever the expectation supplies one. Existing callers that do not request package identity retain prior behavior.
+- Added unit tests for valid/invalid family names, OS-token lookup, unpackaged tokens, API errors, and missing/wrong package family rejection.
+- This is a reusable identity primitive, not the RPC callback or a complete broker. The RPC server must still inspect its actual impersonated token and enforce exact package identity.
+- Tests have not yet been run for this new change. PR #45 was retargeted to `work` to trigger hosted Windows validation; await and inspect the safety-core workflow result. No owner-machine Windows Hello or package identity acceptance is claimed.
