@@ -1,0 +1,148 @@
+import unittest
+from dataclasses import replace
+
+from guardian.storage_capabilities import (
+    CapabilityObservation,
+    CapabilityStatus,
+    GuardianStorageCapabilityInventory,
+    StorageReadinessDisposition,
+    evaluate_storage_capability_inventory,
+    _OBSERVATION_FIELDS,
+)
+
+
+def _inventory(**overrides):
+    values = {
+        "inventory_id": "read-only-device-inventory-001",
+        "collection_mode": "read_only",
+        "mutating_operations_performed": False,
+        "windows_build": 26300,
+        "service_account": r"NT SERVICE\JARVISGuardian",
+        "service_sid": "S-1-5-80-1111111111-2222222222-3333333333-4444444444-5555555555",
+        "cng_provider_name": "Microsoft Platform Crypto Provider",
+        "tpm_specification": "2.0",
+    }
+    for name in _OBSERVATION_FIELDS:
+        values[name] = CapabilityObservation(
+            CapabilityStatus.VERIFIED,
+            evidence_ref=f"evidence/{name}",
+        )
+    values.update(overrides)
+    return GuardianStorageCapabilityInventory(**values)
+
+
+class GuardianStorageCapabilityContractTests(unittest.TestCase):
+    def test_complete_inventory_is_only_a_candidate_for_independent_review(self):
+        result = evaluate_storage_capability_inventory(_inventory())
+
+        self.assertEqual(result.disposition, StorageReadinessDisposition.REVIEW_REQUIRED)
+        self.assertEqual(result.blockers, ())
+        self.assertFalse(result.production_enablement_allowed)
+
+    def test_unverified_inventory_is_blocked_by_default(self):
+        values = {
+            "inventory_id": "unverified",
+            "collection_mode": "read_only",
+            "mutating_operations_performed": False,
+            "windows_build": None,
+            "service_account": r"NT SERVICE\JARVISGuardian",
+            "service_sid": "S-1-5-80-1-2-3-4-5",
+            "cng_provider_name": "Microsoft Platform Crypto Provider",
+            "tpm_specification": "2.0",
+        }
+        for name in _OBSERVATION_FIELDS:
+            values[name] = CapabilityObservation(CapabilityStatus.NOT_TESTED)
+        result = evaluate_storage_capability_inventory(
+            GuardianStorageCapabilityInventory(**values)
+        )
+
+        self.assertEqual(result.disposition, StorageReadinessDisposition.BLOCKED)
+        self.assertIn("WINDOWS_11_TARGET_NOT_VERIFIED", result.blockers)
+        self.assertEqual(len(result.blockers), len(_OBSERVATION_FIELDS) + 1)
+        self.assertFalse(result.production_enablement_allowed)
+
+    def test_each_capability_must_be_verified_with_a_retained_evidence_reference(self):
+        for name in _OBSERVATION_FIELDS:
+            with self.subTest(capability=name):
+                inventory = _inventory(
+                    **{name: CapabilityObservation(CapabilityStatus.NOT_TESTED)}
+                )
+                result = evaluate_storage_capability_inventory(inventory)
+                self.assertEqual(result.disposition, StorageReadinessDisposition.BLOCKED)
+                self.assertIn(f"{name.upper()}_NOT_TESTED", result.blockers)
+
+    def test_unsupported_and_failed_capabilities_remain_blockers(self):
+        for status in (CapabilityStatus.UNSUPPORTED, CapabilityStatus.FAILED):
+            with self.subTest(status=status):
+                inventory = _inventory(
+                    cng_hardware_backed=CapabilityObservation(
+                        status, evidence_ref=f"evidence/{status.value}"
+                    )
+                )
+                result = evaluate_storage_capability_inventory(inventory)
+                self.assertEqual(result.disposition, StorageReadinessDisposition.BLOCKED)
+                self.assertIn(f"CNG_HARDWARE_BACKED_{status.value.upper()}", result.blockers)
+
+    def test_wrong_platform_provider_and_tpm_version_are_blockers(self):
+        inventory = _inventory(
+            cng_provider_name="Microsoft Software Key Storage Provider",
+            tpm_specification="1.2",
+        )
+        result = evaluate_storage_capability_inventory(inventory)
+        self.assertIn("TPM_CNG_PLATFORM_PROVIDER_NOT_VERIFIED", result.blockers)
+        self.assertIn("TPM_2_0_NOT_VERIFIED", result.blockers)
+
+    def test_non_windows_11_target_is_a_blocker(self):
+        result = evaluate_storage_capability_inventory(_inventory(windows_build=19045))
+        self.assertIn("WINDOWS_11_TARGET_NOT_VERIFIED", result.blockers)
+
+    def test_wrong_guardian_account_or_malformed_service_sid_is_a_blocker(self):
+        inventory = _inventory(
+            service_account=r"NT AUTHORITY\LOCAL SERVICE",
+            service_sid="S-1-5-80-not-a-service-sid",
+        )
+        result = evaluate_storage_capability_inventory(inventory)
+        self.assertIn("GUARDIAN_SERVICE_ACCOUNT_MISMATCH", result.blockers)
+        self.assertIn("GUARDIAN_SERVICE_SID_INVALID", result.blockers)
+
+    def test_reported_mutating_operation_blocks_inventory(self):
+        result = evaluate_storage_capability_inventory(
+            _inventory(mutating_operations_performed=True)
+        )
+        self.assertEqual(result.disposition, StorageReadinessDisposition.BLOCKED)
+        self.assertIn("INVENTORY_MUTATING_OPERATION_REPORTED", result.blockers)
+
+    def test_wrong_inventory_type_is_rejected(self):
+        with self.assertRaisesRegex(TypeError, "exact GuardianStorageCapabilityInventory"):
+            evaluate_storage_capability_inventory(object())
+
+    def test_observation_requires_exact_enum_and_evidence_for_verified(self):
+        with self.assertRaisesRegex(TypeError, "exact CapabilityStatus"):
+            CapabilityObservation("verified", evidence_ref="evidence/1")
+        with self.assertRaisesRegex(ValueError, "retained evidence reference"):
+            CapabilityObservation(CapabilityStatus.VERIFIED)
+
+    def test_evidence_reference_is_bounded_and_rejects_control_characters(self):
+        with self.assertRaisesRegex(ValueError, "bounded printable"):
+            CapabilityObservation(CapabilityStatus.NOT_TESTED, evidence_ref="bad\nref")
+        with self.assertRaisesRegex(ValueError, "bounded printable"):
+            CapabilityObservation(CapabilityStatus.NOT_TESTED, evidence_ref="x" * 257)
+
+    def test_inventory_rejects_non_observation_and_non_boolean_mutation_fields(self):
+        with self.assertRaisesRegex(TypeError, "exact CapabilityObservation"):
+            _inventory(cng_hardware_backed=object())
+        with self.assertRaisesRegex(TypeError, "must be bool"):
+            _inventory(mutating_operations_performed=1)
+
+    def test_assessment_cannot_claim_production_enablement(self):
+        with self.assertRaisesRegex(ValueError, "never authorize"):
+            from guardian.storage_capabilities import StorageCapabilityAssessment
+            StorageCapabilityAssessment(
+                StorageReadinessDisposition.REVIEW_REQUIRED,
+                (),
+                production_enablement_allowed=True,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
