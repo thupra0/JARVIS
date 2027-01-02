@@ -44,7 +44,7 @@ class CapabilityObservation:
                 type(self.evidence_ref) is not str
                 or not self.evidence_ref
                 or len(self.evidence_ref) > _MAX_EVIDENCE_REF
-                or any(ord(char) < 0x20 for char in self.evidence_ref)
+                or any(ord(char) < 0x20 or ord(char) == 0x7F for char in self.evidence_ref)
             ):
                 raise ValueError("evidence_ref must be a bounded printable reference")
         if self.status is CapabilityStatus.VERIFIED and self.evidence_ref is None:
@@ -81,6 +81,8 @@ class GuardianStorageCapabilityInventory:
     def __post_init__(self) -> None:
         if type(self.inventory_id) is not str or not self.inventory_id or len(self.inventory_id) > 128:
             raise ValueError("inventory_id must be a bounded non-empty string")
+        if type(self.collection_mode) is not str:
+            raise TypeError("collection_mode must be str")
         if self.collection_mode != "read_only":
             raise ValueError("collection_mode must be read_only")
         if type(self.mutating_operations_performed) is not bool:
@@ -152,7 +154,10 @@ def evaluate_storage_capability_inventory(
         blockers.append("WINDOWS_11_TARGET_NOT_VERIFIED")
     if inventory.service_account != _SERVICE_ACCOUNT:
         blockers.append("GUARDIAN_SERVICE_ACCOUNT_MISMATCH")
-    if not _SERVICE_SID.fullmatch(inventory.service_sid):
+    sid_match = _SERVICE_SID.fullmatch(inventory.service_sid)
+    if sid_match is None or any(
+        int(part) > 0xFFFFFFFF for part in inventory.service_sid.split("-")[3:]
+    ):
         blockers.append("GUARDIAN_SERVICE_SID_INVALID")
     if inventory.cng_provider_name != "Microsoft Platform Crypto Provider":
         blockers.append("TPM_CNG_PLATFORM_PROVIDER_NOT_VERIFIED")
