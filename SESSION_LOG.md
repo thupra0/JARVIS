@@ -1437,6 +1437,7 @@ The full-history scan identified one generic-api-key pattern in tests/test_guard
 - Reviewed PR #39's live-path reconciliation fix and the authenticated journal snapshot semantics.
 - Confirmed the design invariant: an Executor-reported `ACTION_COMPLETED` or pre-start `ACTION_ABORTED` event may close the administrative reconciliation item, but it is not independent process/descendant termination evidence against the approved same-user attacker model. Every start therefore remains in `operational_blockers` until a future Guardian-owned evidence event is designed, implemented and accepted.
 - Added a regression in `tests/test_guardian_authenticated_sqlite.py` asserting that live trusted completion removes the exact `epoch:request_id` administrative pending key while retaining the operational blocker.
+- Added a second regression for FREEZE winning after the durable `ACTION_START_REQUESTED` append but before the registry's RESERVED-to-STARTED boundary; the ambiguous start remains visible in both reconciliation and operational-blocker views.
 - Clarified this distinction in `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md` and recorded the task in `NEXT_ACTIONS.md`.
 - Draft PR #40: https://github.com/thupra0/JARVIS/pull/40 (stacked on PR #39; no merge).
 - Full-history Gitleaks PR run [53253669589](https://github.com/thupra0/JARVIS/actions/runs/53253669589) passed; inspected log confirms **3,343 commits scanned, no leaks found**.
