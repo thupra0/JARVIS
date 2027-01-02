@@ -41,7 +41,7 @@
 
 The controller regression file contains 17 cases covering observed success/failure, unknown-outcome rejection, missing/mismatched/stale/expired evidence, authorizer outage/denial, in-flight refusal, expired/stale authorization, serialized concurrent calls, SQLite close/reopen recovery, evidence expiry at the durable commit boundary and ambiguous request IDs. Storage tests cover exact identity reconstruction, legacy incomplete starts, unknown-to-terminal progression, schema migration, duplicate/terminal rejection and authenticated audit tampering.
 
-The Windows safety-core matrix has been expanded to Python 3.11–3.15 with three repetitions per version. The current run is pending; no passing result is claimed in this review.
+The Windows safety-core run [53297358212](https://github.com/thupra0/JARVIS/actions/runs/53297358212) passed 16/16 jobs: Python 3.11–3.15 × 3, plus hosted inventory. Every matrix job reports 1,019 full-suite tests passed; compileall and the workflow's Windows probes passed. Full-history Gitleaks [53297358194](https://github.com/thupra0/JARVIS/actions/runs/53297358194) scanned 3,538 commits and found no leaks. This is hosted Windows CI, not owner Windows 11 acceptance.
 
 ## Verdict
 
