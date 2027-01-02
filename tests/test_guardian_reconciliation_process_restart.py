@@ -17,6 +17,7 @@ from guardian.contracts import (
     ActionReconciliationAuthorization,
     ActionReconciliationEvidence,
     ActionReconciliationOutcome,
+    AuditEventType,
 )
 from guardian.controller import GuardianController
 from guardian.sqlite_repository import SQLiteGuardianRepository
@@ -197,7 +198,7 @@ class GuardianReconciliationProcessRestartTests(unittest.TestCase):
             self.assertEqual(verified.unresolved_action_records(), ())
             self.assertEqual(verified.unresolved_action_ids(), frozenset())
             self.assertEqual(
-                verified.read_audit_events()[-1].authorization_id,
+                verified.read_audit_events()[0].authorization_id,
                 "owner-approval-after-restart",
             )
 
