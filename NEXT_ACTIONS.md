@@ -871,3 +871,15 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 
 - [x] Verify latest review-head safety-core run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149): 16/16 jobs passed; all three Python 3.15.3 jobs passed 1,005 tests each plus compileall, CNG signature/tamper, Job Object, AppContainer and native SCM stages.
 - [x] Verify latest full-history Gitleaks [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100): 3,433 commits scanned, no leaks found.
+
+
+## P0.1 research update — RPC candidate and package identity gate (2027-01-02)
+
+- [x] Find Microsoft's explicit AppContainer-to-Win32 RPC support and CustomCapability sample demonstrating RPC to an NT service. Leading candidate is a single-purpose `ncalrpc` interface with package-SID-specific interface ACL and a strict security callback.
+- [x] Review RPC hardening requirements: use interface callback/security descriptor, verify actual transport, do not rely on endpoint DACL alone, avoid unrelated RPC interfaces in the same process, bound all method inputs and deadlines.
+- [x] Identify F-04: current AppContainer inspection proves an AppContainer SID/token, not installed MSIX package identity. Broker RPC callback must verify `GetPackageFamilyNameFromToken` on the impersonated RPC client token against the exact expected PFN.
+- [ ] Implement the isolated native RPC service/client probe and package-token inspection; compile and run on hosted Windows.
+- [ ] Negative-test same-user unpackaged, different-package and imperatively created AppContainer process using the same AppContainer SID but without the installed PFN.
+- [ ] Test session switching, lock/logoff, endpoint registration races, malformed calls, flooding, cancellation and service restart.
+- Gate: ncalrpc remains a candidate until positive/negative Windows 11 tests prove the exact packaged broker token. No generic AppContainer SID-only authorization.
+
