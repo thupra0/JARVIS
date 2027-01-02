@@ -244,6 +244,39 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         self.assertEqual(self.authorizer.calls, 0)
         self.assertEqual(len(self.repository.events), 1)
 
+    def test_stale_evidence_revision_is_rejected_before_human_prompt(self):
+        snapshot = self.controller.snapshot()
+        self.provider.evidence = ActionReconciliationEvidence(
+            action=self.action,
+            outcome=ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+            evidence_id="stale-proof",
+            reason_code="READ_ONLY_RESULT_VERIFIED",
+            captured_runtime_id=snapshot.runtime_id,
+            captured_revision=snapshot.revision - 1,
+            expires_at_monotonic=time.monotonic() + 30.0,
+        )
+        result = self.controller.reconcile_action(request_id=REQUEST_ID)
+        self.assertFalse(result.applied)
+        self.assertEqual(
+            result.reason_code,
+            "INDEPENDENT_TERMINAL_EVIDENCE_INVALID_OR_STALE",
+        )
+        self.assertEqual(self.authorizer.calls, 0)
+        self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
+
+    def test_authorizer_exception_is_unavailable_not_a_user_denial(self):
+        def unavailable(snapshot, evidence):
+            raise OSError("simulated authentication provider outage")
+        self.authorizer.decision = unavailable
+        result = self.controller.reconcile_action(request_id=REQUEST_ID)
+        self.assertFalse(result.applied)
+        self.assertEqual(
+            result.reason_code,
+            "RECONCILIATION_HUMAN_AUTHORIZER_UNAVAILABLE",
+        )
+        self.assertEqual(len(self.repository.events), 1)
+        self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
+
     def test_human_denial_is_audited_and_does_not_clear_action(self):
         self.authorizer.decision = "deny"
         result = self.controller.reconcile_action(request_id=REQUEST_ID)
