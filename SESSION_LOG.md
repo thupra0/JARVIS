@@ -1408,3 +1408,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - A deeper review found F-02: the Guardian verifier only proves that the enrolled Windows Hello key signed the challenge. Including `DISENGAGE JARVIS` in the signed bytes and passing it to the broker does not prove that a human typed it. A broker that ignores the typed phrase can still return a valid signature.
 - Recorded F-02 in the source-review report, expanded the broker design acceptance criteria, and clarified the protocol docstring. A trusted display/input mechanism that withstands same-user UI spoofing and synthetic input is required; if unavailable, a different owner-approved confirmation mechanism is needed.
 - This is a security boundary, not a cryptographic verification fix. DISENGAGE remains disabled; no production broker or UI has been accepted.
+
+
+### Final review-head CI verification — 2027-01-02
+
+- Final review-head safety-core run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149) passed **16/16 jobs**. Inspected all three Python 3.15 job logs: CPython **3.15.3**, full suite **1,005 tests per job**, and real CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper test passed in each. Compileall, Job Object harnesses, AppContainer probes and native SCM host self-tests passed.
+- Full-history Gitleaks [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100) passed: **3,433 commits scanned, no leaks found**.
+- CI is hosted Windows only. No owner Windows 11 Hello prompt/hardware acceptance or trusted UI/input test was performed.
