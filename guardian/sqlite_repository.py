@@ -450,13 +450,14 @@ class SQLiteGuardianRepository(GuardianRepository):
         ).fetchone()
         if terminal is not None:
             raise RuntimeError("action already has a durable terminal lifecycle event")
-        prior = connection.execute(
+        prior_terminal = connection.execute(
             """
             SELECT 1 FROM guardian_audit
             WHERE event_type = ?
               AND request_id = ?
               AND action_epoch = ?
               AND runtime_id = ?
+              AND reconciliation_outcome IN (?, ?)
             LIMIT 1
             """,
             (
@@ -464,10 +465,33 @@ class SQLiteGuardianRepository(GuardianRepository):
                 event.request_id,
                 event.action_epoch,
                 event.runtime_id,
+                ActionReconciliationOutcome.OBSERVED_SUCCEEDED.value,
+                ActionReconciliationOutcome.OBSERVED_FAILED.value,
             ),
         ).fetchone()
-        if prior is not None:
-            raise RuntimeError("action already has a durable reconciliation disposition")
+        if prior_terminal is not None:
+            raise RuntimeError("action already has a durable terminal reconciliation disposition")
+        if event.reconciliation_outcome is ActionReconciliationOutcome.OUTCOME_UNKNOWN:
+            prior_unknown = connection.execute(
+                """
+                SELECT 1 FROM guardian_audit
+                WHERE event_type = ?
+                  AND request_id = ?
+                  AND action_epoch = ?
+                  AND runtime_id = ?
+                  AND reconciliation_outcome = ?
+                LIMIT 1
+                """,
+                (
+                    AuditEventType.ACTION_RECONCILED.value,
+                    event.request_id,
+                    event.action_epoch,
+                    event.runtime_id,
+                    ActionReconciliationOutcome.OUTCOME_UNKNOWN.value,
+                ),
+            ).fetchone()
+            if prior_unknown is not None:
+                raise RuntimeError("action already has an unknown reconciliation disposition")
 
     def commit(
         self,
