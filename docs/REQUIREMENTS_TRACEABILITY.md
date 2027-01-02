@@ -318,3 +318,16 @@ The schema-v4 work does not establish a production human-control path or indepen
 ### Final hosted verification — 2027-01-02
 
 The schema-v4 reconciliation audit implementation at code/test head 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41 passed safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865), **13/13 jobs** across Python 3.11–3.14 × 3 plus hosted inventory. Inspected full-suite logs report 999 tests for each Python version. Full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867) scanned 3,462 commits and found no leaks. Hosted CI does not close GuardianController integration, trusted UI, independent terminal evidence, production key/anchor or owner Windows 11 acceptance.
+
+
+## Guardian controller reconciliation integration — 2027-01-02
+
+| Requirement | Implementation | Tests | Status |
+|---|---|---|---|
+| Recover exact unresolved action identity from durable audit history | guardian/contracts.py, guardian/sqlite_repository.py | tests/test_guardian_reconciliation_storage.py exact identity assertions | Reference repository implemented; legacy incomplete starts remain unresolved and non-reconcilable |
+| Reconcile only after independent terminal evidence and Guardian-owned human approval | guardian/controller.py, typed evidence/authorization ports in guardian/contracts.py | tests/test_guardian_controller_reconciliation.py | Controller path implemented; production providers/UI absent |
+| Bind approval to current runtime/revision, exact action, outcome and evidence; reject stale/expired approval | guardian/controller.py, guardian/contracts.py | stale revision, expired authorization, mismatched evidence tests | Reference contract and controller checks implemented |
+| Never clear unknown, denied, in-flight, ambiguous or unverified actions | guardian/controller.py, guardian/sqlite_repository.py | unknown outcome, denial, in-flight and ambiguous identity tests | Fail-closed reference integration |
+| Append reconciliation and update in-memory recovery state atomically | guardian/controller.py, guardian/sqlite_repository.py, guardian/authenticated_sqlite.py | storage audit/HMAC tests and controller success/failure tests | Atomic reference append; production key custody and anti-rollback remain open |
+
+Hosted safety-core CI matrix now includes Python 3.15 with three repetitions for each supported matrix version. Results for the current branch head are pending. The controller ports do not implement trusted Windows Hello UI or operation-specific independent evidence; no production readiness is implied.
