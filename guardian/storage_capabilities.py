@@ -47,8 +47,11 @@ class CapabilityObservation:
                 or any(ord(char) < 0x20 or ord(char) == 0x7F for char in self.evidence_ref)
             ):
                 raise ValueError("evidence_ref must be a bounded printable reference")
-        if self.status is CapabilityStatus.VERIFIED and self.evidence_ref is None:
-            raise ValueError("verified observations require a retained evidence reference")
+        if (
+            self.status is not CapabilityStatus.NOT_TESTED
+            and self.evidence_ref is None
+        ):
+            raise ValueError("tested observations require a retained evidence reference")
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,14 +93,14 @@ class GuardianStorageCapabilityInventory:
             raise TypeError("mutating_operations_performed must be bool")
         if type(self.windows_build) is not int and self.windows_build is not None:
             raise TypeError("windows_build must be int or None")
-        if type(self.service_account) is not str:
-            raise TypeError("service_account must be str")
-        if type(self.service_sid) is not str:
-            raise TypeError("service_sid must be str")
-        if type(self.cng_provider_name) is not str:
-            raise TypeError("cng_provider_name must be str")
-        if type(self.tpm_specification) is not str:
-            raise TypeError("tpm_specification must be str")
+        if type(self.service_account) is not str or len(self.service_account) > 128:
+            raise TypeError("service_account must be a bounded str")
+        if type(self.service_sid) is not str or len(self.service_sid) > 184:
+            raise TypeError("service_sid must be a bounded str")
+        if type(self.cng_provider_name) is not str or len(self.cng_provider_name) > 128:
+            raise TypeError("cng_provider_name must be a bounded str")
+        if type(self.tpm_specification) is not str or len(self.tpm_specification) > 16:
+            raise TypeError("tpm_specification must be a bounded str")
         for name in _OBSERVATION_FIELDS:
             if type(getattr(self, name)) is not CapabilityObservation:
                 raise TypeError(f"{name} must be an exact CapabilityObservation")
