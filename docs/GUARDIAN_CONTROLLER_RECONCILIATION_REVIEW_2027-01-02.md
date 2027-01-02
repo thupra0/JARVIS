@@ -39,7 +39,7 @@
 
 ## Test scope
 
-The controller regression file contains 16 cases covering observed success/failure, unknown-outcome rejection, missing/mismatched/stale/expired evidence, authorizer outage/denial, in-flight refusal, expired/stale authorization, serialized concurrent calls, SQLite close/reopen recovery and ambiguous request IDs. Storage tests cover exact identity reconstruction, legacy incomplete starts, unknown-to-terminal progression, schema migration, duplicate/terminal rejection and authenticated audit tampering.
+The controller regression file contains 17 cases covering observed success/failure, unknown-outcome rejection, missing/mismatched/stale/expired evidence, authorizer outage/denial, in-flight refusal, expired/stale authorization, serialized concurrent calls, SQLite close/reopen recovery and ambiguous request IDs. Storage tests cover exact identity reconstruction, legacy incomplete starts, unknown-to-terminal progression, schema migration, duplicate/terminal rejection and authenticated audit tampering.
 
 The Windows safety-core matrix has been expanded to Python 3.11–3.15 with three repetitions per version. The current run is pending; no passing result is claimed in this review.
 
