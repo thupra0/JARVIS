@@ -158,7 +158,7 @@ See [GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md](GUARDIAN_KEY_CUSTO
 Added `guardian/storage_capabilities.py` and `tests/test_guardian_storage_capabilities.py` as the first, non-machine-changing step in the proposal's implementation sequence.
 
 The pure evaluator accepts a typed inventory report and checks:
-- Windows 11 build identity and the exact owner-approved `NT SERVICE\\JARVISGuardian` service account/SID shape.
+- Windows 11 product identity plus build number, explicit resolution of the exact owner-approved `NT SERVICE\\JARVISGuardian` service SID, and the TPM's presence/readiness.
 - Exact Microsoft Platform Crypto Provider identity, TPM 2.0, hardware-backed and persistent machine-key capability, non-exportability, key security-descriptor support, service-SID key ACL verification and silent unwrap.
 - TPM NV counter support, `TPMA_NV_NO_DA`, non-orderly semantics, uniformly random 256-bit per-index authorization, read/increment/readback, service identity access, same-user unauthorized-increment denial and endurance review.
 - Explicit retained evidence references for every `VERIFIED` observation and a reviewed read-only collection procedure.
