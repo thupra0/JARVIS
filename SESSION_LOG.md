@@ -1401,3 +1401,10 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Confirmed package identity alone is insufficient: WinUI 3 MSIX defaults to full trust/medium IL unless explicitly configured for AppContainer; UWP is AppContainer by default. Added explicit runtime token/package identity and no-`runFullTrust` requirements.
 - Reviewed the Microsoft support thread on KeyCredential scope. Its follow-up says the full-trust test process was not actually in AppContainer, while the true AppContainer credential isolation behavior still needs direct independent validation. Added cross-process KeyCredential acceptance tests and trusted UI spoofing requirements to `docs/WINDOWS_HELLO_BROKER_DESIGN.md`.
 - No broker implementation, package registration, credential enrollment or owner-machine changes were made. A true AppContainer is necessary but not sufficient to prove trusted display/typed phrase against the accepted same-user malware threat model.
+
+
+### Windows Hello typed-confirmation trust boundary — 2027-01-02
+
+- A deeper review found F-02: the Guardian verifier only proves that the enrolled Windows Hello key signed the challenge. Including `DISENGAGE JARVIS` in the signed bytes and passing it to the broker does not prove that a human typed it. A broker that ignores the typed phrase can still return a valid signature.
+- Recorded F-02 in the source-review report, expanded the broker design acceptance criteria, and clarified the protocol docstring. A trusted display/input mechanism that withstands same-user UI spoofing and synthetic input is required; if unavailable, a different owner-approved confirmation mechanism is needed.
+- This is a security boundary, not a cryptographic verification fix. DISENGAGE remains disabled; no production broker or UI has been accepted.
