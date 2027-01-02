@@ -1,3 +1,22 @@
+## 2027-01-02 — Guardian Windows Hello challenge verifier
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and the Windows Hello decisions in `OWNER_REVIEW.md` before implementation. Inspected the Guardian authorization contract, controller RESUME/DISENGAGE call sites, existing recovery-password composition, Windows identity primitives, CI workflow and test conventions on `work`.
+- Confirmed the owner-selected contract: RESUME uses a fresh nonce-bound Windows Hello assertion; DISENGAGE additionally requires exact typed phrase `DISENGAGE JARVIS` and a 60-second window; DISENGAGED master recovery remains separate.
+- Created feature branch `chatgpt/windows-hello-authentication-2027-01-02` from `work`; no changes were made directly to `work` or `main`.
+- Added `guardian/windows_hello.py` with domain-separated challenge serialization, 256-bit nonces, runtime/epoch/purpose/recovery/request binding, 60-second expiry, bounded one-use challenge storage, explicit credential-store/broker/durable-rate-limiter ports, fail-closed provider orchestration and Windows CNG RSA-2048 signature verification (initial draft used PSS; corrected to the documented PKCS#1 v1.5 format below).
+- Added `tests/test_guardian_windows_hello.py` with orchestration/failure/replay/expiry/key-blob tests and a Windows-only CNG-generated RSA PKCS#1 v1.5 integration test.
+- Added `docs/WINDOWS_HELLO_AUTHENTICATION.md`, updated the architecture/status/action/traceability records, and added a focused test step to the Windows safety-core workflow.
+- Important limitation: the interactive Windows Hello broker, AppContainer package identity, owner-present credential enrollment, protected public-key store, durable cross-process rate limiter and service Session 0 bridge are not implemented. The provider is not wired into the default assembly. This is not production authentication.
+- The first hosted run caught a static-boundary violation because native `ctypes` calls were placed in `windows_hello.py`; moved the native CNG implementation into the designated `guardian/windows_identity.py` adapter, preserving the static boundary. Subsequent Windows CNG integration runs passed.
+- Research correction: Microsoft's Windows Hello documentation states that `KeyCredential.RequestSignAsync` uses RSA PKCS#1 v1.5 with SHA-256, not RSA-PSS. The first implementation/test used PSS and was not compatible with real Windows Hello despite passing generic CNG tests. Corrected the verifier and CNG-generated integration test to PKCS#1 v1.5, and documented the ASN.1 public-key-to-CNG-blob conversion required by enrollment. Previous PSS CI evidence is explicitly superseded.
+- Corrected safety-core [53283733260](https://github.com/thupra0/JARVIS/actions/runs/53283733260) passed **13/13 Windows jobs** (Python 3.11–3.14 × 3). Inspected logs for all four Python versions each report **1,005 full-suite tests**, and both focused CNG tests pass, including actual RSA PKCS#1 v1.5 signing, verification and tamper rejection.
+- Full-history Gitleaks [53284008288](https://github.com/thupra0/JARVIS/actions/runs/53284008288) passed on the final PR head: **3,410 commits scanned, no leaks found**.
+- Superseded PSS-draft safety-core run [53283154852](https://github.com/thupra0/JARVIS/actions/runs/53283154852) passed 13/13 Windows jobs, but its PSS signature algorithm was not compatible with Windows Hello and is not current validation.
+- Full-history Gitleaks [53283148342](https://github.com/thupra0/JARVIS/actions/runs/53283148342) passed: **3,391 commits scanned, no leaks found**. Added only the exact, previously reviewed fingerprint suppression for a historical test-fixture false positive.
+- No local tests, service installation, elevation, credential enrollment, system security changes or owner-device Windows Hello prompt were performed.
+
+---
+
 ## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
 
 - Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
