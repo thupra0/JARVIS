@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 
-_SERVICE_ACCOUNT = r"NT SERVICE\\JARVISGuardian"
+_SERVICE_ACCOUNT = r"NT SERVICE\JARVISGuardian"
 _SERVICE_SID = re.compile(r"^S-1-5-80-(?:[0-9]{1,10}-){4}[0-9]{1,10}$")
 _MAX_EVIDENCE_REF = 256
 
