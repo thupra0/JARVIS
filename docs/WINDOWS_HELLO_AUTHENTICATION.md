@@ -19,7 +19,7 @@ This document records the Windows Hello implementation boundary. The owner-selec
 4. Limits challenge lifetime to 60 seconds and keeps a bounded, process-local, one-use challenge ledger. Restart discards every outstanding challenge.
 5. Requires a durable attempt guard to approve an attempt before reading the credential or prompting. Missing, non-boolean, throttled or failing guards deny authentication.
 6. Requires the assertion's challenge ID and credential ID to match the exact pending challenge and enrolled credential.
-7. Verifies the 2048-bit CNG RSA public-key blob and RSA-PSS/SHA-256 signature using Windows CNG. Malformed keys, wrong signatures, expired assertions, broker failures and storage failures deny authentication.
+7. Verifies the 2048-bit CNG RSA public-key blob and RSA PKCS#1 v1.5/SHA-256 signature using Windows CNG. Malformed keys, wrong signatures, expired assertions, broker failures and storage failures deny authentication.
 8. Serializes Windows Hello prompts process-wide to bound concurrent authentication work.
 
 The provider implements the existing `NormalHumanAuthorizationProvider` interface and can be composed with the separate `ScryptMasterRecoveryVerifier`. It is not wired into the default Guardian assembly.
@@ -55,7 +55,7 @@ Until every item above is implemented and adversarially accepted, production aut
 
 ## Cryptographic contract
 
-The verifier accepts only the Windows Hello `BCRYPT_RSAPUBLIC_BLOB` shape for a 2048-bit RSA key with exponent 65537 and verifies RSA-PSS with SHA-256 and a 32-byte salt using Windows CNG. The public-key blob is not secret, but its enrollment and storage integrity are security-critical.
+The verifier accepts only the Windows Hello `BCRYPT_RSAPUBLIC_BLOB` shape for a 2048-bit RSA key with exponent 65537 and verifies RSA PKCS#1 v1.5 with SHA-256 using Windows CNG. The public-key blob is not secret, but its enrollment and storage integrity are security-critical. Microsoft documents that `KeyCredential.RetrievePublicKey()` returns an ASN.1-encoded `PublicKeyInfo` blob; the broker/enrollment adapter must convert that format to the exact CNG `BCRYPT_RSAPUBLIC_BLOB` accepted by Guardian before registration.
 
 The signed message is prefixed with `JARVIS-WINDOWS-HELLO-AUTH\0v1\0` and contains the exact challenge fields. A fresh nonce prevents replay; the runtime/epoch binding prevents cross-runtime or stale-state reuse; purpose separation prevents a RESUME assertion from authorizing DISENGAGE.
 
@@ -64,7 +64,7 @@ No credential is accepted from the broker response. Guardian obtains the verific
 ## Verification status
 
 - Unit tests cover challenge construction, purpose/runtime/epoch/recovery binding, exact DISENGAGE phrase binding, one-use consumption, expiry, broker/store/rate-limit failures, wrong credential IDs, wrong challenge IDs and invalid signatures.
-- A Windows-only integration test generates a disposable RSA key using Windows CNG and verifies a real RSA-PSS/SHA-256 signature, then checks message/signature tampering rejection.
-- Hosted safety-core [53283154852](https://github.com/thupra0/JARVIS/actions/runs/53283154852) passed 13/13 Windows jobs (Python 3.11–3.14 × 3); inspected Python 3.12, 3.13 and 3.14 logs each report 1,005 full-suite tests and passing real CNG RSA-PSS sign/verify/tamper tests.
-- Full-history Gitleaks [53283148342](https://github.com/thupra0/JARVIS/actions/runs/53283148342) passed: 3,391 commits scanned, no leaks found.
+- A Windows-only integration test generates a disposable RSA key using Windows CNG and verifies a real RSA PKCS#1 v1.5/SHA-256 signature, then checks message/signature tampering rejection.
+- The earlier hosted safety-core run [53283154852](https://github.com/thupra0/JARVIS/actions/runs/53283154852) passed 13/13 jobs for the previous PSS implementation. That result is superseded because Microsoft's Windows Hello documentation specifies PKCS#1 v1.5, not PSS.
+- Fresh hosted Windows CI and full-history Gitleaks validation are pending for the corrected PKCS#1 v1.5 implementation.
 - Hosted CNG tests do not replace Windows Hello hardware/UI acceptance on the owner's Windows 11 machine.
