@@ -826,3 +826,5 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Wire the trusted reconciliation authorizer into GuardianController with a revision-bound challenge, append-only denial/approval audit and atomic controller unresolved-set refresh.
 - [ ] Add crash/restart/concurrency tests for controller-integrated durable reconciliation and independent evidence handling.
 - [ ] Keep unknown outcomes blocked until independent operation-specific terminal evidence is verified; human approval alone is not evidence that side effects ceased.
+
+- [x] Reject reconciliation attempts after an action already has a durable terminal lifecycle event or prior approved disposition.
