@@ -57,7 +57,7 @@ Before any production use, test:
 - overlay/spoofing, foreground-stealing, synthetic input, accessibility/UI automation and malicious launch arguments;
 - cancellation, timeout, broker termination, lockout, Windows Hello unavailable, PIN reset and key revocation.
 
-If the platform cannot provide a defensible trusted display and typed-phrase input path against same-user malware, do not claim the typed phrase is a security boundary. Windows Hello's own OS prompt remains necessary but does not prove that the operation text shown by the app was authentic.
+The current Guardian verifier does not independently prove that the person typed the phrase. The signed challenge includes the phrase constant and the broker receives it as an instruction, but a broker that ignores the instruction can still obtain a valid Windows Hello signature and the provider will approve it. This is a trust boundary, not a cryptographic proof of typed input. If the platform cannot provide a defensible trusted display and typed-phrase input path against same-user malware, do not claim the phrase is a security factor; replace it with a different owner-approved confirmation mechanism before enabling DISENGAGE. Windows Hello's own OS prompt remains necessary but does not prove that the operation text shown by the app was authentic.
 
 ## Enrollment and lifecycle
 
