@@ -77,6 +77,9 @@ jobs:
       - name: Run Guardian backup and recovery tests
         run: python -m unittest tests.test_guardian_sqlite_backup_recovery -v
 
+      - name: Run Guardian cross-process reconciliation crash tests
+        run: python -m unittest tests.test_guardian_reconciliation_process_restart -v
+
       - name: Run focused Guardian integration smoke test
         run: python -m tools.guardian_smoke_test
 
