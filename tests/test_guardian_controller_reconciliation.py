@@ -1,6 +1,8 @@
+import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 
 from guardian.contracts import (
     ActionReconciliationAuthorization,
@@ -12,6 +14,7 @@ from guardian.contracts import (
     UnresolvedActionRecord,
 )
 from guardian.controller import GuardianController
+from guardian.sqlite_repository import SQLiteGuardianRepository
 from guardian.state import GuardianState
 
 
@@ -440,6 +443,86 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
             ),
             1,
         )
+
+    def test_sqlite_restart_reconstructs_and_reconciles_exact_action(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "guardian.sqlite"
+            initial = SQLiteGuardianRepository(database)
+            record = initial.initialize_frozen(runtime_id="restart-runtime")
+            started = PersistedGuardianState(
+                state=record.state,
+                epoch=record.epoch,
+                revision=record.revision + 1,
+                runtime_id=record.runtime_id,
+            )
+            initial.commit(
+                expected_revision=record.revision,
+                new_state=started,
+                event=AuditEvent(
+                    event_type=AuditEventType.ACTION_START_REQUESTED,
+                    epoch=record.epoch,
+                    state=record.state,
+                    request_id="restart-request",
+                    operation_id="files.read",
+                    action_epoch=record.epoch,
+                    runtime_id=record.runtime_id,
+                    canonical_action_digest="c" * 64,
+                ),
+            )
+
+            # Reopen the repository to model Guardian process restart.
+            repository = SQLiteGuardianRepository(database)
+            action = repository.unresolved_action_records()[0]
+            registry = FakeRegistry()
+
+            class RestartEvidence:
+                def collect_terminal_evidence(self, snapshot, unresolved):
+                    return ActionReconciliationEvidence(
+                        action=unresolved,
+                        outcome=ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+                        evidence_id="restart-independent-proof",
+                        reason_code="READ_ONLY_RESULT_VERIFIED",
+                        captured_runtime_id=snapshot.runtime_id,
+                        captured_revision=snapshot.revision,
+                        expires_at_monotonic=time.monotonic() + 30.0,
+                    )
+
+            class RestartAuthorizer:
+                def authorize_action_reconciliation(self, snapshot, evidence):
+                    return ActionReconciliationAuthorization(
+                        authorization_id="restart-owner-approval",
+                        captured_runtime_id=snapshot.runtime_id,
+                        captured_revision=snapshot.revision,
+                        action=evidence.action,
+                        outcome=evidence.outcome,
+                        evidence_id=evidence.evidence_id,
+                        expires_at_monotonic=time.monotonic() + 30.0,
+                    )
+
+            controller = GuardianController(
+                repository=repository,
+                authorization=object(),
+                action_registry=registry,
+                shutdown_evidence=object(),
+                shutdown_coordinator=object(),
+                freeze_coordinator=object(),
+                resume_coordinator=object(),
+                max_queued_actions=0,
+                reconciliation_evidence=RestartEvidence(),
+                reconciliation_authorizer=RestartAuthorizer(),
+            )
+            self.assertEqual(controller.state, GuardianState.FROZEN)
+            self.assertEqual(controller.recovery_pending_action_ids, frozenset({"0:restart-request"}))
+            result = controller.reconcile_action(request_id=action.request_id)
+            self.assertTrue(result.applied, result.reason_code)
+
+            reopened = SQLiteGuardianRepository(database)
+            self.assertEqual(reopened.unresolved_action_ids(), frozenset())
+            self.assertEqual(reopened.unresolved_action_records(), ())
+            self.assertEqual(
+                reopened.read_audit_events()[-1].authorization_id,
+                "restart-owner-approval",
+            )
 
     def test_duplicate_request_id_across_action_epochs_is_ambiguous(self):
         duplicate = UnresolvedActionRecord(
