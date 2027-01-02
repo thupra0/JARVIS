@@ -1433,3 +1433,12 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Next: compare supported IPC/launch mechanisms with explicit Windows security contracts, settle the Session 0-to-interactive process ownership problem, then implement only a bounded transport proven to work. Keep RESUME/DISENGAGE unavailable and the default operation registry empty.
 
 References: Microsoft Windows Hello, MSIX AppContainer, app capability declarations, Windows IPC, and CreateNamedPipe documentation are linked in `docs/WINDOWS_HELLO_PRODUCTION_RESEARCH_2027-01-02.md`.
+
+
+## 2027-01-02 — RPC candidate and packaged identity follow-up
+
+- Second research pass found Microsoft's explicit AppContainer-to-Win32 RPC support and CustomCapability sample demonstrating RPC to an NT service. Leading prototype candidate is a dedicated `ncalrpc` interface, package-SID-specific interface ACL, and strict security callback; not yet implemented or accepted.
+- Qualified F-03: named-pipe documentation is nuanced. UWP IPC docs permit cross-package sharing with named-object ACL rules, while Win32 CreateNamedPipe docs describe AppContainer same-app restrictions. Exact Session 0 ↔ AppContainer behavior remains unproven; do not claim universal support or impossibility.
+- New F-04: current `WindowsPipePeerIdentity` checks AppContainer SID/flag, user, integrity and optional process/session, but not actual installed package identity. The imperative `WindowsJobSupervisor.launch_appcontainer()` uses `SECURITY_CAPABILITIES`; an AppContainer token alone is not proof of the packaged broker. Require `GetPackageFamilyNameFromToken` on the actual impersonated RPC token and exact PFN match.
+- Added RPC candidate, interface callback constraints, package-family identity check and same-user negative-test requirements to the production research report, broker design and source review.
+- No source code or runtime test changed in this follow-up. No service install, elevation, package registration, credentials or protected actions. Continue with an isolated native RPC probe and explicit same-SID/non-package negative test before relying on the transport.
