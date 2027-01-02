@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work
+      - chatgpt/guardian-durable-reconciliation-2027-01-02
     paths:
       - "guardian/**"
       - "core/**"
