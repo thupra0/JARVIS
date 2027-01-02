@@ -1,6 +1,6 @@
 # Guardian controller reconciliation source review — 2027-01-02
 
-**Review target:** `thupra0/JARVIS`, branch `chatgpt/guardian-durable-reconciliation-2027-01-02`. Initial reconciliation review source head `8c08600611053fcce5782d34568fd5df2aa97a66c797ccdecec3941e9561e18e`; process-crash test follow-up source head is recorded in the PR and latest CI evidence.
+**Review target:** `thupra0/JARVIS`, branch `chatgpt/guardian-durable-reconciliation-2027-01-02`, final code/test source head `6938212af464786eb72c4f379d436567cfdac89a13b4c8066fdb0253cf3b87b1`.
 
 **Review type:** focused ChatGPT static review of the changed reconciliation path and its immediate storage/contracts/tests. This is not the mandatory independent human security review and is not live Windows 11 acceptance.
 
