@@ -74,6 +74,9 @@ SERVICE_STOPPED = 0x00000001
 MAX_PIPE_MESSAGE_BYTES = 1024 * 1024
 MAX_TOKEN_INFO_BYTES = 1024 * 1024
 MAX_SID_STRING_CHARS = 184
+MAX_PACKAGE_FAMILY_NAME_CHARS = 256
+APPMODEL_ERROR_NO_PACKAGE = 15700
+_PACKAGE_FAMILY_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,49}_[A-Za-z0-9]{13}\\Z")
 PIPE_HELLO = b"JARVIS-GUARDIAN-HELLO/1"
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
@@ -139,6 +142,7 @@ class WindowsPipePeerIdentity:
     process_id: int | None = None
     process_creation_time_100ns: int | None = None
     session_id: int | None = None
+    package_family_name: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.user_sid) is not str or type(self.appcontainer_sid) is not str:
@@ -162,6 +166,18 @@ class WindowsPipePeerIdentity:
             type(self.session_id) is not int or not 0 <= self.session_id <= 0xFFFFFFFF
         ):
             raise ValueError("session_id must be an unsigned 32-bit integer")
+        if self.package_family_name is not None and (
+            type(self.package_family_name) is not str
+            or len(self.package_family_name) > MAX_PACKAGE_FAMILY_NAME_CHARS
+            or not _PACKAGE_FAMILY_NAME_RE.fullmatch(self.package_family_name)
+        ):
+            raise ValueError("package_family_name must be a valid bounded Windows package family name")
+        if self.package_family_name is not None and (
+            type(self.package_family_name) is not str
+            or len(self.package_family_name) > MAX_PACKAGE_FAMILY_NAME_CHARS
+            or not _PACKAGE_FAMILY_NAME_RE.fullmatch(self.package_family_name)
+        ):
+            raise ValueError("package_family_name must be a valid bounded Windows package family name")
 
 
 
@@ -210,6 +226,7 @@ class WindowsPipePeerExpectation:
     process_id: int | None = None
     process_creation_time_100ns: int | None = None
     session_id: int | None = None
+    package_family_name: str | None = None
 
     def __post_init__(self) -> None:
         for value, name in (
@@ -725,6 +742,8 @@ def _token_group_sid_strings(
 
 
 def _inspect_service_token(advapi32, token) -> WindowsServicePeerIdentity:
+    if kernel32 is None:
+        kernel32, _ = _windows_api()
     user_buffer = _token_buffer(advapi32, token, TOKEN_USER_CLASS)
     user_sid_ptr = ctypes.cast(
         user_buffer, ctypes.POINTER(_SID_AND_ATTRIBUTES)
@@ -842,7 +861,40 @@ def _inspect_named_pipe_client_process(
         kernel32.CloseHandle(process)
 
 
-def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
+def _package_family_name_from_token(kernel32, token) -> str | None:
+    """Return the OS-reported package family name, or None for an unpackaged token."""
+    kernel32.GetPackageFamilyNameFromToken.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD), wintypes.LPWSTR,
+    ]
+    kernel32.GetPackageFamilyNameFromToken.restype = ctypes.c_long
+    native_token = wintypes.HANDLE(token.value if hasattr(token, "value") else token)
+    length = wintypes.DWORD(0)
+    status = int(kernel32.GetPackageFamilyNameFromToken(
+        native_token, ctypes.byref(length), None,
+    ))
+    if status == APPMODEL_ERROR_NO_PACKAGE:
+        return None
+    if status != ERROR_INSUFFICIENT_BUFFER:
+        raise WindowsPeerIdentityError(f"PACKAGE_FAMILY_QUERY_FAILED:WIN32_{status}")
+    if not 2 <= length.value <= MAX_PACKAGE_FAMILY_NAME_CHARS:
+        raise WindowsPeerIdentityError("PACKAGE_FAMILY_LENGTH_INVALID")
+    buffer = ctypes.create_unicode_buffer(length.value)
+    status = int(kernel32.GetPackageFamilyNameFromToken(
+        native_token, ctypes.byref(length), buffer,
+    ))
+    if status != 0:
+        raise WindowsPeerIdentityError(f"PACKAGE_FAMILY_READ_FAILED:WIN32_{status}")
+    value = buffer.value
+    if (
+        type(value) is not str
+        or len(value) > MAX_PACKAGE_FAMILY_NAME_CHARS
+        or not _PACKAGE_FAMILY_NAME_RE.fullmatch(value)
+    ):
+        raise WindowsPeerIdentityError("PACKAGE_FAMILY_VALUE_INVALID")
+    return value
+
+
+def _inspect_token(advapi32, token, *, kernel32=None) -> WindowsPipePeerIdentity:
     user_buffer = _token_buffer(advapi32, token, TOKEN_USER_CLASS)
     user_sid_ptr = ctypes.cast(
         user_buffer, ctypes.POINTER(_SID_AND_ATTRIBUTES)
@@ -876,12 +928,14 @@ def _inspect_token(advapi32, token) -> WindowsPipePeerIdentity:
     if not rid_ptr:
         raise WindowsPeerIdentityError("INTEGRITY_RID_MISSING")
     integrity_rid = rid_ptr.contents.value
+    package_family_name = _package_family_name_from_token(kernel32, token)
 
     return WindowsPipePeerIdentity(
         user_sid=user_sid,
         appcontainer_sid=app_sid,
         integrity_rid=integrity_rid,
         is_appcontainer=True,
+        package_family_name=package_family_name,
     )
 
 
@@ -922,7 +976,7 @@ def inspect_process_appcontainer_identity(
     ):
         raise _last_error("PROCESS_TOKEN_OPEN_FAILED")
     try:
-        return _inspect_token(advapi32, token)
+        return _inspect_token(advapi32, token, kernel32=kernel32)
     finally:
         kernel32.CloseHandle(token)
 
@@ -943,6 +997,11 @@ def verify_process_appcontainer_identity(
         raise WindowsPeerIdentityError("PROCESS_NOT_APPCONTAINER")
     if identity.integrity_rid != 0x1000:
         raise WindowsPeerIdentityError("UNEXPECTED_PROCESS_INTEGRITY_LEVEL")
+    if (
+        expected.package_family_name is not None
+        and identity.package_family_name != expected.package_family_name
+    ):
+        raise WindowsPeerIdentityError("UNEXPECTED_PROCESS_PACKAGE_FAMILY_NAME")
     return identity
 
 
@@ -1695,7 +1754,7 @@ def inspect_named_pipe_client(pipe_handle: int) -> WindowsPipePeerIdentity:
             kernel32.GetCurrentThread(), TOKEN_QUERY, True, ctypes.byref(token)
         ):
             raise _last_error("PIPE_CLIENT_TOKEN_OPEN_FAILED")
-        identity = _inspect_token(advapi32, token)
+        identity = _inspect_token(advapi32, token, kernel32=kernel32)
     finally:
         if token:
             kernel32.CloseHandle(token)
@@ -1965,6 +2024,11 @@ def _verify_expected_pipe_identity(
         raise WindowsPeerIdentityError("PEER_NOT_APPCONTAINER")
     if identity.integrity_rid != 0x1000:
         raise WindowsPeerIdentityError("UNEXPECTED_INTEGRITY_LEVEL")
+    if (
+        expected.package_family_name is not None
+        and identity.package_family_name != expected.package_family_name
+    ):
+        raise WindowsPeerIdentityError("UNEXPECTED_PACKAGE_FAMILY_NAME")
     if expected.session_id is not None and identity.session_id != expected.session_id:
         raise WindowsPeerIdentityError("UNEXPECTED_PIPE_CLIENT_SESSION")
     if expected.process_id is not None:
