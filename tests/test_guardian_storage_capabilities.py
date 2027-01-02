@@ -17,7 +17,7 @@ def _inventory(**overrides):
         "mutating_operations_performed": False,
         "windows_build": 26300,
         "service_account": r"NT SERVICE\JARVISGuardian",
-        "service_sid": "S-1-5-80-1111111111-2222222222-3333333333-4444444444-5555555555",
+        "service_sid": "S-1-5-80-111-222-333-444-555",
         "cng_provider_name": "Microsoft Platform Crypto Provider",
         "tpm_specification": "2.0",
     }
