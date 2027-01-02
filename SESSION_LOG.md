@@ -1440,5 +1440,6 @@ The full-history scan identified one generic-api-key pattern in tests/test_guard
 - Added a second regression for FREEZE winning after the durable `ACTION_START_REQUESTED` append but before the registry's RESERVED-to-STARTED boundary; the ambiguous start remains visible in both reconciliation and operational-blocker views.
 - Clarified this distinction in `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md` and recorded the task in `NEXT_ACTIONS.md`.
 - Draft PR #40: https://github.com/thupra0/JARVIS/pull/40 (stacked on PR #39; no merge).
-- Full-history Gitleaks PR run [53253669589](https://github.com/thupra0/JARVIS/actions/runs/53253669589) passed; inspected log confirms **3,343 commits scanned, no leaks found**.
-- Safety-core CI has not yet produced a run for this PR head. No local tests were run. No production code, authorization behavior, service installation, elevation, protected action or owner-machine acceptance changed.
+- Safety-core run [53253866979](https://github.com/thupra0/JARVIS/actions/runs/53253866979) passed **13/13 Windows jobs** (Python 3.11–3.14 × 3). Inspected Python 3.13 and 3.14 run 2/3 logs each report **1,004 full-suite tests**, and both new regressions passed in both inspected logs.
+- Full-history Gitleaks PR run [53253866998](https://github.com/thupra0/JARVIS/actions/runs/53253866998) passed: **3,351 commits scanned, no leaks found**.
+- No local tests, owner-machine tests, production code, authorization behavior, service installation, elevation, protected action or owner Windows 11 acceptance changed.
