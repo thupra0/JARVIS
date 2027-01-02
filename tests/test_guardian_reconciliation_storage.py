@@ -331,18 +331,31 @@ class DurableReconciliationAuditTests(unittest.TestCase):
         )
         self.assertEqual(repository.verify_integrity(), reconciled)
 
-        connection = sqlite3.connect(database)
-        try:
-            connection.execute(
-                "UPDATE guardian_audit SET authorization_id = ? "
-                "WHERE event_type = ?",
-                ("tampered-auth-id", AuditEventType.ACTION_RECONCILED.value),
+        for column, value in (
+            ("authorization_id", "tampered-auth-id"),
+            ("reconciliation_outcome", "OBSERVED_SUCCEEDED"),
+        ):
+            copy = Path(temp.name) / f"tampered-{column}.sqlite"
+            import shutil
+            shutil.copy2(database, copy)
+            connection = sqlite3.connect(copy)
+            try:
+                connection.execute(
+                    f"UPDATE guardian_audit SET {column} = ? "
+                    "WHERE event_type = ?",
+                    (value, AuditEventType.ACTION_RECONCILED.value),
+                )
+                connection.commit()
+            finally:
+                connection.close()
+            tampered = AuthenticatedSQLiteGuardianRepository(
+                copy,
+                key_provider=FakeKeyProvider(),
+                monotonic_anchor=anchor,
             )
-            connection.commit()
-        finally:
-            connection.close()
-        with self.assertRaisesRegex(ValueError, "audit-chain authentication failed"):
-            repository.verify_integrity()
+            with self.subTest(column=column):
+                with self.assertRaisesRegex(ValueError, "audit-chain authentication failed"):
+                    tampered.verify_integrity()
 
 
 if __name__ == "__main__":
