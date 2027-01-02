@@ -1,5 +1,4 @@
 import unittest
-from dataclasses import replace
 
 from guardian.storage_capabilities import (
     CapabilityObservation,
