@@ -828,3 +828,9 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Keep unknown outcomes blocked until independent operation-specific terminal evidence is verified; human approval alone is not evidence that side effects ceased.
 
 - [x] Reject reconciliation attempts after an action already has a durable terminal lifecycle event or prior approved disposition.
+
+
+### Durable reconciliation storage — final CI verification 2027-01-02
+
+- [x] Verify final code/test head 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41 with safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865): 13/13 jobs passed, Python 3.11–3.14 × 3 plus hosted inventory; inspected logs report 999 tests per Python version.
+- [x] Verify full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867): 3,462 commits scanned, no leaks found.
