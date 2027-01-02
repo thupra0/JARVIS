@@ -641,11 +641,12 @@ class SQLiteGuardianRepository(GuardianRepository):
                 key = (action_epoch, request_id)
                 if event_type == AuditEventType.ACTION_START_REQUESTED.value:
                     if (
-                        row["runtime_id"] is None
+                        row["action_epoch"] is None
+                        or row["runtime_id"] is None
                         or row["operation_id"] is None
                         or row["canonical_action_digest"] is None
                     ):
-                        raise ValueError("durable action start is missing its identity")
+                        raise ValueError("durable action start is missing its exact identity")
                     if key in unresolved:
                         raise ValueError("duplicate unresolved action identity in durable history")
                     unresolved[key] = UnresolvedActionRecord(
