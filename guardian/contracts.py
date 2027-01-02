@@ -300,7 +300,7 @@ class ActionReconciliationEvidence:
     def __post_init__(self) -> None:
         if type(self.action) is not UnresolvedActionRecord:
             raise TypeError("action must be an exact UnresolvedActionRecord")
-        if self.outcome not in (
+        if type(self.outcome) is not ActionReconciliationOutcome or self.outcome not in (
             ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
             ActionReconciliationOutcome.OBSERVED_FAILED,
         ):
@@ -338,7 +338,7 @@ class ActionReconciliationAuthorization:
             raise ValueError("captured_revision must be a non-negative signed 64-bit integer")
         if type(self.action) is not UnresolvedActionRecord:
             raise TypeError("action must be an exact UnresolvedActionRecord")
-        if self.outcome not in (
+        if type(self.outcome) is not ActionReconciliationOutcome or self.outcome not in (
             ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
             ActionReconciliationOutcome.OBSERVED_FAILED,
         ):
