@@ -198,6 +198,12 @@ class AuditEvent:
             AuditEventType.ACTION_RECONCILED,
         ):
             raise ValueError("action_epoch is only valid on action lifecycle/reconciliation events")
+        if (
+            self.event_type is AuditEventType.ACTION_START_REQUESTED
+            and self.action_epoch is not None
+            and self.action_epoch != self.epoch
+        ):
+            raise ValueError("action start epoch must match the audit event epoch")
         reconciliation_event = self.event_type in (
             AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
             AuditEventType.ACTION_RECONCILED,
