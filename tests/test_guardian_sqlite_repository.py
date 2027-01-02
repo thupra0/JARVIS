@@ -101,7 +101,7 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
 
         connection = sqlite3.connect(self.database_path)
         try:
-            for column in ("action_epoch", "runtime_id", "canonical_action_digest"):
+            for column in ("action_epoch", "runtime_id", "canonical_action_digest", "reconciliation_outcome", "authorization_id"):
                 connection.execute(f"ALTER TABLE guardian_audit DROP COLUMN {column}")
             connection.execute("PRAGMA user_version = 1")
             connection.commit()
