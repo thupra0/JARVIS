@@ -3,7 +3,7 @@
 The interactive Windows Hello broker, OS-protected credential store and durable
 rate limiter are explicit injected ports. No caller-supplied boolean, UI result,
 or password fallback can authorize Guardian. The native signature verifier uses
-Windows CNG and accepts only a 2048-bit RSA public-key blob with RSA-PSS/SHA-256.
+Windows CNG and accepts only a 2048-bit RSA public-key blob with RSA PKCS#1 v1.5/SHA-256.
 """
 from __future__ import annotations
 
@@ -34,7 +34,6 @@ _RSA_SIGNATURE_BYTES = _RSA_MODULUS_BYTES
 _RSA_PUBLIC_MAGIC = 0x31415352  # BCRYPT_RSAPUBLIC_MAGIC ("RSA1")
 _BCRYPT_RSA_ALGORITHM = "RSA"
 _BCRYPT_RSA_PUBLIC_BLOB = "RSAPUBLICBLOB"
-_BCRYPT_PAD_PSS = 0x00000008
 _IDENTIFIER_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}\Z")
 _CHALLENGE_ID_RE = re.compile(r"[0-9a-f]{32}\Z")
 
