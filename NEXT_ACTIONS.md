@@ -1,3 +1,14 @@
+## 2027-01-02 — Cross-process reconciliation verification
+
+- [x] Add real child-process termination coverage for the SQLite reference repository: kill after durable ACTION_START commit and reconstruct a new GuardianController; kill inside an uncommitted state-plus-audit transaction and verify SQLite rollback on reopen.
+- [x] Add the process-crash test module to the repeated Windows safety-core matrix.
+- [ ] Verify hosted Windows CI and Python 3.15 results for the new process-crash tests before claiming they pass.
+- [ ] Add further fault injection around authenticated repository commits and anchor uncertainty without provisioning a production key or touching TPM state.
+- [ ] Do not implement an operation-specific production evidence provider until a real operation is owner-reviewed and an independent authoritative evidence source is specified. The default Executor registry is intentionally empty; Executor receipts are untrusted self-report.
+- [ ] Production gates remain: trusted Windows Hello authorizer/display/input, durable attempt limiting, protected Session 0 IPC, production key custody and anti-rollback, service identity/DACL acceptance, same-user adversarial tests, owner Windows 11 acceptance, and independent human security review.
+
+---
+
 ## Latest repository verification — 2027-01-01
 
 - Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` (hosted verification below). Latest documentation tip before this continuity refresh: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`. The code snapshot includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
