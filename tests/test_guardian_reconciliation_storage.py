@@ -258,6 +258,21 @@ class DurableReconciliationAuditTests(unittest.TestCase):
         self.assertIn("authorization_id", columns)
         self.assertEqual(version, 4)
 
+    def test_terminal_lifecycle_event_prevents_later_reconciliation(self):
+        self.start_action()
+        self.commit(
+            AuditEvent(
+                event_type=AuditEventType.ACTION_COMPLETED,
+                epoch=self.record.epoch,
+                state=self.record.state,
+                request_id="request-1",
+                operation_id="files.read",
+                action_epoch=self.record.epoch,
+            )
+        )
+        with self.assertRaisesRegex(RuntimeError, "terminal lifecycle event"):
+            self.reconcile(ActionReconciliationOutcome.OBSERVED_SUCCEEDED)
+
     def test_authenticated_audit_chain_covers_reconciliation_metadata(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
