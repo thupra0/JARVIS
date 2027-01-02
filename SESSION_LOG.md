@@ -1431,3 +1431,13 @@ The full-history scan identified one generic-api-key pattern in tests/test_guard
 - Final full-history Gitleaks scans passed on push [53169002435](https://github.com/thupra0/JARVIS/actions/runs/53169002435) and PR [53169008163](https://github.com/thupra0/JARVIS/actions/runs/53169008163); each scanned 3,258 commits and reported no leaks. One test-only false positive from historical commit cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65 was reviewed and narrowly allowlisted by exact fingerprint in .gitleaksignore.
 - Latest verified code/test head: c8e5a8fb37e78c8b84b59c3e959b613831dfe15dc7d801b9b3aadd5aa4d285c3. Subsequent documentation-only updates, if any, require fresh hosted checks.
 - No local tests, owner-machine tests, service installation, elevation, main merge, protected action or operational-blocker clearance occurred. Controller-owned serialized integration and startup wiring remain unimplemented; PR stays draft and Guardian remains not production-ready.
+
+## 2027-01-02 — Live reconciliation operational-blocker regression
+
+- Reviewed PR #39's live-path reconciliation fix and the authenticated journal snapshot semantics.
+- Confirmed the design invariant: an Executor-reported `ACTION_COMPLETED` or pre-start `ACTION_ABORTED` event may close the administrative reconciliation item, but it is not independent process/descendant termination evidence against the approved same-user attacker model. Every start therefore remains in `operational_blockers` until a future Guardian-owned evidence event is designed, implemented and accepted.
+- Added a regression in `tests/test_guardian_authenticated_sqlite.py` asserting that live trusted completion removes the exact `epoch:request_id` administrative pending key while retaining the operational blocker.
+- Clarified this distinction in `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md` and recorded the task in `NEXT_ACTIONS.md`.
+- Draft PR #40: https://github.com/thupra0/JARVIS/pull/40 (stacked on PR #39; no merge).
+- Full-history Gitleaks PR run [53253669589](https://github.com/thupra0/JARVIS/actions/runs/53253669589) passed; inspected log confirms **3,343 commits scanned, no leaks found**.
+- Safety-core CI has not yet produced a run for this PR head. No local tests were run. No production code, authorization behavior, service installation, elevation, protected action or owner-machine acceptance changed.
