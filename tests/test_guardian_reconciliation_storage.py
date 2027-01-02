@@ -300,6 +300,29 @@ class DurableReconciliationAuditTests(unittest.TestCase):
         self.assertIn("authorization_id", columns)
         self.assertEqual(version, 4)
 
+    def test_unrelated_operation_terminal_does_not_clear_matching_action(self):
+        self.start_action()
+        self.commit(
+            AuditEvent(
+                event_type=AuditEventType.ACTION_COMPLETED,
+                epoch=self.record.epoch,
+                state=self.record.state,
+                request_id="request-1",
+                operation_id="files.delete",
+                action_epoch=self.record.epoch,
+            )
+        )
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({"0:request-1"}),
+        )
+        self.assertEqual(
+            self.repository.unresolved_action_records()[0].operation_id,
+            "files.read",
+        )
+        self.reconcile(ActionReconciliationOutcome.OBSERVED_SUCCEEDED)
+        self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
+
     def test_terminal_lifecycle_event_prevents_later_reconciliation(self):
         self.start_action()
         self.commit(
