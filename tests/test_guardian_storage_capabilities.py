@@ -62,6 +62,20 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
         self.assertEqual(len(result.blockers), len(REQUIRED_CAPABILITY_OBSERVATIONS) + 1)
         self.assertFalse(result.production_enablement_allowed)
 
+    def test_full_inventory_includes_machine_key_and_random_nv_auth_requirements(self):
+        inventory = _inventory()
+        result = evaluate_storage_capability_inventory(inventory)
+        self.assertNotIn("CNG_PERSISTENT_MACHINE_KEY_SUPPORTED_NOT_TESTED", result.blockers)
+        self.assertNotIn(
+            "TPM_NV_RANDOM_256_BIT_PER_INDEX_AUTHORIZATION_VERIFIED_NOT_TESTED",
+            result.blockers,
+        )
+        self.assertIn("cng_persistent_machine_key_supported", _OBSERVATION_FIELDS)
+        self.assertIn(
+            "tpm_nv_random_256_bit_per_index_authorization_verified",
+            _OBSERVATION_FIELDS,
+        )
+
     def test_each_capability_must_be_verified_with_a_retained_evidence_reference(self):
         for name in REQUIRED_CAPABILITY_OBSERVATIONS:
             with self.subTest(capability=name):
