@@ -6,7 +6,7 @@
 - Added an expired-completion test after STARTED: the stale Executor receipt is rejected, the registry reservation remains in-flight, and both journal views retain the action.
 - The same-user threat model requires independent Guardian-collected process/descendant termination evidence; an Executor lifecycle report is insufficient.
 - Design clarification added to `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`.
-- Draft PR #40 is stacked on PR #39. Safety-core [53254315436](https://github.com/thupra0/JARVIS/actions/runs/53254315436) passed 13/13 Windows jobs; inspected Python 3.12 run 3/3 and Python 3.13 run 2/3 logs each report 1,005 full-suite tests, with all three new regressions passing; Python 3.14 run 2/3 also passed 1,005 tests. Full-history Gitleaks [53254315437](https://github.com/thupra0/JARVIS/actions/runs/53254315437) passed with 3,360 commits scanned and no leaks. No local or owner Windows 11 tests were run.
+- Draft PR #40 is stacked on PR #39. Safety-core [53254686725](https://github.com/thupra0/JARVIS/actions/runs/53254686725) passed 13/13 Windows jobs; inspected Python 3.11 run 3/3, Python 3.12 runs 2/3 and 3/3, and Python 3.14 run 2/3 logs each report 1,006 full-suite tests, with all four new regressions passing. Full-history Gitleaks [53254686727](https://github.com/thupra0/JARVIS/actions/runs/53254686727) passed with 3,369 commits scanned and no leaks. No local or owner Windows 11 tests were run.
 - This is test/documentation-only. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
 ## 2027-01-01 — GuardianController-owned durable reconciliation integration
