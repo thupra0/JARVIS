@@ -1,3 +1,13 @@
+## 2027-01-02 — Cross-process reconciliation crash-window coverage
+
+- Added `tests/test_guardian_reconciliation_process_restart.py` with two child-process termination cases. One terminates after the state update and audit insert but before SQLite COMMIT; reopening must recover the previous state revision and no action-start record. The other terminates after the action-start commit; a newly constructed controller reconstructs and reconciles the unresolved action through the injected evidence and authorizer ports.
+- Added a dedicated safety-core workflow step for these tests. Hosted CI has been triggered by the branch updates; results for this new test module are pending and are not yet claimed.
+- This validates transaction crash recovery and process-restart behavior of the SQLite reference adapter only. It does not provide production storage integrity, key custody, anti-rollback or Windows ACL guarantees.
+- The default Executor operation registry remains intentionally empty. No production operation-specific evidence provider can be wired until an operation has an owner-reviewed spec and authoritative independent evidence source. Executor receipts remain untrusted self-report.
+- No production service, native test stage, elevation, machine configuration, protected action, key provisioning, ERP access or main merge occurred. Guardian remains NOT PRODUCTION-READY.
+
+---
+
 ## 2027-01-01 — Reconciliation reference unknown-outcome hardening
 
 - Corrected the in-memory reconciliation reference so an approved `OUTCOME_UNKNOWN` disposition remains in `pending_actions` and cannot clear the recovery blocker. Duplicate dispositions are rejected with `ALREADY_DISPOSITIONED`; duplicate journal appends are also rejected.
