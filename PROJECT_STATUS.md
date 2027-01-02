@@ -653,3 +653,14 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865): **13/13 jobs passed** across Python 3.11–3.14 × 3 plus hosted inventory. Inspected one full-suite log per Python version; each reports **999 tests passed**. Compileall, Job Object, AppContainer and native SCM/pipe probes all passed in the matrix.
 - Full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867): **3,462 commits scanned, no leaks found**.
 - These are hosted Windows Server CI results, not owner Windows 11 acceptance. GuardianController integration, trusted human authorizer, independent terminal evidence, production key/anchor and service acceptance remain open.
+
+
+## 2027-01-02 — Guardian controller-integrated reconciliation reference
+
+- Added exact UnresolvedActionRecord recovery from durable SQLite audit history, preserving legacy unresolved-ID reconstruction separately so older incomplete records still block recovery rather than making startup fail.
+- Added typed independent terminal-evidence and human-authorization contracts. Guardian's reconcile_action(request_id=...) accepts no caller-selected outcome and is available only in FROZEN or recovery-only DISENGAGING state.
+- Controller rejects missing/ambiguous identities, still-in-flight actions, absent/invalid evidence, missing/denied/expired/stale authorization, provider failures and storage errors. It rechecks snapshot, exact durable identity and in-flight state before appending the typed audit event. Only observed success/failure clears the exact unresolved action; denial is audited and does not clear it.
+- Added tests/test_guardian_controller_reconciliation.py for success/failure, unknown-outcome rejection, missing/mismatched evidence, human denial, in-flight refusal, expired authorization, stale revision and ambiguous IDs. Extended storage tests to verify full identity reconstruction.
+- Added docs/GUARDIAN_CONTROLLER_RECONCILIATION.md and updated architecture/traceability/continuity docs.
+- Expanded hosted Windows safety-core matrix to Python 3.15 (five versions × three repetitions). CI has not yet completed for this head.
+- This is controller wiring plus typed seams, not a production trusted UI or evidence source. No Windows Hello reconciliation authorizer, independent per-operation evidence provider, production authenticated storage/anchor or service/Session 0 deployment is supplied. Guardian remains NOT PRODUCTION-READY; no protected action is enabled.
