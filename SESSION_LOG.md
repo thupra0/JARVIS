@@ -1,3 +1,16 @@
+## 2027-01-02 — Guardian Windows Hello challenge verifier
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and the Windows Hello decisions in `OWNER_REVIEW.md` before implementation. Inspected the Guardian authorization contract, controller RESUME/DISENGAGE call sites, existing recovery-password composition, Windows identity primitives, CI workflow and test conventions on `work`.
+- Confirmed the owner-selected contract: RESUME uses a fresh nonce-bound Windows Hello assertion; DISENGAGE additionally requires exact typed phrase `DISENGAGE JARVIS` and a 60-second window; DISENGAGED master recovery remains separate.
+- Created feature branch `chatgpt/windows-hello-authentication-2027-01-02` from `work`; no changes were made directly to `work` or `main`.
+- Added `guardian/windows_hello.py` with domain-separated challenge serialization, 256-bit nonces, runtime/epoch/purpose/recovery/request binding, 60-second expiry, bounded one-use challenge storage, explicit credential-store/broker/durable-rate-limiter ports, fail-closed provider orchestration and Windows CNG RSA-2048/PSS/SHA-256 verification.
+- Added `tests/test_guardian_windows_hello.py` with orchestration/failure/replay/expiry/key-blob tests and a Windows-only CNG-generated RSA-PSS integration test.
+- Added `docs/WINDOWS_HELLO_AUTHENTICATION.md`, updated the architecture/status/action/traceability records, and added a focused test step to the Windows safety-core workflow.
+- Important limitation: the interactive Windows Hello broker, AppContainer package identity, owner-present credential enrollment, protected public-key store, durable cross-process rate limiter and service Session 0 bridge are not implemented. The provider is not wired into the default assembly. This is not production authentication.
+- CI and secret-scan evidence are pending. No local tests, service installation, elevation, credential enrollment, system security changes or owner-device Windows Hello prompt were performed.
+
+---
+
 ## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
 
 - Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
