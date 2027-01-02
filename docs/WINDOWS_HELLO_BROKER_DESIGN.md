@@ -82,3 +82,18 @@ No service install, package registration, credential enrollment or machine confi
 8. Independent human security review.
 
 Until then, Windows Hello remains a tested Guardian-side signature-verification core, not production authentication. Protected actions remain disabled.
+
+
+---
+
+## 2027-01-02 research update — broker transport candidate
+
+The original named-pipe proposal is not yet accepted for a Session 0 service ↔ separate AppContainer broker. Microsoft's UWP IPC guidance says named pipes may be shared across packages when the named-object ACL rules are followed, while the Win32 CreateNamedPipe documentation describes an AppContainer same-app restriction. This conflict must be tested on the exact supported Windows 11 build; do not claim either universal support or universal impossibility.
+
+**Leading candidate:** a one-purpose `ncalrpc` RPC interface hosted by the restricted Guardian service. The interactive packaged AppContainer broker initiates calls to Guardian. Microsoft explicitly documents packaged AppContainer clients connecting to Win32 RPC endpoints when the package's capabilities/SID match the interface ACL, and its CustomCapability sample demonstrates RPC to an NT service.
+
+For JARVIS, prefer a package-SID-specific interface ACL plus a strict RPC security callback over a custom capability that requires OEM/IHV signing. The callback must verify the actual RPC protocol sequence and impersonated caller token (AppContainer flag, package SID, user SID and session). Do not rely on endpoint ACL alone; Microsoft recommends callback-based interface security and warns that an interface can be reachable through other endpoints registered in the same process. Keep this RPC server isolated to the dedicated interface/process.
+
+This is a candidate for a non-installing Windows 11 probe, not an approved production transport. It must pass positive packaged-AppContainer and negative same-user unpackaged/different-package tests, plus malformed-input, flood, restart, session-change and deadline tests. The AppContainer package and Guardian service must not be installed/registered on the owner's machine as part of this research.
+
+See `docs/WINDOWS_HELLO_PRODUCTION_RESEARCH_2027-01-02.md` for source links and the complete security contract. F-01 and F-02 remain open.
