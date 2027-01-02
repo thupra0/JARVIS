@@ -1,0 +1,48 @@
+# Guardian controller reconciliation source review — 2027-01-02
+
+**Review target:** `thupra0/JARVIS`, branch `chatgpt/guardian-durable-reconciliation-2027-01-02`, reviewed source head `84b10f8f4f28a4991fef1f2974940cb17d3781384b01da6b659f17bb62ac53e8`.
+
+**Review type:** focused ChatGPT static review of the changed reconciliation path and its immediate storage/contracts/tests. This is not the mandatory independent human security review and is not live Windows 11 acceptance.
+
+## Files inspected
+
+- `guardian/controller.py`
+- `guardian/contracts.py`
+- `guardian/sqlite_repository.py`
+- `guardian/authenticated_sqlite.py`
+- `guardian/action_reconciliation.py`
+- `tests/test_guardian_controller_reconciliation.py`
+- `tests/test_guardian_reconciliation_storage.py`
+- `tests/test_guardian_action_reconciliation.py`
+- `.github/workflows/guardian-policy-tests.yml`
+- `ARCHITECTURE.md`, `DECISIONS.md`, `OWNER_REVIEW.md`, `docs/GUARDIAN_CONTROLLER_RECONCILIATION.md`
+
+## Positive findings
+
+1. The controller API accepts only a request ID. It does not accept a caller-selected success/failure outcome.
+2. Durable identity is reconstructed from the original start event and includes runtime ID, request ID, operation ID, original action epoch and canonical action digest. Ambiguous request IDs are rejected.
+3. Reconciliation is restricted to FROZEN or recovery-only DISENGAGING state. An action still present in the in-flight registry is rejected.
+4. Independent evidence and human authorization are separate injected ports. Both records bind to the current Guardian runtime/revision; evidence and authorization have bounded monotonic expiry. Authorization additionally binds the exact action, terminal outcome and evidence ID.
+5. Guardian rechecks the snapshot, durable identity and in-flight registry before the append. The append goes through the repository's revision-CAS transaction. The in-memory unresolved set is changed only after the durable append succeeds.
+6. Denial is appended as a distinct audit event and does not clear the action. Unknown evidence cannot be represented as terminal evidence. A stored OUTCOME_UNKNOWN remains unresolved; later independent observed terminal evidence may resolve it. Duplicate unknown and terminal dispositions are rejected.
+7. The authenticated SQLite reference adapter includes reconciliation outcome and authorization ID in the audit-chain authentication. No automatic retry or side-effect execution path was added.
+
+## Remaining security limits
+
+- The evidence and authorizer protocols are trust seams, not implementations. There is no production operation-specific independent evidence provider and no production Windows Hello reconciliation authorizer.
+- The authorizer must resolve the original canonical action description from a protected source and display the operation, target and relevant parameters. The stored digest alone is not enough for informed owner approval. The current controller record does not contain a human-readable action description.
+- The future human path must protect display and typed input against the approved same-user attacker, bind Windows Hello to the exact action/evidence challenge, rate-limit durably and use protected Session 0-to-interactive IPC. None of that is proven by these typed Python contracts.
+- The audit row stores an opaque authorization ID, not a standalone cryptographic proof of human presence. The production authorizer must make that ID verifiable against a protected authorization record that also binds the evidence ID and exact action.
+- Historical action-start rows without explicit action epoch/runtime/operation/digest remain unresolved but are deliberately not reconcilable through this path. They continue to block recovery.
+- SQLite/authenticated SQLite remain reference adapters. Production OS key custody, restrictive service ACLs, non-rollbackable anchor, authenticated backup/restore and installed service acceptance remain open.
+- No independent human security reviewer has been appointed. Hosted Windows CI is supplemental and does not prove the same-user threat model or owner Windows 11 acceptance.
+
+## Test scope
+
+The controller regression file contains 14 cases covering observed success/failure, unknown-outcome rejection, missing/mismatched/stale/expired evidence, authorizer outage/denial, in-flight refusal, expired/stale authorization, serialized concurrent calls and ambiguous request IDs. Storage tests cover exact identity reconstruction, legacy incomplete starts, unknown-to-terminal progression, schema migration, duplicate/terminal rejection and authenticated audit tampering.
+
+The Windows safety-core matrix has been expanded to Python 3.11–3.15 with three repetitions per version. The current run is pending; no passing result is claimed in this review.
+
+## Verdict
+
+**No direct authorization bypass was identified in the reviewed reference controller path.** This is a bounded static finding, not production approval. Keep protected operations disabled until real evidence and Windows Hello authorization providers, trusted display/input, production persistence/key/anti-rollback, service/IPC and owner-machine adversarial acceptance are complete.
