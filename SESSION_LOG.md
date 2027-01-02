@@ -1376,3 +1376,11 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - CI has not yet completed for PR #43. No local tests were run. This work adds the durable storage/audit substrate only; controller integration and trusted human authorizer remain open. No production keys, anchor, service, elevation, machine changes or protected operations.
 
 - Follow-up hardening requires the ACTION_START_REQUESTED event epoch to equal its original action_epoch and rejects reconciliation after durable ACTION_COMPLETED/ACTION_ABORTED or an earlier approved disposition. Added the terminal-lifecycle regression test.
+
+
+### Durable reconciliation storage — final CI verification 2027-01-02
+
+- Final code/test head 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41 passed safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865): **13/13 jobs passed**, Python 3.11–3.14 × 3 plus hosted inventory. Inspected full-suite logs from Python 3.11, 3.12, 3.13 and 3.14; each reports **999 tests passed**. Compileall, Job Object, AppContainer and native SCM/pipe probe steps passed.
+- Full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867) passed: **3,462 commits scanned, no leaks found**.
+- Initial safety-core run 53293207106 found three migration/test-fixture compatibility errors. Updated the old-schema fixtures and streaming-HMAC fake row; the final code/test head above passed the complete matrix. No local tests or owner Windows 11 acceptance were performed.
+- PR #43 remains draft/unmerged. No change to main or work. Storage substrate only; controller integration and production trust boundaries remain open.
