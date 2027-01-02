@@ -1,4 +1,6 @@
+import ast
 import unittest
+from pathlib import Path
 
 from guardian.storage_capabilities import (
     CapabilityObservation,
@@ -160,6 +162,27 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
             _inventory(cng_hardware_backed=object())
         with self.assertRaisesRegex(TypeError, "must be bool"):
             _inventory(mutating_operations_performed=1)
+
+    def test_inventory_module_has_no_native_or_machine_mutation_imports(self):
+        source_path = Path(__file__).parents[1] / "guardian" / "storage_capabilities.py"
+        tree = ast.parse(source_path.read_text(encoding="utf-8"))
+        forbidden = {
+            "ctypes",
+            "subprocess",
+            "winreg",
+            "sqlite3",
+            "os",
+            "pathlib",
+            "guardian.windows_identity",
+            "guardian.authenticated_sqlite",
+        }
+        imported = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module)
+        self.assertFalse(forbidden.intersection(imported))
 
     def test_assessment_cannot_claim_production_enablement(self):
         with self.assertRaisesRegex(ValueError, "never authorize"):
