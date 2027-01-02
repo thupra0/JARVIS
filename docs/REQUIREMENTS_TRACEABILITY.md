@@ -309,7 +309,7 @@ The authenticated multiplexer and both Windows IPC endpoints use a one-hour abso
 | Reconciliation events bind to the exact original action identity | guardian/contracts.py, guardian/sqlite_repository.py | tests/test_guardian_reconciliation_storage.py: exact start identity, mismatched digest and duplicate disposition | SQLite reference implementation; final hosted CI passed |
 | Reconciliation audit metadata is tamper-evident in authenticated mode | guardian/authenticated_sqlite.py | test_authenticated_audit_chain_covers_reconciliation_metadata mutates authorization ID and requires HMAC failure | Reference HMAC/anchor adapter only; production key/anchor unavailable |
 | Unknown action outcomes remain operationally unresolved, but later independent terminal evidence can resolve them | guardian/sqlite_repository.py, guardian/action_reconciliation.py | unknown-pending and later-terminal-evidence regressions | Implemented in reference repository/controller path; production evidence provider pending |
-| Human authorization denial never clears an unresolved action | guardian/sqlite_repository.py | test_authorization_denial_is_audited_without_resolving_action | Implemented in repository reconstruction; trusted authorizer and controller API pending |
+| Human authorization denial never clears an unresolved action | guardian/controller.py, guardian/sqlite_repository.py | controller denial and durable denial regressions | Controller API implemented; production Windows Hello authorizer pending |
 
 The schema-v4 work does not establish a production human-control path or independent terminal evidence. No protected action is enabled.
 
