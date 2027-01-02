@@ -232,3 +232,10 @@ The owner delegated selection of the best technical design defaults to ChatGPT o
 - HUD and Guardian scan remain deferred.
 
 These are design defaults only. They do not enable operations, approve native test stages, authorize service installation/elevation, permit ERP access, appoint an independent reviewer, change branch protection or authorize a merge. Guardian remains NOT PRODUCTION-READY.
+
+
+### Durable action-reconciliation audit substrate — 2027-01-02
+
+The SQLite reference schema now has version 4 typed audit metadata for human-reviewed action reconciliation. Reconciliation events bind the original runtime ID, request ID, operation ID, action epoch and canonical action digest; approved dispositions also carry an opaque authorization ID. The SQLite transaction requires an exact matching durable action-start event and rejects duplicate approved dispositions. The authenticated SQLite reference adapter includes the new fields in its audit-chain HMAC. Historical v1–v3 records are migrated by adding nullable columns; old events are not rewritten or back-filled.
+
+OUTCOME_UNKNOWN remains in durable unresolved-action reconstruction even after an administrative disposition. Authorization denial never clears an action. Only an explicit observed terminal outcome clears the exact matching record. This is storage support only: GuardianController does not yet expose the reconciliation operation or inject a trusted human reconciliation authorizer. The SQLite and authenticated SQLite adapters still require production OS key custody, a non-rollbackable anchor and hardened service ACLs. No protected action is enabled.
