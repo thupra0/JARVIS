@@ -142,6 +142,19 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bounded printable"):
             CapabilityObservation(CapabilityStatus.NOT_TESTED, evidence_ref="x" * 257)
 
+    def test_failed_or_unsupported_observations_require_evidence(self):
+        for status in (CapabilityStatus.UNSUPPORTED, CapabilityStatus.FAILED):
+            with self.subTest(status=status):
+                with self.assertRaisesRegex(ValueError, "tested observations require"):
+                    CapabilityObservation(status)
+
+    def test_evidence_reference_rejects_free_form_secret_like_text(self):
+        with self.assertRaisesRegex(ValueError, "bounded printable"):
+            CapabilityObservation(
+                CapabilityStatus.NOT_TESTED,
+                evidence_ref="api_key=not-a-real-key",
+            )
+
     def test_inventory_rejects_non_observation_and_non_boolean_mutation_fields(self):
         with self.assertRaisesRegex(TypeError, "exact CapabilityObservation"):
             _inventory(cng_hardware_backed=object())
