@@ -12,6 +12,7 @@ Read-only source review of the Windows Hello implementation and its immediate va
   - `guardian/windows_identity.py` (CNG verifier and public-key blob validator)
   - `tests/test_guardian_windows_hello.py`
   - `docs/WINDOWS_HELLO_AUTHENTICATION.md`
+  - `docs/WINDOWS_HELLO_BROKER_DESIGN.md`
   - `.github/workflows/guardian-policy-tests.yml`
   - `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `NEXT_ACTIONS.md`, `OWNER_REVIEW.md`
 
@@ -57,6 +58,6 @@ The signed payload includes the constant `DISENGAGE JARVIS`, and the provider pa
 
 ## Validation boundary
 
-Python 3.15 validation completed in hosted Windows run [53284933775](https://github.com/thupra0/JARVIS/actions/runs/53284933775): **16/16 jobs passed** across Python 3.11–3.15 × 3 plus the hosted inventory job. All three Python 3.15 jobs ran CPython **3.15.3**, passed compileall, the 1,005-test full suite, the Windows CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper test, Job Object harnesses, AppContainer probes and native SCM host self-tests. The inspected Python 3.15 logs report 1,005 tests in each full-suite run. Full-history Gitleaks [53284933395](https://github.com/thupra0/JARVIS/actions/runs/53284933395) passed on the tested source snapshot: **3,414 commits scanned, no leaks found**. This is hosted Windows CI, not owner Windows 11 acceptance.
+Final review-head hosted Windows run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149) passed **16/16 jobs** across Python 3.11–3.15 × 3 plus hosted inventory. All three Python 3.15 jobs ran CPython **3.15.3**, passed compileall, the 1,005-test full suite, the Windows CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper test, Job Object harnesses, AppContainer probes and native SCM host self-tests. Inspected logs from all three Python 3.15 jobs confirm 1,005 tests per run. Full-history Gitleaks [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100) passed on the final review-head snapshot: **3,433 commits scanned, no leaks found**. This is hosted Windows CI, not owner Windows 11 acceptance.
 
 No local tests were run by the assistant. No service was installed, no elevation or machine-security changes occurred, no credentials were provisioned, no protected action was enabled, and no branch was merged. PR #41 and PR #42 remain draft/unmerged; `main` and `work` remain untouched.
