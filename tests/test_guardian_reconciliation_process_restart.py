@@ -231,7 +231,8 @@ class GuardianReconciliationProcessRestartTests(unittest.TestCase):
             record = reopened.load_state()
             self.assertIsNotNone(record)
             self.assertEqual(record.state, GuardianState.FROZEN)
-            self.assertEqual(record.revision, 1)
+            # Controller startup commits a fresh FROZEN epoch before reconciliation.
+            self.assertEqual(record.revision, 2)
             unresolved = reopened.unresolved_action_records()
             self.assertEqual(len(unresolved), 1)
             self.assertEqual(unresolved[0].request_id, "crash-request")
