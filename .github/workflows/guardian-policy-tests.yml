@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         repetition: [1, 2, 3]
 
     steps:
@@ -74,6 +74,9 @@ jobs:
 
       - name: Run Guardian backup and recovery tests
         run: python -m unittest tests.test_guardian_sqlite_backup_recovery -v
+
+      - name: Run Guardian storage capability inventory contract tests
+        run: python -m unittest tests.test_guardian_storage_capabilities -v
 
       - name: Run focused Guardian integration smoke test
         run: python -m tools.guardian_smoke_test
