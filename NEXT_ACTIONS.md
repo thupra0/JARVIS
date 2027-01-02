@@ -1,6 +1,6 @@
 ## 2027-01-02 — Cross-process reconciliation and contract hardening
 
-- [x] Add real child-process termination coverage for the SQLite reference repository: kill after durable ACTION_START commit and reconstruct a new GuardianController; kill inside an uncommitted state-plus-audit transaction and verify SQLite rollback on reopen.
+- [x] Add real child-process termination coverage for the SQLite reference repository: kill after durable ACTION_START commit and reconstruct a new GuardianController; kill inside an uncommitted ACTION_START transaction; and kill inside an uncommitted ACTION_RECONCILED transaction to prove the unresolved action remains pending.
 - [x] Add the process-crash module to the repeated Windows safety-core matrix.
 - [x] Require exact reconciliation outcome enum instances in evidence and authorization contracts and at the controller boundary; add adversarial-equality regression coverage.
 - [x] Verify hosted safety-core [53302946670](https://github.com/thupra0/JARVIS/actions/runs/53302946670): 16/16 jobs passed, Python 3.11–3.15 × 3; all 15 jobs passed 1,023 full-suite tests and compileall, including the new cross-process crash tests. Python 3.15 passed in all three repetitions.
