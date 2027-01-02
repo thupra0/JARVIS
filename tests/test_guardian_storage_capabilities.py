@@ -109,6 +109,12 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
         self.assertIn("TPM_CNG_PLATFORM_PROVIDER_NOT_VERIFIED", result.blockers)
         self.assertIn("TPM_2_0_NOT_VERIFIED", result.blockers)
 
+    def test_windows_11_edition_product_name_is_accepted(self):
+        result = evaluate_storage_capability_inventory(
+            _inventory(windows_product_name="Windows 11 Home Single Language")
+        )
+        self.assertNotIn("WINDOWS_11_TARGET_NOT_VERIFIED", result.blockers)
+
     def test_windows_server_is_not_misclassified_as_windows_11_by_build_number(self):
         result = evaluate_storage_capability_inventory(
             _inventory(windows_product_name="Windows Server 2025")
