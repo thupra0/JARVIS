@@ -15,6 +15,7 @@ from enum import Enum
 _SERVICE_ACCOUNT = r"NT SERVICE\JARVISGuardian"
 _SERVICE_SID = re.compile(r"^S-1-5-80-(?:[0-9]{1,10}-){4}[0-9]{1,10}$")
 _MAX_EVIDENCE_REF = 256
+_EVIDENCE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/#-]{0,255}$")
 
 
 class CapabilityStatus(str, Enum):
@@ -44,7 +45,7 @@ class CapabilityObservation:
                 type(self.evidence_ref) is not str
                 or not self.evidence_ref
                 or len(self.evidence_ref) > _MAX_EVIDENCE_REF
-                or any(ord(char) < 0x20 or ord(char) == 0x7F for char in self.evidence_ref)
+                or _EVIDENCE_REF.fullmatch(self.evidence_ref) is None
             ):
                 raise ValueError("evidence_ref must be a bounded printable reference")
         if (
