@@ -662,3 +662,10 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Microsoft documentation confirms that package identity alone does not make a WinUI 3 desktop app an AppContainer; the package must explicitly use `uap10:TrustLevel="appContainer"` (and not request `runFullTrust`). UWP apps are AppContainer by default. Microsoft documents the Windows Hello OpenAsync/RequestSignAsync flow, ASN.1-to-CNG conversion and PKCS#1 v1.5/SHA-256 contract.
 - Microsoft support-thread research indicates the distinction between a true AppContainer and a full-trust MSIX app matters for same-user KeyCredential isolation. Because the support-thread response is not a normative API guarantee and reports an initially misclassified test environment, direct Windows 11 cross-process acceptance remains mandatory.
 - No broker code, package registration, credential enrollment, installation or machine configuration was performed. The trusted display/input path remains unresolved; do not treat AppContainer alone as proof against same-user UI spoofing.
+
+
+### Windows Hello typed-confirmation trust-boundary review — 2027-01-02
+
+- Follow-up review found a second important gap: the Guardian verifier cannot prove that the person typed `DISENGAGE JARVIS`. The phrase is embedded in the signed challenge and passed to the broker as an instruction, but the signature only proves Windows Hello key use/user verification. A broker that ignores the phrase can still return a valid signature.
+- Recorded finding F-02 in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`, expanded `docs/WINDOWS_HELLO_BROKER_DESIGN.md`, and clarified the broker port contract in `guardian/windows_hello.py`. A defensible trusted display/input path is required; otherwise the typed phrase cannot be represented as a security factor and DISENGAGE must remain unavailable pending a different owner-approved mechanism.
+- This is not fixed by adding the phrase string to the challenge. It is a trust-boundary and UI acceptance problem. No protected DISENGAGE path is enabled.
