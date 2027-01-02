@@ -65,5 +65,6 @@ No credential is accepted from the broker response. Guardian obtains the verific
 
 - Unit tests cover challenge construction, purpose/runtime/epoch/recovery binding, exact DISENGAGE phrase binding, one-use consumption, expiry, broker/store/rate-limit failures, wrong credential IDs, wrong challenge IDs and invalid signatures.
 - A Windows-only integration test generates a disposable RSA key using Windows CNG and verifies a real RSA-PSS/SHA-256 signature, then checks message/signature tampering rejection.
-- Hosted CI evidence must be recorded on the PR after the branch is opened.
-- Hosted CNG tests do not replace Windows Hello hardware/UI acceptance on the owner's device.
+- Hosted safety-core [53283154852](https://github.com/thupra0/JARVIS/actions/runs/53283154852) passed 13/13 Windows jobs (Python 3.11–3.14 × 3); inspected Python 3.12, 3.13 and 3.14 logs each report 1,005 full-suite tests and passing real CNG RSA-PSS sign/verify/tamper tests.
+- Full-history Gitleaks [53283148342](https://github.com/thupra0/JARVIS/actions/runs/53283148342) passed: 3,391 commits scanned, no leaks found.
+- Hosted CNG tests do not replace Windows Hello hardware/UI acceptance on the owner's Windows 11 machine.
