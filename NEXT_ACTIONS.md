@@ -812,7 +812,7 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Rechecked `main`: it remains at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. The work/main histories remain diverged; no main integration attempted.
 - [ ] PR #29 remains a draft. Its narrow Session 0 guard has passing hosted CI, but it is a security-boundary change and must receive the independent human review required by `DECISIONS.md` §13.9 before production protected actions. No independent reviewer is appointed; ChatGPT review is supplemental only.
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
-- [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
+- [x] Typed durable reconciliation audit and controller reference integration are implemented with revision-CAS append, startup reconstruction, independent-evidence and human-authorization ports. Production evidence/authentication providers and trusted UI remain open; no recovery gate is opened by this reference implementation.
 
 
 
@@ -824,7 +824,7 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Include reconciliation metadata in the authenticated audit-chain HMAC and fail integrity verification on tampering.
 - [x] Preserve OUTCOME_UNKNOWN as an operational recovery blocker; denial never clears pending actions.
 - [x] Wire the controller reconciliation reference API to typed independent-evidence and human-authorizer ports, with revision-bound authorization, append-only denial/approval audit and post-commit unresolved-set refresh. Production providers remain open.
-- [x] Add controller regression coverage for evidence/authorization mismatch, denial, stale revision, in-flight actions and ambiguous identities; storage tests cover durable identity reconstruction. [ ] Add process-level restart/crash and concurrency stress tests.
+- [x] Add 17 controller regressions, including evidence/authorization mismatch, denial, stale revision, in-flight actions, ambiguous identities, concurrent calls and SQLite close/reopen recovery. [ ] Add true cross-process kill/restart and crash-window fault-injection tests.
 - [x] Keep unknown outcomes blocked until independent operation-specific terminal evidence is verified; human approval alone is not evidence that side effects ceased. Production evidence adapters remain open.
 
 - [x] Reject reconciliation attempts after an action already has a durable terminal lifecycle event or prior approved disposition.
@@ -848,3 +848,11 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Implement the Guardian-controlled Windows Hello reconciliation authorizer, trusted display/input, durable rate limiting and protected Session 0-to-interactive IPC.
 - [ ] Complete authenticated SQLite key custody, ACLs, anti-rollback anchor and backup/restore acceptance before production storage use.
 - [ ] Obtain owner Windows 11 and same-user attacker acceptance plus the mandatory independent human security review.
+
+
+### Guardian controller reconciliation — final hosted verification 2027-01-02
+
+- [x] Safety-core run [53297358212](https://github.com/thupra0/JARVIS/actions/runs/53297358212) passed **16/16 jobs**: Python 3.11–3.15 × three repetitions plus hosted Windows inventory. All 15 matrix jobs report **1,019 full-suite tests passed** and compileall passed.
+- [x] Specifically verified Python 3.15 run 1/3, 2/3 and 3/3: each passed the 1,019-test full suite and compileall; all Windows probe/harness steps passed.
+- [x] Full-history Gitleaks [53297358194](https://github.com/thupra0/JARVIS/actions/runs/53297358194) passed: **3,538 commits scanned, no leaks found**.
+- [ ] Production independent evidence and Windows Hello authorizer, trusted display/input, Session 0 IPC, protected key custody/anti-rollback, service acceptance, owner Windows 11 and independent human review remain open.
