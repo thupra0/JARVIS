@@ -6,7 +6,7 @@
 - This is Guardian-side verification logic only. No interactive Windows Hello broker, AppContainer package identity, credential enrollment/store, durable rate limiter, service integration or real-device acceptance exists. The provider is not wired into the default assembly. Production authentication remains unavailable; Guardian remains NOT PRODUCTION-READY and protected actions remain disabled.
 - Microsoft's Windows Hello guide specifies RSA PKCS#1 v1.5/SHA-256 for `KeyCredential.RequestSignAsync`; the earlier PSS implementation and its CI evidence were superseded. The CNG verifier and Windows-only integration test now use the documented PKCS#1 v1.5 format.
 - Corrected safety-core [53283733260](https://github.com/thupra0/JARVIS/actions/runs/53283733260) passed **13/13 Windows jobs** (Python 3.11–3.14 × 3). Inspected Python 3.11, 3.12, 3.13 and 3.14 logs each report **1,005 full-suite tests** and passing CNG PKCS#1 sign/verify/tamper tests.
-- Full-history Gitleaks [53283772348](https://github.com/thupra0/JARVIS/actions/runs/53283772348) passed on final branch head: **3,406 commits scanned, no leaks found**. The exact historical fixture false-positive suppression remains narrow.
+- Full-history Gitleaks [53284008288](https://github.com/thupra0/JARVIS/actions/runs/53284008288) passed on final PR head: **3,410 commits scanned, no leaks found**. The exact historical fixture false-positive suppression remains narrow.
 - No local tests, service installation, elevation, machine-security changes, credential provisioning or owner-machine Windows Hello prompt were performed.
 
 ---
