@@ -1,3 +1,4 @@
+import threading
 import time
 import unittest
 
@@ -363,6 +364,49 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         self.assertFalse(result.applied)
         self.assertEqual(result.reason_code, "STALE_RECONCILIATION_AUTHORIZATION")
         self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
+
+    def test_concurrent_controller_reconciliation_is_serialized(self):
+        entered = threading.Event()
+        release = threading.Event()
+        results = []
+
+        def blocked_authorization(snapshot, evidence):
+            entered.set()
+            if not release.wait(timeout=3.0):
+                return None
+            return ActionReconciliationAuthorization(
+                authorization_id="concurrent-owner-approval",
+                captured_runtime_id=snapshot.runtime_id,
+                captured_revision=snapshot.revision,
+                action=evidence.action,
+                outcome=evidence.outcome,
+                evidence_id=evidence.evidence_id,
+                expires_at_monotonic=time.monotonic() + 30.0,
+            )
+
+        self.authorizer.decision = blocked_authorization
+        worker = threading.Thread(
+            target=lambda: results.append(
+                self.controller.reconcile_action(request_id=REQUEST_ID)
+            )
+        )
+        worker.start()
+        self.assertTrue(entered.wait(timeout=2.0))
+        second = self.controller.reconcile_action(request_id=REQUEST_ID)
+        self.assertFalse(second.applied)
+        self.assertEqual(second.reason_code, "RECONCILIATION_ALREADY_IN_PROGRESS")
+        release.set()
+        worker.join(timeout=3.0)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(len(results), 1)
+        self.assertTrue(results[0].applied, results[0].reason_code)
+        self.assertEqual(
+            sum(
+                event.event_type is AuditEventType.ACTION_RECONCILED
+                for event in self.repository.events
+            ),
+            1,
+        )
 
     def test_duplicate_request_id_across_action_epochs_is_ambiguous(self):
         duplicate = UnresolvedActionRecord(
