@@ -12,6 +12,7 @@
 - `guardian/authenticated_sqlite.py`
 - `guardian/action_reconciliation.py`
 - `tests/test_guardian_controller_reconciliation.py`
+- `tests/test_guardian_reconciliation_process_restart.py`
 - `tests/test_guardian_reconciliation_storage.py`
 - `tests/test_guardian_action_reconciliation.py`
 - `.github/workflows/guardian-policy-tests.yml`
