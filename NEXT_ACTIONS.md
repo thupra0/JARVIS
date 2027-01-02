@@ -823,9 +823,9 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Bind reconciliation audit appends to an exact durable action-start identity and reject duplicate approved dispositions.
 - [x] Include reconciliation metadata in the authenticated audit-chain HMAC and fail integrity verification on tampering.
 - [x] Preserve OUTCOME_UNKNOWN as an operational recovery blocker; denial never clears pending actions.
-- [ ] Wire the trusted reconciliation authorizer into GuardianController with a revision-bound challenge, append-only denial/approval audit and atomic controller unresolved-set refresh.
-- [ ] Add crash/restart/concurrency tests for controller-integrated durable reconciliation and independent evidence handling.
-- [ ] Keep unknown outcomes blocked until independent operation-specific terminal evidence is verified; human approval alone is not evidence that side effects ceased.
+- [x] Wire the controller reconciliation reference API to typed independent-evidence and human-authorizer ports, with revision-bound authorization, append-only denial/approval audit and post-commit unresolved-set refresh. Production providers remain open.
+- [x] Add controller regression coverage for evidence/authorization mismatch, denial, stale revision, in-flight actions and ambiguous identities; storage tests cover durable identity reconstruction. [ ] Add process-level restart/crash and concurrency stress tests.
+- [x] Keep unknown outcomes blocked until independent operation-specific terminal evidence is verified; human approval alone is not evidence that side effects ceased. Production evidence adapters remain open.
 
 - [x] Reject reconciliation attempts after an action already has a durable terminal lifecycle event or prior approved disposition.
 
