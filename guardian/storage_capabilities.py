@@ -165,11 +165,11 @@ def evaluate_storage_capability_inventory(
     blockers: list[str] = []
     if inventory.mutating_operations_performed is not False:
         blockers.append("INVENTORY_MUTATING_OPERATION_REPORTED")
-    if (
-        inventory.windows_product_name != "Windows 11"
-        or inventory.windows_build is None
-        or inventory.windows_build < 22000
-    ):
+    is_windows_11_product = (
+        inventory.windows_product_name == "Windows 11"
+        or inventory.windows_product_name.startswith("Windows 11 ")
+    )
+    if not is_windows_11_product or inventory.windows_build is None or inventory.windows_build < 22000:
         blockers.append("WINDOWS_11_TARGET_NOT_VERIFIED")
     if inventory.service_account != _SERVICE_ACCOUNT:
         blockers.append("GUARDIAN_SERVICE_ACCOUNT_MISMATCH")
