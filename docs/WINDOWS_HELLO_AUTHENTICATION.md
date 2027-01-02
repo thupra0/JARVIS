@@ -67,6 +67,6 @@ Microsoft API references: [Windows Hello developer guide](https://learn.microsof
 
 - Unit tests cover challenge construction, purpose/runtime/epoch/recovery binding, exact DISENGAGE phrase binding, one-use consumption, expiry, broker/store/rate-limit failures, wrong credential IDs, wrong challenge IDs and invalid signatures.
 - A Windows-only integration test generates a disposable RSA key using Windows CNG and verifies a real RSA PKCS#1 v1.5/SHA-256 signature, then checks message/signature tampering rejection.
-- The earlier hosted safety-core run [53283154852](https://github.com/thupra0/JARVIS/actions/runs/53283154852) passed 13/13 jobs for the previous PSS implementation. That result is superseded because Microsoft's Windows Hello documentation specifies PKCS#1 v1.5, not PSS.
-- Fresh hosted Windows CI and full-history Gitleaks validation are pending for the corrected PKCS#1 v1.5 implementation.
-- Hosted CNG tests do not replace Windows Hello hardware/UI acceptance on the owner's Windows 11 machine.
+- Corrected safety-core [53283733260](https://github.com/thupra0/JARVIS/actions/runs/53283733260) passed 13/13 Windows jobs (Python 3.11–3.14 × 3); inspected Python 3.11, 3.12, 3.13 and 3.14 logs each report 1,005 full-suite tests and passing CNG PKCS#1 v1.5 sign/verify/tamper tests.
+- Full-history Gitleaks [53283772348](https://github.com/thupra0/JARVIS/actions/runs/53283772348) passed: 3,406 commits scanned, no leaks found.
+- The earlier PSS implementation and its CI evidence are superseded. Hosted CNG tests do not replace Windows Hello hardware/UI acceptance on the owner's Windows 11 machine.
