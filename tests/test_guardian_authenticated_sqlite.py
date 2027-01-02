@@ -306,7 +306,15 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         journal = AuthenticatedSQLiteActionReconciliationJournal(
             controller=controller
         )
-        self.assertEqual(journal.snapshot().pending_actions, ())
+        snapshot = journal.snapshot()
+        self.assertEqual(snapshot.pending_actions, ())
+        # Executor-reported completion closes the administrative queue item,
+        # but is not independent termination evidence against a compromised
+        # same-user Executor. The operational blocker must remain.
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            snapshot.operational_blockers[0].request_id, request.request_id
+        )
 
 
     def test_live_start_rejected_before_side_effect_clears_exact_pending_key(self):
