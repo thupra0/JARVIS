@@ -1364,3 +1364,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+### Durable reconciliation audit substrate — 2027-01-02
+
+- Created feature branch chatgpt/guardian-durable-reconciliation-2027-01-02 from work; opened draft PR #43 targeting work. No changes to main or work.
+- Added ActionReconciliationOutcome, two typed reconciliation audit event types, strict event metadata validation, SQLite schema v4 migration, exact action-start identity matching and duplicate approved-disposition rejection.
+- Updated guardian/authenticated_sqlite.py so reconciliation outcome and authorization ID are included in the audit HMAC. Updated unresolved-action reconstruction so OUTCOME_UNKNOWN remains unresolved and only explicit observed terminal outcomes clear the matching action.
+- Added tests/test_guardian_reconciliation_storage.py covering unknown-pending, observed terminal outcomes, exact identity mismatch, duplicate disposition, denial, v3 migration and authenticated audit metadata tampering. Updated v1 migration fixtures for schema v4.
+- Full-history Gitleaks initially flagged a historical test-code false positive at exact fingerprint cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65:tests/test_guardian_authenticated_sqlite.py:generic-api-key:228. Inspected the flagged historical line; it passes the variable key_provider=self.key_provider, not a credential. Added only this exact fingerprint to .gitleaksignore.
+- CI has not yet completed for PR #43. No local tests were run. This work adds the durable storage/audit substrate only; controller integration and trusted human authorizer remain open. No production keys, anchor, service, elevation, machine changes or protected operations.
