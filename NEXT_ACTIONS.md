@@ -826,3 +826,11 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Implement protected credential enrollment/storage and durable cross-process attempt limiting.
 - [ ] Complete trusted display/typed-phrase input, owner Windows 11 Hello hardware acceptance and independent human security review.
 - PR #41 and PR #42 remain draft/unmerged; do not merge either without owner approval.
+
+
+### Windows Hello broker design research — 2027-01-02
+
+- [x] Record package identity versus actual AppContainer requirements and the Windows Hello signing contract in `docs/WINDOWS_HELLO_BROKER_DESIGN.md`.
+- [ ] Build a minimal packaged AppContainer broker prototype only after selecting the packaging/IPC design; do not register/install it on the owner's machine without approval.
+- [ ] Prove runtime AppContainer identity and KeyCredential cross-process isolation against same-user unpackaged and different-package processes on Windows 11.
+- [ ] Resolve trusted display and typed-phrase input against same-user UI spoofing before enabling the broker.
