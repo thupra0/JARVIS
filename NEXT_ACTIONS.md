@@ -834,3 +834,17 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 
 - [x] Verify final code/test head 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41 with safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865): 13/13 jobs passed, Python 3.11–3.14 × 3 plus hosted inventory; inspected logs report 999 tests per Python version.
 - [x] Verify full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867): 3,462 commits scanned, no leaks found.
+
+
+### Guardian controller-integrated reconciliation — 2027-01-02
+
+- [x] Add durable unresolved-action records carrying original runtime, request, operation, action epoch and canonical digest.
+- [x] Add a recovery-only GuardianController reconciliation path requiring independent terminal evidence and Guardian-owned human authorization bound to runtime/revision/action/outcome/evidence.
+- [x] Recheck durable identity, controller snapshot and in-flight registry before atomic audit append; clear only the exact action after successful persistence.
+- [x] Keep OUTCOME_UNKNOWN, denied authorization, missing evidence, stale authorization and ambiguous identities unresolved.
+- [x] Add controller regression tests for success/failure, unknown evidence rejection, missing/mismatched evidence, denial, in-flight refusal, expiry, stale revision and ambiguous IDs.
+- [x] Extend Windows safety-core CI matrix to Python 3.15.
+- [ ] Implement the production independent terminal-evidence provider for each individually reviewed operation. Never infer terminal state from Core/Executor self-report alone.
+- [ ] Implement the Guardian-controlled Windows Hello reconciliation authorizer, trusted display/input, durable rate limiting and protected Session 0-to-interactive IPC.
+- [ ] Complete authenticated SQLite key custody, ACLs, anti-rollback anchor and backup/restore acceptance before production storage use.
+- [ ] Obtain owner Windows 11 and same-user attacker acceptance plus the mandatory independent human security review.
