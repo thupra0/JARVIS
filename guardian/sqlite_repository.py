@@ -673,8 +673,47 @@ class SQLiteGuardianRepository(GuardianRepository):
             connection.close()
 
     def unresolved_action_ids(self) -> frozenset[str]:
-        """Return epoch-qualified IDs for unresolved durable action starts."""
-        return frozenset(
-            f"{action.action_epoch}:{action.request_id}"
-            for action in self.unresolved_action_records()
-        )
+        """Return epoch-qualified unresolved IDs, including legacy incomplete starts."""
+        connection = self._connect()
+        try:
+            self._quick_check(connection)
+            self._verify_integrity(connection, self._read_state_record(connection))
+            rows = connection.execute(
+                """
+                SELECT event_type, epoch, request_id, action_epoch,
+                       reconciliation_outcome
+                FROM guardian_audit
+                WHERE request_id IS NOT NULL
+                ORDER BY sequence ASC
+                """
+            )
+            unresolved: set[tuple[int, str]] = set()
+            for row in rows:
+                event_type = row["event_type"]
+                request_id = row["request_id"]
+                epoch = (
+                    row["action_epoch"]
+                    if row["action_epoch"] is not None
+                    else row["epoch"]
+                )
+                key = (epoch, request_id)
+                if event_type == AuditEventType.ACTION_START_REQUESTED.value:
+                    unresolved.add(key)
+                    if len(unresolved) > 4096:
+                        raise ValueError("Guardian unresolved-action history exceeds its safety limit")
+                elif event_type in (
+                    AuditEventType.ACTION_COMPLETED.value,
+                    AuditEventType.ACTION_ABORTED.value,
+                ):
+                    unresolved.discard(key)
+                elif (
+                    event_type == AuditEventType.ACTION_RECONCILED.value
+                    and row["reconciliation_outcome"] in (
+                        ActionReconciliationOutcome.OBSERVED_SUCCEEDED.value,
+                        ActionReconciliationOutcome.OBSERVED_FAILED.value,
+                    )
+                ):
+                    unresolved.discard(key)
+            return frozenset(f"{epoch}:{request_id}" for epoch, request_id in unresolved)
+        finally:
+            connection.close()
