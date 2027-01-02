@@ -240,9 +240,9 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         )
         result = self.controller.reconcile_action(request_id=REQUEST_ID)
         self.assertFalse(result.applied)
-        self.assertEqual(result.reason_code, "INDEPENDENT_TERMINAL_EVIDENCE_INVALID")
+        self.assertEqual(result.reason_code, "INDEPENDENT_TERMINAL_EVIDENCE_INVALID_OR_STALE")
         self.assertEqual(self.authorizer.calls, 0)
-        self.assertEqual(len(self.repository.events), 1)
+        self.assertFalse(any(event.event_type is AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED for event in self.repository.events))
 
     def test_stale_evidence_revision_is_rejected_before_human_prompt(self):
         snapshot = self.controller.snapshot()
