@@ -43,6 +43,10 @@ The controller regression file now contains 19 cases covering observed success/f
 
 The Windows safety-core run [53297358212](https://github.com/thupra0/JARVIS/actions/runs/53297358212) passed 16/16 jobs: Python 3.11–3.15 × 3, plus hosted inventory. Every matrix job reports 1,019 full-suite tests passed; compileall and the workflow's Windows probes passed. Full-history Gitleaks [53297358194](https://github.com/thupra0/JARVIS/actions/runs/53297358194) scanned 3,538 commits and found no leaks. This is hosted Windows CI, not owner Windows 11 acceptance.
 
+## Additional type-boundary review
+
+The review found that evidence and authorization dataclasses used enum membership without first requiring the exact enum type. A non-enum object with an adversarial `__eq__` implementation could pass the constructor's membership check, although the later audit-event contract would reject it. Hardened both dataclasses and the controller to require exact `ActionReconciliationOutcome` instances, and added two regressions. This is defensive contract validation, not an authorization bypass in the prior fully typed path.
+
 ## Additional process-crash review
 
 The new process test exercises two separate crash boundaries using a child Python process and a disposable SQLite database. In the pre-COMMIT case, the child is terminated after the state update and audit insert have executed but before COMMIT; reopening must recover the prior revision and contain no action-start row. In the post-COMMIT case, the child is terminated after the durable start commit; a newly constructed controller must reconstruct the unresolved action and reconcile it only through the injected evidence/authorizer ports. This remains a reference-adapter test, not production key/ACL/anti-rollback evidence. The test source has not yet been validated by CI at the time this document update is authored.
