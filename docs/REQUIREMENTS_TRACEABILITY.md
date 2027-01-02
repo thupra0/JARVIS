@@ -306,7 +306,7 @@ The authenticated multiplexer and both Windows IPC endpoints use a one-hour abso
 
 | Requirement | Implementation | Tests/evidence | Status |
 |---|---|---|---|
-| Reconciliation events bind to the exact original action identity | guardian/contracts.py, guardian/sqlite_repository.py | tests/test_guardian_reconciliation_storage.py: exact start identity, mismatched digest and duplicate disposition | SQLite reference implementation; CI pending |
+| Reconciliation events bind to the exact original action identity | guardian/contracts.py, guardian/sqlite_repository.py | tests/test_guardian_reconciliation_storage.py: exact start identity, mismatched digest and duplicate disposition | SQLite reference implementation; final hosted CI passed |
 | Reconciliation audit metadata is tamper-evident in authenticated mode | guardian/authenticated_sqlite.py | test_authenticated_audit_chain_covers_reconciliation_metadata mutates authorization ID and requires HMAC failure | Reference HMAC/anchor adapter only; production key/anchor unavailable |
 | Unknown action outcomes remain operationally unresolved | guardian/sqlite_repository.py | test_unknown_disposition_is_durable_but_remains_operationally_unresolved | Implemented in repository reconstruction; controller integration pending |
 | Human authorization denial never clears an unresolved action | guardian/sqlite_repository.py | test_authorization_denial_is_audited_without_resolving_action | Implemented in repository reconstruction; trusted authorizer and controller API pending |
