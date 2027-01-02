@@ -493,6 +493,8 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             "created_utc": "2026-12-20T00:00:00Z",
             "runtime_id": None,
             "canonical_action_digest": None,
+            "reconciliation_outcome": None,
+            "authorization_id": None,
         }
 
         class Cursor:
@@ -592,7 +594,7 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         self.commit_audit_only(self.initialize())
         connection = sqlite3.connect(self.database)
         try:
-            for column in ("runtime_id", "canonical_action_digest"):
+            for column in ("runtime_id", "canonical_action_digest", "reconciliation_outcome", "authorization_id"):
                 connection.execute(f"ALTER TABLE guardian_audit DROP COLUMN {column}")
             connection.execute("PRAGMA user_version = 2")
             connection.commit()
