@@ -645,3 +645,12 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+
+## 2027-01-02 — Windows Hello Python 3.15 validation and source review
+
+- Created draft PR [#42](https://github.com/thupra0/JARVIS/pull/42) from `chatgpt/windows-hello-py315-review-2027-01-02`, based on Windows Hello PR #41's head. Added Python 3.15 to the Windows safety-core matrix; the matrix now covers Python 3.11–3.15 with three repetitions per version. The workflow runs the full unit suite, compileall, Windows CNG signature/tamper test, Job Object harnesses, AppContainer probes and native SCM host checks.
+- Hosted safety-core run [53284933775](https://github.com/thupra0/JARVIS/actions/runs/53284933775) was queued and then observed running, including all three Python 3.15 jobs. Final results and test counts are pending; no pass is claimed yet.
+- Reviewed `guardian/windows_hello.py`, the CNG verifier/public-key validator in `guardian/windows_identity.py`, `tests/test_guardian_windows_hello.py`, Windows Hello design docs, CI workflow and required project governance documents. No source-level signature/authorization bypass was identified in the reviewed verifier core.
+- Recorded F-01 in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`: the provider passes a deadline to the broker and rejects late assertions, but does not itself bound a synchronous broker call. A hung broker can hold the process-wide authentication lock indefinitely. Clarified that the future broker must enforce the absolute IPC deadline and Guardian process supervision must terminate/restart an unresponsive broker. This remains an unimplemented production gate.
+- PR #41 (Windows Hello verifier) and PR #42 (Python 3.15 validation/source review) remain draft/unmerged. `main` and `work` were not modified. No local tests, service installation, elevation, credential provisioning, machine-security change or protected action occurred. Guardian remains **NOT PRODUCTION-READY**.
