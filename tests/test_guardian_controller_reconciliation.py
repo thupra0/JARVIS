@@ -212,6 +212,40 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         )
         self.assertEqual(self.controller.recovery_pending_action_ids, frozenset())
 
+    def test_evidence_rejects_non_enum_outcome_even_with_adversarial_equality(self):
+        class SpoofedOutcome:
+            def __eq__(self, other):
+                return True
+
+        snapshot = self.controller.snapshot()
+        with self.assertRaises(ValueError):
+            ActionReconciliationEvidence(
+                action=self.action,
+                outcome=SpoofedOutcome(),
+                evidence_id="spoofed-outcome",
+                reason_code="READ_ONLY_RESULT_VERIFIED",
+                captured_runtime_id=snapshot.runtime_id,
+                captured_revision=snapshot.revision,
+                expires_at_monotonic=time.monotonic() + 30.0,
+            )
+
+    def test_authorization_rejects_non_enum_outcome_even_with_adversarial_equality(self):
+        class SpoofedOutcome:
+            def __eq__(self, other):
+                return True
+
+        snapshot = self.controller.snapshot()
+        with self.assertRaises(ValueError):
+            ActionReconciliationAuthorization(
+                authorization_id="spoofed-authorization",
+                captured_runtime_id=snapshot.runtime_id,
+                captured_revision=snapshot.revision,
+                action=self.action,
+                outcome=SpoofedOutcome(),
+                evidence_id="evidence-id",
+                expires_at_monotonic=time.monotonic() + 30.0,
+            )
+
     def test_unknown_outcome_cannot_be_constructed_as_terminal_evidence(self):
         with self.assertRaisesRegex(ValueError, "terminal evidence"):
             self.make_evidence(
