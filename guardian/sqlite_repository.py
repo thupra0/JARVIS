@@ -432,25 +432,41 @@ class SQLiteGuardianRepository(GuardianRepository):
         ).fetchone()
         if started is None:
             raise ValueError("reconciliation does not match an exact durable action start")
-        if event.event_type is AuditEventType.ACTION_RECONCILED:
-            prior = connection.execute(
-                """
-                SELECT 1 FROM guardian_audit
-                WHERE event_type = ?
-                  AND request_id = ?
-                  AND action_epoch = ?
-                  AND runtime_id = ?
-                LIMIT 1
-                """,
-                (
-                    AuditEventType.ACTION_RECONCILED.value,
-                    event.request_id,
-                    event.action_epoch,
-                    event.runtime_id,
-                ),
-            ).fetchone()
-            if prior is not None:
-                raise RuntimeError("action already has a durable reconciliation disposition")
+        terminal = connection.execute(
+            """
+            SELECT 1 FROM guardian_audit
+            WHERE event_type IN (?, ?)
+              AND request_id = ?
+              AND action_epoch = ?
+            LIMIT 1
+            """,
+            (
+                AuditEventType.ACTION_COMPLETED.value,
+                AuditEventType.ACTION_ABORTED.value,
+                event.request_id,
+                event.action_epoch,
+            ),
+        ).fetchone()
+        if terminal is not None:
+            raise RuntimeError("action already has a durable terminal lifecycle event")
+        prior = connection.execute(
+            """
+            SELECT 1 FROM guardian_audit
+            WHERE event_type = ?
+              AND request_id = ?
+              AND action_epoch = ?
+              AND runtime_id = ?
+            LIMIT 1
+            """,
+            (
+                AuditEventType.ACTION_RECONCILED.value,
+                event.request_id,
+                event.action_epoch,
+                event.runtime_id,
+            ),
+        ).fetchone()
+        if prior is not None:
+            raise RuntimeError("action already has a durable reconciliation disposition")
 
     def commit(
         self,
