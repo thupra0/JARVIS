@@ -300,3 +300,15 @@ The authenticated multiplexer and both Windows IPC endpoints use a one-hour abso
 - New schema-v3 action-start identity (runtime ID and canonical action digest) is authenticated by the audit MAC; legacy v1/v2 rows remain preserved. The in-memory reconciliation journal is still not integrated into authenticated SQLite/controller recovery.
 - Current production gaps remain: native installed SCM service, production identity/key provisioning, protected human-control channel, Session 0 ↔ interactive-session acceptance, complete process containment, durable terminal reconciliation, anti-rollback provider, independent human review and owner Windows 11 acceptance.
 - Main has an active protection ruleset but currently requires zero approvals and no status checks; `work` is unprotected. See `docs/REPOSITORY_AUDIT_2026-12-31.md`.
+
+
+## Durable action reconciliation audit metadata — 2027-01-02
+
+| Requirement | Implementation | Tests/evidence | Status |
+|---|---|---|---|
+| Reconciliation events bind to the exact original action identity | guardian/contracts.py, guardian/sqlite_repository.py | tests/test_guardian_reconciliation_storage.py: exact start identity, mismatched digest and duplicate disposition | SQLite reference implementation; CI pending |
+| Reconciliation audit metadata is tamper-evident in authenticated mode | guardian/authenticated_sqlite.py | test_authenticated_audit_chain_covers_reconciliation_metadata mutates authorization ID and requires HMAC failure | Reference HMAC/anchor adapter only; production key/anchor unavailable |
+| Unknown action outcomes remain operationally unresolved | guardian/sqlite_repository.py | test_unknown_disposition_is_durable_but_remains_operationally_unresolved | Implemented in repository reconstruction; controller integration pending |
+| Human authorization denial never clears an unresolved action | guardian/sqlite_repository.py | test_authorization_denial_is_audited_without_resolving_action | Implemented in repository reconstruction; trusted authorizer and controller API pending |
+
+The schema-v4 work does not establish a production human-control path or independent terminal evidence. No protected action is enabled.
