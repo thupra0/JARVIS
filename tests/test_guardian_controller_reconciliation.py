@@ -330,7 +330,7 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
             reason_code="READ_ONLY_RESULT_VERIFIED",
             captured_runtime_id=snapshot.runtime_id,
             captured_revision=snapshot.revision,
-            expires_at_monotonic=time.monotonic() + 0.10,
+            expires_at_monotonic=time.monotonic() + 0.50,
         )
         original_reader = self.repository.unresolved_action_records
         calls = 0
@@ -339,7 +339,7 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
             nonlocal calls
             calls += 1
             if calls == 2:
-                time.sleep(0.15)
+                time.sleep(0.60)
             return original_reader()
 
         self.repository.unresolved_action_records = delayed_final_read
