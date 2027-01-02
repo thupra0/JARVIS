@@ -834,3 +834,10 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Build a minimal packaged AppContainer broker prototype only after selecting the packaging/IPC design; do not register/install it on the owner's machine without approval.
 - [ ] Prove runtime AppContainer identity and KeyCredential cross-process isolation against same-user unpackaged and different-package processes on Windows 11.
 - [ ] Resolve trusted display and typed-phrase input against same-user UI spoofing before enabling the broker.
+
+
+### Windows Hello typed-confirmation boundary — 2027-01-02
+
+- [x] Record that the current signature verifier cannot prove the phrase was typed; document this as F-02 and clarify the broker trust boundary.
+- [ ] Establish a trusted display/input path that withstands same-user UI spoofing and synthetic input, or obtain an owner decision to replace typed phrase confirmation with another mechanism.
+- [ ] Keep DISENGAGE authentication unavailable until F-02 has a concrete, adversarially accepted solution.
