@@ -16,7 +16,7 @@ A durable `ACTION_START_REQUESTED` event can survive a Guardian or Executor proc
 6. Guardian rechecks the snapshot, durable action identity and in-flight registry under its state lock. It appends the typed reconciliation event through the repository's atomic revision-CAS commit.
 7. Only after a successful durable append does Guardian remove the exact action from its in-memory unresolved set. A denied authorization is durably audited but never clears the action. An `OUTCOME_UNKNOWN` administrative disposition also remains pending; a later independent observed success/failure may resolve it. Duplicate unknown dispositions and duplicate terminal dispositions are rejected.
 
-The controller serializes reconciliation attempts. Stale, expired, mismatched, duplicate, ambiguous, still-running and unavailable cases fail closed. No retry or side-effect execution API is exposed.
+The controller serializes reconciliation attempts. Stale, expired, mismatched, duplicate, ambiguous, still-running and unavailable cases fail closed. Evidence and authorization outcome fields require exact `ActionReconciliationOutcome` enum instances; a non-enum object cannot exploit custom equality to masquerade as a terminal outcome. No retry or side-effect execution API is exposed.
 
 ## Trust boundary and limits
 
