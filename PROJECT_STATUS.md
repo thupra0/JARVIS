@@ -1,3 +1,11 @@
+## 2027-01-02 — Live reconciliation operational-blocker regression
+
+- Added a live-path test proving that a trusted Executor completion removes the exact administrative reconciliation-pending key but does not clear the operational blocker.
+- The same-user threat model requires independent Guardian-collected process/descendant termination evidence; an Executor lifecycle report is insufficient.
+- Design clarification added to `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`.
+- Draft PR #40 is stacked on PR #39. Full-history Gitleaks run [53253669589](https://github.com/thupra0/JARVIS/actions/runs/53253669589) passed with 3,343 commits scanned and no leaks. Safety-core CI remains pending/not yet triggered; no local tests were run.
+- This is test/documentation-only. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+
 ## 2027-01-01 — GuardianController-owned durable reconciliation integration
 
 - PR #35 now routes the authenticated SQLite reconciliation journal through GuardianController. The adapter no longer receives or writes to the repository directly.
