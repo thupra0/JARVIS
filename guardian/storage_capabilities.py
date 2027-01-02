@@ -101,7 +101,7 @@ class GuardianStorageCapabilityInventory:
             raise TypeError("cng_provider_name must be a bounded str")
         if type(self.tpm_specification) is not str or len(self.tpm_specification) > 16:
             raise TypeError("tpm_specification must be a bounded str")
-        for name in _OBSERVATION_FIELDS:
+        for name in REQUIRED_CAPABILITY_OBSERVATIONS:
             if type(getattr(self, name)) is not CapabilityObservation:
                 raise TypeError(f"{name} must be an exact CapabilityObservation")
 
@@ -121,7 +121,7 @@ class StorageCapabilityAssessment:
             raise ValueError("storage inventory can never authorize production enablement")
 
 
-_OBSERVATION_FIELDS = (
+REQUIRED_CAPABILITY_OBSERVATIONS = (
     "read_only_collection_procedure_verified",
     "cng_hardware_backed",
     "cng_private_key_non_exportable",
@@ -169,7 +169,7 @@ def evaluate_storage_capability_inventory(
     if inventory.tpm_specification != "2.0":
         blockers.append("TPM_2_0_NOT_VERIFIED")
 
-    for name in _OBSERVATION_FIELDS:
+    for name in REQUIRED_CAPABILITY_OBSERVATIONS:
         observation = getattr(inventory, name)
         if observation.status is not CapabilityStatus.VERIFIED:
             blockers.append(f"{name.upper()}_{observation.status.value.upper()}")
