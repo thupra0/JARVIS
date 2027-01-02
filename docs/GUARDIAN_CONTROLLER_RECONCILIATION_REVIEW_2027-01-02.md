@@ -43,6 +43,10 @@ The controller regression file contains 17 cases covering observed success/failu
 
 The Windows safety-core run [53297358212](https://github.com/thupra0/JARVIS/actions/runs/53297358212) passed 16/16 jobs: Python 3.11–3.15 × 3, plus hosted inventory. Every matrix job reports 1,019 full-suite tests passed; compileall and the workflow's Windows probes passed. Full-history Gitleaks [53297358194](https://github.com/thupra0/JARVIS/actions/runs/53297358194) scanned 3,538 commits and found no leaks. This is hosted Windows CI, not owner Windows 11 acceptance.
 
+## Additional process-crash review
+
+The new process test exercises two separate crash boundaries using a child Python process and a disposable SQLite database. In the pre-COMMIT case, the child is terminated after the state update and audit insert have executed but before COMMIT; reopening must recover the prior revision and contain no action-start row. In the post-COMMIT case, the child is terminated after the durable start commit; a newly constructed controller must reconstruct the unresolved action and reconcile it only through the injected evidence/authorizer ports. This remains a reference-adapter test, not production key/ACL/anti-rollback evidence. The test source has not yet been validated by CI at the time this document update is authored.
+
 ## Verdict
 
 **No direct authorization bypass was identified in the reviewed reference controller path.** This is a bounded static finding, not production approval. Keep protected operations disabled until real evidence and Windows Hello authorization providers, trusted display/input, production persistence/key/anti-rollback, service/IPC and owner-machine adversarial acceptance are complete.
