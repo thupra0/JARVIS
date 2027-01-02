@@ -3,6 +3,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from guardian.authenticated_sqlite import (
     AnchorCheckpoint,
@@ -306,7 +307,164 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         journal = AuthenticatedSQLiteActionReconciliationJournal(
             controller=controller
         )
-        self.assertEqual(journal.snapshot().pending_actions, ())
+        snapshot = journal.snapshot()
+        self.assertEqual(snapshot.pending_actions, ())
+        # Executor-reported completion closes the administrative queue item,
+        # but is not independent termination evidence against a compromised
+        # same-user Executor. The operational blocker must remain.
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            snapshot.operational_blockers[0].request_id, request.request_id
+        )
+
+
+    def test_live_freeze_race_after_audited_start_remains_reconcilable(self):
+        self.initialize()
+
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=None
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-freeze-race-1",
+            operation_id="files.read",
+            canonical_action_digest="b" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-freeze-race-connection",
+        )
+
+        class FreezeBeforeStartLock:
+            def __enter__(self):
+                # This simulates FREEZE winning after the durable start-request
+                # audit append but before the registry crosses RESERVED->STARTED.
+                controller._emergency_freeze_latch.set()
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+
+        controller._emergency_signal_lock = FreezeBeforeStartLock()
+        result = controller.start_authorized_action(
+            executor=executor,
+            request=request,
+            state_epoch=before.epoch,
+        )
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "ACTION_GATE_CLOSED")
+        self.assertEqual(registry.in_flight, set())
+
+        journal = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        )
+        snapshot = journal.snapshot()
+        self.assertEqual(len(snapshot.pending_actions), 1)
+        self.assertEqual(
+            snapshot.pending_actions[0].request_id, request.request_id
+        )
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            snapshot.operational_blockers[0].request_id, request.request_id
+        )
+
+
+    def test_live_session_expiry_after_audited_start_remains_reconcilable(self):
+        self.initialize()
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=None
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-session-expiry-1",
+            operation_id="files.read",
+            canonical_action_digest="c" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-session-expiry-connection",
+            expires_at_monotonic=1.0,
+        )
+
+        # The first read accepts the session; the second crosses its absolute
+        # deadline after ACTION_START_REQUESTED is durably appended.
+        with patch("guardian.controller.time.monotonic", side_effect=(0.0, 2.0)):
+            result = controller.start_authorized_action(
+                executor=executor,
+                request=request,
+                state_epoch=before.epoch,
+            )
+
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "EXECUTOR_SESSION_EXPIRED")
+        self.assertEqual(registry.in_flight, set())
+        snapshot = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        ).snapshot()
+        self.assertEqual(len(snapshot.pending_actions), 1)
+        self.assertEqual(
+            snapshot.pending_actions[0].request_id, request.request_id
+        )
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            snapshot.operational_blockers[0].request_id, request.request_id
+        )
+
+
+    def test_expired_executor_completion_keeps_live_action_pending(self):
+        self.initialize()
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=None
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-expired-completion-1",
+            operation_id="files.read",
+            canonical_action_digest="d" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-expired-completion-connection",
+            expires_at_monotonic=1.0,
+        )
+
+        # Allow the authenticated session through both start-boundary checks.
+        with patch("guardian.controller.time.monotonic", side_effect=(0.0, 0.0)):
+            started = controller.start_authorized_action(
+                executor=executor,
+                request=request,
+                state_epoch=before.epoch,
+            )
+        self.assertTrue(started.applied)
+        self.assertIn(request.request_id, registry.in_flight)
+
+        # An expired connection cannot attest completion or clear the pending
+        # action. The registry must retain the in-flight reservation.
+        with patch("guardian.controller.time.monotonic", return_value=2.0):
+            completed = controller.complete_authorized_action(
+                executor=executor,
+                request=request,
+                state_epoch=before.epoch,
+                runtime_id=before.runtime_id,
+            )
+        self.assertFalse(completed.applied)
+        self.assertEqual(completed.reason_code, "EXECUTOR_SESSION_EXPIRED")
+        self.assertIn(request.request_id, registry.in_flight)
+
+        snapshot = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        ).snapshot()
+        self.assertEqual(len(snapshot.pending_actions), 1)
+        self.assertEqual(
+            snapshot.pending_actions[0].request_id, request.request_id
+        )
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            snapshot.operational_blockers[0].request_id, request.request_id
+        )
 
 
     def test_live_start_rejected_before_side_effect_clears_exact_pending_key(self):
