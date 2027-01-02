@@ -7,7 +7,10 @@
 - Added `tests/test_guardian_windows_hello.py` with orchestration/failure/replay/expiry/key-blob tests and a Windows-only CNG-generated RSA-PSS integration test.
 - Added `docs/WINDOWS_HELLO_AUTHENTICATION.md`, updated the architecture/status/action/traceability records, and added a focused test step to the Windows safety-core workflow.
 - Important limitation: the interactive Windows Hello broker, AppContainer package identity, owner-present credential enrollment, protected public-key store, durable cross-process rate limiter and service Session 0 bridge are not implemented. The provider is not wired into the default assembly. This is not production authentication.
-- CI and secret-scan evidence are pending. No local tests, service installation, elevation, credential enrollment, system security changes or owner-device Windows Hello prompt were performed.
+- The first hosted run caught a static-boundary violation because native `ctypes` calls were placed in `windows_hello.py`; moved the native CNG implementation into the designated `guardian/windows_identity.py` adapter, preserving the static boundary. Subsequent Windows CNG integration runs passed.
+- Final safety-core [53283154852](https://github.com/thupra0/JARVIS/actions/runs/53283154852) passed **13/13 Windows jobs** (Python 3.11–3.14 × 3). Inspected Python 3.12, 3.13 and 3.14 job logs each report **1,005 full-suite tests** and passing focused CNG tests, including real RSA-PSS signature verification and tamper rejection.
+- Full-history Gitleaks [53283148342](https://github.com/thupra0/JARVIS/actions/runs/53283148342) passed: **3,391 commits scanned, no leaks found**. Added only the exact, previously reviewed fingerprint suppression for a historical test-fixture false positive.
+- No local tests, service installation, elevation, credential enrollment, system security changes or owner-device Windows Hello prompt were performed.
 
 ---
 
