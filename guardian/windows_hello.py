@@ -7,22 +7,21 @@ Windows CNG and accepts only a 2048-bit RSA public-key blob with RSA-PSS/SHA-256
 """
 from __future__ import annotations
 
-import ctypes
-import hashlib
 import json
-import os
 import re
 import secrets
-import struct
 import threading
 import time
-from ctypes import wintypes
 from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol
 
 from guardian.contracts import AuthorizationDecision, GuardianSnapshot
 from guardian.state import GuardianState
+from guardian.windows_identity import (
+    WindowsCngRsaPssSha256Verifier,
+    validate_windows_hello_rsa_public_blob,
+)
 
 
 _DOMAIN = b"JARVIS-WINDOWS-HELLO-AUTH\x00v1\x00"
@@ -237,102 +236,6 @@ class BoundedWindowsHelloChallengeStore:
             return
         with self._lock:
             self._pending.pop(challenge_id, None)
-
-
-class _BCRYPT_PSS_PADDING_INFO(ctypes.Structure):
-    _fields_ = [("pszAlgId", wintypes.LPCWSTR), ("cbSalt", wintypes.ULONG)]
-
-
-def validate_windows_hello_rsa_public_blob(public_key_blob: bytes) -> None:
-    """Validate the exact CNG RSA-2048 public-blob shape before native import."""
-    if type(public_key_blob) is not bytes or len(public_key_blob) != 24 + 3 + _RSA_MODULUS_BYTES:
-        raise ValueError("invalid CNG RSA public blob length")
-    magic, bits, exponent_size, modulus_size, prime1_size, prime2_size = struct.unpack_from(
-        "<6I", public_key_blob, 0
-    )
-    if (
-        magic != _RSA_PUBLIC_MAGIC
-        or bits != _RSA_BITS
-        or exponent_size != 3
-        or modulus_size != _RSA_MODULUS_BYTES
-        or prime1_size != 0
-        or prime2_size != 0
-    ):
-        raise ValueError("unsupported CNG RSA public blob parameters")
-    exponent = public_key_blob[24:27]
-    modulus = public_key_blob[27:]
-    if exponent != b"\x01\x00\x01":
-        raise ValueError("Windows Hello RSA exponent must be 65537")
-    if not (modulus[0] & 0x80) or not (modulus[-1] & 1):
-        raise ValueError("RSA modulus must be a full-width odd 2048-bit value")
-
-
-class WindowsCngRsaPssSha256Verifier:
-    """Verify Windows Hello KeyCredential RSA-PSS/SHA-256 signatures with CNG."""
-
-    def verify(self, public_key_blob: bytes, message: bytes, signature: bytes) -> bool:
-        if os.name != "nt":
-            raise WindowsHelloError("WINDOWS_CNG_UNAVAILABLE")
-        if type(message) is not bytes or not message:
-            return False
-        if type(signature) is not bytes or len(signature) != _RSA_SIGNATURE_BYTES:
-            return False
-        try:
-            validate_windows_hello_rsa_public_blob(public_key_blob)
-        except (TypeError, ValueError):
-            return False
-
-        bcrypt = ctypes.WinDLL("bcrypt.dll", use_last_error=True)
-        bcrypt.BCryptOpenAlgorithmProvider.argtypes = [
-            ctypes.POINTER(ctypes.c_void_p), wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.ULONG
-        ]
-        bcrypt.BCryptOpenAlgorithmProvider.restype = ctypes.c_long
-        bcrypt.BCryptImportKeyPair.argtypes = [
-            ctypes.c_void_p, ctypes.c_void_p, wintypes.LPCWSTR,
-            ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p,
-            wintypes.ULONG, wintypes.ULONG,
-        ]
-        bcrypt.BCryptImportKeyPair.restype = ctypes.c_long
-        bcrypt.BCryptVerifySignature.argtypes = [
-            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, wintypes.ULONG,
-            ctypes.c_void_p, wintypes.ULONG, wintypes.ULONG,
-        ]
-        bcrypt.BCryptVerifySignature.restype = ctypes.c_long
-        bcrypt.BCryptDestroyKey.argtypes = [ctypes.c_void_p]
-        bcrypt.BCryptDestroyKey.restype = ctypes.c_long
-        bcrypt.BCryptCloseAlgorithmProvider.argtypes = [ctypes.c_void_p, wintypes.ULONG]
-        bcrypt.BCryptCloseAlgorithmProvider.restype = ctypes.c_long
-
-        algorithm = ctypes.c_void_p()
-        key = ctypes.c_void_p()
-        blob_buffer = ctypes.create_string_buffer(public_key_blob)
-        digest_buffer = ctypes.create_string_buffer(hashlib.sha256(message).digest())
-        signature_buffer = ctypes.create_string_buffer(signature)
-        padding = _BCRYPT_PSS_PADDING_INFO("SHA256", 32)
-        try:
-            status = bcrypt.BCryptOpenAlgorithmProvider(
-                ctypes.byref(algorithm), _BCRYPT_RSA_ALGORITHM, None, 0
-            )
-            if status != 0:
-                return False
-            status = bcrypt.BCryptImportKeyPair(
-                algorithm, None, _BCRYPT_RSA_PUBLIC_BLOB, ctypes.byref(key),
-                blob_buffer, len(public_key_blob), 0,
-            )
-            if status != 0:
-                return False
-            status = bcrypt.BCryptVerifySignature(
-                key, ctypes.byref(padding), digest_buffer, 32,
-                signature_buffer, len(signature), _BCRYPT_PAD_PSS,
-            )
-            return status == 0
-        except Exception:
-            return False
-        finally:
-            if key:
-                bcrypt.BCryptDestroyKey(key)
-            if algorithm:
-                bcrypt.BCryptCloseAlgorithmProvider(algorithm, 0)
 
 
 class WindowsHelloHumanAuthorizationProvider:
