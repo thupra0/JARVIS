@@ -814,3 +814,15 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+
+## 2027-01-02 — Windows Hello Python 3.15 and source review
+
+- [x] Add Python 3.15 to the existing Windows safety-core matrix (three repetitions per version) on a separate draft branch/PR #42.
+- [ ] Inspect all three Python 3.15 job results, including full-suite test counts, compileall, CNG sign/verify/tamper, Job Object/AppContainer probes and native SCM self-tests. Do not claim support until all required jobs pass.
+- [x] Perform bounded source review of the Windows Hello challenge provider, CNG RSA verifier, tests and integration documentation; record the result in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`.
+- [x] Clarify the unbounded synchronous broker-call risk: broker IPC must enforce its absolute deadline and Guardian must supervise/terminate an unresponsive broker. This is still an implementation/acceptance gate, not a completed fix.
+- [ ] Implement and adversarially test the interactive Windows Hello AppContainer broker, bounded IPC and process supervision.
+- [ ] Implement protected credential enrollment/storage and durable cross-process attempt limiting.
+- [ ] Complete trusted display/typed-phrase input, owner Windows 11 Hello hardware acceptance and independent human security review.
+- PR #41 and PR #42 remain draft/unmerged; do not merge either without owner approval.
