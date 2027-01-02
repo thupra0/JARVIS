@@ -1,3 +1,15 @@
+## 2027-01-02 — Process-level crash tests and exact enum validation
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md` and `DECISIONS.md` from the active feature branch before implementation.
+- Confirmed the Executor default registry is empty and the receipt contract explicitly says receipts are not authenticated or authoritative evidence. A real operation-specific evidence provider therefore cannot be responsibly implemented until a concrete operation and independent authoritative source are selected.
+- Added `tests/test_guardian_reconciliation_process_restart.py`: child process killed after durable action-start commit, followed by new controller reconstruction/reconciliation; and child process killed inside an uncommitted state-plus-audit transaction, followed by verification that SQLite restores the prior revision and no start row.
+- Added dedicated safety-core workflow execution for the process-crash test module.
+- Static review identified a defensive type-contract weakness: enum membership was checked without exact type validation. Hardened the evidence/authorization dataclasses and controller to require exact `ActionReconciliationOutcome` instances. Added two regressions using an object with adversarial equality.
+- Updated reconciliation design and review docs. Hosted CI is pending; no local test result is claimed.
+- No production service, native owner-machine test, elevation, protected action, key provisioning, main merge or ruleset change occurred.
+
+---
+
 ## 2027-01-02 — Process-level reconciliation crash tests
 
 - Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md` and `DECISIONS.md` from the active feature branch before further implementation. Confirmed the empty-by-default Executor registry and the requirement for operation-specific independent terminal evidence.
