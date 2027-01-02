@@ -899,6 +899,15 @@ class GuardianController:
                     return ControllerOperationResult(
                         False, "ACTION_STILL_IN_FLIGHT", self._snapshot_locked()
                     )
+                commit_now = time.monotonic()
+                if (
+                    evidence.expires_at_monotonic <= commit_now
+                    or authorization.expires_at_monotonic <= commit_now
+                ):
+                    return ControllerOperationResult(
+                        False, "RECONCILIATION_EVIDENCE_OR_AUTHORIZATION_EXPIRED",
+                        self._snapshot_locked(),
+                    )
                 audited = self._append_event_locked(
                     event_type=AuditEventType.ACTION_RECONCILED,
                     request_id=action.request_id,
