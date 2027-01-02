@@ -842,7 +842,7 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Add a recovery-only GuardianController reconciliation path requiring independent terminal evidence and Guardian-owned human authorization bound to runtime/revision/action/outcome/evidence.
 - [x] Recheck durable identity, controller snapshot and in-flight registry before atomic audit append; clear only the exact action after successful persistence.
 - [x] Keep OUTCOME_UNKNOWN, denied authorization, missing evidence, stale authorization and ambiguous identities unresolved.
-- [x] Add controller regression tests for success/failure, unknown evidence rejection, missing/mismatched evidence, denial, in-flight refusal, expiry, stale revision and ambiguous IDs.
+- [x] Add controller regression tests for success/failure, unknown evidence rejection, missing/mismatched/stale/expired evidence, denial, authorizer outage, in-flight refusal, stale authorization, concurrent calls and ambiguous IDs.
 - [x] Extend Windows safety-core CI matrix to Python 3.15.
 - [ ] Implement the production independent terminal-evidence provider for each individually reviewed operation. Never infer terminal state from Core/Executor self-report alone.
 - [ ] Implement the Guardian-controlled Windows Hello reconciliation authorizer, trusted display/input, durable rate limiting and protected Session 0-to-interactive IPC.
