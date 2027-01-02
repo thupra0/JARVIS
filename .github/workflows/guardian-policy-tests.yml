@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Include the owner's Python 3.15 target in the repeated Windows matrix.
+        # Include Python 3.15 and the controller reconciliation regressions in the repeated Windows matrix.
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         repetition: [1, 2, 3]
 
