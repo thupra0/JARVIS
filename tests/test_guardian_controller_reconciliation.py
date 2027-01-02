@@ -321,6 +321,36 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         )
         self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
 
+    def test_evidence_expiry_during_final_repository_check_blocks_commit(self):
+        snapshot = self.controller.snapshot()
+        self.provider.evidence = ActionReconciliationEvidence(
+            action=self.action,
+            outcome=ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+            evidence_id="final-check-proof",
+            reason_code="READ_ONLY_RESULT_VERIFIED",
+            captured_runtime_id=snapshot.runtime_id,
+            captured_revision=snapshot.revision,
+            expires_at_monotonic=time.monotonic() + 0.10,
+        )
+        original_reader = self.repository.unresolved_action_records
+        calls = 0
+
+        def delayed_final_read():
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                time.sleep(0.15)
+            return original_reader()
+
+        self.repository.unresolved_action_records = delayed_final_read
+        result = self.controller.reconcile_action(request_id=REQUEST_ID)
+        self.assertFalse(result.applied)
+        self.assertEqual(
+            result.reason_code,
+            "RECONCILIATION_EVIDENCE_OR_AUTHORIZATION_EXPIRED",
+        )
+        self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
+
     def test_authorizer_exception_is_unavailable_not_a_user_denial(self):
         def unavailable(snapshot, evidence):
             raise OSError("simulated authentication provider outage")
