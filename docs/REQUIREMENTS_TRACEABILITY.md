@@ -314,3 +314,7 @@ The authenticated multiplexer and both Windows IPC endpoints use a one-hour abso
 The schema-v4 work does not establish a production human-control path or independent terminal evidence. No protected action is enabled.
 
 | Reconciliation cannot overwrite a terminal lifecycle record or duplicate an approved disposition | guardian/sqlite_repository.py | test_terminal_lifecycle_event_prevents_later_reconciliation and test_duplicate_approved_disposition_is_rejected | Implemented in SQLite reference adapter; CI pending |
+
+### Final hosted verification — 2027-01-02
+
+The schema-v4 reconciliation audit implementation at code/test head 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41 passed safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865), **13/13 jobs** across Python 3.11–3.14 × 3 plus hosted inventory. Inspected full-suite logs report 999 tests for each Python version. Full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867) scanned 3,462 commits and found no leaks. Hosted CI does not close GuardianController integration, trusted UI, independent terminal evidence, production key/anchor or owner Windows 11 acceptance.
