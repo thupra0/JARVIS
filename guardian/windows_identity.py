@@ -2107,10 +2107,10 @@ def verify_named_pipe_client(
 
 
 
-# Windows Hello KeyCredential RSA-PSS verification via the Windows CNG provider.
+# Windows Hello KeyCredential RSA PKCS#1 v1.5 verification via Windows CNG.
 _BCRYPT_RSA_ALGORITHM = "RSA"
 _BCRYPT_RSA_PUBLIC_BLOB = "RSAPUBLICBLOB"
-_BCRYPT_PAD_PKCS1 = 0x00000008
+_BCRYPT_PAD_PKCS1 = 0x00000002
 _BCRYPT_RSA_PUBLIC_MAGIC = 0x31415352  # BCRYPT_RSAPUBLIC_MAGIC ("RSA1")
 _BCRYPT_RSA_BITS = 2048
 _BCRYPT_RSA_MODULUS_BYTES = _BCRYPT_RSA_BITS // 8
