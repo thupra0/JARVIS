@@ -313,7 +313,7 @@ The authenticated multiplexer and both Windows IPC endpoints use a one-hour abso
 
 The schema-v4 work does not establish a production human-control path or independent terminal evidence. No protected action is enabled.
 
-| Reconciliation cannot overwrite a terminal lifecycle record or duplicate an approved disposition | guardian/sqlite_repository.py | test_terminal_lifecycle_event_prevents_later_reconciliation and test_duplicate_approved_disposition_is_rejected | Implemented in SQLite reference adapter; CI pending |
+| Reconciliation cannot overwrite a terminal lifecycle record or duplicate an approved disposition | guardian/sqlite_repository.py | test_terminal_lifecycle_event_prevents_later_reconciliation and test_duplicate_approved_disposition_is_rejected | Implemented in SQLite reference adapter; final hosted CI passed |
 
 ### Final hosted verification — 2027-01-02
 
