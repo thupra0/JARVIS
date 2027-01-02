@@ -1,3 +1,4 @@
+import shutil
 import sqlite3
 import tempfile
 import unittest
@@ -336,7 +337,6 @@ class DurableReconciliationAuditTests(unittest.TestCase):
             ("reconciliation_outcome", "OBSERVED_SUCCEEDED"),
         ):
             copy = Path(temp.name) / f"tampered-{column}.sqlite"
-            import shutil
             shutil.copy2(database, copy)
             connection = sqlite3.connect(copy)
             try:
