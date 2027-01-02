@@ -317,7 +317,7 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         self.assertFalse(result.applied)
         self.assertEqual(
             result.reason_code,
-            "RECONCILIATION_EVIDENCE_OR_AUTHORIZATION_EXPIRED",
+            "INDEPENDENT_TERMINAL_EVIDENCE_EXPIRED",
         )
         self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
 
