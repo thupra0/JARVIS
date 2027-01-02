@@ -4,7 +4,7 @@
 - Added a FREEZE/start-boundary race test: when FREEZE wins after the durable start-request audit but before the registry STARTED boundary, the ambiguous action remains in both administrative pending and operational-blocker views.
 - The same-user threat model requires independent Guardian-collected process/descendant termination evidence; an Executor lifecycle report is insufficient.
 - Design clarification added to `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`.
-- Draft PR #40 is stacked on PR #39. Full-history Gitleaks run [53253669589](https://github.com/thupra0/JARVIS/actions/runs/53253669589) passed with 3,343 commits scanned and no leaks. Safety-core CI remains pending/not yet triggered; no local tests were run.
+- Draft PR #40 is stacked on PR #39. Safety-core run [53253866979](https://github.com/thupra0/JARVIS/actions/runs/53253866979) passed 13/13 Windows jobs; inspected Python 3.13 and 3.14 logs each report 1,004 full-suite tests and both new regressions passed. Full-history Gitleaks [53253866998](https://github.com/thupra0/JARVIS/actions/runs/53253866998) passed with 3,351 commits scanned and no leaks. No local or owner-machine tests were run.
 - This is test/documentation-only. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
 ## 2027-01-01 — GuardianController-owned durable reconciliation integration
