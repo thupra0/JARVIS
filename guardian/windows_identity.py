@@ -2147,12 +2147,18 @@ def validate_windows_hello_rsa_public_blob(public_key_blob: bytes) -> None:
 class WindowsCngRsaPssSha256Verifier:
     """Verify Windows Hello KeyCredential RSA-PSS/SHA-256 signatures with CNG."""
 
+    def __init__(self) -> None:
+        self.last_error_code: str | None = None
+
     def verify(self, public_key_blob: bytes, message: bytes, signature: bytes) -> bool:
+        self.last_error_code = None
         if os.name != "nt":
             raise WindowsPeerIdentityError("WINDOWS_CNG_UNAVAILABLE")
         if type(message) is not bytes or not message:
+            self.last_error_code = "INVALID_MESSAGE"
             return False
         if type(signature) is not bytes or len(signature) != _BCRYPT_RSA_MODULUS_BYTES:
+            self.last_error_code = "INVALID_SIGNATURE_LENGTH"
             return False
         try:
             validate_windows_hello_rsa_public_blob(public_key_blob)
@@ -2188,22 +2194,31 @@ class WindowsCngRsaPssSha256Verifier:
                     ctypes.byref(algorithm), _BCRYPT_RSA_ALGORITHM, None, 0
                 )
                 if status != 0:
+                    self.last_error_code = f"OPEN_ALGORITHM_FAILED_0x{status & 0xffffffff:08x}"
                     return False
                 status = bcrypt.BCryptImportKeyPair(
                     algorithm, None, _BCRYPT_RSA_PUBLIC_BLOB, ctypes.byref(key),
                     blob_buffer, len(public_key_blob), 0,
                 )
                 if status != 0:
+                    self.last_error_code = f"IMPORT_PUBLIC_KEY_FAILED_0x{status & 0xffffffff:08x}"
                     return False
                 status = bcrypt.BCryptVerifySignature(
                     key, ctypes.byref(padding), digest_buffer, 32,
                     signature_buffer, len(signature), _BCRYPT_PAD_PSS,
                 )
-                return status == 0
+                if status != 0:
+                    self.last_error_code = f"SIGNATURE_REJECTED_0x{status & 0xffffffff:08x}"
+                    return False
+                return True
             finally:
                 if key:
                     bcrypt.BCryptDestroyKey(key)
                 if algorithm:
                     bcrypt.BCryptCloseAlgorithmProvider(algorithm, 0)
-        except Exception:
+        except ValueError:
+            self.last_error_code = "INVALID_PUBLIC_KEY_BLOB"
+            return False
+        except Exception as exc:
+            self.last_error_code = f"CNG_FAILURE_{type(exc).__name__}"
             return False
