@@ -669,3 +669,10 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Follow-up review found a second important gap: the Guardian verifier cannot prove that the person typed `DISENGAGE JARVIS`. The phrase is embedded in the signed challenge and passed to the broker as an instruction, but the signature only proves Windows Hello key use/user verification. A broker that ignores the phrase can still return a valid signature.
 - Recorded finding F-02 in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`, expanded `docs/WINDOWS_HELLO_BROKER_DESIGN.md`, and clarified the broker port contract in `guardian/windows_hello.py`. A defensible trusted display/input path is required; otherwise the typed phrase cannot be represented as a security factor and DISENGAGE must remain unavailable pending a different owner-approved mechanism.
 - This is not fixed by adding the phrase string to the challenge. It is a trust-boundary and UI acceptance problem. No protected DISENGAGE path is enabled.
+
+
+### Final Windows Hello review-head verification — 2027-01-02
+
+- Latest safety-core run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149) passed **16/16 jobs** after the F-02 broker-contract documentation change. All three Python 3.15 jobs ran CPython **3.15.3** and passed **1,005 tests each**, compileall, the real Windows CNG PKCS#1 v1.5/SHA-256 signature/tamper test, Job Object harnesses, AppContainer probes and native SCM host self-tests.
+- Latest full-history Gitleaks run [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100) passed: **3,433 commits scanned, no leaks found**.
+- This is hosted Windows CI only. It does not test the owner's Windows 11 Hello UI/device, credential enrollment, broker, typed phrase, protected storage or same-user UI attacks.
