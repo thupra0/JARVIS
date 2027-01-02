@@ -19,7 +19,7 @@ from typing import Protocol
 from guardian.contracts import AuthorizationDecision, GuardianSnapshot
 from guardian.state import GuardianState
 from guardian.windows_identity import (
-    WindowsCngRsaPssSha256Verifier,
+    WindowsCngRsaPkcs1Sha256Verifier,
     validate_windows_hello_rsa_public_blob,
 )
 
@@ -257,7 +257,7 @@ class WindowsHelloHumanAuthorizationProvider:
         self._credential_store = credential_store
         self._assertion_broker = assertion_broker
         self._attempt_guard = attempt_guard
-        self._signature_verifier = signature_verifier or WindowsCngRsaPssSha256Verifier()
+        self._signature_verifier = signature_verifier or WindowsCngRsaPkcs1Sha256Verifier()
         self._clock_ns = clock_ns
         self._random_bytes = random_bytes
         self._challenge_store = challenge_store or BoundedWindowsHelloChallengeStore(
