@@ -646,6 +646,8 @@ class SQLiteGuardianRepository(GuardianRepository):
                         or row["canonical_action_digest"] is None
                     ):
                         raise ValueError("durable action start is missing its identity")
+                    if key in unresolved:
+                        raise ValueError("duplicate unresolved action identity in durable history")
                     unresolved[key] = UnresolvedActionRecord(
                         runtime_id=row["runtime_id"],
                         request_id=request_id,
