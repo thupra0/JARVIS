@@ -105,6 +105,21 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
         self.assertIn("GUARDIAN_SERVICE_ACCOUNT_MISMATCH", result.blockers)
         self.assertIn("GUARDIAN_SERVICE_SID_INVALID", result.blockers)
 
+    def test_custom_equality_object_cannot_impersonate_read_only_mode(self):
+        class EqualToReadOnly:
+            def __eq__(self, other):
+                return other == "read_only"
+
+        with self.assertRaisesRegex(TypeError, "collection_mode must be str"):
+            _inventory(collection_mode=EqualToReadOnly())
+
+    def test_service_sid_subauthority_must_fit_windows_sid_range(self):
+        inventory = _inventory(
+            service_sid="S-1-5-80-4294967296-2-3-4-5"
+        )
+        result = evaluate_storage_capability_inventory(inventory)
+        self.assertIn("GUARDIAN_SERVICE_SID_INVALID", result.blockers)
+
     def test_reported_mutating_operation_blocks_inventory(self):
         result = evaluate_storage_capability_inventory(
             _inventory(mutating_operations_performed=True)
