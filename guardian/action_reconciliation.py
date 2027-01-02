@@ -8,15 +8,12 @@ from enum import Enum
 import hashlib, json, re, threading
 from typing import Protocol
 
+from guardian.contracts import ActionReconciliationOutcome as ActionOutcome
+
 _ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _OP = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
 _REASON = re.compile(r"^[A-Z][A-Z0-9_.:-]{0,127}$")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
-
-class ActionOutcome(Enum):
-    OBSERVED_SUCCEEDED = "OBSERVED_SUCCEEDED"
-    OBSERVED_FAILED = "OBSERVED_FAILED"
-    OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN"
 
 class AuthorizationDecision(Enum):
     APPROVED = "APPROVED"
