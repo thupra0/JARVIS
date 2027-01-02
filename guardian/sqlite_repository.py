@@ -440,8 +440,6 @@ class SQLiteGuardianRepository(GuardianRepository):
               AND request_id = ?
               AND operation_id = ?
               AND action_epoch = ?
-              AND runtime_id = ?
-              AND canonical_action_digest = ?
             LIMIT 1
             """,
             (
@@ -450,8 +448,6 @@ class SQLiteGuardianRepository(GuardianRepository):
                 event.request_id,
                 event.operation_id,
                 event.action_epoch,
-                event.runtime_id,
-                event.canonical_action_digest,
             ),
         ).fetchone()
         if terminal is not None:
@@ -700,7 +696,9 @@ class SQLiteGuardianRepository(GuardianRepository):
                     AuditEventType.ACTION_COMPLETED.value,
                     AuditEventType.ACTION_ABORTED.value,
                 ):
-                    unresolved.pop(key, None)
+                    prior = unresolved.get(key)
+                    if prior is not None and prior.operation_id == row["operation_id"]:
+                        unresolved.pop(key, None)
                 elif (
                     event_type == AuditEventType.ACTION_RECONCILED.value
                     and row["reconciliation_outcome"] in (
@@ -721,14 +719,14 @@ class SQLiteGuardianRepository(GuardianRepository):
             self._verify_integrity(connection, self._read_state_record(connection))
             rows = connection.execute(
                 """
-                SELECT event_type, epoch, request_id, action_epoch,
+                SELECT event_type, epoch, request_id, operation_id, action_epoch,
                        reconciliation_outcome
                 FROM guardian_audit
                 WHERE request_id IS NOT NULL
                 ORDER BY sequence ASC
                 """
             )
-            unresolved: set[tuple[int, str]] = set()
+            unresolved: dict[tuple[int, str], str | None] = {}
             for row in rows:
                 event_type = row["event_type"]
                 request_id = row["request_id"]
@@ -739,22 +737,25 @@ class SQLiteGuardianRepository(GuardianRepository):
                 )
                 key = (epoch, request_id)
                 if event_type == AuditEventType.ACTION_START_REQUESTED.value:
-                    unresolved.add(key)
+                    unresolved[key] = row["operation_id"]
                     if len(unresolved) > 4096:
                         raise ValueError("Guardian unresolved-action history exceeds its safety limit")
                 elif event_type in (
                     AuditEventType.ACTION_COMPLETED.value,
                     AuditEventType.ACTION_ABORTED.value,
                 ):
-                    unresolved.discard(key)
+                    if key in unresolved and unresolved[key] == row["operation_id"]:
+                        unresolved.pop(key, None)
                 elif (
                     event_type == AuditEventType.ACTION_RECONCILED.value
                     and row["reconciliation_outcome"] in (
                         ActionReconciliationOutcome.OBSERVED_SUCCEEDED.value,
                         ActionReconciliationOutcome.OBSERVED_FAILED.value,
                     )
+                    and key in unresolved
+                    and unresolved[key] == row["operation_id"]
                 ):
-                    unresolved.discard(key)
+                    unresolved.pop(key, None)
             return frozenset(f"{epoch}:{request_id}" for epoch, request_id in unresolved)
         finally:
             connection.close()
