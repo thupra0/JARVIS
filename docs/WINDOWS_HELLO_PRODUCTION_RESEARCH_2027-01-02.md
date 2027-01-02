@@ -117,3 +117,43 @@ This work does not authorize service installation, elevation, package registrati
 7. Microsoft, [CreateNamedPipeW](https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-createnamedpipew) — AppContainer named-pipe restriction.
 8. Repository, `docs/GUARDIAN_HUMAN_CONTROL_CHANNEL_DESIGN.md` — untrusted interactive helper and trusted UI gap.
 9. Repository, `docs/EXECUTOR_INTERACTIVE_SESSION_LAUNCHER_OPTIONS.md` — restricted service/session-launch constraints.
+
+
+---
+
+## Research addendum — 2027-01-02: RPC is the leading broker IPC candidate
+
+The earlier F-03 wording was deliberately conservative. A second pass through Microsoft's UWP IPC documentation found an explicitly supported alternative:
+
+- Microsoft states that a packaged application can connect to a Win32 RPC endpoint when its capabilities match the endpoint ACL.
+- Microsoft further documents ACLing an RPC endpoint to a specific packaged application by deriving its AppContainer SID from its package family name with `DeriveAppContainerSidFromAppContainerName`.
+- Microsoft's CustomCapability sample demonstrates an AppContainer client establishing an RPC connection to an NT service. That sample uses a custom capability SID, which has signing/provisioning overhead and is not automatically appropriate for JARVIS.
+- The UWP IPC documentation separately states that named pipes can be shared across packages when the named-object sharing/ACL rules are followed. This qualifies the earlier statement that cross-package named pipes are categorically unavailable. The Win32 `CreateNamedPipeW` AppContainer caveat and the UWP cross-package sharing guidance need to be reconciled on the exact Windows 11 build; named pipes remain unproven for this exact service topology.
+
+**Leading candidate for a non-installing prototype:** a single-purpose local RPC interface over `ncalrpc`, hosted by the restricted Guardian service and called by the interactive packaged AppContainer broker. The broker is the RPC client; it initiates typed requests to Guardian, receives a Guardian-generated challenge, calls Windows Hello locally, then submits the opaque assertion. Guardian never trusts a broker-supplied approval flag and independently verifies the assertion.
+
+Required RPC security design:
+1. Register only the dedicated JARVIS human-control interface; use a package-SID-specific interface security descriptor so the default RPC ACL does not accidentally deny the AppContainer or broaden access to all users.
+2. Add an RPC security callback. Microsoft recommends callback-based interface security; do not rely on `RpcServerUseProtseqEp` endpoint security descriptors alone.
+3. The callback must require the `ncalrpc` protocol sequence and inspect the impersonated caller token using OS APIs: exact AppContainer status, expected package SID, expected user SID and expected interactive session. Caller-provided identity fields are never authoritative.
+4. Use secure-only interface registration and strict, bounded IDL types. The `ncalrpc` transport uses packet privacy, but this does not replace caller authorization.
+5. Do not host unrelated RPC interfaces/protocol sequences in the same process. Microsoft warns that interfaces registered in a process can be reachable through other endpoints in that process; the callback must verify the actual transport.
+6. RPC calls must be bounded at the manager-method level. Reject oversized/invalid requests, serialize state changes through GuardianController, enforce a request deadline, and do not let a blocked UI call hold Guardian's global authorization lock.
+7. AppContainer package SID is a process identity boundary, not proof that the user saw the correct text. F-02 remains open.
+
+**Launch implication:** the service does not need to create the interactive process. The packaged broker can be started by the user in the interactive session (or a later owner-approved package startup mechanism) and initiate RPC to the service. If it is absent, locked, disconnected or fails RPC, Guardian denies authentication and remains FROZEN. No Task Scheduler launcher or LocalSystem token acquisition is needed for this request/response direction. The package must be explicitly AppContainer, and the service must authenticate its actual RPC caller token.
+
+**Status:** leading candidate only. No RPC server/client, package, service install or native acceptance has been implemented. A small Windows test must prove that a real packaged AppContainer client can call the restricted service RPC interface on Windows 11 and that same-user unpackaged and different-package callers are denied. Then test lock/logoff/session switch, flooding, spoofed endpoint, malformed RPC inputs, service restart and deadline/cancellation.
+
+### Updated F-03
+
+The proposed named-pipe cross-boundary path is not yet accepted because the documentation describes both same-package restrictions and cross-package sharing rules. This is an unresolved compatibility/security proof requirement, not a claim that all AppContainer-to-Win32 named-pipe communication is impossible. RPC over `ncalrpc` now has the clearest documented AppContainer-to-NT-service precedent and is the leading prototype candidate.
+
+### Additional Microsoft sources
+
+10. Microsoft, [UWP IPC — RPC and named-pipe sharing](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication).
+11. Microsoft, [Custom Capability sample — RPC to an NT service](https://learn.microsoft.com/en-us/samples/microsoft/windows-universal-samples/customcapability/).
+12. Microsoft, [RpcServerRegisterIf3](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-rpcserverregisterif3) — interface security descriptor, callback and bounded RPC-size contract.
+13. Microsoft, [Writing a Secure RPC Client or Server](https://learn.microsoft.com/en-us/windows/win32/rpc/writing-a-secure-rpc-client-or-server) — ncalrpc threat model and RPC security guidance.
+14. Microsoft, [RpcServerUseProtseqEp](https://learn.microsoft.com/en-us/windows/win32/api/rpcdce/nf-rpcdce-rpcserveruseprotseqep) — endpoint descriptor caveat.
+15. Microsoft, [WTSQueryUserToken](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtsqueryusertoken) — LocalSystem and SeTcb requirement for direct session-token acquisition.
