@@ -4,7 +4,7 @@
 - Added the process-crash module as a dedicated step in the repeated Windows safety-core workflow.
 - Hardened `ActionReconciliationEvidence`, `ActionReconciliationAuthorization` and the controller to require exact `ActionReconciliationOutcome` enum instances. Added two adversarial-equality regression tests, bringing the controller reconciliation suite to 19 cases.
 - The default Executor operation registry remains intentionally empty. No production operation-specific evidence provider can be wired until an operation has an owner-reviewed spec and authoritative independent evidence source. Executor receipts remain untrusted self-report.
-- Hosted CI for the new crash and enum regressions is pending. No local test result is claimed.
+- Final hosted safety-core run [53302946670](https://github.com/thupra0/JARVIS/actions/runs/53302946670) passed **16/16 jobs**: Python 3.11–3.15 × three repetitions plus hosted Windows inventory. Every matrix job passed the full **1,023-test** suite and compileall; the cross-process crash tests passed in all 15 matrix jobs, and Windows Job Object/AppContainer/SCM probes passed. Full-history Gitleaks [53302946706](https://github.com/thupra0/JARVIS/actions/runs/53302946706) scanned **3,567 commits** and found no leaks. Hosted Windows CI only; no local Python 3.15 or owner Windows 11 acceptance is claimed.
 - These are reference SQLite transaction/restart tests, not production storage integrity, anti-rollback, key custody or Windows ACL evidence. No service installation, native test stage, elevation, machine configuration, protected action, key provisioning, ERP access or main merge occurred. Guardian remains NOT PRODUCTION-READY.
 
 ---
