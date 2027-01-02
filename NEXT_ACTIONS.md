@@ -814,3 +814,15 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+
+### Durable reconciliation audit substrate — 2027-01-02
+
+- [x] Add typed reconciliation audit outcomes and authorization-denial events to Guardian contracts.
+- [x] Upgrade SQLite schema to v4 with nullable reconciliation metadata and a v3 migration that preserves historical rows.
+- [x] Bind reconciliation audit appends to an exact durable action-start identity and reject duplicate approved dispositions.
+- [x] Include reconciliation metadata in the authenticated audit-chain HMAC and fail integrity verification on tampering.
+- [x] Preserve OUTCOME_UNKNOWN as an operational recovery blocker; denial never clears pending actions.
+- [ ] Wire the trusted reconciliation authorizer into GuardianController with a revision-bound challenge, append-only denial/approval audit and atomic controller unresolved-set refresh.
+- [ ] Add crash/restart/concurrency tests for controller-integrated durable reconciliation and independent evidence handling.
+- [ ] Keep unknown outcomes blocked until independent operation-specific terminal evidence is verified; human approval alone is not evidence that side effects ceased.
