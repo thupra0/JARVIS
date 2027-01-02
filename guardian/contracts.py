@@ -293,6 +293,9 @@ class ActionReconciliationEvidence:
     outcome: ActionReconciliationOutcome
     evidence_id: str
     reason_code: str
+    captured_runtime_id: str
+    captured_revision: int
+    expires_at_monotonic: float
 
     def __post_init__(self) -> None:
         if type(self.action) is not UnresolvedActionRecord:
@@ -306,6 +309,12 @@ class ActionReconciliationEvidence:
             raise ValueError("evidence_id must be a safe opaque identifier")
         if type(self.reason_code) is not str or not _REASON_CODE_RE.fullmatch(self.reason_code):
             raise ValueError("reason_code must be a safe uppercase code")
+        if type(self.captured_runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.captured_runtime_id):
+            raise ValueError("captured_runtime_id must be a safe identifier")
+        if type(self.captured_revision) is not int or not 0 <= self.captured_revision <= _MAX_EPOCH:
+            raise ValueError("captured_revision must be a non-negative signed 64-bit integer")
+        if type(self.expires_at_monotonic) not in (int, float) or not math.isfinite(self.expires_at_monotonic):
+            raise ValueError("expires_at_monotonic must be finite")
 
 
 @dataclass(frozen=True, slots=True)
