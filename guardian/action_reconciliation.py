@@ -203,9 +203,16 @@ class ReferenceActionReconciliationJournal:
             elif event.event_type is JournalEventType.ACTION_RECONCILED and any(
                 prior.event_type is JournalEventType.ACTION_RECONCILED
                 and prior.action.key == event.action.key
+                and (
+                    prior.outcome in (
+                        ActionOutcome.OBSERVED_SUCCEEDED,
+                        ActionOutcome.OBSERVED_FAILED,
+                    )
+                    or event.outcome is ActionOutcome.OUTCOME_UNKNOWN
+                )
                 for prior in self._events
             ):
-                raise RuntimeError("action already has a reconciliation disposition")
+                raise RuntimeError("action already has a matching reconciliation disposition")
             self._events.append(event)
             self._revision += 1
             return self._revision
@@ -235,6 +242,13 @@ class GuardianActionReconciler:
             if any(
                 event.event_type is JournalEventType.ACTION_RECONCILED
                 and event.action.key == action_key
+                and (
+                    event.outcome in (
+                        ActionOutcome.OBSERVED_SUCCEEDED,
+                        ActionOutcome.OBSERVED_FAILED,
+                    )
+                    or outcome is ActionOutcome.OUTCOME_UNKNOWN
+                )
                 for event in snap.events
             ):
                 return ReconciliationResult(ReconciliationResultCode.ALREADY_DISPOSITIONED, action_key, snap.revision)
