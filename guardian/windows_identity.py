@@ -2110,14 +2110,14 @@ def verify_named_pipe_client(
 # Windows Hello KeyCredential RSA-PSS verification via the Windows CNG provider.
 _BCRYPT_RSA_ALGORITHM = "RSA"
 _BCRYPT_RSA_PUBLIC_BLOB = "RSAPUBLICBLOB"
-_BCRYPT_PAD_PSS = 0x00000008
+_BCRYPT_PAD_PKCS1 = 0x00000008
 _BCRYPT_RSA_PUBLIC_MAGIC = 0x31415352  # BCRYPT_RSAPUBLIC_MAGIC ("RSA1")
 _BCRYPT_RSA_BITS = 2048
 _BCRYPT_RSA_MODULUS_BYTES = _BCRYPT_RSA_BITS // 8
 
 
-class _BCRYPT_PSS_PADDING_INFO(ctypes.Structure):
-    _fields_ = [("pszAlgId", wintypes.LPCWSTR), ("cbSalt", wintypes.ULONG)]
+class _BCRYPT_PKCS1_PADDING_INFO(ctypes.Structure):
+    _fields_ = [("pszAlgId", wintypes.LPCWSTR)]
 
 
 def validate_windows_hello_rsa_public_blob(public_key_blob: bytes) -> None:
@@ -2144,8 +2144,8 @@ def validate_windows_hello_rsa_public_blob(public_key_blob: bytes) -> None:
         raise ValueError("RSA modulus must be a full-width odd 2048-bit value")
 
 
-class WindowsCngRsaPssSha256Verifier:
-    """Verify Windows Hello KeyCredential RSA-PSS/SHA-256 signatures with CNG."""
+class WindowsCngRsaPkcs1Sha256Verifier:
+    """Verify Windows Hello KeyCredential RSA PKCS#1 v1.5/SHA-256 signatures with CNG."""
 
     def __init__(self) -> None:
         self.last_error_code: str | None = None
@@ -2188,7 +2188,7 @@ class WindowsCngRsaPssSha256Verifier:
             blob_buffer = ctypes.create_string_buffer(public_key_blob)
             digest_buffer = ctypes.create_string_buffer(hashlib.sha256(message).digest())
             signature_buffer = ctypes.create_string_buffer(signature)
-            padding = _BCRYPT_PSS_PADDING_INFO("SHA256", 32)
+            padding = _BCRYPT_PKCS1_PADDING_INFO("SHA256")
             try:
                 status = bcrypt.BCryptOpenAlgorithmProvider(
                     ctypes.byref(algorithm), _BCRYPT_RSA_ALGORITHM, None, 0
@@ -2205,7 +2205,7 @@ class WindowsCngRsaPssSha256Verifier:
                     return False
                 status = bcrypt.BCryptVerifySignature(
                     key, ctypes.byref(padding), digest_buffer, 32,
-                    signature_buffer, len(signature), _BCRYPT_PAD_PSS,
+                    signature_buffer, len(signature), _BCRYPT_PAD_PKCS1,
                 )
                 if status != 0:
                     self.last_error_code = f"SIGNATURE_REJECTED_0x{status & 0xffffffff:08x}"
