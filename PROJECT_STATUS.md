@@ -645,3 +645,11 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - This is not full reconciliation integration: GuardianController still has no reconciliation API or trusted authorizer injection; no independent operation-specific evidence is produced. Production key custody, anti-rollback and Windows ACLs remain unresolved. CI is pending.
 
 - Additional hardening: action-start events require action_epoch to match their own event epoch; reconciliation is rejected after an ACTION_COMPLETED/ACTION_ABORTED record or any prior approved reconciliation disposition. Added a regression for terminal-lifecycle rejection.
+
+
+### Durable reconciliation storage CI — final verification 2027-01-02
+
+- Final code/test head: 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41.
+- Safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865): **13/13 jobs passed** across Python 3.11–3.14 × 3 plus hosted inventory. Inspected one full-suite log per Python version; each reports **999 tests passed**. Compileall, Job Object, AppContainer and native SCM/pipe probes all passed in the matrix.
+- Full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867): **3,462 commits scanned, no leaks found**.
+- These are hosted Windows Server CI results, not owner Windows 11 acceptance. GuardianController integration, trusted human authorizer, independent terminal evidence, production key/anchor and service acceptance remain open.
