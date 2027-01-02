@@ -798,12 +798,20 @@ class GuardianController:
                 return ControllerOperationResult(
                     False, "INDEPENDENT_TERMINAL_EVIDENCE_UNAVAILABLE", self.snapshot()
                 )
-            if evidence.action != action or evidence.outcome not in (
-                ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
-                ActionReconciliationOutcome.OBSERVED_FAILED,
+            evidence_now = time.monotonic()
+            if (
+                evidence.action != action
+                or evidence.outcome not in (
+                    ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+                    ActionReconciliationOutcome.OBSERVED_FAILED,
+                )
+                or evidence.captured_runtime_id != snapshot.runtime_id
+                or evidence.captured_revision != snapshot.revision
+                or evidence.expires_at_monotonic <= evidence_now
+                or evidence.expires_at_monotonic > evidence_now + 60.0
             ):
                 return ControllerOperationResult(
-                    False, "INDEPENDENT_TERMINAL_EVIDENCE_INVALID", self.snapshot()
+                    False, "INDEPENDENT_TERMINAL_EVIDENCE_INVALID_OR_STALE", self.snapshot()
                 )
 
             try:
