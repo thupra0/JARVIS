@@ -68,6 +68,7 @@ class GuardianStorageCapabilityInventory:
     cng_provider_name: str
     tpm_specification: str
     cng_hardware_backed: CapabilityObservation
+    cng_persistent_machine_key_supported: CapabilityObservation
     cng_private_key_non_exportable: CapabilityObservation
     cng_key_security_descriptors_supported: CapabilityObservation
     cng_service_sid_key_acl_verified: CapabilityObservation
@@ -75,7 +76,7 @@ class GuardianStorageCapabilityInventory:
     tpm_nv_counter_supported: CapabilityObservation
     tpm_nv_no_da_supported: CapabilityObservation
     tpm_nv_non_orderly_semantics_verified: CapabilityObservation
-    tpm_nv_per_index_authorization_verified: CapabilityObservation
+    tpm_nv_random_256_bit_per_index_authorization_verified: CapabilityObservation
     tpm_nv_read_increment_readback_verified: CapabilityObservation
     tpm_nv_service_identity_access_verified: CapabilityObservation
     tpm_nv_same_user_unauthorized_increment_denied: CapabilityObservation
@@ -125,6 +126,7 @@ class StorageCapabilityAssessment:
 REQUIRED_CAPABILITY_OBSERVATIONS = (
     "read_only_collection_procedure_verified",
     "cng_hardware_backed",
+    "cng_persistent_machine_key_supported",
     "cng_private_key_non_exportable",
     "cng_key_security_descriptors_supported",
     "cng_service_sid_key_acl_verified",
@@ -132,7 +134,7 @@ REQUIRED_CAPABILITY_OBSERVATIONS = (
     "tpm_nv_counter_supported",
     "tpm_nv_no_da_supported",
     "tpm_nv_non_orderly_semantics_verified",
-    "tpm_nv_per_index_authorization_verified",
+    "tpm_nv_random_256_bit_per_index_authorization_verified",
     "tpm_nv_read_increment_readback_verified",
     "tpm_nv_service_identity_access_verified",
     "tpm_nv_same_user_unauthorized_increment_denied",
