@@ -77,6 +77,7 @@ class GuardianStorageCapabilityInventory:
     tpm_nv_same_user_unauthorized_increment_denied: CapabilityObservation
     tpm_nv_endurance_reviewed: CapabilityObservation
     tbs_transport_and_tpm_response_checked: CapabilityObservation
+    read_only_collection_procedure_verified: CapabilityObservation
 
     def __post_init__(self) -> None:
         if type(self.inventory_id) is not str or not self.inventory_id or len(self.inventory_id) > 128:
@@ -118,6 +119,7 @@ class StorageCapabilityAssessment:
 
 
 _OBSERVATION_FIELDS = (
+    "read_only_collection_procedure_verified",
     "cng_hardware_backed",
     "cng_private_key_non_exportable",
     "cng_key_security_descriptors_supported",
