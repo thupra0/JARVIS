@@ -664,3 +664,11 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - Added docs/GUARDIAN_CONTROLLER_RECONCILIATION.md and updated architecture/traceability/continuity docs.
 - Expanded hosted Windows safety-core matrix to Python 3.15 (five versions × three repetitions). CI has not yet completed for this head.
 - This is controller wiring plus typed seams, not a production trusted UI or evidence source. No Windows Hello reconciliation authorizer, independent per-operation evidence provider, production authenticated storage/anchor or service/Session 0 deployment is supplied. Guardian remains NOT PRODUCTION-READY; no protected action is enabled.
+
+
+### Focused controller reconciliation source review — 2027-01-02
+
+- Static review target: branch chatgpt/guardian-durable-reconciliation-2027-01-02 at source head 84b10f8f4f28a4991fef1f2974940cb17d3781384b01da6b659f17bb62ac53e8.
+- Inspected Guardian controller, contracts, SQLite/authenticated SQLite, the existing in-memory reconciliation reference, new controller/storage tests and CI workflow.
+- No direct authorization bypass was identified in the bounded reference controller path. Review details and production blockers are in docs/GUARDIAN_CONTROLLER_RECONCILIATION_REVIEW_2027-01-02.md.
+- This is not an independent human security review. Production evidence/authentication providers, trusted display/input, anti-rollback/key custody, installed service/Session 0 acceptance and owner Windows 11 same-user attacker tests remain open.
