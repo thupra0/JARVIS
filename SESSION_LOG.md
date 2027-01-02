@@ -1393,3 +1393,11 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Reviewed `guardian/windows_hello.py`, the CNG RSA verifier/public-key validation section of `guardian/windows_identity.py`, `tests/test_guardian_windows_hello.py`, `docs/WINDOWS_HELLO_AUTHENTICATION.md`, the safety-core workflow and the required governance documents.
 - No verifier-level authorization bypass was identified in this bounded review. Found availability gap F-01: the provider synchronously calls the broker and holds a process-wide lock; it rejects late assertions but cannot enforce a timeout if the broker hangs. Updated the broker protocol docstring to require deadline enforcement and process supervision; recorded details and residual gates in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`.
 - No local tests were run. No service install, elevation, key/credential provisioning, machine-security change, protected action, main merge, history rewrite or branch deletion occurred. PR #41 and PR #42 remain drafts; `main` and `work` remain untouched.
+
+
+### Windows Hello broker design research — 2027-01-02
+
+- Researched Microsoft's current Windows Hello, MSIX AppContainer and app-capability documentation. Confirmed the signing API sequence, raw challenge signature contract (RSA PKCS#1 v1.5/SHA-256), ASN.1 public-key export and CNG conversion requirement.
+- Confirmed package identity alone is insufficient: WinUI 3 MSIX defaults to full trust/medium IL unless explicitly configured for AppContainer; UWP is AppContainer by default. Added explicit runtime token/package identity and no-`runFullTrust` requirements.
+- Reviewed the Microsoft support thread on KeyCredential scope. Its follow-up says the full-trust test process was not actually in AppContainer, while the true AppContainer credential isolation behavior still needs direct independent validation. Added cross-process KeyCredential acceptance tests and trusted UI spoofing requirements to `docs/WINDOWS_HELLO_BROKER_DESIGN.md`.
+- No broker implementation, package registration, credential enrollment or owner-machine changes were made. A true AppContainer is necessary but not sufficient to prove trusted display/typed phrase against the accepted same-user malware threat model.
