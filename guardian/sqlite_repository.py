@@ -401,6 +401,57 @@ class SQLiteGuardianRepository(GuardianRepository):
         finally:
             connection.close()
 
+    @staticmethod
+    def _validate_reconciliation_event(
+        connection: sqlite3.Connection, event: AuditEvent
+    ) -> None:
+        if event.event_type not in (
+            AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+            AuditEventType.ACTION_RECONCILED,
+        ):
+            return
+        started = connection.execute(
+            """
+            SELECT 1 FROM guardian_audit
+            WHERE event_type = ?
+              AND request_id = ?
+              AND operation_id = ?
+              AND action_epoch = ?
+              AND runtime_id = ?
+              AND canonical_action_digest = ?
+            LIMIT 1
+            """,
+            (
+                AuditEventType.ACTION_START_REQUESTED.value,
+                event.request_id,
+                event.operation_id,
+                event.action_epoch,
+                event.runtime_id,
+                event.canonical_action_digest,
+            ),
+        ).fetchone()
+        if started is None:
+            raise ValueError("reconciliation does not match an exact durable action start")
+        if event.event_type is AuditEventType.ACTION_RECONCILED:
+            prior = connection.execute(
+                """
+                SELECT 1 FROM guardian_audit
+                WHERE event_type = ?
+                  AND request_id = ?
+                  AND action_epoch = ?
+                  AND runtime_id = ?
+                LIMIT 1
+                """,
+                (
+                    AuditEventType.ACTION_RECONCILED.value,
+                    event.request_id,
+                    event.action_epoch,
+                    event.runtime_id,
+                ),
+            ).fetchone()
+            if prior is not None:
+                raise RuntimeError("action already has a durable reconciliation disposition")
+
     def commit(
         self,
         *,
@@ -448,6 +499,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                     schema_version=row["schema_version"],
                 )
                 self._verify_integrity(connection, current_record)
+                self._validate_reconciliation_event(connection, event)
                 runtime_changed = row["runtime_id"] != new_state.runtime_id
                 if runtime_changed and not (
                     event.event_type is AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED
