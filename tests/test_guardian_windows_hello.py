@@ -449,8 +449,12 @@ class WindowsCngVerifierTests(unittest.TestCase):
     def test_real_cng_rsa_pss_signature_verifies_and_tampering_fails(self):
         message = b"JARVIS Windows Hello CNG integration test"
         public_blob, signature = make_cng_rsa_key_and_signature(message)
+        validate_windows_hello_rsa_public_blob(public_blob)
         verifier = WindowsCngRsaPssSha256Verifier()
-        self.assertTrue(verifier.verify(public_blob, message, signature))
+        self.assertTrue(
+            verifier.verify(public_blob, message, signature),
+            verifier.last_error_code,
+        )
         self.assertFalse(verifier.verify(public_blob, message + b"!", signature))
         changed = bytes([signature[0] ^ 1]) + signature[1:]
         self.assertFalse(verifier.verify(public_blob, message, changed))
