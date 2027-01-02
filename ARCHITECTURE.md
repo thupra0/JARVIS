@@ -208,6 +208,7 @@ The owner delegated selection of the best technical design defaults to ChatGPT o
 - Normal FROZEN-to-RUNNING authentication uses a fresh nonce-bound Windows Hello assertion verified by Guardian. If the verifier is unavailable, remain FROZEN.
 - DISENGAGE requires the exact typed phrase DISENGAGE JARVIS plus a fresh Guardian-verifiable Windows Hello assertion bound to runtime and epoch. The confirmation expires after 60 seconds and can be cancelled only before DISENGAGING.
 - DISENGAGED master recovery remains a separate credential and cannot be used for normal RESUME.
+- `guardian/windows_hello.py` implements the Guardian-side nonce-bound challenge, one-use ledger and Windows CNG RSA-PSS/SHA-256 assertion verifier. It is not wired into the default assembly; the interactive AppContainer broker, service-protected enrollment/store, durable attempt limiter and Session 0 IPC integration remain unimplemented. See `docs/WINDOWS_HELLO_AUTHENTICATION.md`.
 - Cooperative DISENGAGE shutdown has a 15-second initial window. Bounded termination is allowed only for independently verified Guardian-owned contained workers, followed by a five-second evidence window. Otherwise remain DISENGAGING.
 - Interrupted DISENGAGING starts recovery-only and action-disabled. It can reach a new FROZEN runtime only after state/audit integrity, anti-rollback, process, action-outcome, identity and human-authentication evidence passes.
 
