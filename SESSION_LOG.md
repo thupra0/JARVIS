@@ -1,3 +1,14 @@
+## 2027-01-02 — Process-level reconciliation crash tests
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md` and `DECISIONS.md` from the active feature branch before further implementation. Confirmed the empty-by-default Executor registry and the requirement for operation-specific independent terminal evidence.
+- Inspected the durable reconciliation controller path, typed evidence/authorization contracts, SQLite repository, authenticated SQLite adapter, Executor receipt contract/runtime and relevant Windows CI workflow.
+- Added `tests/test_guardian_reconciliation_process_restart.py`. A child process is terminated after a committed action start and the parent reconstructs a new GuardianController and reconciles it using the existing injected test ports. A second child is terminated after the state row update and audit insert but before COMMIT; reopening must show the prior revision and no action-start row.
+- Added the focused test module to `.github/workflows/guardian-policy-tests.yml` and updated the reconciliation design/review documents. Hosted CI result is pending; no local test result is claimed.
+- Static boundary: Executor receipts are not independent evidence and the default operation registry is empty. Do not implement a pretend production evidence provider or enable a synthetic action to increase completion percentage.
+- Exact scope is reference SQLite crash recovery. It does not establish authenticated production storage, anti-rollback, ACLs, service identity or same-user attacker resistance. No service install, elevation, native owner-machine test, protected action, production key provisioning, main merge or ruleset change occurred.
+
+---
+
 ## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
 
 - Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
