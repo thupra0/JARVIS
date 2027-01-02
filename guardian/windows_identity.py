@@ -21,6 +21,7 @@ import ctypes
 import hashlib
 import os
 import re
+import struct
 import threading
 import time
 from ctypes import wintypes
@@ -2137,7 +2138,7 @@ def validate_windows_hello_rsa_public_blob(public_key_blob: bytes) -> None:
         raise ValueError("unsupported CNG RSA public blob parameters")
     exponent = public_key_blob[24:27]
     modulus = public_key_blob[27:]
-    if exponent != b"\\x01\\x00\\x01":
+    if exponent != b"\x01\x00\x01":
         raise ValueError("Windows Hello RSA exponent must be 65537")
     if not (modulus[0] & 0x80) or not (modulus[-1] & 1):
         raise ValueError("RSA modulus must be a full-width odd 2048-bit value")
