@@ -4,7 +4,8 @@
 - Added `tests/test_guardian_windows_hello.py`: challenge construction/binding, one-use/expiry, invalid states, broker/store/rate-limiter failures, wrong challenge/credential, invalid signatures, strict CNG public-key blob validation, and a Windows-only real CNG sign/verify/tamper test.
 - Added `docs/WINDOWS_HELLO_AUTHENTICATION.md` and a focused Windows Hello test step in `.github/workflows/guardian-policy-tests.yml`.
 - This is Guardian-side verification logic only. No interactive Windows Hello broker, AppContainer package identity, credential enrollment/store, durable rate limiter, service integration or real-device acceptance exists. The provider is not wired into the default assembly. Production authentication remains unavailable; Guardian remains NOT PRODUCTION-READY and protected actions remain disabled.
-- Hosted CI and full-history secret scan are pending. No local tests, service installation, elevation, machine-security changes, credential provisioning or owner-machine Windows Hello prompt were performed.
+- Hosted safety-core [53283154852](https://github.com/thupra0/JARVIS/actions/runs/53283154852) passed **13/13 Windows jobs** (Python 3.11–3.14 × 3). Inspected Python 3.12, 3.13 and 3.14 job logs confirm **1,005 full-suite tests** and passing CNG tests, including real CNG RSA-PSS sign/verify and tamper rejection. Full-history Gitleaks [53283148342](https://github.com/thupra0/JARVIS/actions/runs/53283148342) passed: **3,391 commits scanned, no leaks found**. The only ignore entry is an exact fingerprint for a previously reviewed historical test-fixture false positive.
+- No local tests, service installation, elevation, machine-security changes, credential provisioning or owner-machine Windows Hello prompt were performed.
 
 ---
 
