@@ -12,7 +12,7 @@ A durable ACTION_START_REQUESTED record without a terminal record is ambiguous a
 4. Reconciliation has no Executor dispatch, capability issuance, retry, or replay path.
 5. Outcomes are OBSERVED_SUCCEEDED, OBSERVED_FAILED, and OUTCOME_UNKNOWN. Unknown is never silently converted to success or failure.
 6. Missing/corrupt history, unavailable authentication, invalid result types, revision conflicts, or failed audit writes leave the action unresolved and the Guardian gate closed.
-7. Recording OUTCOME_UNKNOWN is an explicit human acknowledgment of uncertainty, not proof the side effect stopped or was rolled back. It must not itself open the action gate. Recovery still requires separate Guardian human authorization and trusted worker/descendant, peer/session, storage-integrity and anti-rollback evidence.
+7. Recording OUTCOME_UNKNOWN is an explicit human acknowledgment of uncertainty, not proof the side effect stopped or was rolled back. It must not itself open the action gate. Recovery still requires separate Guardian human authorization and trusted worker/descendant, peer/session, storage-integrity and anti-rollback evidence. A FREEZE that wins after ACTION_START_REQUESTED is durably appended but before the registry's RESERVED-to-STARTED boundary leaves the action unresolved and visible in the administrative reconciliation queue; the controller must not silently discard that ambiguous start.
 8. Reconcile one exact action per authorization. Duplicate and stale attempts cannot create a second terminal record.
 
 ## Proposed durable audit shape
