@@ -14,7 +14,7 @@ A durable `ACTION_START_REQUESTED` event can survive a Guardian or Executor proc
 4. An injected `ActionReconciliationEvidenceProvider` must return a typed `ActionReconciliationEvidence` bound to that exact record and the current Guardian runtime/revision, with a maximum 60-second evidence lifetime. Its only accepted outcomes are `OBSERVED_SUCCEEDED` and `OBSERVED_FAILED`. `OUTCOME_UNKNOWN` is not representable as terminal evidence.
 5. An injected `ActionReconciliationAuthorizer` receives the current Guardian snapshot and exact evidence. Its returned authorization is bound to runtime ID, audit revision, action identity, outcome and evidence ID, and expires within 60 seconds.
 6. Guardian rechecks the snapshot, durable action identity and in-flight registry under its state lock. It appends the typed reconciliation event through the repository's atomic revision-CAS commit.
-7. Only after a successful durable append does Guardian remove the exact action from its in-memory unresolved set. A denied authorization is durably audited but never clears the action.
+7. Only after a successful durable append does Guardian remove the exact action from its in-memory unresolved set. A denied authorization is durably audited but never clears the action. An `OUTCOME_UNKNOWN` administrative disposition also remains pending; a later independent observed success/failure may resolve it. Duplicate unknown dispositions and duplicate terminal dispositions are rejected.
 
 The controller serializes reconciliation attempts. Stale, expired, mismatched, duplicate, ambiguous, still-running and unavailable cases fail closed. No retry or side-effect execution API is exposed.
 
@@ -22,7 +22,7 @@ The controller serializes reconciliation attempts. Stale, expired, mismatched, d
 
 The protocols are dependency-injection seams, not production security implementations. No production independent evidence provider or Windows Hello reconciliation authorizer is currently wired. A future evidence provider must use an operation-specific authoritative source independent of Core, Executor self-report and caller input. Evidence must prove the side effect reached a terminal state; an acknowledgement, process exit alone, timeout, missing output, or user approval is not sufficient unless the operation contract explicitly proves that fact.
 
-The future authorizer must use the approved Guardian-controlled human path, protect the trusted display and input, bind Windows Hello to the exact challenge/action/evidence, enforce rate limits, and return an opaque authorization record. A plain Python object or caller-constructed dataclass is not authentication. Same-user malware remains in scope.
+The future authorizer must resolve the original canonical action details from a protected trusted record and show the owner the operation, target and relevant parameters; the action digest alone is not a human-readable approval screen. It must use the approved Guardian-controlled human path, protect the trusted display and input, bind Windows Hello to the exact challenge/action/evidence, enforce rate limits, and return an opaque authorization record. A plain Python object or caller-constructed dataclass is not authentication. Same-user malware remains in scope.
 
 The SQLite repository is a reference adapter. Production use still requires authenticated storage, protected OS key custody, hardened ACLs, a non-rollbackable anchor, backup/restore acceptance and a reviewed service deployment. No operation is enabled by this change.
 
