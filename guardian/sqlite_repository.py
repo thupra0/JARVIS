@@ -18,6 +18,7 @@ from guardian.contracts import (
     AuditEvent,
     AuditEventType,
     ActionReconciliationOutcome,
+    UnresolvedActionRecord,
     GuardianRepository,
     PersistedGuardianState,
 )
@@ -613,51 +614,52 @@ class SQLiteGuardianRepository(GuardianRepository):
             connection.close()
 
 
-    def unresolved_action_ids(self) -> frozenset[str]:
-        """Return action starts without a durable completion or pre-start abort.
-
-        This deliberately treats a process crash after ACTION_START_REQUESTED
-        but before ACTION_COMPLETED/ACTION_ABORTED as unresolved. That includes
-        the narrow ambiguity before the runtime marks STARTED. Recovery is
-        fail-closed; this method never infers that an operation did not run.
-        """
+    def unresolved_action_records(self) -> tuple[UnresolvedActionRecord, ...]:
+        """Return exact action identities without a durable terminal disposition."""
         connection = self._connect()
         try:
             self._quick_check(connection)
             self._verify_integrity(connection, self._read_state_record(connection))
             rows = connection.execute(
                 """
-                SELECT event_type, epoch, request_id, action_epoch,
-                       reconciliation_outcome
+                SELECT event_type, epoch, request_id, operation_id, action_epoch,
+                       runtime_id, canonical_action_digest, reconciliation_outcome
                 FROM guardian_audit
                 WHERE request_id IS NOT NULL
                 ORDER BY sequence ASC
                 """
             )
-            # Request IDs may be reused after a Guardian restart because
-            # the runtime epoch changes. Pair each ID with its start epoch so a
-            # completion in a later epoch cannot erase an older unresolved action.
-            unresolved: set[tuple[int, str]] = set()
+            unresolved = {}
             for row in rows:
                 event_type = row["event_type"]
                 request_id = row["request_id"]
-                # Correlate terminal records to the original action
-                # epoch, not the newer Guardian state epoch after FREEZE.
-                epoch = (
+                action_epoch = (
                     row["action_epoch"]
                     if row["action_epoch"] is not None
                     else row["epoch"]
                 )
-                key = (epoch, request_id)
+                key = (action_epoch, request_id)
                 if event_type == AuditEventType.ACTION_START_REQUESTED.value:
-                    unresolved.add(key)
+                    if (
+                        row["runtime_id"] is None
+                        or row["operation_id"] is None
+                        or row["canonical_action_digest"] is None
+                    ):
+                        raise ValueError("durable action start is missing its identity")
+                    unresolved[key] = UnresolvedActionRecord(
+                        runtime_id=row["runtime_id"],
+                        request_id=request_id,
+                        operation_id=row["operation_id"],
+                        action_epoch=action_epoch,
+                        canonical_action_digest=row["canonical_action_digest"],
+                    )
                     if len(unresolved) > 4096:
                         raise ValueError("Guardian unresolved-action history exceeds its safety limit")
                 elif event_type in (
                     AuditEventType.ACTION_COMPLETED.value,
                     AuditEventType.ACTION_ABORTED.value,
                 ):
-                    unresolved.discard(key)
+                    unresolved.pop(key, None)
                 elif (
                     event_type == AuditEventType.ACTION_RECONCILED.value
                     and row["reconciliation_outcome"] in (
@@ -665,8 +667,14 @@ class SQLiteGuardianRepository(GuardianRepository):
                         ActionReconciliationOutcome.OBSERVED_FAILED.value,
                     )
                 ):
-                    unresolved.discard(key)
-
-            return frozenset(f"{epoch}:{request_id}" for epoch, request_id in unresolved)
+                    unresolved.pop(key, None)
+            return tuple(unresolved.values())
         finally:
             connection.close()
+
+    def unresolved_action_ids(self) -> frozenset[str]:
+        """Return epoch-qualified IDs for unresolved durable action starts."""
+        return frozenset(
+            f"{action.action_epoch}:{action.request_id}"
+            for action in self.unresolved_action_records()
+        )
