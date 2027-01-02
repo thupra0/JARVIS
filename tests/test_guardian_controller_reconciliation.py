@@ -141,13 +141,7 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         self.repository = MemoryRepository()
         self.registry = FakeRegistry()
         self.action = self.repository.unresolved_action_records()[0]
-        self.evidence = ActionReconciliationEvidence(
-            action=self.action,
-            outcome=ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
-            evidence_id="independent-proof-1",
-            reason_code="READ_ONLY_RESULT_VERIFIED",
-        )
-        self.provider = FakeEvidenceProvider(self.evidence)
+        self.provider = FakeEvidenceProvider()
         self.authorizer = FakeAuthorizer()
         self.controller = GuardianController(
             repository=self.repository,
@@ -160,6 +154,24 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
             max_queued_actions=0,
             reconciliation_evidence=self.provider,
             reconciliation_authorizer=self.authorizer,
+        )
+        self.evidence = self.make_evidence(
+            ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+            evidence_id="independent-proof-1",
+            reason_code="READ_ONLY_RESULT_VERIFIED",
+        )
+        self.provider.evidence = self.evidence
+
+    def make_evidence(self, outcome, *, evidence_id="independent-proof", reason_code="READ_ONLY_RESULT_VERIFIED", action=None):
+        snapshot = self.controller.snapshot()
+        return ActionReconciliationEvidence(
+            action=self.action if action is None else action,
+            outcome=outcome,
+            evidence_id=evidence_id,
+            reason_code=reason_code,
+            captured_runtime_id=snapshot.runtime_id,
+            captured_revision=snapshot.revision,
+            expires_at_monotonic=time.monotonic() + 30.0,
         )
 
     def test_observed_terminal_evidence_and_human_approval_clear_exact_action(self):
@@ -183,9 +195,8 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         self.assertFalse(self.controller.action_gate_open)
 
     def test_observed_failure_is_terminal_and_clears_exact_action(self):
-        self.provider.evidence = ActionReconciliationEvidence(
-            action=self.action,
-            outcome=ActionReconciliationOutcome.OBSERVED_FAILED,
+        self.provider.evidence = self.make_evidence(
+            ActionReconciliationOutcome.OBSERVED_FAILED,
             evidence_id="independent-proof-failed",
             reason_code="OPERATION_FAILURE_VERIFIED",
         )
@@ -199,9 +210,8 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
 
     def test_unknown_outcome_cannot_be_constructed_as_terminal_evidence(self):
         with self.assertRaisesRegex(ValueError, "terminal evidence"):
-            ActionReconciliationEvidence(
-                action=self.action,
-                outcome=ActionReconciliationOutcome.OUTCOME_UNKNOWN,
+            self.make_evidence(
+                ActionReconciliationOutcome.OUTCOME_UNKNOWN,
                 evidence_id="unknown-proof",
                 reason_code="OUTCOME_NOT_ESTABLISHED",
             )
@@ -222,11 +232,11 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
             action_epoch=7,
             canonical_action_digest=DIGEST,
         )
-        self.provider.evidence = ActionReconciliationEvidence(
-            action=wrong,
-            outcome=ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+        self.provider.evidence = self.make_evidence(
+            ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
             evidence_id="wrong-proof",
             reason_code="READ_ONLY_RESULT_VERIFIED",
+            action=wrong,
         )
         result = self.controller.reconcile_action(request_id=REQUEST_ID)
         self.assertFalse(result.applied)
