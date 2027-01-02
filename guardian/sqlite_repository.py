@@ -438,14 +438,20 @@ class SQLiteGuardianRepository(GuardianRepository):
             SELECT 1 FROM guardian_audit
             WHERE event_type IN (?, ?)
               AND request_id = ?
+              AND operation_id = ?
               AND action_epoch = ?
+              AND runtime_id = ?
+              AND canonical_action_digest = ?
             LIMIT 1
             """,
             (
                 AuditEventType.ACTION_COMPLETED.value,
                 AuditEventType.ACTION_ABORTED.value,
                 event.request_id,
+                event.operation_id,
                 event.action_epoch,
+                event.runtime_id,
+                event.canonical_action_digest,
             ),
         ).fetchone()
         if terminal is not None:
@@ -455,16 +461,20 @@ class SQLiteGuardianRepository(GuardianRepository):
             SELECT 1 FROM guardian_audit
             WHERE event_type = ?
               AND request_id = ?
+              AND operation_id = ?
               AND action_epoch = ?
               AND runtime_id = ?
+              AND canonical_action_digest = ?
               AND reconciliation_outcome IN (?, ?)
             LIMIT 1
             """,
             (
                 AuditEventType.ACTION_RECONCILED.value,
                 event.request_id,
+                event.operation_id,
                 event.action_epoch,
                 event.runtime_id,
+                event.canonical_action_digest,
                 ActionReconciliationOutcome.OBSERVED_SUCCEEDED.value,
                 ActionReconciliationOutcome.OBSERVED_FAILED.value,
             ),
@@ -477,16 +487,20 @@ class SQLiteGuardianRepository(GuardianRepository):
                 SELECT 1 FROM guardian_audit
                 WHERE event_type = ?
                   AND request_id = ?
+                  AND operation_id = ?
                   AND action_epoch = ?
                   AND runtime_id = ?
+                  AND canonical_action_digest = ?
                   AND reconciliation_outcome = ?
                 LIMIT 1
                 """,
                 (
                     AuditEventType.ACTION_RECONCILED.value,
                     event.request_id,
+                    event.operation_id,
                     event.action_epoch,
                     event.runtime_id,
+                    event.canonical_action_digest,
                     ActionReconciliationOutcome.OUTCOME_UNKNOWN.value,
                 ),
             ).fetchone()
