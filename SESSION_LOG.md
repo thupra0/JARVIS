@@ -1383,3 +1383,13 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+## 2027-01-02 — Windows Hello Python 3.15 validation and source review
+
+- Read current project governance documents before work. Verified Windows Hello PR #41 head `1a7b22edb4c84e8534f4ec657c0cf10407b3efa89aa8defe21bc912c0a37968c`.
+- Created branch `chatgpt/windows-hello-py315-review-2027-01-02` from that exact commit and draft PR [#42](https://github.com/thupra0/JARVIS/pull/42) targeting `work`. Added Python 3.15 to the existing Windows safety-core matrix (3.11–3.15 × 3).
+- Started hosted run [53284933775](https://github.com/thupra0/JARVIS/actions/runs/53284933775). Initial job inspection confirmed all three Python 3.15 jobs successfully set up Python 3.15 and entered the test steps. Final results remain pending at this log point.
+- Reviewed `guardian/windows_hello.py`, the CNG RSA verifier/public-key validation section of `guardian/windows_identity.py`, `tests/test_guardian_windows_hello.py`, `docs/WINDOWS_HELLO_AUTHENTICATION.md`, the safety-core workflow and the required governance documents.
+- No verifier-level authorization bypass was identified in this bounded review. Found availability gap F-01: the provider synchronously calls the broker and holds a process-wide lock; it rejects late assertions but cannot enforce a timeout if the broker hangs. Updated the broker protocol docstring to require deadline enforcement and process supervision; recorded details and residual gates in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`.
+- No local tests were run. No service install, elevation, key/credential provisioning, machine-security change, protected action, main merge, history rewrite or branch deletion occurred. PR #41 and PR #42 remain drafts; `main` and `work` remain untouched.
