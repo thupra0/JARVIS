@@ -1415,3 +1415,21 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Final review-head safety-core run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149) passed **16/16 jobs**. Inspected all three Python 3.15 job logs: CPython **3.15.3**, full suite **1,005 tests per job**, and real CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper test passed in each. Compileall, Job Object harnesses, AppContainer probes and native SCM host self-tests passed.
 - Full-history Gitleaks [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100) passed: **3,433 commits scanned, no leaks found**.
 - CI is hosted Windows only. No owner Windows 11 Hello prompt/hardware acceptance or trusted UI/input test was performed.
+
+
+---
+
+## 2027-01-02 — Windows Hello production authentication P0 continuation
+
+- Owner requested a priority, full research update, continuity logging/next actions and immediate work.
+- Claimed P0 Windows Hello production authentication on `chatgpt/windows-hello-production-2027-01-02`, stacked on PR #42 head `60bef79faca6ea995b4d705d39f1a1c38565dead0b83c8eab86654fbeb87002c`. Draft PR #45 targets PR #42's head; it is unmerged and is not an owner approval to merge.
+- Read required `AGENTS.md`, `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, plus `NEXT_ACTIONS.md`, `OWNER_REVIEW.md`, Windows Hello verifier/authentication/broker/source-review documents, human-control channel design, interactive-session launcher options and relevant Guardian source.
+- Reviewed `guardian/windows_hello.py`, `guardian/windows_identity.py`, `guardian/windows_job.py` and `guardian/controller.py`. Existing verifier core is not wired into default Guardian assembly; credential store, durable attempt guard and interactive broker are still injected ports.
+- Researched Microsoft Windows Hello, KeyCredentialManager, MSIX AppContainer, app capabilities, CreateNamedPipe and Windows IPC documentation.
+- New F-03: current Microsoft documentation does not establish that the proposed separate Session 0 Guardian service ↔ interactive AppContainer broker named pipe is a supported topology. Do not assume `LOCAL` pipe syntax plus DACL solves cross-AppContainer IPC.
+- Existing design constraints: Guardian remains restricted `NT SERVICE\\JARVISGuardian` in Session 0. Direct WTS token acquisition/CreateProcessAsUser conflicts with that identity; a same-user Task Scheduler launcher is untrusted and has no proven race-free containment/handle handoff.
+- Added `docs/WINDOWS_HELLO_PRODUCTION_RESEARCH_2027-01-02.md`; added a claimed P0 work queue and gates to `NEXT_ACTIONS.md`; opened draft stacked PR #45. `SESSION_LOG.md` update is attempted separately because repository rules rejected the initial direct file update.
+- No runtime source, package, service, credential, machine configuration or DACL changed. No tests were run for this documentation-only slice. No service install, elevation, package registration, credential enrollment, protected action or merge to `main` occurred. Guardian remains NOT PRODUCTION-READY.
+- Next: compare supported IPC/launch mechanisms with explicit Windows security contracts, settle the Session 0-to-interactive process ownership problem, then implement only a bounded transport proven to work. Keep RESUME/DISENGAGE unavailable and the default operation registry empty.
+
+References: Microsoft Windows Hello, MSIX AppContainer, app capability declarations, Windows IPC, and CreateNamedPipe documentation are linked in `docs/WINDOWS_HELLO_PRODUCTION_RESEARCH_2027-01-02.md`.
