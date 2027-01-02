@@ -317,6 +317,58 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
         )
 
 
+    def test_live_freeze_race_after_audited_start_remains_reconcilable(self):
+        self.initialize()
+
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=None
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-freeze-race-1",
+            operation_id="files.read",
+            canonical_action_digest="b" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-freeze-race-connection",
+        )
+
+        class FreezeBeforeStartLock:
+            def __enter__(self):
+                # This simulates FREEZE winning after the durable start-request
+                # audit append but before the registry crosses RESERVED->STARTED.
+                controller._emergency_freeze_latch.set()
+                return self
+
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+
+        controller._emergency_signal_lock = FreezeBeforeStartLock()
+        result = controller.start_authorized_action(
+            executor=executor,
+            request=request,
+            state_epoch=before.epoch,
+        )
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "ACTION_GATE_CLOSED")
+        self.assertEqual(registry.in_flight, set())
+
+        journal = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        )
+        snapshot = journal.snapshot()
+        self.assertEqual(len(snapshot.pending_actions), 1)
+        self.assertEqual(
+            snapshot.pending_actions[0].request_id, request.request_id
+        )
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            snapshot.operational_blockers[0].request_id, request.request_id
+        )
+
+
     def test_live_start_rejected_before_side_effect_clears_exact_pending_key(self):
         self.initialize()
 
