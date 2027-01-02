@@ -70,10 +70,10 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
             "TPM_NV_RANDOM_256_BIT_PER_INDEX_AUTHORIZATION_VERIFIED_NOT_TESTED",
             result.blockers,
         )
-        self.assertIn("cng_persistent_machine_key_supported", _OBSERVATION_FIELDS)
+        self.assertIn("cng_persistent_machine_key_supported", REQUIRED_CAPABILITY_OBSERVATIONS)
         self.assertIn(
             "tpm_nv_random_256_bit_per_index_authorization_verified",
-            _OBSERVATION_FIELDS,
+            REQUIRED_CAPABILITY_OBSERVATIONS,
         )
 
     def test_each_capability_must_be_verified_with_a_retained_evidence_reference(self):
