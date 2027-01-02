@@ -5,7 +5,7 @@
 - Added a session-expiry/start-boundary test: expiry after the durable start-request audit but before registry STARTED rejects the start and retains the ambiguous action in both views.
 - The same-user threat model requires independent Guardian-collected process/descendant termination evidence; an Executor lifecycle report is insufficient.
 - Design clarification added to `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md`.
-- Draft PR #40 is stacked on PR #39. Safety-core run [53253866979](https://github.com/thupra0/JARVIS/actions/runs/53253866979) passed 13/13 Windows jobs; inspected Python 3.13 and 3.14 logs each report 1,004 full-suite tests and both new regressions passed. Full-history Gitleaks [53253866998](https://github.com/thupra0/JARVIS/actions/runs/53253866998) passed with 3,351 commits scanned and no leaks. No local or owner-machine tests were run.
+- Draft PR #40 is stacked on PR #39. Safety-core [53254315436](https://github.com/thupra0/JARVIS/actions/runs/53254315436) passed 13/13 Windows jobs; inspected Python 3.12 run 3/3 and Python 3.13 run 2/3 logs each report 1,005 full-suite tests, with all three new regressions passing; Python 3.14 run 2/3 also passed 1,005 tests. Full-history Gitleaks [53254315437](https://github.com/thupra0/JARVIS/actions/runs/53254315437) passed with 3,360 commits scanned and no leaks. No local or owner Windows 11 tests were run.
 - This is test/documentation-only. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
 
 ## 2027-01-01 — GuardianController-owned durable reconciliation integration
