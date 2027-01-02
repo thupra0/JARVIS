@@ -18,6 +18,7 @@ def _inventory(**overrides):
         "collection_mode": "read_only",
         "mutating_operations_performed": False,
         "windows_build": 26300,
+        "windows_product_name": "Windows 11",
         "service_account": r"NT SERVICE\JARVISGuardian",
         "service_sid": "S-1-5-80-111-222-333-444-555",
         "cng_provider_name": "Microsoft Platform Crypto Provider",
@@ -46,6 +47,7 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
             "collection_mode": "read_only",
             "mutating_operations_performed": False,
             "windows_build": None,
+            "windows_product_name": "Windows 11",
             "service_account": r"NT SERVICE\JARVISGuardian",
             "service_sid": "S-1-5-80-1-2-3-4-5",
             "cng_provider_name": "Microsoft Platform Crypto Provider",
@@ -106,6 +108,24 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
         result = evaluate_storage_capability_inventory(inventory)
         self.assertIn("TPM_CNG_PLATFORM_PROVIDER_NOT_VERIFIED", result.blockers)
         self.assertIn("TPM_2_0_NOT_VERIFIED", result.blockers)
+
+    def test_windows_server_is_not_misclassified_as_windows_11_by_build_number(self):
+        result = evaluate_storage_capability_inventory(
+            _inventory(windows_product_name="Windows Server 2025")
+        )
+        self.assertIn("WINDOWS_11_TARGET_NOT_VERIFIED", result.blockers)
+
+    def test_service_sid_resolution_must_be_verified(self):
+        inventory = _inventory(
+            guardian_service_sid_resolution_verified=CapabilityObservation(
+                CapabilityStatus.NOT_TESTED
+            )
+        )
+        result = evaluate_storage_capability_inventory(inventory)
+        self.assertIn(
+            "GUARDIAN_SERVICE_SID_RESOLUTION_VERIFIED_NOT_TESTED",
+            result.blockers,
+        )
 
     def test_non_windows_11_target_is_a_blocker(self):
         result = evaluate_storage_capability_inventory(_inventory(windows_build=19045))
