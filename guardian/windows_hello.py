@@ -368,6 +368,8 @@ class WindowsHelloHumanAuthorizationProvider:
             type(snapshot) is not GuardianSnapshot
             or snapshot.state is not GuardianState.FROZEN
             or type(recovery_required) is not bool
+            or recovery_required is not snapshot.startup_recovery_required
+            or type(snapshot.runtime_id) is not str
             or snapshot.interrupted_shutdown
         ):
             return AuthorizationDecision.DENIED
@@ -387,6 +389,7 @@ class WindowsHelloHumanAuthorizationProvider:
             or snapshot.state not in (GuardianState.RUNNING, GuardianState.FROZEN)
             or type(request_id) is not str
             or not _IDENTIFIER_RE.fullmatch(request_id)
+            or type(snapshot.runtime_id) is not str
             or snapshot.interrupted_shutdown
         ):
             return AuthorizationDecision.DENIED
