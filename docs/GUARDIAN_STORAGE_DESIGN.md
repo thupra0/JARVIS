@@ -153,3 +153,18 @@ See [GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md](GUARDIAN_KEY_CUSTO
 - The repository checks database identity and existing schema objects before changing journal mode, then verifies that SQLite actually selected DELETE/rollback-journal mode. Backup and restore validation use the same schema-object allowlist.
 - These checks are structural hardening, not a filesystem security boundary. They do not replace restrictive Windows ACLs, reparse-point protection, production key custody, an independently protected monotonic anchor, anti-rollback acceptance tests, or owner Windows 11 validation.
 
+## 2027-01-02 — Read-only capability inventory contract
+
+Added `guardian/storage_capabilities.py` and `tests/test_guardian_storage_capabilities.py` as the first, non-machine-changing step in the proposal's implementation sequence.
+
+The pure evaluator accepts a typed inventory report and checks:
+- Windows 11 product identity plus build number, explicit resolution of the exact owner-approved `NT SERVICE\\JARVISGuardian` service SID, and the TPM's presence/readiness.
+- Exact Microsoft Platform Crypto Provider identity, TPM 2.0, hardware-backed and persistent machine-key capability, non-exportability, key security-descriptor support, service-SID key ACL verification and silent unwrap.
+- TPM NV counter support, `TPMA_NV_NO_DA`, non-orderly semantics, uniformly random 256-bit per-index authorization, read/increment/readback, service identity access, same-user unauthorized-increment denial and endurance review.
+- Explicit retained evidence references for every `VERIFIED` observation and a reviewed read-only collection procedure.
+
+The evaluator is deliberately not a Windows inventory collector. It imports no native APIs, runs no TPM/TBS/CNG/DPAPI command and changes no machine state. The report aggregates evidence across separately approved stages: H1 read-only provider/device capability observations; H2 disposable NV-index experiment observations; and H3 production key/ACL provisioning observations. H2/H3 fields must remain `NOT_TESTED` until their distinct owner approvals and experiments exist. `NOT_TESTED`, `UNSUPPORTED` and `FAILED` are blockers. Even a complete report returns only `REVIEW_REQUIRED`; `production_enablement_allowed` is permanently false. The report's read-only/mutation fields are assertions that still require source/provenance review; they are not cryptographic proof.
+
+No target-device inventory has been run. Owner Review §H1 remains NOT APPROVED / NOT RUN. H2 disposable NV-index experimentation and H3 production provisioning remain separately gated. This contract does not implement a key provider, TPM anchor, ACL, first-install flow or anchor-first pending/finalize protocol.
+
+Hosted verification on code/test head `569d0356487d2e4d6a7993d3ebf4b0dd4bca7240d6dee1f8176a17ea57dcaf7b`: safety-core [53317038103](https://github.com/thupra0/JARVIS/actions/runs/53317038103) passed 16/16 Windows jobs (Python 3.11–3.15 × 3); all 15 matrix jobs passed the 1,012-test full suite, focused contract tests and compileall. Full-history Gitleaks [53317038070](https://github.com/thupra0/JARVIS/actions/runs/53317038070) scanned 3,615 commits with no leaks. Hosted Windows Server CI is not owner Windows 11 acceptance.

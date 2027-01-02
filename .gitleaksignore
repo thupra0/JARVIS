@@ -1,0 +1,3 @@
+# Exact historical test-code false positive: a constructor call passes a
+# variable named key_provider; no credential or key material is present.
+cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65:tests/test_guardian_authenticated_sqlite.py:generic-api-key:228
