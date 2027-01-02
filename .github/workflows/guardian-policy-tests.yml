@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Include Python 3.15 plus controller reconciliation and expiry regressions in the repeated Windows matrix.
+        # Include Python 3.15 plus controller reconciliation, restart and expiry regressions in the repeated Windows matrix.
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         repetition: [1, 2, 3]
 
