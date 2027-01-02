@@ -37,6 +37,14 @@ The reviewed implementation:
 
 This is a bounded source review, not an exhaustive repository audit or an independent human security review. It does not establish that the broker, credential store, attempt guard, package identity, IPC, UI or typed-phrase input is trustworthy.
 
+### F-02 — Typed confirmation phrase is trusted to the broker, not independently proven (security boundary)
+
+**Location:** `guardian/windows_hello.py`, `WindowsHelloAssertionBroker.request_signature` and `WindowsHelloHumanAuthorizationProvider._authorize`.
+
+The signed payload includes the constant `DISENGAGE JARVIS`, and the provider passes that string to the broker. But the signature proves only that the enrolled Windows Hello key signed the challenge after Windows Hello user verification. It does **not** prove that the person actually typed the phrase. The Guardian verifier receives no independent trusted-input evidence; a broker that ignores `required_phrase` can still return a valid signature and the provider will approve it.
+
+**Disposition:** this is an explicit trust boundary, not a verifier bug that can be fixed by checking the challenge bytes. A production broker must provide a defensible trusted display/input path against the accepted same-user malware threat model. If that cannot be established, remove the typed-phrase requirement as an asserted security factor and require a different owner-approved confirmation mechanism. No protected DISENGAGE path may be enabled based only on the current broker port contract.
+
 ## Residual production gates
 
 - Implement and adversarially validate the interactive AppContainer broker and its bounded IPC deadline/cancellation.
