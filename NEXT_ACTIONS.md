@@ -1,3 +1,27 @@
+# P0 — Windows Hello production authentication (claimed 2027-01-02)
+
+**Claimed:** ChatGPT — Windows Hello production authentication research, broker transport/launch design, continuity updates and safe implementation (2027-01-02).  
+**Branch:** `chatgpt/windows-hello-production-2027-01-02` (based on PR #42 head; targets `work`).  
+**Status:** ACTIVE — research update recorded; broker implementation is blocked on a supported Session 0 ↔ interactive AppContainer transport/launch design.
+
+- [x] Read `AGENTS.md`, `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `NEXT_ACTIONS.md`, and the existing Windows Hello / human-control / interactive-session design documents before editing.
+- [x] Review the existing Guardian-side challenge, CNG verifier, Windows identity, AppContainer process-supervisor and test design at the PR #42 head.
+- [x] Research current Microsoft Windows Hello, MSIX/AppContainer, named-pipe and Windows IPC documentation.
+- [x] Record new finding F-03: Microsoft's documented AppContainer named-pipe restriction does not establish support for the proposed separate Session 0 service ↔ AppContainer broker pipe. Do not implement that transport without proof.
+- [x] Add `docs/WINDOWS_HELLO_PRODUCTION_RESEARCH_2027-01-02.md`.
+- [ ] Compare supported Session 0 ↔ interactive broker activation/IPC candidates, including inherited anonymous handles, App Services, RPC/COM and a narrowly scoped launcher. Preserve restricted Guardian identity; do not assume LocalSystem/`SeTcbPrivilege`.
+- [ ] Select a transport only after exact OS identity, launch authority, endpoint ACL, handle ownership, deadline and cancellation are demonstrated.
+- [ ] Implement a bounded broker protocol and supervised broker lifecycle after the transport decision.
+- [ ] Build the minimal packaged AppContainer Windows Hello broker; verify runtime AppContainer token/package SID and actual KeyCredential isolation.
+- [ ] Implement owner-present enrollment, protected public-key store, rotation/revocation and durable cross-process rate limiting.
+- [ ] Resolve F-02 trusted display/input against same-user UI spoofing before DISENGAGE is made available.
+- [ ] Integrate with Guardian controller/service only after the adapters are real and fail closed.
+- [ ] Run focused tests, full suite, compileall and Python 3.15 CI; inspect actual run logs.
+- [ ] Obtain owner Windows 11 Windows Hello acceptance and independent human security review.
+- Gate: no service installation, elevation, package registration on the owner's machine, DACL changes, production credential/key provisioning, protected-action enablement or merge to `main` without the separately required approval/evidence. Keep the default operation registry empty.
+
+---
+
 ## Latest repository verification — 2027-01-01
 
 - Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` (hosted verification below). Latest documentation tip before this continuity refresh: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`. The code snapshot includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
@@ -156,7 +180,7 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Implement trusted reconciliation for already-STARTED actions after session loss; an expired Executor completion receipt is intentionally rejected.
 - [x] Bind one-use grants to exact Executor process/role + connection, request, operation/schema, canonical target/parameters, Guardian runtime, epoch and expiry; atomic consumption/reservation precedes STARTED and the Executor client never retries an ambiguous send. The OS-verified process/role identity is now represented by a versioned principal digest. Hosted Windows run 50591946174 passed 12/12 jobs (797 full-suite tests/job).
 - [ ] Complete installed-service/Session 0 identity provisioning, independent handle-duplication/inheritance review and the full zero-side-effect acceptance matrix.
-- [ ] Implement Guardian-verified nonce-bound Windows Hello challenge/assertion for RESUME and DISENGAGE; no fallback to the DISENGAGED master recovery password.
+- [~] Complete production Windows Hello authentication for RESUME and DISENGAGE. Guardian-side challenge and CNG assertion verification now exist in `guardian/windows_hello.py`; no fallback to the DISENGAGED master recovery password. Remaining: interactive AppContainer broker, protected credential enrollment/store, durable cross-process rate limiter, Session 0 broker IPC, same-user adversarial review and owner Windows 11 Hello acceptance. See `docs/WINDOWS_HELLO_AUTHENTICATION.md`.
 - [ ] Implement typed DISENGAGE confirmation phrase, 60-second expiry and stale/repeated-FREEZE invalidation before irreversible DISENGAGING.
 - [x] Implement reference `WindowsJobSupervisor` 15-second cooperative drain, serialized launch-gate closure, bounded termination request and one shared 5-second post-termination evidence deadline. Direct process/thread handles are reaped before Job Object active-process accounting; untracked descendants must exit; query failure/timeouts retain the job handle. Hosted Windows CI run 50590961010 passed the reference tests and harnesses.
 - [ ] Wire Guardian's production shutdown coordinator to send cooperative stop, call `wait_for_graceful_exit()`, then escalate with `terminate_all()`; surface unresolved evidence as DISENGAGING. The reference supervisor is not yet wired into the production service.
@@ -814,3 +838,36 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+
+## 2027-01-02 — Windows Hello Python 3.15 and source review
+
+- [x] Add Python 3.15 to the existing Windows safety-core matrix (three repetitions per version) on a separate draft branch/PR #42.
+- [x] Inspect all three Python 3.15 jobs: CPython 3.15.3; each passed the 1,005-test full suite, compileall, CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper, Job Object harnesses, AppContainer probes and native SCM host self-tests. Safety-core [53284933775](https://github.com/thupra0/JARVIS/actions/runs/53284933775) passed 16/16 jobs; full-history Gitleaks [53284933395](https://github.com/thupra0/JARVIS/actions/runs/53284933395) scanned 3,414 commits with no leaks.
+- [x] Perform bounded source review of the Windows Hello challenge provider, CNG RSA verifier, tests and integration documentation; record the result in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`.
+- [x] Clarify the unbounded synchronous broker-call risk: broker IPC must enforce its absolute deadline and Guardian must supervise/terminate an unresponsive broker. This is still an implementation/acceptance gate, not a completed fix.
+- [ ] Implement and adversarially test the interactive Windows Hello AppContainer broker, bounded IPC and process supervision.
+- [ ] Implement protected credential enrollment/storage and durable cross-process attempt limiting.
+- [ ] Complete trusted display/typed-phrase input, owner Windows 11 Hello hardware acceptance and independent human security review.
+- PR #41 and PR #42 remain draft/unmerged; do not merge either without owner approval.
+
+
+### Windows Hello broker design research — 2027-01-02
+
+- [x] Record package identity versus actual AppContainer requirements and the Windows Hello signing contract in `docs/WINDOWS_HELLO_BROKER_DESIGN.md`.
+- [ ] Build a minimal packaged AppContainer broker prototype only after selecting the packaging/IPC design; do not register/install it on the owner's machine without approval.
+- [ ] Prove runtime AppContainer identity and KeyCredential cross-process isolation against same-user unpackaged and different-package processes on Windows 11.
+- [ ] Resolve trusted display and typed-phrase input against same-user UI spoofing before enabling the broker.
+
+
+### Windows Hello typed-confirmation boundary — 2027-01-02
+
+- [x] Record that the current signature verifier cannot prove the phrase was typed; document this as F-02 and clarify the broker trust boundary.
+- [ ] Establish a trusted display/input path that withstands same-user UI spoofing and synthetic input, or obtain an owner decision to replace typed phrase confirmation with another mechanism.
+- [ ] Keep DISENGAGE authentication unavailable until F-02 has a concrete, adversarially accepted solution.
+
+
+### Final review-head CI — 2027-01-02
+
+- [x] Verify latest review-head safety-core run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149): 16/16 jobs passed; all three Python 3.15.3 jobs passed 1,005 tests each plus compileall, CNG signature/tamper, Job Object, AppContainer and native SCM stages.
+- [x] Verify latest full-history Gitleaks [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100): 3,433 commits scanned, no leaks found.
