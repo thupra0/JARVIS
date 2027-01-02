@@ -1439,6 +1439,7 @@ The full-history scan identified one generic-api-key pattern in tests/test_guard
 - Added a regression in `tests/test_guardian_authenticated_sqlite.py` asserting that live trusted completion removes the exact `epoch:request_id` administrative pending key while retaining the operational blocker.
 - Added a second regression for FREEZE winning after the durable `ACTION_START_REQUESTED` append but before the registry's RESERVED-to-STARTED boundary; the ambiguous start remains visible in both reconciliation and operational-blocker views.
 - Added a third regression for Executor session expiry after the durable start-request append but before RESERVED-to-STARTED; the registry is not called and the action remains visible in both reconciliation and operational-blocker views.
+- A fresh hosted safety-core run for the session-expiry regression is being triggered against the latest PR head after retargeting the stacked draft PR for CI; results will be recorded before restoring its stacked base/draft state.
 - Clarified this distinction in `docs/GUARDIAN_ACTION_RECONCILIATION_DESIGN.md` and recorded the task in `NEXT_ACTIONS.md`.
 - Draft PR #40: https://github.com/thupra0/JARVIS/pull/40 (stacked on PR #39; no merge).
 - Safety-core run [53253866979](https://github.com/thupra0/JARVIS/actions/runs/53253866979) passed **13/13 Windows jobs** (Python 3.11–3.14 × 3). Inspected Python 3.13 and 3.14 run 2/3 logs each report **1,004 full-suite tests**, and both new regressions passed in both inspected logs.
