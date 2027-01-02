@@ -63,10 +63,13 @@ class GuardianStorageCapabilityInventory:
     collection_mode: str
     mutating_operations_performed: bool
     windows_build: int | None
+    windows_product_name: str
     service_account: str
     service_sid: str
     cng_provider_name: str
     tpm_specification: str
+    guardian_service_sid_resolution_verified: CapabilityObservation
+    tpm_present_and_ready: CapabilityObservation
     cng_hardware_backed: CapabilityObservation
     cng_persistent_machine_key_supported: CapabilityObservation
     cng_private_key_non_exportable: CapabilityObservation
@@ -95,6 +98,8 @@ class GuardianStorageCapabilityInventory:
             raise TypeError("mutating_operations_performed must be bool")
         if type(self.windows_build) is not int and self.windows_build is not None:
             raise TypeError("windows_build must be int or None")
+        if type(self.windows_product_name) is not str or len(self.windows_product_name) > 64:
+            raise TypeError("windows_product_name must be a bounded str")
         if type(self.service_account) is not str or len(self.service_account) > 128:
             raise TypeError("service_account must be a bounded str")
         if type(self.service_sid) is not str or len(self.service_sid) > 184:
@@ -125,6 +130,8 @@ class StorageCapabilityAssessment:
 
 REQUIRED_CAPABILITY_OBSERVATIONS = (
     "read_only_collection_procedure_verified",
+    "guardian_service_sid_resolution_verified",
+    "tpm_present_and_ready",
     "cng_hardware_backed",
     "cng_persistent_machine_key_supported",
     "cng_private_key_non_exportable",
@@ -158,7 +165,11 @@ def evaluate_storage_capability_inventory(
     blockers: list[str] = []
     if inventory.mutating_operations_performed is not False:
         blockers.append("INVENTORY_MUTATING_OPERATION_REPORTED")
-    if inventory.windows_build is None or inventory.windows_build < 22000:
+    if (
+        inventory.windows_product_name != "Windows 11"
+        or inventory.windows_build is None
+        or inventory.windows_build < 22000
+    ):
         blockers.append("WINDOWS_11_TARGET_NOT_VERIFIED")
     if inventory.service_account != _SERVICE_ACCOUNT:
         blockers.append("GUARDIAN_SERVICE_ACCOUNT_MISMATCH")
