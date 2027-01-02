@@ -1384,3 +1384,14 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - Full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867) passed: **3,462 commits scanned, no leaks found**.
 - Initial safety-core run 53293207106 found three migration/test-fixture compatibility errors. Updated the old-schema fixtures and streaming-HMAC fake row; the final code/test head above passed the complete matrix. No local tests or owner Windows 11 acceptance were performed.
 - PR #43 remains draft/unmerged. No change to main or work. Storage substrate only; controller integration and production trust boundaries remain open.
+
+
+### Guardian controller-integrated reconciliation — 2027-01-02
+
+- Re-read the supplied project authority files and the live GitHub branch chatgpt/guardian-durable-reconciliation-2027-01-02 before implementation. Reviewed guardian/controller.py, guardian/contracts.py, guardian/sqlite_repository.py, existing reconciliation storage tests, controller tests, architecture and decision/owner-review constraints.
+- Added UnresolvedActionRecord, ActionReconciliationEvidence and ActionReconciliationAuthorization contracts plus trusted provider protocols. The repository now exposes exact unresolved action identities. Kept the older unresolved_action_ids() path separate so legacy starts without complete identity remain unresolved and still block recovery.
+- Added GuardianController.reconcile_action(): recovery-state-only; no caller-selected outcome; no reconciliation while the action is in-flight; independent typed success/failure evidence; human authorization bound to the current runtime/revision, exact action, outcome and evidence ID, maximum 60-second validity; final snapshot/identity/in-flight recheck; atomic audit append; and exact in-memory unresolved-set refresh only after persistence succeeds.
+- Authorization denial is durably audited but does not clear the action. Provider failure, missing evidence, unknown outcome, invalid/expired/stale approval, ambiguous action identity and storage failure all fail closed. The controller has no retry or side-effect execution path.
+- Added tests/test_guardian_controller_reconciliation.py (nine controller cases) and extended tests/test_guardian_reconciliation_storage.py to assert exact durable identity reconstruction. Added docs/GUARDIAN_CONTROLLER_RECONCILIATION.md and updated architecture/status/next-actions/traceability.
+- Expanded .github/workflows/guardian-policy-tests.yml from Python 3.11–3.14 to 3.11–3.15, three repetitions each. This is hosted Windows CI; it does not substitute for the owner's local Python 3.15 or Windows 11 run.
+- No production evidence provider, Windows Hello reconciliation authorizer, trusted display/input path, production key/anchor, service installation or Session 0 broker was implemented. No protected action enabled. PR #43 remains draft and unmerged; main and work untouched.
