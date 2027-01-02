@@ -1,3 +1,15 @@
+## 2027-01-02 — Cross-process reconciliation and contract hardening
+
+- [x] Add real child-process termination coverage for the SQLite reference repository: kill after durable ACTION_START commit and reconstruct a new GuardianController; kill inside an uncommitted state-plus-audit transaction and verify SQLite rollback on reopen.
+- [x] Add the process-crash module to the repeated Windows safety-core matrix.
+- [x] Require exact reconciliation outcome enum instances in evidence and authorization contracts and at the controller boundary; add adversarial-equality regression coverage.
+- [ ] Verify hosted Windows CI and Python 3.15 results for the latest branch head before claiming the new tests pass.
+- [ ] Add further crash/fault injection around authenticated repository commits and anchor uncertainty without provisioning a production key or touching TPM state.
+- [ ] Do not implement an operation-specific production evidence provider until a real operation is owner-reviewed and an independent authoritative evidence source is specified. The default Executor registry is intentionally empty; Executor receipts are untrusted self-report.
+- [ ] Production gates remain: trusted Windows Hello authorizer/display/input, durable attempt limiting, protected Session 0 IPC, production key custody and anti-rollback, service identity/DACL acceptance, same-user adversarial tests, owner Windows 11 acceptance, and independent human security review.
+
+---
+
 ## 2027-01-02 — Cross-process reconciliation verification
 
 - [x] Add real child-process termination coverage for the SQLite reference repository: kill after durable ACTION_START commit and reconstruct a new GuardianController; kill inside an uncommitted state-plus-audit transaction and verify SQLite rollback on reopen.
