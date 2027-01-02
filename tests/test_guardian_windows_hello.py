@@ -10,7 +10,7 @@ from guardian.contracts import AuthorizationDecision, GuardianSnapshot
 from guardian.state import GuardianState
 from guardian.windows_hello import (
     BoundedWindowsHelloChallengeStore,
-    WindowsCngRsaPssSha256Verifier,
+    WindowsCngRsaPkcs1Sha256Verifier,
     WindowsHelloAssertion,
     WindowsHelloChallenge,
     WindowsHelloCredential,
@@ -345,7 +345,7 @@ class WindowsHelloProviderTests(unittest.TestCase):
 
 
 def make_cng_rsa_key_and_signature(message):
-    """Generate a disposable RSA-PSS key/signature using Windows CNG."""
+    """Generate a disposable RSA PKCS#1 v1.5 key/signature using Windows CNG."""
     bcrypt = ctypes.WinDLL("bcrypt.dll", use_last_error=True)
     bcrypt.BCryptOpenAlgorithmProvider.argtypes = [
         ctypes.POINTER(ctypes.c_void_p), wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.ULONG
@@ -401,20 +401,20 @@ def make_cng_rsa_key_and_signature(message):
 
         digest = hashlib.sha256(message).digest()
         digest_buffer = ctypes.create_string_buffer(digest)
-        padding = type("PSS_PADDING_INFO", (ctypes.Structure,), {
-            "_fields_": [("pszAlgId", wintypes.LPCWSTR), ("cbSalt", wintypes.ULONG)]
-        })("SHA256", 32)
+        padding = type("PKCS1_PADDING_INFO", (ctypes.Structure,), {
+            "_fields_": [("pszAlgId", wintypes.LPCWSTR)]
+        })("SHA256")
         signature_size = wintypes.ULONG()
         status = bcrypt.BCryptSignHash(
             key, ctypes.byref(padding), digest_buffer, len(digest),
-            None, 0, ctypes.byref(signature_size), 0x00000008
+            None, 0, ctypes.byref(signature_size), 0x00000002
         )
         if signature_size.value == 0:
             raise OSError(f"BCryptSignHash size query failed: 0x{status & 0xffffffff:08x}")
         signature_buffer = ctypes.create_string_buffer(signature_size.value)
         status = bcrypt.BCryptSignHash(
             key, ctypes.byref(padding), digest_buffer, len(digest),
-            signature_buffer, signature_size.value, ctypes.byref(signature_size), 0x00000008
+            signature_buffer, signature_size.value, ctypes.byref(signature_size), 0x00000002
         )
         if status != 0:
             raise OSError(f"BCryptSignHash failed: 0x{status & 0xffffffff:08x}")
@@ -446,11 +446,11 @@ class WindowsCngVerifierTests(unittest.TestCase):
                     validate_windows_hello_rsa_public_blob(blob)
 
     @unittest.skipUnless(os.name == "nt", "Windows CNG is only available on Windows")
-    def test_real_cng_rsa_pss_signature_verifies_and_tampering_fails(self):
+    def test_real_cng_rsa_pkcs1_signature_verifies_and_tampering_fails(self):
         message = b"JARVIS Windows Hello CNG integration test"
         public_blob, signature = make_cng_rsa_key_and_signature(message)
         validate_windows_hello_rsa_public_blob(public_blob)
-        verifier = WindowsCngRsaPssSha256Verifier()
+        verifier = WindowsCngRsaPkcs1Sha256Verifier()
         self.assertTrue(
             verifier.verify(public_blob, message, signature),
             verifier.last_error_code,
