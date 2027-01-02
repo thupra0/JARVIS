@@ -312,3 +312,5 @@ The authenticated multiplexer and both Windows IPC endpoints use a one-hour abso
 | Human authorization denial never clears an unresolved action | guardian/sqlite_repository.py | test_authorization_denial_is_audited_without_resolving_action | Implemented in repository reconstruction; trusted authorizer and controller API pending |
 
 The schema-v4 work does not establish a production human-control path or independent terminal evidence. No protected action is enabled.
+
+| Reconciliation cannot overwrite a terminal lifecycle record or duplicate an approved disposition | guardian/sqlite_repository.py | test_terminal_lifecycle_event_prevents_later_reconciliation and test_duplicate_approved_disposition_is_rejected | Implemented in SQLite reference adapter; CI pending |
