@@ -61,3 +61,14 @@ The signed payload includes the constant `DISENGAGE JARVIS`, and the provider pa
 Final review-head hosted Windows run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149) passed **16/16 jobs** across Python 3.11–3.15 × 3 plus hosted inventory. All three Python 3.15 jobs ran CPython **3.15.3**, passed compileall, the 1,005-test full suite, the Windows CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper test, Job Object harnesses, AppContainer probes and native SCM host self-tests. Inspected logs from all three Python 3.15 jobs confirm 1,005 tests per run. Full-history Gitleaks [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100) passed on the final review-head snapshot: **3,433 commits scanned, no leaks found**. This is hosted Windows CI, not owner Windows 11 acceptance.
 
 No local tests were run by the assistant. No service was installed, no elevation or machine-security changes occurred, no credentials were provisioned, no protected action was enabled, and no branch was merged. PR #41 and PR #42 remain draft/unmerged; `main` and `work` remain untouched.
+
+
+---
+
+## F-03 — Broker IPC transport requires an explicit supported cross-boundary proof (2027-01-02)
+
+The earlier broker design proposed a Session 0 Guardian service ↔ interactive AppContainer named pipe. Microsoft's documentation is nuanced: Win32 CreateNamedPipe describes AppContainer same-app restrictions, while UWP IPC documentation permits cross-package named-pipe sharing under named-object ACL rules. The current JARVIS code has not demonstrated this exact topology on Windows 11. Do not treat the existing pipe primitives as acceptance evidence.
+
+A stronger documented candidate is an AppContainer packaged client calling a Win32 NT-service RPC endpoint. Microsoft documents package-SID ACLs for RPC endpoints and provides a CustomCapability sample that demonstrates RPC to an NT service. For JARVIS, investigate an isolated `ncalrpc` interface with package-SID interface ACL and a strict RPC security callback that verifies the actual protocol sequence and impersonated client token. Do not rely on endpoint DACL alone or mix unrelated RPC interfaces into the same process.
+
+F-03 is a design/acceptance blocker, not a confirmed exploit. No transport code or Windows runtime acceptance has been performed. The research and candidate security contract are in `docs/WINDOWS_HELLO_PRODUCTION_RESEARCH_2027-01-02.md`.
