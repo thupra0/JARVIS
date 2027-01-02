@@ -801,6 +801,7 @@ class GuardianController:
             evidence_now = time.monotonic()
             if (
                 evidence.action != action
+                or type(evidence.outcome) is not ActionReconciliationOutcome
                 or evidence.outcome not in (
                     ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
                     ActionReconciliationOutcome.OBSERVED_FAILED,
