@@ -854,6 +854,7 @@ class GuardianController:
                 or authorization.action != action
                 or authorization.outcome is not evidence.outcome
                 or authorization.evidence_id != evidence.evidence_id
+                or evidence.expires_at_monotonic <= now
                 or authorization.expires_at_monotonic <= now
                 or authorization.expires_at_monotonic > now + 60.0
             ):
