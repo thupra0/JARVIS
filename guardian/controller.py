@@ -811,7 +811,9 @@ class GuardianController:
                     snapshot, evidence
                 )
             except Exception:
-                authorization = None
+                return ControllerOperationResult(
+                    False, "RECONCILIATION_HUMAN_AUTHORIZER_UNAVAILABLE", self.snapshot()
+                )
 
             if authorization is None:
                 with self._lock:
@@ -858,9 +860,14 @@ class GuardianController:
                     )
                 try:
                     current_records = self._repository.unresolved_action_records()
+                    if (
+                        type(current_records) is not tuple
+                        or len(current_records) > 4096
+                        or any(type(item) is not UnresolvedActionRecord for item in current_records)
+                    ):
+                        raise ValueError("repository returned invalid unresolved action records")
                     current_matches = tuple(
-                        item for item in current_records
-                        if type(item) is UnresolvedActionRecord and item.request_id == request_id
+                        item for item in current_records if item.request_id == request_id
                     )
                     final_in_flight = self._action_registry.in_flight_action_ids()
                 except Exception:
@@ -872,7 +879,14 @@ class GuardianController:
                         False, "ACTION_IDENTITY_CHANGED_DURING_RECONCILIATION",
                         self._snapshot_locked(),
                     )
-                if type(final_in_flight) is not frozenset or request_id in final_in_flight:
+                if (
+                    type(final_in_flight) is not frozenset
+                    or any(type(item) is not str for item in final_in_flight)
+                ):
+                    return ControllerOperationResult(
+                        False, "INVALID_ACTION_REGISTRY_EVIDENCE", self._snapshot_locked()
+                    )
+                if request_id in final_in_flight:
                     return ControllerOperationResult(
                         False, "ACTION_STILL_IN_FLIGHT", self._snapshot_locked()
                     )
@@ -895,6 +909,10 @@ class GuardianController:
                 self._unresolved_action_ids.discard(
                     f"{action.action_epoch}:{action.request_id}"
                 )
+                # Live starts use the short request ID; startup recovery uses
+                # epoch-qualified keys. Clear either representation for this exact
+                # identity, without changing any other unresolved action.
+                self._unresolved_action_ids.discard(action.request_id)
                 return ControllerOperationResult(
                     True, "ACTION_RECONCILED", self._snapshot_locked()
                 )
