@@ -164,6 +164,8 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
 
     def test_observed_terminal_evidence_and_human_approval_clear_exact_action(self):
         self.assertEqual(self.controller.state, GuardianState.FROZEN)
+        # The live controller also uses short request-ID keys before restart.
+        self.controller._unresolved_action_ids.add(REQUEST_ID)
         result = self.controller.reconcile_action(request_id=REQUEST_ID)
         self.assertTrue(result.applied, result.reason_code)
         self.assertEqual(result.reason_code, "ACTION_RECONCILED")
@@ -194,6 +196,15 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
             ActionReconciliationOutcome.OBSERVED_FAILED,
         )
         self.assertEqual(self.controller.recovery_pending_action_ids, frozenset())
+
+    def test_unknown_outcome_cannot_be_constructed_as_terminal_evidence(self):
+        with self.assertRaisesRegex(ValueError, "terminal evidence"):
+            ActionReconciliationEvidence(
+                action=self.action,
+                outcome=ActionReconciliationOutcome.OUTCOME_UNKNOWN,
+                evidence_id="unknown-proof",
+                reason_code="OUTCOME_NOT_ESTABLISHED",
+            )
 
     def test_missing_evidence_never_clears_action(self):
         self.provider.evidence = None
