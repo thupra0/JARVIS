@@ -226,7 +226,7 @@ class DurableReconciliationAuditTests(unittest.TestCase):
     def test_duplicate_approved_disposition_is_rejected(self):
         self.start_action()
         self.reconcile(ActionReconciliationOutcome.OUTCOME_UNKNOWN)
-        with self.assertRaisesRegex(RuntimeError, "already has a durable"):
+        with self.assertRaisesRegex(RuntimeError, "unknown reconciliation disposition"):
             self.reconcile(ActionReconciliationOutcome.OUTCOME_UNKNOWN)
         self.assertEqual(
             sum(
@@ -234,6 +234,22 @@ class DurableReconciliationAuditTests(unittest.TestCase):
                 for event in self.repository.read_audit_events()
             ),
             1,
+        )
+
+    def test_later_observed_terminal_evidence_can_resolve_prior_unknown(self):
+        self.start_action()
+        self.reconcile(ActionReconciliationOutcome.OUTCOME_UNKNOWN)
+        self.reconcile(ActionReconciliationOutcome.OBSERVED_SUCCEEDED)
+        self.assertEqual(self.repository.unresolved_action_ids(), frozenset())
+        self.assertEqual(self.repository.unresolved_action_records(), ())
+        events = self.repository.read_audit_events()
+        self.assertEqual(
+            events[-2].reconciliation_outcome,
+            ActionReconciliationOutcome.OUTCOME_UNKNOWN,
+        )
+        self.assertEqual(
+            events[-1].reconciliation_outcome,
+            ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
         )
 
     def test_authorization_denial_is_audited_without_resolving_action(self):
