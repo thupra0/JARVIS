@@ -29,7 +29,15 @@ import sys
 import time
 from pathlib import Path
 
-from guardian.contracts import AuditEvent, AuditEventType, PersistedGuardianState
+from guardian.contracts import (
+    ActionReconciliationAuthorization,
+    ActionReconciliationEvidence,
+    ActionReconciliationOutcome,
+    AuditEvent,
+    AuditEventType,
+    PersistedGuardianState,
+)
+from guardian.controller import GuardianController
 from guardian.sqlite_repository import SQLiteGuardianRepository
 from guardian.state import GuardianState
 
@@ -40,13 +48,22 @@ mode = sys.argv[3]
 class CrashInsideCommitRepository(SQLiteGuardianRepository):
     def _insert_event(self, connection, event):
         SQLiteGuardianRepository._insert_event(connection, event)
-        if event.event_type is AuditEventType.ACTION_START_REQUESTED:
+        should_block = (
+            mode == "before_commit"
+            and event.event_type is AuditEventType.ACTION_START_REQUESTED
+        ) or (
+            mode == "during_reconciliation"
+            and event.event_type is AuditEventType.ACTION_RECONCILED
+        )
+        if should_block:
             marker.write_text("INSERTED_NOT_COMMITTED", encoding="ascii")
             while True:
                 time.sleep(1)
 
 repository_type = (
-    CrashInsideCommitRepository if mode == "before_commit" else SQLiteGuardianRepository
+    CrashInsideCommitRepository
+    if mode in ("before_commit", "during_reconciliation")
+    else SQLiteGuardianRepository
 )
 repository = repository_type(database)
 record = repository.initialize_frozen(runtime_id="crash-runtime")
@@ -71,7 +88,48 @@ repository.commit(
         canonical_action_digest="d" * 64,
     ),
 )
-marker.write_text("COMMITTED", encoding="ascii")
+if mode == "during_reconciliation":
+    action = repository.unresolved_action_records()[0]
+
+    class EvidenceProvider:
+        def collect_terminal_evidence(self, snapshot, unresolved):
+            return ActionReconciliationEvidence(
+                action=unresolved,
+                outcome=ActionReconciliationOutcome.OBSERVED_FAILED,
+                evidence_id="child-independent-proof",
+                reason_code="EXTERNAL_TERMINAL_FAILURE_VERIFIED",
+                captured_runtime_id=snapshot.runtime_id,
+                captured_revision=snapshot.revision,
+                expires_at_monotonic=time.monotonic() + 30.0,
+            )
+
+    class Authorizer:
+        def authorize_action_reconciliation(self, snapshot, evidence):
+            return ActionReconciliationAuthorization(
+                authorization_id="child-owner-approval",
+                captured_runtime_id=snapshot.runtime_id,
+                captured_revision=snapshot.revision,
+                action=evidence.action,
+                outcome=evidence.outcome,
+                evidence_id=evidence.evidence_id,
+                expires_at_monotonic=time.monotonic() + 30.0,
+            )
+
+    controller = GuardianController(
+        repository=repository,
+        authorization=object(),
+        action_registry=type("Registry", (), {"in_flight_action_ids": lambda self: frozenset()})(),
+        shutdown_evidence=object(),
+        shutdown_coordinator=object(),
+        freeze_coordinator=object(),
+        resume_coordinator=object(),
+        max_queued_actions=0,
+        reconciliation_evidence=EvidenceProvider(),
+        reconciliation_authorizer=Authorizer(),
+    )
+    controller.reconcile_action(request_id=action.request_id)
+else:
+    marker.write_text("COMMITTED", encoding="ascii")
 while True:
     time.sleep(1)
 """
@@ -161,6 +219,45 @@ class GuardianReconciliationProcessRestartTests(unittest.TestCase):
                 tuple(event.event_type for event in reopened.read_audit_events()),
                 (AuditEventType.STARTUP_FAIL_CLOSED,),
             )
+
+    def test_process_death_during_reconciliation_commit_keeps_action_unresolved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "guardian.sqlite"
+            marker = root / "reconcile-inserted.marker"
+            self._start_and_kill_child(database, marker, "during_reconciliation")
+
+            reopened = SQLiteGuardianRepository(database)
+            record = reopened.load_state()
+            self.assertIsNotNone(record)
+            self.assertEqual(record.state, GuardianState.FROZEN)
+            self.assertEqual(record.revision, 1)
+            unresolved = reopened.unresolved_action_records()
+            self.assertEqual(len(unresolved), 1)
+            self.assertEqual(unresolved[0].request_id, "crash-request")
+            self.assertFalse(
+                any(
+                    event.event_type is AuditEventType.ACTION_RECONCILED
+                    for event in reopened.read_audit_events()
+                )
+            )
+
+            controller = GuardianController(
+                repository=reopened,
+                authorization=object(),
+                action_registry=_EmptyRegistry(),
+                shutdown_evidence=object(),
+                shutdown_coordinator=object(),
+                freeze_coordinator=object(),
+                resume_coordinator=object(),
+                max_queued_actions=0,
+                reconciliation_evidence=_IndependentEvidence(unresolved[0]),
+                reconciliation_authorizer=_HumanAuthorizer(),
+            )
+            result = controller.reconcile_action(request_id="crash-request")
+            self.assertTrue(result.applied, result.reason_code)
+            verified = SQLiteGuardianRepository(database)
+            self.assertEqual(verified.unresolved_action_records(), ())
 
     def test_process_death_after_commit_reconstructs_action_and_controller_reconciles(self):
         with tempfile.TemporaryDirectory() as directory:
