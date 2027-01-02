@@ -3,6 +3,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from guardian.authenticated_sqlite import (
     AnchorCheckpoint,
@@ -359,6 +360,49 @@ class AuthenticatedSQLiteGuardianRepositoryTests(unittest.TestCase):
             controller=controller
         )
         snapshot = journal.snapshot()
+        self.assertEqual(len(snapshot.pending_actions), 1)
+        self.assertEqual(
+            snapshot.pending_actions[0].request_id, request.request_id
+        )
+        self.assertEqual(len(snapshot.operational_blockers), 1)
+        self.assertEqual(
+            snapshot.operational_blockers[0].request_id, request.request_id
+        )
+
+
+    def test_live_session_expiry_after_audited_start_remains_reconcilable(self):
+        self.initialize()
+        controller, registry = make_live_reconciliation_controller(
+            self.repository, action_reconciliation_authorizer=None
+        )
+        self.assertTrue(controller.resume().applied)
+        before = controller.snapshot()
+        request = ActionRequest(
+            request_id="live-session-expiry-1",
+            operation_id="files.read",
+            canonical_action_digest="c" * 64,
+        )
+        executor = AuthenticatedExecutorConnection(
+            principal_id="executor-role",
+            connection_id="live-session-expiry-connection",
+            expires_at_monotonic=1.0,
+        )
+
+        # The first read accepts the session; the second crosses its absolute
+        # deadline after ACTION_START_REQUESTED is durably appended.
+        with patch("guardian.controller.time.monotonic", side_effect=(0.0, 2.0)):
+            result = controller.start_authorized_action(
+                executor=executor,
+                request=request,
+                state_epoch=before.epoch,
+            )
+
+        self.assertFalse(result.applied)
+        self.assertEqual(result.reason_code, "EXECUTOR_SESSION_EXPIRED")
+        self.assertEqual(registry.in_flight, set())
+        snapshot = AuthenticatedSQLiteActionReconciliationJournal(
+            controller=controller
+        ).snapshot()
         self.assertEqual(len(snapshot.pending_actions), 1)
         self.assertEqual(
             snapshot.pending_actions[0].request_id, request.request_id
