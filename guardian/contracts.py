@@ -205,8 +205,8 @@ class AuditEvent:
         if reconciliation_event:
             if (
                 self.request_id is None or self.operation_id is None
-                or self.action_epoch is None or self.runtime_id is None
-                or self.canonical_action_digest is None
+                or self.reason_code is None or self.action_epoch is None
+                or self.runtime_id is None or self.canonical_action_digest is None
                 or type(self.reconciliation_outcome) is not ActionReconciliationOutcome
             ):
                 raise ValueError("reconciliation events require complete action identity and outcome")
