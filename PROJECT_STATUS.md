@@ -632,3 +632,11 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+## 2027-01-02 — Guardian storage capability contract
+
+- Added `guardian/storage_capabilities.py`, a pure fail-closed evaluator for read-only TPM/CNG/service-identity inventory evidence. It requires evidence references for every verified capability and blocks untested, unsupported or failed capabilities.
+- A complete report can reach only `REVIEW_REQUIRED`; production enablement is hard-coded false. The module performs no native calls and is not a device inventory collector or security boundary.
+- Added `tests/test_guardian_storage_capabilities.py` covering unknown/failed/unsupported capability states, exact Platform Crypto Provider and TPM requirements, Windows 11/service identity checks, evidence-reference validation, hostile equality objects and the permanent no-production-enable invariant.
+- Extended the hosted Windows safety-core matrix to Python 3.15 and added a focused test step. Hosted CI is pending; no local Python 3.15 or target-device inventory is claimed.
+- Owner Review §H1 remains NOT APPROVED / NOT RUN. No TPM command, key creation, DACL change, service installation, elevation or machine configuration change occurred. Guardian remains NOT PRODUCTION-READY; protected actions remain disabled.
+---
