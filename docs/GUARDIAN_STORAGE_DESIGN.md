@@ -153,3 +153,16 @@ See [GUARDIAN_KEY_CUSTODY_ANTI_ROLLBACK_DESIGN_2026-12-31.md](GUARDIAN_KEY_CUSTO
 - The repository checks database identity and existing schema objects before changing journal mode, then verifies that SQLite actually selected DELETE/rollback-journal mode. Backup and restore validation use the same schema-object allowlist.
 - These checks are structural hardening, not a filesystem security boundary. They do not replace restrictive Windows ACLs, reparse-point protection, production key custody, an independently protected monotonic anchor, anti-rollback acceptance tests, or owner Windows 11 validation.
 
+## 2027-01-02 — Read-only capability inventory contract
+
+Added `guardian/storage_capabilities.py` and `tests/test_guardian_storage_capabilities.py` as the first, non-machine-changing step in the proposal's implementation sequence.
+
+The pure evaluator accepts a typed inventory report and checks:
+- Windows 11 build identity and the exact owner-approved `NT SERVICE\\JARVISGuardian` service account/SID shape.
+- Exact Microsoft Platform Crypto Provider identity, TPM 2.0, hardware-backed key use, non-exportability, key security-descriptor support, service-SID key ACL verification and silent unwrap.
+- TPM NV counter support, `TPMA_NV_NO_DA`, non-orderly semantics, per-index authorization, read/increment/readback, service identity access, same-user unauthorized-increment denial and endurance review.
+- Explicit retained evidence references for every `VERIFIED` observation and a reviewed read-only collection procedure.
+
+The evaluator is deliberately not a Windows inventory collector. It imports no native APIs, runs no TPM/TBS/CNG/DPAPI command and changes no machine state. `NOT_TESTED`, `UNSUPPORTED` and `FAILED` are blockers. Even a complete report returns only `REVIEW_REQUIRED`; `production_enablement_allowed` is permanently false. The report's read-only/mutation fields are assertions that still require source/provenance review; they are not cryptographic proof.
+
+No target-device inventory has been run. Owner Review §H1 remains NOT APPROVED / NOT RUN. H2 disposable NV-index experimentation and H3 production provisioning remain separately gated. This contract does not implement a key provider, TPM anchor, ACL, first-install flow or anchor-first pending/finalize protocol.
