@@ -193,6 +193,24 @@ class DurableReconciliationAuditTests(unittest.TestCase):
                 )
                 self.assertEqual(repository.unresolved_action_ids(), frozenset())
 
+    def test_legacy_unresolved_start_without_exact_identity_stays_pending(self):
+        self.commit(
+            AuditEvent(
+                event_type=AuditEventType.ACTION_START_REQUESTED,
+                epoch=self.record.epoch,
+                state=self.record.state,
+                request_id="legacy-request",
+                operation_id="files.read",
+                reason_code="LEGACY_ACTION_START",
+            )
+        )
+        self.assertEqual(
+            self.repository.unresolved_action_ids(),
+            frozenset({"0:legacy-request"}),
+        )
+        with self.assertRaisesRegex(ValueError, "missing its exact identity"):
+            self.repository.unresolved_action_records()
+
     def test_reconciliation_requires_exact_durable_start_identity(self):
         self.start_action()
         with self.assertRaisesRegex(ValueError, "exact durable action start"):
