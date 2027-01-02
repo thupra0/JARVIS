@@ -294,7 +294,13 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
             result.reason_code,
             "RECONCILIATION_HUMAN_AUTHORIZER_UNAVAILABLE",
         )
-        self.assertEqual(len(self.repository.events), 1)
+        self.assertFalse(any(
+            event.event_type in (
+                AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+                AuditEventType.ACTION_RECONCILED,
+            )
+            for event in self.repository.events
+        ))
         self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
 
     def test_human_denial_is_audited_and_does_not_clear_action(self):
