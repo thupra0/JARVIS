@@ -49,6 +49,6 @@ This is a bounded source review, not an exhaustive repository audit or an indepe
 
 ## Validation boundary
 
-Python 3.15 validation is being run through the Windows safety-core workflow after adding 3.15 to the existing 3.11–3.15 matrix (three repetitions per version). Results are pending at the time this review note was authored. No test result is claimed here.
+Python 3.15 validation completed in hosted Windows run [53284933775](https://github.com/thupra0/JARVIS/actions/runs/53284933775): **16/16 jobs passed** across Python 3.11–3.15 × 3 plus the hosted inventory job. All three Python 3.15 jobs ran CPython **3.15.3**, passed compileall, the 1,005-test full suite, the Windows CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper test, Job Object harnesses, AppContainer probes and native SCM host self-tests. The inspected Python 3.15 logs report 1,005 tests in each full-suite run. Full-history Gitleaks [53284933395](https://github.com/thupra0/JARVIS/actions/runs/53284933395) passed on the tested source snapshot: **3,414 commits scanned, no leaks found**. This is hosted Windows CI, not owner Windows 11 acceptance.
 
 No local tests were run by the assistant. No service was installed, no elevation or machine-security changes occurred, no credentials were provisioned, no protected action was enabled, and no branch was merged. PR #41 and PR #42 remain draft/unmerged; `main` and `work` remain untouched.
