@@ -285,6 +285,39 @@ class GuardianControllerReconciliationTests(unittest.TestCase):
         self.assertEqual(self.authorizer.calls, 0)
         self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
 
+    def test_evidence_expiring_during_authorization_is_rejected_at_commit(self):
+        snapshot = self.controller.snapshot()
+        self.provider.evidence = ActionReconciliationEvidence(
+            action=self.action,
+            outcome=ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+            evidence_id="short-lived-proof",
+            reason_code="READ_ONLY_RESULT_VERIFIED",
+            captured_runtime_id=snapshot.runtime_id,
+            captured_revision=snapshot.revision,
+            expires_at_monotonic=time.monotonic() + 0.02,
+        )
+
+        def delayed_authorization(current, evidence):
+            time.sleep(0.05)
+            return ActionReconciliationAuthorization(
+                authorization_id="late-owner-approval",
+                captured_runtime_id=current.runtime_id,
+                captured_revision=current.revision,
+                action=evidence.action,
+                outcome=evidence.outcome,
+                evidence_id=evidence.evidence_id,
+                expires_at_monotonic=time.monotonic() + 30.0,
+            )
+
+        self.authorizer.decision = delayed_authorization
+        result = self.controller.reconcile_action(request_id=REQUEST_ID)
+        self.assertFalse(result.applied)
+        self.assertEqual(
+            result.reason_code,
+            "RECONCILIATION_EVIDENCE_OR_AUTHORIZATION_EXPIRED",
+        )
+        self.assertEqual(self.controller.recovery_pending_action_ids, frozenset({"7:" + REQUEST_ID}))
+
     def test_authorizer_exception_is_unavailable_not_a_user_denial(self):
         def unavailable(snapshot, evidence):
             raise OSError("simulated authentication provider outage")
