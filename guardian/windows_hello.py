@@ -160,7 +160,10 @@ class WindowsHelloAssertionBroker(Protocol):
 
     It must show the signed purpose/runtime context, require exact typed phrase
     entry when requested, call the Windows Hello key-signing API, and return
-    only the signature. It MUST enforce deadline_monotonic_ns at the IPC/request
+    only the signature. IMPORTANT: Guardian's signature verifier cannot prove
+    that the phrase was typed; this broker/UI is a trusted security boundary and
+    must be independently accepted against same-user UI spoofing/input attacks.
+    It MUST enforce deadline_monotonic_ns at the IPC/request
     boundary and return or abort by that absolute deadline; Guardian's process
     supervisor must terminate/restart an unresponsive broker rather than leave
     an authentication worker blocked indefinitely. The pipe endpoint must be
