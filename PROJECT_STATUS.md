@@ -1,3 +1,14 @@
+## 2027-01-02 — Reconciliation crash testing and exact-type hardening
+
+- Added `tests/test_guardian_reconciliation_process_restart.py` with two child-process termination cases. One terminates after the state update and audit insert but before SQLite COMMIT; reopening must recover the prior revision and no action-start record. The other terminates after the action-start commit; a newly constructed controller reconstructs and reconciles the unresolved action through injected evidence/authorizer ports.
+- Added the process-crash module as a dedicated step in the repeated Windows safety-core workflow.
+- Hardened `ActionReconciliationEvidence`, `ActionReconciliationAuthorization` and the controller to require exact `ActionReconciliationOutcome` enum instances. Added two adversarial-equality regression tests, bringing the controller reconciliation suite to 19 cases.
+- The default Executor operation registry remains intentionally empty. No production operation-specific evidence provider can be wired until an operation has an owner-reviewed spec and authoritative independent evidence source. Executor receipts remain untrusted self-report.
+- Hosted CI for the new crash and enum regressions is pending. No local test result is claimed.
+- These are reference SQLite transaction/restart tests, not production storage integrity, anti-rollback, key custody or Windows ACL evidence. No service installation, native test stage, elevation, machine configuration, protected action, key provisioning, ERP access or main merge occurred. Guardian remains NOT PRODUCTION-READY.
+
+---
+
 ## 2027-01-02 — Cross-process reconciliation crash-window coverage
 
 - Added `tests/test_guardian_reconciliation_process_restart.py` with two child-process termination cases. One terminates after the state update and audit insert but before SQLite COMMIT; reopening must recover the previous state revision and no action-start record. The other terminates after the action-start commit; a newly constructed controller reconstructs and reconciles the unresolved action through the injected evidence and authorizer ports.
