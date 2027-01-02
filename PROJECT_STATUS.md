@@ -632,3 +632,14 @@ See `docs/GUARDIAN_COMPLETION_WORKLIST.md` for the detailed checklist and `NEXT_
 - `main` remains unchanged at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. Work/main remain diverged; do not merge or rebase `main` without a separately reviewed integration plan and explicit approval.
 - Guardian remains NOT PRODUCTION-READY. Protected actions remain disabled. Durable action reconciliation, production key custody/anti-rollback, installed service identity, cross-session IPC, complete process containment, human authentication and owner-machine acceptance remain open.
 
+
+
+### Durable action-reconciliation audit substrate — 2027-01-02
+
+- Added typed ACTION_RECONCILIATION_AUTHORIZATION_DENIED and ACTION_RECONCILED audit events and ActionReconciliationOutcome.
+- SQLite schema v4 persists the original action identity, outcome and authorization ID. The migration from v3 adds nullable columns without rewriting historical events; v1/v2 migrations remain supported.
+- Repository commits require a reconciliation event to match an exact durable ACTION_START_REQUESTED identity. Duplicate approved dispositions are rejected transactionally.
+- Authenticated SQLite's audit HMAC now covers reconciliation outcome and authorization ID. Tampering with either field must fail integrity verification.
+- Durable unresolved-action reconstruction keeps OUTCOME_UNKNOWN pending; denial never clears it; only observed terminal outcomes clear the exact action.
+- Added tests/test_guardian_reconciliation_storage.py for unknown-pending, observed terminal outcomes, identity mismatch, duplicate disposition, denial, schema migration and authenticated audit tampering.
+- This is not full reconciliation integration: GuardianController still has no reconciliation API or trusted authorizer injection; no independent operation-specific evidence is produced. Production key custody, anti-rollback and Windows ACLs remain unresolved. CI is pending.
