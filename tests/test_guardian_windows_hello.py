@@ -20,14 +20,14 @@ from guardian.windows_hello import (
 )
 
 
-def make_snapshot(state=GuardianState.FROZEN, *, interrupted=False):
+def make_snapshot(state=GuardianState.FROZEN, *, interrupted=False, recovery_required=False):
     return GuardianSnapshot(
         state=state,
         epoch=19,
         revision=7,
         runtime_id="hello-runtime-19",
         action_gate_open=False,
-        startup_recovery_required=True,
+        startup_recovery_required=recovery_required,
         interrupted_shutdown=interrupted,
         queued_request_ids=(),
     )
@@ -123,7 +123,7 @@ class WindowsHelloProviderTests(unittest.TestCase):
 
     def test_resume_uses_fresh_nonce_and_binds_runtime_epoch_and_recovery(self):
         provider, store, guard, verifier, broker, clock, _ = self.make_provider()
-        result = provider.verify_resume(make_snapshot(), recovery_required=True)
+        result = provider.verify_resume(make_snapshot(recovery_required=True), recovery_required=True)
         self.assertIs(result, AuthorizationDecision.APPROVED)
         self.assertEqual(guard.started, 1)
         self.assertEqual(guard.successes, 1)
@@ -173,6 +173,16 @@ class WindowsHelloProviderTests(unittest.TestCase):
             self.assertEqual(guard.started, 0)
             self.assertEqual(broker.calls, [])
             self.assertEqual(verifier.calls, [])
+
+    def test_resume_recovery_flag_must_match_exact_guardian_snapshot(self):
+        provider, store, guard, _, broker, _, _ = self.make_provider()
+        self.assertIs(
+            provider.verify_resume(make_snapshot(), recovery_required=True),
+            AuthorizationDecision.DENIED,
+        )
+        self.assertEqual(guard.started, 0)
+        self.assertEqual(store.calls, 0)
+        self.assertEqual(broker.calls, [])
 
     def test_disengage_rejects_invalid_state_and_request_id(self):
         for snap, request_id in (
