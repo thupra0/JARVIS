@@ -156,7 +156,7 @@ This section supersedes earlier OPEN design-question wording where the same issu
 - [ ] Implement trusted reconciliation for already-STARTED actions after session loss; an expired Executor completion receipt is intentionally rejected.
 - [x] Bind one-use grants to exact Executor process/role + connection, request, operation/schema, canonical target/parameters, Guardian runtime, epoch and expiry; atomic consumption/reservation precedes STARTED and the Executor client never retries an ambiguous send. The OS-verified process/role identity is now represented by a versioned principal digest. Hosted Windows run 50591946174 passed 12/12 jobs (797 full-suite tests/job).
 - [ ] Complete installed-service/Session 0 identity provisioning, independent handle-duplication/inheritance review and the full zero-side-effect acceptance matrix.
-- [ ] Implement Guardian-verified nonce-bound Windows Hello challenge/assertion for RESUME and DISENGAGE; no fallback to the DISENGAGED master recovery password.
+- [~] Complete production Windows Hello authentication for RESUME and DISENGAGE. Guardian-side challenge and CNG assertion verification now exist in `guardian/windows_hello.py`; no fallback to the DISENGAGED master recovery password. Remaining: interactive AppContainer broker, protected credential enrollment/store, durable cross-process rate limiter, Session 0 broker IPC, same-user adversarial review and owner Windows 11 Hello acceptance. See `docs/WINDOWS_HELLO_AUTHENTICATION.md`.
 - [ ] Implement typed DISENGAGE confirmation phrase, 60-second expiry and stale/repeated-FREEZE invalidation before irreversible DISENGAGING.
 - [x] Implement reference `WindowsJobSupervisor` 15-second cooperative drain, serialized launch-gate closure, bounded termination request and one shared 5-second post-termination evidence deadline. Direct process/thread handles are reaped before Job Object active-process accounting; untracked descendants must exit; query failure/timeouts retain the job handle. Hosted Windows CI run 50590961010 passed the reference tests and harnesses.
 - [ ] Wire Guardian's production shutdown coordinator to send cooperative stop, call `wait_for_graceful_exit()`, then escalate with `terminate_all()`; surface unresolved evidence as DISENGAGING. The reference supervisor is not yet wired into the production service.
@@ -814,3 +814,36 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
 - [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
 
+
+
+## 2027-01-02 — Windows Hello Python 3.15 and source review
+
+- [x] Add Python 3.15 to the existing Windows safety-core matrix (three repetitions per version) on a separate draft branch/PR #42.
+- [x] Inspect all three Python 3.15 jobs: CPython 3.15.3; each passed the 1,005-test full suite, compileall, CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper, Job Object harnesses, AppContainer probes and native SCM host self-tests. Safety-core [53284933775](https://github.com/thupra0/JARVIS/actions/runs/53284933775) passed 16/16 jobs; full-history Gitleaks [53284933395](https://github.com/thupra0/JARVIS/actions/runs/53284933395) scanned 3,414 commits with no leaks.
+- [x] Perform bounded source review of the Windows Hello challenge provider, CNG RSA verifier, tests and integration documentation; record the result in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`.
+- [x] Clarify the unbounded synchronous broker-call risk: broker IPC must enforce its absolute deadline and Guardian must supervise/terminate an unresponsive broker. This is still an implementation/acceptance gate, not a completed fix.
+- [ ] Implement and adversarially test the interactive Windows Hello AppContainer broker, bounded IPC and process supervision.
+- [ ] Implement protected credential enrollment/storage and durable cross-process attempt limiting.
+- [ ] Complete trusted display/typed-phrase input, owner Windows 11 Hello hardware acceptance and independent human security review.
+- PR #41 and PR #42 remain draft/unmerged; do not merge either without owner approval.
+
+
+### Windows Hello broker design research — 2027-01-02
+
+- [x] Record package identity versus actual AppContainer requirements and the Windows Hello signing contract in `docs/WINDOWS_HELLO_BROKER_DESIGN.md`.
+- [ ] Build a minimal packaged AppContainer broker prototype only after selecting the packaging/IPC design; do not register/install it on the owner's machine without approval.
+- [ ] Prove runtime AppContainer identity and KeyCredential cross-process isolation against same-user unpackaged and different-package processes on Windows 11.
+- [ ] Resolve trusted display and typed-phrase input against same-user UI spoofing before enabling the broker.
+
+
+### Windows Hello typed-confirmation boundary — 2027-01-02
+
+- [x] Record that the current signature verifier cannot prove the phrase was typed; document this as F-02 and clarify the broker trust boundary.
+- [ ] Establish a trusted display/input path that withstands same-user UI spoofing and synthetic input, or obtain an owner decision to replace typed phrase confirmation with another mechanism.
+- [ ] Keep DISENGAGE authentication unavailable until F-02 has a concrete, adversarially accepted solution.
+
+
+### Final review-head CI — 2027-01-02
+
+- [x] Verify latest review-head safety-core run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149): 16/16 jobs passed; all three Python 3.15.3 jobs passed 1,005 tests each plus compileall, CNG signature/tamper, Job Object, AppContainer and native SCM stages.
+- [x] Verify latest full-history Gitleaks [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100): 3,433 commits scanned, no leaks found.

@@ -1,3 +1,22 @@
+## 2027-01-02 — Guardian Windows Hello challenge verifier
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and the Windows Hello decisions in `OWNER_REVIEW.md` before implementation. Inspected the Guardian authorization contract, controller RESUME/DISENGAGE call sites, existing recovery-password composition, Windows identity primitives, CI workflow and test conventions on `work`.
+- Confirmed the owner-selected contract: RESUME uses a fresh nonce-bound Windows Hello assertion; DISENGAGE additionally requires exact typed phrase `DISENGAGE JARVIS` and a 60-second window; DISENGAGED master recovery remains separate.
+- Created feature branch `chatgpt/windows-hello-authentication-2027-01-02` from `work`; no changes were made directly to `work` or `main`.
+- Added `guardian/windows_hello.py` with domain-separated challenge serialization, 256-bit nonces, runtime/epoch/purpose/recovery/request binding, 60-second expiry, bounded one-use challenge storage, explicit credential-store/broker/durable-rate-limiter ports, fail-closed provider orchestration and Windows CNG RSA-2048 signature verification (initial draft used PSS; corrected to the documented PKCS#1 v1.5 format below).
+- Added `tests/test_guardian_windows_hello.py` with orchestration/failure/replay/expiry/key-blob tests and a Windows-only CNG-generated RSA PKCS#1 v1.5 integration test.
+- Added `docs/WINDOWS_HELLO_AUTHENTICATION.md`, updated the architecture/status/action/traceability records, and added a focused test step to the Windows safety-core workflow.
+- Important limitation: the interactive Windows Hello broker, AppContainer package identity, owner-present credential enrollment, protected public-key store, durable cross-process rate limiter and service Session 0 bridge are not implemented. The provider is not wired into the default assembly. This is not production authentication.
+- The first hosted run caught a static-boundary violation because native `ctypes` calls were placed in `windows_hello.py`; moved the native CNG implementation into the designated `guardian/windows_identity.py` adapter, preserving the static boundary. Subsequent Windows CNG integration runs passed.
+- Research correction: Microsoft's Windows Hello documentation states that `KeyCredential.RequestSignAsync` uses RSA PKCS#1 v1.5 with SHA-256, not RSA-PSS. The first implementation/test used PSS and was not compatible with real Windows Hello despite passing generic CNG tests. Corrected the verifier and CNG-generated integration test to PKCS#1 v1.5, and documented the ASN.1 public-key-to-CNG-blob conversion required by enrollment. Previous PSS CI evidence is explicitly superseded.
+- Corrected safety-core [53283733260](https://github.com/thupra0/JARVIS/actions/runs/53283733260) passed **13/13 Windows jobs** (Python 3.11–3.14 × 3). Inspected logs for all four Python versions each report **1,005 full-suite tests**, and both focused CNG tests pass, including actual RSA PKCS#1 v1.5 signing, verification and tamper rejection.
+- Full-history Gitleaks [53284008288](https://github.com/thupra0/JARVIS/actions/runs/53284008288) passed on the final PR head: **3,410 commits scanned, no leaks found**.
+- Superseded PSS-draft safety-core run [53283154852](https://github.com/thupra0/JARVIS/actions/runs/53283154852) passed 13/13 Windows jobs, but its PSS signature algorithm was not compatible with Windows Hello and is not current validation.
+- Full-history Gitleaks [53283148342](https://github.com/thupra0/JARVIS/actions/runs/53283148342) passed: **3,391 commits scanned, no leaks found**. Added only the exact, previously reviewed fingerprint suppression for a historical test-fixture false positive.
+- No local tests, service installation, elevation, credential enrollment, system security changes or owner-device Windows Hello prompt were performed.
+
+---
+
 ## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
 
 - Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
@@ -1364,3 +1383,35 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+## 2027-01-02 — Windows Hello Python 3.15 validation and source review
+
+- Read current project governance documents before work. Verified Windows Hello PR #41 head `1a7b22edb4c84e8534f4ec657c0cf10407b3efa89aa8defe21bc912c0a37968c`.
+- Created branch `chatgpt/windows-hello-py315-review-2027-01-02` from that exact commit and draft PR [#42](https://github.com/thupra0/JARVIS/pull/42) targeting `work`. Added Python 3.15 to the existing Windows safety-core matrix (3.11–3.15 × 3).
+- Hosted run [53284933775](https://github.com/thupra0/JARVIS/actions/runs/53284933775) passed **16/16 jobs** (Python 3.11–3.15 × 3 plus hosted inventory). All three Python 3.15 jobs used CPython **3.15.3**, passed compileall, each passed **1,005 full-suite tests**, and each passed the real Windows CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper test, Job Object harnesses, AppContainer probes and native SCM host self-tests. Inspected logs from all three Python 3.15 jobs confirm the full-suite count and CNG test. Full-history Gitleaks [53284933395](https://github.com/thupra0/JARVIS/actions/runs/53284933395) passed: **3,414 commits scanned, no leaks found**.
+- Reviewed `guardian/windows_hello.py`, the CNG RSA verifier/public-key validation section of `guardian/windows_identity.py`, `tests/test_guardian_windows_hello.py`, `docs/WINDOWS_HELLO_AUTHENTICATION.md`, the safety-core workflow and the required governance documents.
+- No verifier-level authorization bypass was identified in this bounded review. Found availability gap F-01: the provider synchronously calls the broker and holds a process-wide lock; it rejects late assertions but cannot enforce a timeout if the broker hangs. Updated the broker protocol docstring to require deadline enforcement and process supervision; recorded details and residual gates in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`.
+- No local tests were run. No service install, elevation, key/credential provisioning, machine-security change, protected action, main merge, history rewrite or branch deletion occurred. PR #41 and PR #42 remain drafts; `main` and `work` remain untouched.
+
+
+### Windows Hello broker design research — 2027-01-02
+
+- Researched Microsoft's current Windows Hello, MSIX AppContainer and app-capability documentation. Confirmed the signing API sequence, raw challenge signature contract (RSA PKCS#1 v1.5/SHA-256), ASN.1 public-key export and CNG conversion requirement.
+- Confirmed package identity alone is insufficient: WinUI 3 MSIX defaults to full trust/medium IL unless explicitly configured for AppContainer; UWP is AppContainer by default. Added explicit runtime token/package identity and no-`runFullTrust` requirements.
+- Reviewed the Microsoft support thread on KeyCredential scope. Its follow-up says the full-trust test process was not actually in AppContainer, while the true AppContainer credential isolation behavior still needs direct independent validation. Added cross-process KeyCredential acceptance tests and trusted UI spoofing requirements to `docs/WINDOWS_HELLO_BROKER_DESIGN.md`.
+- No broker implementation, package registration, credential enrollment or owner-machine changes were made. A true AppContainer is necessary but not sufficient to prove trusted display/typed phrase against the accepted same-user malware threat model.
+
+
+### Windows Hello typed-confirmation trust boundary — 2027-01-02
+
+- A deeper review found F-02: the Guardian verifier only proves that the enrolled Windows Hello key signed the challenge. Including `DISENGAGE JARVIS` in the signed bytes and passing it to the broker does not prove that a human typed it. A broker that ignores the typed phrase can still return a valid signature.
+- Recorded F-02 in the source-review report, expanded the broker design acceptance criteria, and clarified the protocol docstring. A trusted display/input mechanism that withstands same-user UI spoofing and synthetic input is required; if unavailable, a different owner-approved confirmation mechanism is needed.
+- This is a security boundary, not a cryptographic verification fix. DISENGAGE remains disabled; no production broker or UI has been accepted.
+
+
+### Final review-head CI verification — 2027-01-02
+
+- Final review-head safety-core run [53285592149](https://github.com/thupra0/JARVIS/actions/runs/53285592149) passed **16/16 jobs**. Inspected all three Python 3.15 job logs: CPython **3.15.3**, full suite **1,005 tests per job**, and real CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper test passed in each. Compileall, Job Object harnesses, AppContainer probes and native SCM host self-tests passed.
+- Full-history Gitleaks [53285592100](https://github.com/thupra0/JARVIS/actions/runs/53285592100) passed: **3,433 commits scanned, no leaks found**.
+- CI is hosted Windows only. No owner Windows 11 Hello prompt/hardware acceptance or trusted UI/input test was performed.

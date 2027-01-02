@@ -1,7 +1,9 @@
 """JARVIS Guardian policy and in-process controller core.
 
-Platform adapters for authentication, durable storage, IPC and Windows process
-supervision are intentionally separate and are not yet provided.
+The Guardian-side Windows Hello challenge verifier is in windows_hello.py.
+Interactive authentication UI/broker, protected credential storage, durable
+rate limiting, production IPC and Windows process supervision remain separate
+platform adapters and are not yet provided.
 """
 
 from guardian.controller import GuardianController
