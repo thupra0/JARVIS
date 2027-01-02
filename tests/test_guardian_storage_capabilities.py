@@ -6,7 +6,7 @@ from guardian.storage_capabilities import (
     GuardianStorageCapabilityInventory,
     StorageReadinessDisposition,
     evaluate_storage_capability_inventory,
-    _OBSERVATION_FIELDS,
+    REQUIRED_CAPABILITY_OBSERVATIONS,
 )
 
 
@@ -21,7 +21,7 @@ def _inventory(**overrides):
         "cng_provider_name": "Microsoft Platform Crypto Provider",
         "tpm_specification": "2.0",
     }
-    for name in _OBSERVATION_FIELDS:
+    for name in REQUIRED_CAPABILITY_OBSERVATIONS:
         values[name] = CapabilityObservation(
             CapabilityStatus.VERIFIED,
             evidence_ref=f"evidence/{name}",
@@ -49,7 +49,7 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
             "cng_provider_name": "Microsoft Platform Crypto Provider",
             "tpm_specification": "2.0",
         }
-        for name in _OBSERVATION_FIELDS:
+        for name in REQUIRED_CAPABILITY_OBSERVATIONS:
             values[name] = CapabilityObservation(CapabilityStatus.NOT_TESTED)
         result = evaluate_storage_capability_inventory(
             GuardianStorageCapabilityInventory(**values)
@@ -57,11 +57,11 @@ class GuardianStorageCapabilityContractTests(unittest.TestCase):
 
         self.assertEqual(result.disposition, StorageReadinessDisposition.BLOCKED)
         self.assertIn("WINDOWS_11_TARGET_NOT_VERIFIED", result.blockers)
-        self.assertEqual(len(result.blockers), len(_OBSERVATION_FIELDS) + 1)
+        self.assertEqual(len(result.blockers), len(REQUIRED_CAPABILITY_OBSERVATIONS) + 1)
         self.assertFalse(result.production_enablement_allowed)
 
     def test_each_capability_must_be_verified_with_a_retained_evidence_reference(self):
-        for name in _OBSERVATION_FIELDS:
+        for name in REQUIRED_CAPABILITY_OBSERVATIONS:
             with self.subTest(capability=name):
                 inventory = _inventory(
                     **{name: CapabilityObservation(CapabilityStatus.NOT_TESTED)}
