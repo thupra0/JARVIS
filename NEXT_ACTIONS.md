@@ -819,7 +819,7 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 ## 2027-01-02 — Windows Hello Python 3.15 and source review
 
 - [x] Add Python 3.15 to the existing Windows safety-core matrix (three repetitions per version) on a separate draft branch/PR #42.
-- [ ] Inspect all three Python 3.15 job results, including full-suite test counts, compileall, CNG sign/verify/tamper, Job Object/AppContainer probes and native SCM self-tests. Do not claim support until all required jobs pass.
+- [x] Inspect all three Python 3.15 jobs: CPython 3.15.3; each passed the 1,005-test full suite, compileall, CNG RSA PKCS#1 v1.5/SHA-256 sign/verify/tamper, Job Object harnesses, AppContainer probes and native SCM host self-tests. Safety-core [53284933775](https://github.com/thupra0/JARVIS/actions/runs/53284933775) passed 16/16 jobs; full-history Gitleaks [53284933395](https://github.com/thupra0/JARVIS/actions/runs/53284933395) scanned 3,414 commits with no leaks.
 - [x] Perform bounded source review of the Windows Hello challenge provider, CNG RSA verifier, tests and integration documentation; record the result in `docs/WINDOWS_HELLO_SOURCE_REVIEW_2027-01-02.md`.
 - [x] Clarify the unbounded synchronous broker-call risk: broker IPC must enforce its absolute deadline and Guardian must supervise/terminate an unresponsive broker. This is still an implementation/acceptance gate, not a completed fix.
 - [ ] Implement and adversarially test the interactive Windows Hello AppContainer broker, bounded IPC and process supervision.
