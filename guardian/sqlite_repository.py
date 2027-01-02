@@ -17,13 +17,15 @@ from pathlib import Path, PureWindowsPath
 from guardian.contracts import (
     AuditEvent,
     AuditEventType,
+    ActionReconciliationOutcome,
+    UnresolvedActionRecord,
     GuardianRepository,
     PersistedGuardianState,
 )
 from guardian.state import GuardianState
 
 
-_SCHEMA_VERSION = 3  # SQLite file schema
+_SCHEMA_VERSION = 4  # SQLite file schema
 _RECORD_SCHEMA_VERSION = 1  # PersistedGuardianState/AuditEvent row schema
 _APPLICATION_ID = 0x4A415256  # ASCII-like "JARV", identifying this SQLite file.
 _ALLOWED_SCHEMA_OBJECTS = {
@@ -133,13 +135,13 @@ class SQLiteGuardianRepository(GuardianRepository):
             }
             if application_id not in (0, _APPLICATION_ID):
                 raise ValueError("database belongs to another application")
-            if user_version not in (0, 1, 2, _SCHEMA_VERSION):
+            if user_version not in (0, 1, 2, 3, _SCHEMA_VERSION):
                 raise ValueError("unsupported Guardian repository schema version")
             if application_id == 0 and (user_version != 0 or existing_schema_objects):
                 raise ValueError("refusing to adopt a non-empty unrelated SQLite database")
             if application_id == _APPLICATION_ID:
                 required_tables = {"guardian_state", "guardian_audit"}
-                if user_version not in (1, 2, _SCHEMA_VERSION) or not required_tables.issubset(existing_schema_objects):
+                if user_version not in (1, 2, 3, _SCHEMA_VERSION) or not required_tables.issubset(existing_schema_objects):
                     raise ValueError("Guardian SQLite repository schema is incomplete or corrupt")
                 self._assert_safe_schema(connection)
                 audit_columns = {
@@ -150,8 +152,10 @@ class SQLiteGuardianRepository(GuardianRepository):
                 required_columns = set()
                 if user_version >= 2:
                     required_columns.add("action_epoch")
-                if user_version == _SCHEMA_VERSION:
+                if user_version >= 3:
                     required_columns.update(("runtime_id", "canonical_action_digest"))
+                if user_version == _SCHEMA_VERSION:
+                    required_columns.update(("reconciliation_outcome", "authorization_id"))
                 if not required_columns.issubset(audit_columns):
                     raise ValueError("Guardian SQLite audit schema is incomplete or corrupt")
 
@@ -180,6 +184,14 @@ class SQLiteGuardianRepository(GuardianRepository):
                     )
                     connection.execute(
                         "ALTER TABLE guardian_audit ADD COLUMN canonical_action_digest TEXT"
+                    )
+                if application_id == _APPLICATION_ID and user_version in (1, 2, 3):
+                    # Reconciliation metadata is NULL for all historical events.
+                    connection.execute(
+                        "ALTER TABLE guardian_audit ADD COLUMN reconciliation_outcome TEXT"
+                    )
+                    connection.execute(
+                        "ALTER TABLE guardian_audit ADD COLUMN authorization_id TEXT"
                     )
                 connection.execute(
                     """
@@ -214,7 +226,9 @@ class SQLiteGuardianRepository(GuardianRepository):
                         ),
                         created_utc TEXT NOT NULL,
                         runtime_id TEXT,
-                        canonical_action_digest TEXT
+                        canonical_action_digest TEXT,
+                        reconciliation_outcome TEXT,
+                        authorization_id TEXT
                     )
                     """
                 )
@@ -245,8 +259,9 @@ class SQLiteGuardianRepository(GuardianRepository):
             INSERT INTO guardian_audit (
                 schema_version, event_type, epoch, state,
                 request_id, operation_id, reason_code, action_epoch, created_utc,
-                runtime_id, canonical_action_digest
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                runtime_id, canonical_action_digest,
+                reconciliation_outcome, authorization_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 _RECORD_SCHEMA_VERSION,
@@ -260,6 +275,8 @@ class SQLiteGuardianRepository(GuardianRepository):
                 SQLiteGuardianRepository._utc_now(),
                 event.runtime_id,
                 event.canonical_action_digest,
+                event.reconciliation_outcome.value if event.reconciliation_outcome is not None else None,
+                event.authorization_id,
             ),
         )
 
@@ -385,6 +402,107 @@ class SQLiteGuardianRepository(GuardianRepository):
         finally:
             connection.close()
 
+    @staticmethod
+    def _validate_reconciliation_event(
+        connection: sqlite3.Connection, event: AuditEvent
+    ) -> None:
+        if event.event_type not in (
+            AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+            AuditEventType.ACTION_RECONCILED,
+        ):
+            return
+        started = connection.execute(
+            """
+            SELECT 1 FROM guardian_audit
+            WHERE event_type = ?
+              AND request_id = ?
+              AND operation_id = ?
+              AND action_epoch = ?
+              AND runtime_id = ?
+              AND canonical_action_digest = ?
+            LIMIT 1
+            """,
+            (
+                AuditEventType.ACTION_START_REQUESTED.value,
+                event.request_id,
+                event.operation_id,
+                event.action_epoch,
+                event.runtime_id,
+                event.canonical_action_digest,
+            ),
+        ).fetchone()
+        if started is None:
+            raise ValueError("reconciliation does not match an exact durable action start")
+        terminal = connection.execute(
+            """
+            SELECT 1 FROM guardian_audit
+            WHERE event_type IN (?, ?)
+              AND request_id = ?
+              AND operation_id = ?
+              AND action_epoch = ?
+            LIMIT 1
+            """,
+            (
+                AuditEventType.ACTION_COMPLETED.value,
+                AuditEventType.ACTION_ABORTED.value,
+                event.request_id,
+                event.operation_id,
+                event.action_epoch,
+            ),
+        ).fetchone()
+        if terminal is not None:
+            raise RuntimeError("action already has a durable terminal lifecycle event")
+        prior_terminal = connection.execute(
+            """
+            SELECT 1 FROM guardian_audit
+            WHERE event_type = ?
+              AND request_id = ?
+              AND operation_id = ?
+              AND action_epoch = ?
+              AND runtime_id = ?
+              AND canonical_action_digest = ?
+              AND reconciliation_outcome IN (?, ?)
+            LIMIT 1
+            """,
+            (
+                AuditEventType.ACTION_RECONCILED.value,
+                event.request_id,
+                event.operation_id,
+                event.action_epoch,
+                event.runtime_id,
+                event.canonical_action_digest,
+                ActionReconciliationOutcome.OBSERVED_SUCCEEDED.value,
+                ActionReconciliationOutcome.OBSERVED_FAILED.value,
+            ),
+        ).fetchone()
+        if prior_terminal is not None:
+            raise RuntimeError("action already has a durable terminal reconciliation disposition")
+        if event.reconciliation_outcome is ActionReconciliationOutcome.OUTCOME_UNKNOWN:
+            prior_unknown = connection.execute(
+                """
+                SELECT 1 FROM guardian_audit
+                WHERE event_type = ?
+                  AND request_id = ?
+                  AND operation_id = ?
+                  AND action_epoch = ?
+                  AND runtime_id = ?
+                  AND canonical_action_digest = ?
+                  AND reconciliation_outcome = ?
+                LIMIT 1
+                """,
+                (
+                    AuditEventType.ACTION_RECONCILED.value,
+                    event.request_id,
+                    event.operation_id,
+                    event.action_epoch,
+                    event.runtime_id,
+                    event.canonical_action_digest,
+                    ActionReconciliationOutcome.OUTCOME_UNKNOWN.value,
+                ),
+            ).fetchone()
+            if prior_unknown is not None:
+                raise RuntimeError("action already has an unknown reconciliation disposition")
+
     def commit(
         self,
         *,
@@ -432,6 +550,7 @@ class SQLiteGuardianRepository(GuardianRepository):
                     schema_version=row["schema_version"],
                 )
                 self._verify_integrity(connection, current_record)
+                self._validate_reconciliation_event(connection, event)
                 runtime_changed = row["runtime_id"] != new_state.runtime_id
                 if runtime_changed and not (
                     event.event_type is AuditEventType.INTERRUPTED_SHUTDOWN_RECOVERY_COMPLETED
@@ -496,7 +615,8 @@ class SQLiteGuardianRepository(GuardianRepository):
             rows = connection.execute(
                 """
                 SELECT event_type, epoch, state, request_id, operation_id,
-                       reason_code, action_epoch, runtime_id, canonical_action_digest
+                       reason_code, action_epoch, runtime_id, canonical_action_digest,
+                       reconciliation_outcome, authorization_id
                 FROM guardian_audit
                 ORDER BY sequence DESC
                 LIMIT ?
@@ -516,6 +636,11 @@ class SQLiteGuardianRepository(GuardianRepository):
                         action_epoch=row["action_epoch"],
                         runtime_id=row["runtime_id"],
                         canonical_action_digest=row["canonical_action_digest"],
+                        reconciliation_outcome=(
+                            ActionReconciliationOutcome(row["reconciliation_outcome"])
+                            if row["reconciliation_outcome"] is not None else None
+                        ),
+                        authorization_id=row["authorization_id"],
                     )
                 )
             return tuple(events)
@@ -523,35 +648,92 @@ class SQLiteGuardianRepository(GuardianRepository):
             connection.close()
 
 
-    def unresolved_action_ids(self) -> frozenset[str]:
-        """Return action starts without a durable completion or pre-start abort.
-
-        This deliberately treats a process crash after ACTION_START_REQUESTED
-        but before ACTION_COMPLETED/ACTION_ABORTED as unresolved. That includes
-        the narrow ambiguity before the runtime marks STARTED. Recovery is
-        fail-closed; this method never infers that an operation did not run.
-        """
+    def unresolved_action_records(self) -> tuple[UnresolvedActionRecord, ...]:
+        """Return exact action identities without a durable terminal disposition."""
         connection = self._connect()
         try:
             self._quick_check(connection)
             self._verify_integrity(connection, self._read_state_record(connection))
             rows = connection.execute(
                 """
-                SELECT event_type, epoch, request_id, action_epoch
+                SELECT event_type, epoch, request_id, operation_id, action_epoch,
+                       runtime_id, canonical_action_digest, reconciliation_outcome
                 FROM guardian_audit
                 WHERE request_id IS NOT NULL
                 ORDER BY sequence ASC
                 """
             )
-            # Request IDs may be reused after a Guardian restart because
-            # the runtime epoch changes. Pair each ID with its start epoch so a
-            # completion in a later epoch cannot erase an older unresolved action.
-            unresolved: set[tuple[int, str]] = set()
+            unresolved = {}
             for row in rows:
                 event_type = row["event_type"]
                 request_id = row["request_id"]
-                # Correlate terminal records to the original action
-                # epoch, not the newer Guardian state epoch after FREEZE.
+                action_epoch = (
+                    row["action_epoch"]
+                    if row["action_epoch"] is not None
+                    else row["epoch"]
+                )
+                key = (action_epoch, request_id)
+                if event_type == AuditEventType.ACTION_START_REQUESTED.value:
+                    if (
+                        row["action_epoch"] is None
+                        or row["runtime_id"] is None
+                        or row["operation_id"] is None
+                        or row["canonical_action_digest"] is None
+                    ):
+                        raise ValueError("durable action start is missing its exact identity")
+                    if key in unresolved:
+                        raise ValueError("duplicate unresolved action identity in durable history")
+                    unresolved[key] = UnresolvedActionRecord(
+                        runtime_id=row["runtime_id"],
+                        request_id=request_id,
+                        operation_id=row["operation_id"],
+                        action_epoch=action_epoch,
+                        canonical_action_digest=row["canonical_action_digest"],
+                    )
+                    if len(unresolved) > 4096:
+                        raise ValueError("Guardian unresolved-action history exceeds its safety limit")
+                elif event_type in (
+                    AuditEventType.ACTION_COMPLETED.value,
+                    AuditEventType.ACTION_ABORTED.value,
+                ):
+                    prior = unresolved.get(key)
+                    if prior is not None and prior.operation_id == row["operation_id"]:
+                        unresolved.pop(key, None)
+                elif event_type == AuditEventType.ACTION_RECONCILED.value and row["reconciliation_outcome"] in (
+                    ActionReconciliationOutcome.OBSERVED_SUCCEEDED.value,
+                    ActionReconciliationOutcome.OBSERVED_FAILED.value,
+                ):
+                    prior = unresolved.get(key)
+                    if (
+                        prior is not None
+                        and prior.operation_id == row["operation_id"]
+                        and prior.runtime_id == row["runtime_id"]
+                        and prior.canonical_action_digest == row["canonical_action_digest"]
+                    ):
+                        unresolved.pop(key, None)
+            return tuple(unresolved.values())
+        finally:
+            connection.close()
+
+    def unresolved_action_ids(self) -> frozenset[str]:
+        """Return epoch-qualified unresolved IDs, including legacy incomplete starts."""
+        connection = self._connect()
+        try:
+            self._quick_check(connection)
+            self._verify_integrity(connection, self._read_state_record(connection))
+            rows = connection.execute(
+                """
+                SELECT event_type, epoch, request_id, operation_id, action_epoch,
+                       runtime_id, canonical_action_digest, reconciliation_outcome
+                FROM guardian_audit
+                WHERE request_id IS NOT NULL
+                ORDER BY sequence ASC
+                """
+            )
+            unresolved: dict[tuple[int, str], tuple[str | None, str | None, str | None]] = {}
+            for row in rows:
+                event_type = row["event_type"]
+                request_id = row["request_id"]
                 epoch = (
                     row["action_epoch"]
                     if row["action_epoch"] is not None
@@ -559,14 +741,33 @@ class SQLiteGuardianRepository(GuardianRepository):
                 )
                 key = (epoch, request_id)
                 if event_type == AuditEventType.ACTION_START_REQUESTED.value:
-                    unresolved.add(key)
+                    unresolved[key] = (
+                        row["operation_id"],
+                        row["runtime_id"],
+                        row["canonical_action_digest"],
+                    )
                     if len(unresolved) > 4096:
                         raise ValueError("Guardian unresolved-action history exceeds its safety limit")
                 elif event_type in (
                     AuditEventType.ACTION_COMPLETED.value,
                     AuditEventType.ACTION_ABORTED.value,
                 ):
-                    unresolved.discard(key)
+                    if key in unresolved and unresolved[key][0] == row["operation_id"]:
+                        unresolved.pop(key, None)
+                elif (
+                    event_type == AuditEventType.ACTION_RECONCILED.value
+                    and row["reconciliation_outcome"] in (
+                        ActionReconciliationOutcome.OBSERVED_SUCCEEDED.value,
+                        ActionReconciliationOutcome.OBSERVED_FAILED.value,
+                    )
+                    and key in unresolved
+                    and unresolved[key] == (
+                        row["operation_id"],
+                        row["runtime_id"],
+                        row["canonical_action_digest"],
+                    )
+                ):
+                    unresolved.pop(key, None)
             return frozenset(f"{epoch}:{request_id}" for epoch, request_id in unresolved)
         finally:
             connection.close()

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work
+      - chatgpt/guardian-durable-reconciliation-2027-01-02
     paths:
       - "guardian/**"
       - "core/**"
@@ -57,7 +58,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        # Include Python 3.15 plus controller reconciliation, restart and final-commit expiry regressions in the repeated Windows matrix.
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         repetition: [1, 2, 3]
 
     steps:
@@ -74,6 +76,9 @@ jobs:
 
       - name: Run Guardian backup and recovery tests
         run: python -m unittest tests.test_guardian_sqlite_backup_recovery -v
+
+      - name: Run Guardian cross-process reconciliation crash tests
+        run: python -m unittest tests.test_guardian_reconciliation_process_restart -v
 
       - name: Run focused Guardian integration smoke test
         run: python -m tools.guardian_smoke_test

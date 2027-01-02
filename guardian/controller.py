@@ -21,6 +21,12 @@ from dataclasses import dataclass
 
 from guardian.contracts import (
     ActionRequest,
+    ActionReconciliationOutcome,
+    ActionReconciliationEvidence,
+    ActionReconciliationEvidenceProvider,
+    ActionReconciliationAuthorization,
+    ActionReconciliationAuthorizer,
+    UnresolvedActionRecord,
     ActionAuthorizationPolicy,
     ActionCompletionDecision,
     ActionStartDecision,
@@ -115,6 +121,8 @@ class GuardianController:
         disengaged_recovery: DisengagedRecoveryCoordinator | None = None,
         interrupted_shutdown_recovery: InterruptedShutdownRecoveryCoordinator | None = None,
         interrupted_shutdown_authorizer: InterruptedShutdownRecoveryAuthorizer | None = None,
+        reconciliation_evidence: ActionReconciliationEvidenceProvider | None = None,
+        reconciliation_authorizer: ActionReconciliationAuthorizer | None = None,
     ) -> None:
         if type(max_queued_actions) is not int or not 0 <= max_queued_actions <= 4096:
             raise ValueError("max_queued_actions must be between 0 and 4096")
@@ -134,6 +142,9 @@ class GuardianController:
         self._interrupted_shutdown_recovery = interrupted_shutdown_recovery
         self._interrupted_shutdown_authorizer = interrupted_shutdown_authorizer
         self._interrupted_shutdown_recovery_lock = threading.Lock()
+        self._reconciliation_evidence = reconciliation_evidence
+        self._reconciliation_authorizer = reconciliation_authorizer
+        self._reconciliation_lock = threading.Lock()
         self._action_registry = action_registry
         self._shutdown_evidence = shutdown_evidence
         self._shutdown_coordinator = shutdown_coordinator
@@ -697,6 +708,238 @@ class GuardianController:
                 "ACTION_COMPLETED" if audited else "ACTION_COMPLETED_AUDIT_FAILED",
                 self._snapshot_locked(),
             )
+
+    def reconcile_action(self, *, request_id: str) -> ControllerOperationResult:
+        """Reconcile one durable action using independent evidence and human approval.
+
+        This path is recovery-only: it never runs while the action gate is open.
+        It cannot accept a caller-selected outcome, and OUTCOME_UNKNOWN cannot
+        clear an action. The evidence provider must establish an operation-
+        specific terminal fact independently of Core and Executor claims.
+        """
+        if type(request_id) is not str or not _REQUEST_ID_PATTERN.fullmatch(request_id):
+            return ControllerOperationResult(
+                False, "INVALID_RECONCILIATION_REQUEST_ID", self.snapshot()
+            )
+        if self._reconciliation_evidence is None:
+            return ControllerOperationResult(
+                False, "RECONCILIATION_EVIDENCE_PROVIDER_UNAVAILABLE", self.snapshot()
+            )
+        if self._reconciliation_authorizer is None:
+            return ControllerOperationResult(
+                False, "RECONCILIATION_HUMAN_AUTHORIZER_UNAVAILABLE", self.snapshot()
+            )
+        if not self._reconciliation_lock.acquire(blocking=False):
+            return ControllerOperationResult(
+                False, "RECONCILIATION_ALREADY_IN_PROGRESS", self.snapshot()
+            )
+        try:
+            with self._lock:
+                snapshot = self._snapshot_locked()
+                if snapshot.state not in (GuardianState.FROZEN, GuardianState.DISENGAGING):
+                    return ControllerOperationResult(
+                        False, "RECONCILIATION_REQUIRES_RECOVERY_STATE", snapshot
+                    )
+                if not self._storage_healthy or self._record is None:
+                    return ControllerOperationResult(
+                        False, "PERSISTENCE_UNAVAILABLE", snapshot
+                    )
+                reader = getattr(self._repository, "unresolved_action_records", None)
+                if not callable(reader):
+                    return ControllerOperationResult(
+                        False, "DURABLE_ACTION_IDENTITY_UNAVAILABLE", snapshot
+                    )
+                try:
+                    records = reader()
+                except Exception:
+                    return ControllerOperationResult(
+                        False, "DURABLE_ACTION_IDENTITY_UNAVAILABLE", snapshot
+                    )
+                if type(records) is not tuple or len(records) > 4096:
+                    return ControllerOperationResult(
+                        False, "INVALID_DURABLE_ACTION_IDENTITY_SET", snapshot
+                    )
+                if any(type(item) is not UnresolvedActionRecord for item in records):
+                    return ControllerOperationResult(
+                        False, "INVALID_DURABLE_ACTION_IDENTITY_SET", snapshot
+                    )
+                matches = tuple(item for item in records if item.request_id == request_id)
+                if len(matches) != 1:
+                    return ControllerOperationResult(
+                        False,
+                        "ACTION_NOT_UNRESOLVED" if not matches else "AMBIGUOUS_ACTION_IDENTITY",
+                        snapshot,
+                    )
+                action = matches[0]
+                try:
+                    in_flight = self._action_registry.in_flight_action_ids()
+                except Exception:
+                    return ControllerOperationResult(
+                        False, "ACTION_REGISTRY_UNAVAILABLE", snapshot
+                    )
+                if type(in_flight) is not frozenset or any(
+                    type(item) is not str for item in in_flight
+                ):
+                    return ControllerOperationResult(
+                        False, "INVALID_ACTION_REGISTRY_EVIDENCE", snapshot
+                    )
+                if request_id in in_flight:
+                    return ControllerOperationResult(
+                        False, "ACTION_STILL_IN_FLIGHT", snapshot
+                    )
+
+            try:
+                evidence = self._reconciliation_evidence.collect_terminal_evidence(
+                    snapshot, action
+                )
+            except Exception:
+                evidence = None
+            if type(evidence) is not ActionReconciliationEvidence:
+                return ControllerOperationResult(
+                    False, "INDEPENDENT_TERMINAL_EVIDENCE_UNAVAILABLE", self.snapshot()
+                )
+            evidence_now = time.monotonic()
+            if (
+                evidence.action != action
+                or type(evidence.outcome) is not ActionReconciliationOutcome
+                or evidence.outcome not in (
+                    ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+                    ActionReconciliationOutcome.OBSERVED_FAILED,
+                )
+                or evidence.captured_runtime_id != snapshot.runtime_id
+                or evidence.captured_revision != snapshot.revision
+                or evidence.expires_at_monotonic <= evidence_now
+                or evidence.expires_at_monotonic > evidence_now + 60.0
+            ):
+                return ControllerOperationResult(
+                    False, "INDEPENDENT_TERMINAL_EVIDENCE_INVALID_OR_STALE", self.snapshot()
+                )
+
+            try:
+                authorization = self._reconciliation_authorizer.authorize_action_reconciliation(
+                    snapshot, evidence
+                )
+            except Exception:
+                return ControllerOperationResult(
+                    False, "RECONCILIATION_HUMAN_AUTHORIZER_UNAVAILABLE", self.snapshot()
+                )
+
+            if authorization is None:
+                with self._lock:
+                    if self._snapshot_locked() != snapshot:
+                        return ControllerOperationResult(
+                            False, "STALE_RECONCILIATION_AUTHORIZATION", self._snapshot_locked()
+                        )
+                    audited = self._append_event_locked(
+                        event_type=AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+                        request_id=action.request_id,
+                        operation_id=action.operation_id,
+                        reason_code="HUMAN_RECONCILIATION_AUTHORIZATION_DENIED",
+                        action_epoch=action.action_epoch,
+                        runtime_id=action.runtime_id,
+                        canonical_action_digest=action.canonical_action_digest,
+                        reconciliation_outcome=evidence.outcome,
+                    )
+                    return ControllerOperationResult(
+                        False,
+                        "RECONCILIATION_AUTHORIZATION_DENIED" if audited
+                        else "PERSISTENCE_FAILURE_AUDITING_RECONCILIATION_DENIAL",
+                        self._snapshot_locked(),
+                    )
+
+            now = time.monotonic()
+            if (
+                type(authorization) is not ActionReconciliationAuthorization
+                or authorization.captured_runtime_id != snapshot.runtime_id
+                or authorization.captured_revision != snapshot.revision
+                or authorization.action != action
+                or authorization.outcome is not evidence.outcome
+                or authorization.evidence_id != evidence.evidence_id
+                or authorization.expires_at_monotonic <= now
+                or authorization.expires_at_monotonic > now + 60.0
+            ):
+                return ControllerOperationResult(
+                    False, "INVALID_OR_EXPIRED_RECONCILIATION_AUTHORIZATION", self.snapshot()
+                )
+            if evidence.expires_at_monotonic <= now:
+                return ControllerOperationResult(
+                    False, "INDEPENDENT_TERMINAL_EVIDENCE_EXPIRED", self.snapshot()
+                )
+
+            with self._lock:
+                if self._snapshot_locked() != snapshot:
+                    return ControllerOperationResult(
+                        False, "STALE_RECONCILIATION_AUTHORIZATION", self._snapshot_locked()
+                    )
+                try:
+                    current_records = self._repository.unresolved_action_records()
+                    if (
+                        type(current_records) is not tuple
+                        or len(current_records) > 4096
+                        or any(type(item) is not UnresolvedActionRecord for item in current_records)
+                    ):
+                        raise ValueError("repository returned invalid unresolved action records")
+                    current_matches = tuple(
+                        item for item in current_records if item.request_id == request_id
+                    )
+                    final_in_flight = self._action_registry.in_flight_action_ids()
+                except Exception:
+                    return ControllerOperationResult(
+                        False, "RECONCILIATION_FINAL_CHECK_UNAVAILABLE", self._snapshot_locked()
+                    )
+                if current_matches != (action,):
+                    return ControllerOperationResult(
+                        False, "ACTION_IDENTITY_CHANGED_DURING_RECONCILIATION",
+                        self._snapshot_locked(),
+                    )
+                if (
+                    type(final_in_flight) is not frozenset
+                    or any(type(item) is not str for item in final_in_flight)
+                ):
+                    return ControllerOperationResult(
+                        False, "INVALID_ACTION_REGISTRY_EVIDENCE", self._snapshot_locked()
+                    )
+                if request_id in final_in_flight:
+                    return ControllerOperationResult(
+                        False, "ACTION_STILL_IN_FLIGHT", self._snapshot_locked()
+                    )
+                commit_now = time.monotonic()
+                if (
+                    evidence.expires_at_monotonic <= commit_now
+                    or authorization.expires_at_monotonic <= commit_now
+                ):
+                    return ControllerOperationResult(
+                        False, "RECONCILIATION_EVIDENCE_OR_AUTHORIZATION_EXPIRED",
+                        self._snapshot_locked(),
+                    )
+                audited = self._append_event_locked(
+                    event_type=AuditEventType.ACTION_RECONCILED,
+                    request_id=action.request_id,
+                    operation_id=action.operation_id,
+                    reason_code=evidence.reason_code,
+                    action_epoch=action.action_epoch,
+                    runtime_id=action.runtime_id,
+                    canonical_action_digest=action.canonical_action_digest,
+                    reconciliation_outcome=evidence.outcome,
+                    authorization_id=authorization.authorization_id,
+                )
+                if not audited:
+                    return ControllerOperationResult(
+                        False, "PERSISTENCE_FAILURE_RECONCILING_ACTION",
+                        self._snapshot_locked(),
+                    )
+                self._unresolved_action_ids.discard(
+                    f"{action.action_epoch}:{action.request_id}"
+                )
+                # Live starts use the short request ID; startup recovery uses
+                # epoch-qualified keys. Clear either representation for this exact
+                # identity, without changing any other unresolved action.
+                self._unresolved_action_ids.discard(action.request_id)
+                return ControllerOperationResult(
+                    True, "ACTION_RECONCILED", self._snapshot_locked()
+                )
+        finally:
+            self._reconciliation_lock.release()
 
     def _revoke_action_capabilities_locked(self) -> None:
         if self._capability_ledger is not None:
@@ -1808,6 +2051,8 @@ class GuardianController:
         action_epoch: int | None = None,
         runtime_id: str | None = None,
         canonical_action_digest: str | None = None,
+        reconciliation_outcome: ActionReconciliationOutcome | None = None,
+        authorization_id: str | None = None,
     ) -> bool:
         return self._commit_record(
             next_state=self._state,
@@ -1819,6 +2064,8 @@ class GuardianController:
             action_epoch=action_epoch,
             runtime_id=runtime_id,
             canonical_action_digest=canonical_action_digest,
+            reconciliation_outcome=reconciliation_outcome,
+            authorization_id=authorization_id,
         )
 
     def _commit_record(
@@ -1835,6 +2082,8 @@ class GuardianController:
         next_runtime_id: str | None = None,
         runtime_id: str | None = None,
         canonical_action_digest: str | None = None,
+        reconciliation_outcome: ActionReconciliationOutcome | None = None,
+        authorization_id: str | None = None,
     ) -> bool:
         if self._record is None or not self._storage_healthy:
             if fail_closed_state is not None:
@@ -1865,6 +2114,8 @@ class GuardianController:
                 action_epoch=action_epoch,
                 runtime_id=runtime_id,
                 canonical_action_digest=canonical_action_digest,
+                reconciliation_outcome=reconciliation_outcome,
+                authorization_id=authorization_id,
             )
         except Exception:
             # Exhausted epoch/revision counters must fail closed without leaving

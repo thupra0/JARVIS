@@ -1,3 +1,27 @@
+## 2027-01-02 — Cross-process reconciliation and contract hardening
+
+- [x] Add real child-process termination coverage for the SQLite reference repository: kill after durable ACTION_START commit and reconstruct a new GuardianController; kill inside an uncommitted ACTION_START transaction; and kill inside an uncommitted ACTION_RECONCILED transaction to prove the unresolved action remains pending.
+- [x] Add the process-crash module to the repeated Windows safety-core matrix.
+- [x] Require exact reconciliation outcome enum instances in evidence and authorization contracts and at the controller boundary; add adversarial-equality regression coverage.
+- [x] Verify hosted safety-core [53303895143](https://github.com/thupra0/JARVIS/actions/runs/53303895143): 16/16 jobs passed, Python 3.11–3.15 × 3; all 15 jobs passed 1,024 full-suite tests and compileall, including all three cross-process crash tests. Python 3.15 passed in all three repetitions.
+- [x] Verify full-history Gitleaks [53303899931](https://github.com/thupra0/JARVIS/actions/runs/53303899931): 3,578 commits scanned, no leaks found.
+- [ ] Add further crash/fault injection around authenticated repository commits and anchor uncertainty without provisioning a production key or touching TPM state.
+- [ ] Do not implement an operation-specific production evidence provider until a real operation is owner-reviewed and an independent authoritative evidence source is specified. The default Executor registry is intentionally empty; Executor receipts are untrusted self-report.
+- [ ] Production gates remain: trusted Windows Hello authorizer/display/input, durable attempt limiting, protected Session 0 IPC, production key custody and anti-rollback, service identity/DACL acceptance, same-user adversarial tests, owner Windows 11 acceptance, and independent human security review.
+
+---
+
+## 2027-01-02 — Cross-process reconciliation verification
+
+- [x] Add real child-process termination coverage for the SQLite reference repository: kill after durable ACTION_START commit and reconstruct a new GuardianController; kill inside an uncommitted state-plus-audit transaction and verify SQLite rollback on reopen.
+- [x] Add the process-crash test module to the repeated Windows safety-core matrix.
+- [ ] Verify hosted Windows CI and Python 3.15 results for the new process-crash tests before claiming they pass.
+- [ ] Add further fault injection around authenticated repository commits and anchor uncertainty without provisioning a production key or touching TPM state.
+- [ ] Do not implement an operation-specific production evidence provider until a real operation is owner-reviewed and an independent authoritative evidence source is specified. The default Executor registry is intentionally empty; Executor receipts are untrusted self-report.
+- [ ] Production gates remain: trusted Windows Hello authorizer/display/input, durable attempt limiting, protected Session 0 IPC, production key custody and anti-rollback, service identity/DACL acceptance, same-user adversarial tests, owner Windows 11 acceptance, and independent human security review.
+
+---
+
 ## Latest repository verification — 2027-01-01
 
 - Latest code/test snapshot: `ce226c25c670e4131d37a095f4651e451b01ac3fab4d5d81b20ba9c7afabd779` (hosted verification below). Latest documentation tip before this continuity refresh: `15f856c929d9c3e9ff8fe32c3257a0690cf1f128da7e2e8bc29aaf00c6fd9832`. The code snapshot includes the named-pipe admission-limiter correction: every identified untrusted attempt, including per-process-rejected attempts, consumes the aggregate rate budget.
@@ -812,5 +836,47 @@ Hosted CI success does not close real-component validation or the zero-unauthori
 - [x] Rechecked `main`: it remains at `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`. The work/main histories remain diverged; no main integration attempted.
 - [ ] PR #29 remains a draft. Its narrow Session 0 guard has passing hosted CI, but it is a security-boundary change and must receive the independent human review required by `DECISIONS.md` §13.9 before production protected actions. No independent reviewer is appointed; ChatGPT review is supplemental only.
 - [ ] Continue issue [#31](https://github.com/thupra0/JARVIS/issues/31) in small successor slices from current `work`; the historical PR #11 source files are absent from current `work` and must not be blindly imported.
-- [ ] Durable action reconciliation remains reference-only. Next implementation requires typed audit events, atomic revision-CAS append to authenticated storage, startup reconstruction and separate operational evidence before any recovery gate can open.
+- [x] Typed durable reconciliation audit and controller reference integration are implemented with revision-CAS append, startup reconstruction, independent-evidence and human-authorization ports. Production evidence/authentication providers and trusted UI remain open; no recovery gate is opened by this reference implementation.
 
+
+
+### Durable reconciliation audit substrate — 2027-01-02
+
+- [x] Add typed reconciliation audit outcomes and authorization-denial events to Guardian contracts.
+- [x] Upgrade SQLite schema to v4 with nullable reconciliation metadata and a v3 migration that preserves historical rows.
+- [x] Bind reconciliation audit appends to an exact durable action-start identity and reject duplicate approved dispositions.
+- [x] Include reconciliation metadata in the authenticated audit-chain HMAC and fail integrity verification on tampering.
+- [x] Preserve OUTCOME_UNKNOWN as an operational recovery blocker; denial never clears pending actions.
+- [x] Wire the controller reconciliation reference API to typed independent-evidence and human-authorizer ports, with revision-bound authorization, append-only denial/approval audit and post-commit unresolved-set refresh. Production providers remain open.
+- [x] Add 17 controller regressions, including evidence/authorization mismatch, denial, stale revision, in-flight actions, ambiguous identities, concurrent calls and SQLite close/reopen recovery. [ ] Add true cross-process kill/restart and crash-window fault-injection tests.
+- [x] Keep unknown outcomes blocked until independent operation-specific terminal evidence is verified; human approval alone is not evidence that side effects ceased. Production evidence adapters remain open.
+
+- [x] Reject reconciliation attempts after an action already has a durable terminal lifecycle event or prior approved disposition.
+
+
+### Durable reconciliation storage — final CI verification 2027-01-02
+
+- [x] Verify final code/test head 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41 with safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865): 13/13 jobs passed, Python 3.11–3.14 × 3 plus hosted inventory; inspected logs report 999 tests per Python version.
+- [x] Verify full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867): 3,462 commits scanned, no leaks found.
+
+
+### Guardian controller-integrated reconciliation — 2027-01-02
+
+- [x] Add durable unresolved-action records carrying original runtime, request, operation, action epoch and canonical digest.
+- [x] Add a recovery-only GuardianController reconciliation path requiring independent terminal evidence and Guardian-owned human authorization bound to runtime/revision/action/outcome/evidence.
+- [x] Recheck durable identity, controller snapshot and in-flight registry before atomic audit append; clear only the exact action after successful persistence.
+- [x] Keep OUTCOME_UNKNOWN, denied authorization, missing evidence, stale authorization and ambiguous identities unresolved.
+- [x] Add controller regression tests for success/failure, unknown evidence rejection, missing/mismatched/stale/expired evidence, denial, authorizer outage, in-flight refusal, stale authorization, concurrent calls and ambiguous IDs.
+- [x] Extend Windows safety-core CI matrix to Python 3.15.
+- [ ] Implement the production independent terminal-evidence provider for each individually reviewed operation. Never infer terminal state from Core/Executor self-report alone.
+- [ ] Implement the Guardian-controlled Windows Hello reconciliation authorizer, trusted display/input, durable rate limiting and protected Session 0-to-interactive IPC.
+- [ ] Complete authenticated SQLite key custody, ACLs, anti-rollback anchor and backup/restore acceptance before production storage use.
+- [ ] Obtain owner Windows 11 and same-user attacker acceptance plus the mandatory independent human security review.
+
+
+### Guardian controller reconciliation — final hosted verification 2027-01-02
+
+- [x] Safety-core run [53297358212](https://github.com/thupra0/JARVIS/actions/runs/53297358212) passed **16/16 jobs**: Python 3.11–3.15 × three repetitions plus hosted Windows inventory. All 15 matrix jobs report **1,019 full-suite tests passed** and compileall passed.
+- [x] Specifically verified Python 3.15 run 1/3, 2/3 and 3/3: each passed the 1,019-test full suite and compileall; all Windows probe/harness steps passed.
+- [x] Full-history Gitleaks [53297358194](https://github.com/thupra0/JARVIS/actions/runs/53297358194) passed: **3,538 commits scanned, no leaks found**.
+- [ ] Production independent evidence and Windows Hello authorizer, trusted display/input, Session 0 IPC, protected key custody/anti-rollback, service acceptance, owner Windows 11 and independent human review remain open.

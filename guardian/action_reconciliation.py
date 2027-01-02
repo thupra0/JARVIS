@@ -8,15 +8,12 @@ from enum import Enum
 import hashlib, json, re, threading
 from typing import Protocol
 
+from guardian.contracts import ActionReconciliationOutcome as ActionOutcome
+
 _ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _OP = re.compile(r"^[a-z][a-z0-9_.:-]{0,63}$")
 _REASON = re.compile(r"^[A-Z][A-Z0-9_.:-]{0,127}$")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
-
-class ActionOutcome(Enum):
-    OBSERVED_SUCCEEDED = "OBSERVED_SUCCEEDED"
-    OBSERVED_FAILED = "OBSERVED_FAILED"
-    OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN"
 
 class AuthorizationDecision(Enum):
     APPROVED = "APPROVED"
@@ -206,9 +203,16 @@ class ReferenceActionReconciliationJournal:
             elif event.event_type is JournalEventType.ACTION_RECONCILED and any(
                 prior.event_type is JournalEventType.ACTION_RECONCILED
                 and prior.action.key == event.action.key
+                and (
+                    prior.outcome in (
+                        ActionOutcome.OBSERVED_SUCCEEDED,
+                        ActionOutcome.OBSERVED_FAILED,
+                    )
+                    or event.outcome is ActionOutcome.OUTCOME_UNKNOWN
+                )
                 for prior in self._events
             ):
-                raise RuntimeError("action already has a reconciliation disposition")
+                raise RuntimeError("action already has a matching reconciliation disposition")
             self._events.append(event)
             self._revision += 1
             return self._revision
@@ -238,6 +242,13 @@ class GuardianActionReconciler:
             if any(
                 event.event_type is JournalEventType.ACTION_RECONCILED
                 and event.action.key == action_key
+                and (
+                    event.outcome in (
+                        ActionOutcome.OBSERVED_SUCCEEDED,
+                        ActionOutcome.OBSERVED_FAILED,
+                    )
+                    or outcome is ActionOutcome.OUTCOME_UNKNOWN
+                )
                 for event in snap.events
             ):
                 return ReconciliationResult(ReconciliationResultCode.ALREADY_DISPOSITIONED, action_key, snap.revision)

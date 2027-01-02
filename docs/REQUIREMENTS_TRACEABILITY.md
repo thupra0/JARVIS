@@ -300,3 +300,34 @@ The authenticated multiplexer and both Windows IPC endpoints use a one-hour abso
 - New schema-v3 action-start identity (runtime ID and canonical action digest) is authenticated by the audit MAC; legacy v1/v2 rows remain preserved. The in-memory reconciliation journal is still not integrated into authenticated SQLite/controller recovery.
 - Current production gaps remain: native installed SCM service, production identity/key provisioning, protected human-control channel, Session 0 ↔ interactive-session acceptance, complete process containment, durable terminal reconciliation, anti-rollback provider, independent human review and owner Windows 11 acceptance.
 - Main has an active protection ruleset but currently requires zero approvals and no status checks; `work` is unprotected. See `docs/REPOSITORY_AUDIT_2026-12-31.md`.
+
+
+## Durable action reconciliation audit metadata — 2027-01-02
+
+| Requirement | Implementation | Tests/evidence | Status |
+|---|---|---|---|
+| Reconciliation events bind to the exact original action identity | guardian/contracts.py, guardian/sqlite_repository.py | tests/test_guardian_reconciliation_storage.py: exact start identity, mismatched digest and duplicate disposition | SQLite reference implementation; final hosted CI passed |
+| Reconciliation audit metadata is tamper-evident in authenticated mode | guardian/authenticated_sqlite.py | test_authenticated_audit_chain_covers_reconciliation_metadata mutates authorization ID and requires HMAC failure | Reference HMAC/anchor adapter only; production key/anchor unavailable |
+| Unknown action outcomes remain operationally unresolved, but later independent terminal evidence can resolve them | guardian/sqlite_repository.py, guardian/action_reconciliation.py | unknown-pending and later-terminal-evidence regressions | Implemented in reference repository/controller path; production evidence provider pending |
+| Human authorization denial never clears an unresolved action | guardian/controller.py, guardian/sqlite_repository.py | controller denial and durable denial regressions | Controller API implemented; production Windows Hello authorizer pending |
+
+The schema-v4 work does not establish a production human-control path or independent terminal evidence. No protected action is enabled.
+
+| Reconciliation cannot overwrite a terminal lifecycle record or duplicate an approved disposition | guardian/sqlite_repository.py | test_terminal_lifecycle_event_prevents_later_reconciliation and test_duplicate_approved_disposition_is_rejected | Implemented in SQLite reference adapter; final hosted CI passed |
+
+### Final hosted verification — 2027-01-02
+
+The schema-v4 reconciliation audit implementation at code/test head 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41 passed safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865), **13/13 jobs** across Python 3.11–3.14 × 3 plus hosted inventory. Inspected full-suite logs report 999 tests for each Python version. Full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867) scanned 3,462 commits and found no leaks. Hosted CI does not close GuardianController integration, trusted UI, independent terminal evidence, production key/anchor or owner Windows 11 acceptance.
+
+
+## Guardian controller reconciliation integration — 2027-01-02
+
+| Requirement | Implementation | Tests | Status |
+|---|---|---|---|
+| Recover exact unresolved action identity from durable audit history | guardian/contracts.py, guardian/sqlite_repository.py | tests/test_guardian_reconciliation_storage.py exact identity assertions | Reference repository implemented; legacy incomplete starts remain unresolved and non-reconcilable |
+| Reconcile only after independent terminal evidence and Guardian-owned human approval | guardian/controller.py, typed evidence/authorization ports in guardian/contracts.py | tests/test_guardian_controller_reconciliation.py | Controller path implemented; production providers/UI absent |
+| Bind approval to current runtime/revision, exact action, outcome and evidence; reject stale/expired approval | guardian/controller.py, guardian/contracts.py | stale revision, expired authorization, mismatched evidence tests | Reference contract and controller checks implemented |
+| Never clear unknown, denied, in-flight, ambiguous or unverified actions | guardian/controller.py, guardian/sqlite_repository.py | unknown outcome, denial, in-flight and ambiguous identity tests | Fail-closed reference integration |
+| Append reconciliation and update in-memory recovery state atomically | guardian/controller.py, guardian/sqlite_repository.py, guardian/authenticated_sqlite.py | storage audit/HMAC tests and controller success/failure tests | Atomic reference append; production key custody and anti-rollback remain open |
+
+Hosted safety-core [53297358212](https://github.com/thupra0/JARVIS/actions/runs/53297358212) passed 16/16 jobs across Python 3.11–3.15 × 3; every matrix job reports 1,019 full-suite tests passed. Full-history Gitleaks [53297358194](https://github.com/thupra0/JARVIS/actions/runs/53297358194) scanned 3,538 commits with no leaks. The controller ports still do not implement trusted Windows Hello UI or operation-specific independent evidence; no production readiness is implied.

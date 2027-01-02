@@ -42,23 +42,21 @@ class ReconciliationTests(unittest.TestCase):
         self.assertEqual(after.events[-1].event_type, JournalEventType.ACTION_RECONCILED)
         self.assertIs(after.events[-1].outcome, ActionOutcome.OUTCOME_UNKNOWN)
         self.assertEqual(after.pending_actions, (self.action,))
-    def test_unknown_disposition_remains_pending_and_cannot_be_reconciled_twice(self):
+    def test_unknown_disposition_remains_pending_until_later_terminal_evidence(self):
         result = self.run_reconcile(ActionOutcome.OUTCOME_UNKNOWN)
         self.assertEqual(result.code, ReconciliationResultCode.RECONCILED)
         snapshot = self.journal.snapshot()
         self.assertEqual(snapshot.pending_actions, (self.action,))
-        self.assertEqual(
-            self.reconciler.reconcile(
-                action_key=self.action.key,
-                outcome=ActionOutcome.OBSERVED_SUCCEEDED,
-                reason_code="OWNER_REVIEWED_OUTCOME",
-            ).code,
-            ReconciliationResultCode.ALREADY_DISPOSITIONED,
+        terminal = self.reconciler.reconcile(
+            action_key=self.action.key,
+            outcome=ActionOutcome.OBSERVED_SUCCEEDED,
+            reason_code="INDEPENDENT_TERMINAL_EVIDENCE_VERIFIED",
         )
-        self.assertEqual(self.journal.snapshot().pending_actions, (self.action,))
+        self.assertEqual(terminal.code, ReconciliationResultCode.RECONCILED)
+        self.assertEqual(self.journal.snapshot().pending_actions, ())
         self.assertEqual(
             sum(event.event_type is JournalEventType.ACTION_RECONCILED for event in self.journal.snapshot().events),
-            1,
+            2,
         )
 
     def test_observed_terminal_dispositions_remove_reference_pending_action(self):

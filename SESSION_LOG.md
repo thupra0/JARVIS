@@ -1,3 +1,26 @@
+## 2027-01-02 — Process-level crash tests and exact enum validation
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md` and `DECISIONS.md` from the active feature branch before implementation.
+- Confirmed the Executor default registry is empty and the receipt contract explicitly says receipts are not authenticated or authoritative evidence. A real operation-specific evidence provider therefore cannot be responsibly implemented until a concrete operation and independent authoritative source are selected.
+- Added `tests/test_guardian_reconciliation_process_restart.py`: child process killed after durable action-start commit, followed by new controller reconstruction/reconciliation; child process killed inside an uncommitted action-start transaction, followed by verification that SQLite restores the prior revision and no start row; and child process killed inside an uncommitted reconciliation transaction, proving the unresolved action remains pending and can later be reconciled.
+- Added dedicated safety-core workflow execution for the process-crash test module.
+- Static review identified a defensive type-contract weakness: enum membership was checked without exact type validation. Hardened the evidence/authorization dataclasses and controller to require exact `ActionReconciliationOutcome` instances. Added two regressions using an object with adversarial equality.
+- Updated reconciliation design and review docs. Final hosted safety-core [53303895143](https://github.com/thupra0/JARVIS/actions/runs/53303895143) passed 16/16 jobs across Python 3.11–3.15 × 3; all 15 matrix jobs passed the 1,024-test full suite and compileall, and all three process-crash cases passed. Python 3.15 passed in all three repetitions. Full-history Gitleaks [53303899931](https://github.com/thupra0/JARVIS/actions/runs/53303899931) scanned 3,578 commits with no leaks. No local test result or owner Windows 11 acceptance is claimed.
+- No production service, native owner-machine test, elevation, protected action, key provisioning, main merge or ruleset change occurred.
+
+---
+
+## 2027-01-02 — Process-level reconciliation crash tests
+
+- Re-read `PROJECT_RULES.md`, `ARCHITECTURE.md` and `DECISIONS.md` from the active feature branch before further implementation. Confirmed the empty-by-default Executor registry and the requirement for operation-specific independent terminal evidence.
+- Inspected the durable reconciliation controller path, typed evidence/authorization contracts, SQLite repository, authenticated SQLite adapter, Executor receipt contract/runtime and relevant Windows CI workflow.
+- Added `tests/test_guardian_reconciliation_process_restart.py`. A child process is terminated after a committed action start and the parent reconstructs a new GuardianController and reconciles it using the existing injected test ports. A second child is terminated after the state row update and audit insert but before COMMIT; reopening must show the prior revision and no action-start row.
+- Added the focused test module to `.github/workflows/guardian-policy-tests.yml` and updated the reconciliation design/review documents. Hosted CI result is pending; no local test result is claimed.
+- Static boundary: Executor receipts are not independent evidence and the default operation registry is empty. Do not implement a pretend production evidence provider or enable a synthetic action to increase completion percentage.
+- Exact scope is reference SQLite crash recovery. It does not establish authenticated production storage, anti-rollback, ACLs, service identity or same-user attacker resistance. No service install, elevation, native owner-machine test, protected action, production key provisioning, main merge or ruleset change occurred.
+
+---
+
 ## 2027-01-01 — Reconciliation unknown-outcome fail-closed hardening
 
 - Continued on assigned branch `work` after reviewing the exact source at prior tip `2ab737ea0c0ef3c72a15c83acc3055be0d61f1fd91a909ed0a7929296268788e`.
@@ -1364,3 +1387,41 @@ The owner explicitly authorized continuing Guardian completion work. This supers
 - `main` was not modified. The current `main` SHA remains `ba762dd6a669cad4d2019acb643d7e90e9a72c5986c50c30156c551b9c87eeaf`; comparison still reports a divergent history (work 2,514 commits ahead / 22 behind at the post-merge check). No force push, rebase, history rewrite, branch deletion, service installation, elevation, machine security change or protected action occurred.
 - Guardian remains NOT PRODUCTION-READY; protected operations remain disabled. Durable reconciliation, production key custody/anti-rollback, real service deployment and cross-session IPC, complete descendant/process containment, trusted human authorization and owner Windows 11 acceptance remain open.
 
+
+
+### Durable reconciliation audit substrate — 2027-01-02
+
+- Created feature branch chatgpt/guardian-durable-reconciliation-2027-01-02 from work; opened draft PR #43 targeting work. No changes to main or work.
+- Added ActionReconciliationOutcome, two typed reconciliation audit event types, strict event metadata validation, SQLite schema v4 migration, exact action-start identity matching and duplicate approved-disposition rejection.
+- Updated guardian/authenticated_sqlite.py so reconciliation outcome and authorization ID are included in the audit HMAC. Updated unresolved-action reconstruction so OUTCOME_UNKNOWN remains unresolved and only explicit observed terminal outcomes clear the matching action.
+- Added tests/test_guardian_reconciliation_storage.py covering unknown-pending, observed terminal outcomes, exact identity mismatch, duplicate disposition, denial, v3 migration and authenticated audit metadata tampering. Updated v1 migration fixtures for schema v4.
+- Full-history Gitleaks initially flagged a historical test-code false positive at exact fingerprint cae0ab507e0db002ac8cf7d1f0fd12503617f3e7d0589196dbb6619c89bd5f65:tests/test_guardian_authenticated_sqlite.py:generic-api-key:228. Inspected the flagged historical line; it passes the variable key_provider=self.key_provider, not a credential. Added only this exact fingerprint to .gitleaksignore.
+- CI has not yet completed for PR #43. No local tests were run. This work adds the durable storage/audit substrate only; controller integration and trusted human authorizer remain open. No production keys, anchor, service, elevation, machine changes or protected operations.
+
+- Follow-up hardening requires the ACTION_START_REQUESTED event epoch to equal its original action_epoch and rejects reconciliation after durable ACTION_COMPLETED/ACTION_ABORTED or an earlier approved disposition. Added the terminal-lifecycle regression test.
+
+
+### Durable reconciliation storage — final CI verification 2027-01-02
+
+- Final code/test head 9f7b2f09e7331a6c323fe30dd417ed78b58fde2b1f1dab450921794566ad5e41 passed safety-core [53293612865](https://github.com/thupra0/JARVIS/actions/runs/53293612865): **13/13 jobs passed**, Python 3.11–3.14 × 3 plus hosted inventory. Inspected full-suite logs from Python 3.11, 3.12, 3.13 and 3.14; each reports **999 tests passed**. Compileall, Job Object, AppContainer and native SCM/pipe probe steps passed.
+- Full-history Gitleaks [53293612867](https://github.com/thupra0/JARVIS/actions/runs/53293612867) passed: **3,462 commits scanned, no leaks found**.
+- Initial safety-core run 53293207106 found three migration/test-fixture compatibility errors. Updated the old-schema fixtures and streaming-HMAC fake row; the final code/test head above passed the complete matrix. No local tests or owner Windows 11 acceptance were performed.
+- PR #43 remains draft/unmerged. No change to main or work. Storage substrate only; controller integration and production trust boundaries remain open.
+
+
+### Guardian controller-integrated reconciliation — 2027-01-02
+
+- Re-read the supplied project authority files and the live GitHub branch chatgpt/guardian-durable-reconciliation-2027-01-02 before implementation. Reviewed guardian/controller.py, guardian/contracts.py, guardian/sqlite_repository.py, existing reconciliation storage tests, controller tests, architecture and decision/owner-review constraints.
+- Added UnresolvedActionRecord, ActionReconciliationEvidence and ActionReconciliationAuthorization contracts plus trusted provider protocols. The repository now exposes exact unresolved action identities. Kept the older unresolved_action_ids() path separate so legacy starts without complete identity remain unresolved and still block recovery.
+- Added GuardianController.reconcile_action(): recovery-state-only; no caller-selected outcome; no reconciliation while the action is in-flight; independent typed success/failure evidence; human authorization bound to the current runtime/revision, exact action, outcome and evidence ID, maximum 60-second validity; final snapshot/identity/in-flight recheck; atomic audit append; and exact in-memory unresolved-set refresh only after persistence succeeds.
+- Authorization denial is durably audited but does not clear the action. Provider failure, missing evidence, unknown outcome, invalid/expired/stale approval, ambiguous action identity and storage failure all fail closed. The controller has no retry or side-effect execution path.
+- Added tests/test_guardian_controller_reconciliation.py (17 controller cases), including concurrent-call serialization, evidence expiry during authorization/final commit and SQLite close/reopen recovery. and extended tests/test_guardian_reconciliation_storage.py to assert exact durable identity reconstruction. Added docs/GUARDIAN_CONTROLLER_RECONCILIATION.md and updated architecture/status/next-actions/traceability.
+- Expanded .github/workflows/guardian-policy-tests.yml from Python 3.11–3.14 to 3.11–3.15, three repetitions each. This is hosted Windows CI; it does not substitute for the owner's local Python 3.15 or Windows 11 run.
+- No production evidence provider, Windows Hello reconciliation authorizer, trusted display/input path, production key/anchor, service installation or Session 0 broker was implemented. No protected action enabled. PR #43 remains draft and unmerged; main and work untouched.
+
+
+### Focused controller reconciliation source review — 2027-01-02
+
+- Reviewed source at branch head 84b10f8f4f28a4991fef1f2974940cb17d3781384b01da6b659f17bb62ac53e8: guardian/controller.py, guardian/contracts.py, guardian/sqlite_repository.py, guardian/authenticated_sqlite.py, guardian/action_reconciliation.py, controller/storage/reference tests and the safety-core workflow.
+- No direct authorization bypass was identified in the bounded reference controller path. Recorded positive findings and explicit remaining trust boundaries in docs/GUARDIAN_CONTROLLER_RECONCILIATION_REVIEW_2027-01-02.md.
+- Review is supplemental ChatGPT static analysis, not the mandatory independent human security review or owner Windows 11 acceptance. Final safety-core run [53297358212](https://github.com/thupra0/JARVIS/actions/runs/53297358212) passed 16/16 jobs, with 1,019 full-suite tests in each of 15 Python 3.11–3.15 matrix jobs; compileall and Windows probes passed.

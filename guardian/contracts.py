@@ -58,6 +58,12 @@ class ResumeNotificationDecision(Enum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class ActionReconciliationOutcome(Enum):
+    OBSERVED_SUCCEEDED = "OBSERVED_SUCCEEDED"
+    OBSERVED_FAILED = "OBSERVED_FAILED"
+    OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN"
+
+
 class AuditEventType(Enum):
     STARTUP_FAIL_CLOSED = "STARTUP_FAIL_CLOSED"
     STARTUP_STATE_UNAVAILABLE = "STARTUP_STATE_UNAVAILABLE"
@@ -69,6 +75,8 @@ class AuditEventType(Enum):
     ACTION_ABORT_REQUESTED = "ACTION_ABORT_REQUESTED"
     ACTION_ABORTED = "ACTION_ABORTED"
     ACTION_COMPLETED = "ACTION_COMPLETED"
+    ACTION_RECONCILIATION_AUTHORIZATION_DENIED = "ACTION_RECONCILIATION_AUTHORIZATION_DENIED"
+    ACTION_RECONCILED = "ACTION_RECONCILED"
     FREEZE_ACTIVATED = "FREEZE_ACTIVATED"
     FREEZE_COORDINATOR_DELIVERED = "FREEZE_COORDINATOR_DELIVERED"
     FREEZE_COORDINATOR_FAILED = "FREEZE_COORDINATOR_FAILED"
@@ -133,6 +141,8 @@ class AuditEvent:
     # human reconciliation can name it. Both are None on rows that predate it.
     runtime_id: str | None = None
     canonical_action_digest: str | None = None
+    reconciliation_outcome: ActionReconciliationOutcome | None = None
+    authorization_id: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.event_type) is not AuditEventType:
@@ -164,8 +174,12 @@ class AuditEvent:
         if (self.runtime_id is None) != (self.canonical_action_digest is None):
             raise ValueError("runtime_id and canonical_action_digest must be recorded together")
         if self.runtime_id is not None:
-            if self.event_type is not AuditEventType.ACTION_START_REQUESTED:
-                raise ValueError("action identity belongs only to an action start")
+            if self.event_type not in (
+                AuditEventType.ACTION_START_REQUESTED,
+                AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+                AuditEventType.ACTION_RECONCILED,
+            ):
+                raise ValueError("action identity belongs only to action start/reconciliation events")
             if type(self.runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
                 raise ValueError("runtime_id must be a safe identifier of 1 to 128 characters")
             digest = self.canonical_action_digest
@@ -180,8 +194,35 @@ class AuditEvent:
             AuditEventType.ACTION_ABORT_REQUESTED,
             AuditEventType.ACTION_ABORTED,
             AuditEventType.ACTION_COMPLETED,
+            AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+            AuditEventType.ACTION_RECONCILED,
         ):
-            raise ValueError("action_epoch is only valid on action lifecycle events")
+            raise ValueError("action_epoch is only valid on action lifecycle/reconciliation events")
+        if (
+            self.event_type is AuditEventType.ACTION_START_REQUESTED
+            and self.action_epoch is not None
+            and self.action_epoch != self.epoch
+        ):
+            raise ValueError("action start epoch must match the audit event epoch")
+        reconciliation_event = self.event_type in (
+            AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED,
+            AuditEventType.ACTION_RECONCILED,
+        )
+        if reconciliation_event:
+            if (
+                self.request_id is None or self.operation_id is None
+                or self.reason_code is None or self.action_epoch is None
+                or self.runtime_id is None or self.canonical_action_digest is None
+                or type(self.reconciliation_outcome) is not ActionReconciliationOutcome
+            ):
+                raise ValueError("reconciliation events require complete action identity and outcome")
+            if self.event_type is AuditEventType.ACTION_RECONCILIATION_AUTHORIZATION_DENIED:
+                if self.authorization_id is not None:
+                    raise ValueError("denied reconciliation cannot carry authorization_id")
+            elif type(self.authorization_id) is not str or not _IDENTIFIER_RE.fullmatch(self.authorization_id):
+                raise ValueError("approved reconciliation requires a safe authorization_id")
+        elif self.reconciliation_outcome is not None or self.authorization_id is not None:
+            raise ValueError("reconciliation fields are only valid on reconciliation events")
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,6 +255,98 @@ class ActionRequest:
                 or self.canonical_action.operation_id != self.operation_id
             ):
                 raise ValueError("canonical_action request/operation must match ActionRequest")
+
+
+@dataclass(frozen=True, slots=True)
+class UnresolvedActionRecord:
+    """Exact durable identity of an action whose terminal outcome is unknown."""
+
+    runtime_id: str
+    request_id: str
+    operation_id: str
+    action_epoch: int
+    canonical_action_digest: str
+
+    def __post_init__(self) -> None:
+        if type(self.runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.runtime_id):
+            raise ValueError("runtime_id must be a safe identifier")
+        if type(self.request_id) is not str or not _IDENTIFIER_RE.fullmatch(self.request_id):
+            raise ValueError("request_id must be a safe identifier")
+        if type(self.operation_id) is not str or not _OPERATION_ID_RE.fullmatch(self.operation_id):
+            raise ValueError("operation_id must be a safe operation identifier")
+        if type(self.action_epoch) is not int or not 0 <= self.action_epoch <= _MAX_EPOCH:
+            raise ValueError("action_epoch must be a non-negative signed 64-bit integer")
+        digest = self.canonical_action_digest
+        if type(digest) is not str or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("canonical_action_digest must be a lowercase SHA-256 digest")
+
+
+@dataclass(frozen=True, slots=True)
+class ActionReconciliationEvidence:
+    """Independent operation-specific proof that one action reached a terminal state.
+
+    Evidence providers must not trust Core, the Executor's completion claim, or
+    caller-supplied status. OUTCOME_UNKNOWN is deliberately not representable.
+    """
+
+    action: UnresolvedActionRecord
+    outcome: ActionReconciliationOutcome
+    evidence_id: str
+    reason_code: str
+    captured_runtime_id: str
+    captured_revision: int
+    expires_at_monotonic: float
+
+    def __post_init__(self) -> None:
+        if type(self.action) is not UnresolvedActionRecord:
+            raise TypeError("action must be an exact UnresolvedActionRecord")
+        if type(self.outcome) is not ActionReconciliationOutcome or self.outcome not in (
+            ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+            ActionReconciliationOutcome.OBSERVED_FAILED,
+        ):
+            raise ValueError("terminal evidence must establish success or failure")
+        if type(self.evidence_id) is not str or not _IDENTIFIER_RE.fullmatch(self.evidence_id):
+            raise ValueError("evidence_id must be a safe opaque identifier")
+        if type(self.reason_code) is not str or not _REASON_CODE_RE.fullmatch(self.reason_code):
+            raise ValueError("reason_code must be a safe uppercase code")
+        if type(self.captured_runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.captured_runtime_id):
+            raise ValueError("captured_runtime_id must be a safe identifier")
+        if type(self.captured_revision) is not int or not 0 <= self.captured_revision <= _MAX_EPOCH:
+            raise ValueError("captured_revision must be a non-negative signed 64-bit integer")
+        if type(self.expires_at_monotonic) not in (int, float) or not math.isfinite(self.expires_at_monotonic):
+            raise ValueError("expires_at_monotonic must be finite")
+
+
+@dataclass(frozen=True, slots=True)
+class ActionReconciliationAuthorization:
+    """Short-lived human approval bound to one evidence-backed disposition."""
+
+    authorization_id: str
+    captured_runtime_id: str
+    captured_revision: int
+    action: UnresolvedActionRecord
+    outcome: ActionReconciliationOutcome
+    evidence_id: str
+    expires_at_monotonic: float
+
+    def __post_init__(self) -> None:
+        if type(self.authorization_id) is not str or not _IDENTIFIER_RE.fullmatch(self.authorization_id):
+            raise ValueError("authorization_id must be a safe opaque identifier")
+        if type(self.captured_runtime_id) is not str or not _IDENTIFIER_RE.fullmatch(self.captured_runtime_id):
+            raise ValueError("captured_runtime_id must be a safe identifier")
+        if type(self.captured_revision) is not int or not 0 <= self.captured_revision <= _MAX_EPOCH:
+            raise ValueError("captured_revision must be a non-negative signed 64-bit integer")
+        if type(self.action) is not UnresolvedActionRecord:
+            raise TypeError("action must be an exact UnresolvedActionRecord")
+        if type(self.outcome) is not ActionReconciliationOutcome or self.outcome not in (
+            ActionReconciliationOutcome.OBSERVED_SUCCEEDED,
+            ActionReconciliationOutcome.OBSERVED_FAILED,
+        ):
+            raise ValueError("authorization must bind an observed terminal outcome")
+        if type(self.evidence_id) is not str or not _IDENTIFIER_RE.fullmatch(self.evidence_id):
+            raise ValueError("evidence_id must be a safe opaque identifier")
+        if type(self.expires_at_monotonic) not in (int, float) or not math.isfinite(self.expires_at_monotonic):
+            raise ValueError("expires_at_monotonic must be finite")
 
 
 @dataclass(frozen=True, slots=True)
@@ -364,6 +497,26 @@ class ShutdownEvidence:
         )
 
 
+class ActionReconciliationEvidenceProvider(Protocol):
+    """Trusted, independent source of operation-specific terminal evidence."""
+
+    def collect_terminal_evidence(
+        self, snapshot: GuardianSnapshot, action: UnresolvedActionRecord
+    ) -> ActionReconciliationEvidence | None:
+        ...
+
+
+class ActionReconciliationAuthorizer(Protocol):
+    """Guardian-owned human authorization path; never implemented by Core."""
+
+    def authorize_action_reconciliation(
+        self,
+        snapshot: GuardianSnapshot,
+        evidence: ActionReconciliationEvidence,
+    ) -> ActionReconciliationAuthorization | None:
+        ...
+
+
 class GuardianRepository(Protocol):
     """Trusted persistence adapter.
 
@@ -378,6 +531,10 @@ class GuardianRepository(Protocol):
 
     def unresolved_action_ids(self) -> FrozenSet[str]:
         """Return durable action starts without a terminal audit event."""
+        ...
+
+    def unresolved_action_records(self) -> tuple[UnresolvedActionRecord, ...]:
+        """Return exact original identities for every unresolved action."""
         ...
 
     def commit(

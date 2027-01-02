@@ -27,7 +27,7 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
         self.initialize()
         connection = sqlite3.connect(self.database_path)
         try:
-            for column in ("action_epoch", "runtime_id", "canonical_action_digest"):
+            for column in ("action_epoch", "runtime_id", "canonical_action_digest", "reconciliation_outcome", "authorization_id"):
                 connection.execute(f"ALTER TABLE guardian_audit DROP COLUMN {column}")
             connection.execute("PRAGMA user_version = 1")
             connection.commit()
@@ -49,7 +49,7 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
         self.assertIn("action_epoch", columns)
         self.assertIn("runtime_id", columns)
         self.assertIn("canonical_action_digest", columns)
-        self.assertEqual(version, 3)
+        self.assertEqual(version, 4)
 
     def test_v1_migration_keeps_ambiguous_cross_epoch_completion_unresolved(self):
         initial = self.initialize()
@@ -101,7 +101,7 @@ class SQLiteGuardianRepositoryTests(unittest.TestCase):
 
         connection = sqlite3.connect(self.database_path)
         try:
-            for column in ("action_epoch", "runtime_id", "canonical_action_digest"):
+            for column in ("action_epoch", "runtime_id", "canonical_action_digest", "reconciliation_outcome", "authorization_id"):
                 connection.execute(f"ALTER TABLE guardian_audit DROP COLUMN {column}")
             connection.execute("PRAGMA user_version = 1")
             connection.commit()
