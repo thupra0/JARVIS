@@ -61,6 +61,8 @@ The signed message is prefixed with `JARVIS-WINDOWS-HELLO-AUTH\0v1\0` and contai
 
 No credential is accepted from the broker response. Guardian obtains the verification key only from its injected protected credential store.
 
+Microsoft API references: [Windows Hello developer guide](https://learn.microsoft.com/en-us/windows/apps/develop/security/windows-hello) documents the challenge-signing flow and specifies RSA PKCS#1 v1.5 with SHA-256 for `KeyCredential.RequestSignAsync`; [RequestSignAsync API reference](https://learn.microsoft.com/en-us/uwp/api/windows.security.credentials.keycredential.requestsignasync) documents the user-prompted signing operation. The CNG verifier uses the matching [BCRYPT_PKCS1_PADDING_INFO](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/ns-bcrypt-bcrypt_pkcs1_padding_info) and [BCRYPT_RSAKEY_BLOB](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/ns-bcrypt-bcrypt_rsakey_blob) formats.
+
 ## Verification status
 
 - Unit tests cover challenge construction, purpose/runtime/epoch/recovery binding, exact DISENGAGE phrase binding, one-use consumption, expiry, broker/store/rate-limit failures, wrong credential IDs, wrong challenge IDs and invalid signatures.
